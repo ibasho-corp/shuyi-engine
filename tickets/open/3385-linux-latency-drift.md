@@ -67,7 +67,7 @@ Why now: 3079 starts with a fresh complete matrix in which no mandatory
 cell fails. At about one job in five, this cell fails that matrix by
 itself. So 3079 is blocked on this ticket.
 
-**Either order with 3958:** if 3958 is done, remove the ledger entry it gave this cell (`tools/flaky.ron`) when the cell passes the calibration; if not, nothing to do (3958 gives the cell no entry once this ticket is done).
+**From 3958 (done):** `tools/flaky.ron` lists this cell, `Matrix(platform: "linux-in-house", check: "old-new:latency_ms")`, naming this ticket: remove that entry when the cell passes the calibration (the ticket lint fails it once this ticket is done).
 
 ## Nick input
 
