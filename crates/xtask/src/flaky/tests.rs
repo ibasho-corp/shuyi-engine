@@ -855,7 +855,6 @@ fn unpinned_nextest(file: &str, text: &str) -> Vec<String> {
 fn every_workflow_installs_the_nextest_the_ledgers_parser_reads() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows");
     let mut errors = Vec::new();
-    let mut pinned = 0;
     for entry in std::fs::read_dir(&root).unwrap() {
         let path = entry.unwrap().path();
         if path.extension().and_then(|e| e.to_str()) != Some("yml") {
@@ -864,10 +863,16 @@ fn every_workflow_installs_the_nextest_the_ledgers_parser_reads() {
         let text = std::fs::read_to_string(&path).unwrap();
         let name = path.file_name().unwrap().to_string_lossy();
         errors.extend(unpinned_nextest(&name, &text));
-        pinned += text.matches(&format!("cargo-nextest@{NEXTEST}")).count();
     }
     assert_eq!(errors, Vec::<String>::new());
-    assert!(pinned >= 5, "the workflows install nextest {pinned} times");
+    // The install whose logs the ledger reads: CI's `test` job. (How many
+    // others there are changes, as giving up the sound replacement removes
+    // the mutation run of its adapters.)
+    let ci = std::fs::read_to_string(root.join("ci.yml")).unwrap();
+    assert!(
+        ci.contains(&format!("tool: cargo-nextest@{NEXTEST}")),
+        "ci.yml's `test` job installs nextest pinned"
+    );
 
     let fixture = "      - uses: taiki-e/install-action@abc # v2\n        with:\n          tool: cargo-nextest\n          tool: cargo-mutants,cargo-nextest@0.9.153\n          tool: cargo-mutants\n";
     let errors = unpinned_nextest("x.yml", fixture);
