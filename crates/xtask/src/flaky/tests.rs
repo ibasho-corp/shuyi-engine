@@ -600,6 +600,38 @@ fn jobs_are_loaded_with_their_logs_and_matrix() {
     assert!(jobs[0].failed && jobs[1].failed && !jobs[2].failed && !jobs[3].failed);
 }
 
+/// Run 49143118047's first attempt, as the jobs API gave it with its steps:
+/// the Windows sound gate's runner was lost in its endpoint move, which left
+/// no log (`BlobNotFound`) and that step with no conclusion. A `Step` entry
+/// re-runs it; with none, nothing is re-run. (4009 has since fixed that
+/// flake, so the checked-in ledger lists it no more.)
+#[test]
+fn a_lost_runner_of_ci_is_rerun_by_its_step_entry() {
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/flaky/run-49143118047-attempt-1.json");
+    let jobs = load_jobs(&fixture).unwrap();
+    let windows = jobs
+        .iter()
+        .find(|j| j.name == "sound-parity / sound-parity-windows")
+        .unwrap();
+    assert_eq!(
+        windows.failed_step.as_deref(),
+        Some("Move the default endpoint while music streams")
+    );
+    let entry = r#"(
+        cell: Step(job: "sound-parity / sound-parity-windows", step: "Move the default endpoint while music streams"),
+        ticket: "4009", seen: "2026-12-11", rate: (failed: 3, runs: 60), runs: ["49143118047"],
+    )"#;
+    let (decision, notes) = rerun(&ledger(entry), &jobs, 1);
+    assert_eq!(decision, Rerun::Failed, "{notes:?}");
+    let (decision, notes) = rerun(&ledger(""), &jobs, 1);
+    assert_eq!(decision, Rerun::None);
+    assert!(
+        notes[0].contains("no entry for its step `Move the default endpoint while music streams`"),
+        "{notes:?}"
+    );
+}
+
 /// Folders of runs, as the sightings workflow writes them: each
 /// `<run>/jobs.json` with its logs.
 fn runs_folder(name: &str, runs: &[(u64, serde_json::Value, &[(u64, &str)])]) -> PathBuf {
@@ -812,6 +844,54 @@ fn every_workflow_installs_the_nextest_the_ledgers_parser_reads() {
         "{errors:?}"
     );
     assert!(errors[1].contains("displayer/imp.rs"), "{errors:?}");
+}
+
+/// Each line of a script or workflow that fetches a job's log with `gh api`
+/// without `--allow-escape-sequences`, as `file:line`. CI's logs are
+/// coloured, and `gh` refuses to write their escape sequences without it:
+/// the log was lost, and with it every failed test the ledger reads
+/// (ticket 3958).
+fn colourless_log_fetches(file: &str, text: &str) -> Vec<String> {
+    text.lines()
+        .enumerate()
+        .filter(|(_, line)| line.contains("gh api") && line.contains("/logs"))
+        .filter(|(_, line)| !line.contains("--allow-escape-sequences"))
+        .map(|(n, _)| format!("{file}:{}", n + 1))
+        .collect()
+}
+
+#[test]
+fn every_log_fetch_keeps_the_logs_colours() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut errors = Vec::new();
+    let mut fetches = 0;
+    for folder in ["scripts", ".github/workflows"] {
+        for entry in std::fs::read_dir(root.join(folder)).unwrap() {
+            let path = entry.unwrap().path();
+            let Ok(text) = std::fs::read_to_string(&path) else {
+                continue;
+            };
+            let name = format!("{folder}/{}", path.file_name().unwrap().to_string_lossy());
+            fetches += text
+                .lines()
+                .filter(|l| l.contains("gh api") && l.contains("/logs"))
+                .count();
+            errors.extend(colourless_log_fetches(&name, &text));
+        }
+    }
+    assert_eq!(
+        errors,
+        Vec::<String>::new(),
+        "pass --allow-escape-sequences"
+    );
+    assert!(fetches >= 1, "scripts/flaky-failures.sh fetches the logs");
+    assert_eq!(
+        colourless_log_fetches(
+            "x.sh",
+            "ok\n  gh api \"repos/$r/actions/jobs/$id/logs\" > a\n"
+        ),
+        vec!["x.sh:2"]
+    );
 }
 
 /// The binary whose tests the `ci` profile's overrides may name, and where

@@ -28,8 +28,14 @@ while IFS= read -r job; do
   conclusion=$(jq -r '.conclusion // ""' <<< "$job")
   record=$(jq -c '{name, id, conclusion, steps}' <<< "$job")
   if [ "$conclusion" = failure ]; then
-    if gh api "repos/$repo/actions/jobs/$id/logs" > "$out/$id.log" 2> /dev/null; then
+    # CI's logs are coloured (CARGO_TERM_COLOR), and gh refuses to write
+    # escape sequences without the flag: the log would be lost, and every
+    # failed test with it (ticket 3958). A job with no log (a lost runner's)
+    # is said, not hidden.
+    if gh api --allow-escape-sequences "repos/$repo/actions/jobs/$id/logs" > "$out/$id.log" 2> "$out/$id.err"; then
       record=$(jq -c --arg log "$out/$id.log" '. + {log: $log}' <<< "$record")
+    else
+      echo "no log for \`$name\` ($id): $(head -c 300 "$out/$id.err")" >&2
     fi
     # A matrix job's matrix: the newest of its artifacts when it finished (a
     # re-run uploads another of the same name).

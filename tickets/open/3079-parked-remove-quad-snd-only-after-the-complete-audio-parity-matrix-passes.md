@@ -116,6 +116,13 @@ Missing mandatory automated evidence still blocks removal.
   value as `from`, `to: None`), with two sightings (the final comparative
   matrix's runs, step 1) and this ticket.
 
+- **Either order with 4225:** if 4225 is done, the Linux in-house
+  latency's ratio to quad-snd's sits back under its limit, and nothing
+  is left of it here. If not, the removal deletes the cell `linux-in-house
+  old-new:latency_ms` with `old_new`: remove its entry in
+  `tools/flaky.ron` in the same commit, and 4225 then checks
+  `own:latency_ms` alone.
+
 **Out (do not do):** weakening parity budgets, silently abandoning a port,
 new codecs/mixers/DSP, future GBA implementation, replacing SDK audio.
 

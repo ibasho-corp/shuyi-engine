@@ -38,7 +38,7 @@ on 2026-12-14 at `18d91cffd`.
   | --- | --- | --- | --- |
   | `coverage`'s merge refuses a corrupt `.profraw` ("invalid instrumentation profile data (file header is corrupt)") | `coverage`, step `Generate coverage report` | `main` 48989152658, 49138905302; PRs 49154914838, 48854251082, 48738083687, 47457909805, 47507048999, 49174868937 (attempt 2) | 3910 |
   | `compile-times`' ratio over its budget | `compile-times / compile-times (windows-latest)`: 1.491 (`main` 49156628795), 1.502 (49086979282), 1.599 (48916695438), against 1.480; `(ubuntu-latest)`: 1.409 (49198236046) against 1.400 | as listed | 3968 |
-  | The Windows sound gate's runner is lost: the job hangs in `Move the default endpoint while music streams` until "The hosted runner lost communication with the server", about 72 minutes after it started | `sound-parity / sound-parity-windows` | `main` 49006521848; PRs 49143118047, 48887649850 | none |
+  | The Windows sound gate's runner is lost: the job hangs in `Move the default endpoint while music streams` until "The hosted runner lost communication with the server", about 72 minutes after it started | `sound-parity / sound-parity-windows` | `main` 49006521848; PRs 49143118047, 48887649850 | 4009 (done) |
   | `audio::in_house::tests::a_track_run_dry_by_a_burst_of_the_mix_is_heard_again` panics at `crates/app/src/audio/in_house/tests.rs:233`, "the burst ran its ring dry: the case is the one meant" | `sound-parity / sound-macos (macos-15-intel)`, step `The output and the backend, on this architecture` | `main` 49006521848 | none |
   | `contract::attach::serve::tests::through_the_bridge_attach_gets_what_a_direct_link_gets`: its second `attach` reached the bridge before the test's page dialed back in (`SH3006`), as #929's body says | `test (windows-latest)` | 49186178773 | none |
   | The judge's cell `linux-in-house old-new:latency_ms`, "median ratio 0.640, spread 0.055, 9 pairs"; 0.643 to 0.654 in 3999's calibrations, against 0.64 (Linux's sound unchanged by 3999) | `sound-parity / sound-parity`, step `The gate` | 49174838642; calibration runs 49726412012 (job 1 of 17) and 49859477896 (jobs 1, 4, 6 and 10 of 20) | none |
@@ -98,6 +98,22 @@ legs' entries naming 3968, and 3968's PR removes them.
 ## Nick input
 
 None.
+
+## Open questions
+
+- Q1 [fact] Is 3910 done, so `coverage` drops a corrupt profile itself? | default: no |
+  settled by doc: tickets/open/3910-coverage-drops-corrupt-profiles.md on `origin/main` (2026-12-17): the `Log` cell and the `coverage` entry are written
+- Q2 [fact] Is 3968 done? | default: no | settled by doc: tickets/open/3968-compile-times-noise-missed-weekly.md on `origin/main` (2026-12-17): both `compile-times` entries are written
+- Q3 [fact] Has the Windows sound gate's lost runner a fix ticket since 2026-12-14? | default: no |
+  settled by doc: 4009 (done 2026-12-16: Scream's shared work item killed the VM; `UseIVSHMEM`, and the step's `timeout-minutes: 5`): no entry and no new ticket
+- Q4 [fact] Which Windows leg runs the attach test? | default: 1/2 | settled by doc: job 154101452359's log (run 49993145551, `test (windows-latest, 1/2)`) lists it as PASS
+- Q5 [fact] Does `calibrate.yml` read `flaky-failures.sh`'s `jobs.json`? | default: no |
+  settled by doc: .github/workflows/calibrate.yml:126 writes its own `{name, conclusion}` list; a test reads it with steps beside
+- Q6 [fact] Is block 39 free for the fix tickets? | default: no | settled by doc: tickets/README.md:54 (`39xx` filled on 2026-12-16, `42xx` continues it): 4223, 4224 and 4225
+- Q7 [technical] How do the summary's run links name the repository? | default: a `--repo` flag |
+  settled by agent: step 5, `flaky sightings --repo`, which the workflow passes `$GITHUB_REPOSITORY`
+- Q8 [technical] Where does `NEXTEST` live, read by a test alone? | default: `#[cfg(test)]` in flaky.rs |
+  settled by agent: step 3; a `pub` constant no build reads fails clippy's dead code
 
 ## Scope
 
@@ -231,22 +247,24 @@ check and its workflow) into a new ticket.
    - `Job("compile-times / compile-times (windows-latest)")` and
      `Job("compile-times / compile-times (ubuntu-latest)")`, ticket 3968
      (see the clause);
-   - `Step(job: "sound-parity / sound-parity-windows", step: "Move the
-     default endpoint while music streams")`;
+   - no entry for the Windows sound gate's lost runner: 4009 fixed it
+     (Q3), and a sighting since would come back through step 6;
    - `Test(job: "sound-parity / sound-macos (macos-15-intel)", name:
-     "audio::in_house::tests::a_track_run_dry_by_a_burst_of_the_mix_is_heard_again")`;
-   - `Test(job: "test (windows-latest)", name:
-     "contract::attach::serve::tests::through_the_bridge_attach_gets_what_a_direct_link_gets")`;
-   - `Matrix(platform: "linux-in-house", check: "old-new:latency_ms")`;
+     "audio::in_house::tests::a_track_run_dry_by_a_burst_of_the_mix_is_heard_again")`,
+     and the same test in `sound-parity / sound-parity-windows`, seen in
+     run 1 of calibration 50160650942 (4045's notes): ticket 4223;
+   - `Test(job: "test (windows-latest, 1/2)", name:
+     "contract::attach::serve::tests::through_the_bridge_attach_gets_what_a_direct_link_gets")`
+     (Q4): ticket 4224;
+   - `Matrix(platform: "linux-in-house", check: "old-new:latency_ms")`:
+     ticket 4225;
    - and each cell step 6's run lists as seen twice.
 
-   The last four rows, and any from step 6, name fix tickets written in
-   this PR with `next-id` (block `39`): one per cause, with this table's
-   runs as their evidence. The Windows hang's ticket starts from
-   `tools/sound-parity/capture.py --move-device` and gives the step a
-   `timeout-minutes` of its own, so a hang fails in minutes, not after
-   72. Check each new ticket's `blocked_by` and either-order clauses
-   with `cargo xtask tickets doubt <id>`.
+   The tests' and the cell's rows, and any from step 6, name fix tickets
+   written in this PR with `next-id` (block `42`, Q6): one per cause,
+   with this table's runs as their evidence. Check each new ticket's
+   `blocked_by` and either-order clauses with `cargo xtask tickets doubt
+   <id>`.
 8. **The ticket-only paths.** `TICKET_ONLY_PATHS` gains
    `"tools/flaky.ron"`; its tests in `pr.rs` (`in_paths`, and the local
    `t<NNNN>-` branch case) cover it. `tickets/README.md`'s *Pull
@@ -305,8 +323,13 @@ check and its workflow) into a new ticket.
 - Steps 1–6, 8, 9: the cells, the steps in jobs.json, nextest pinned, the
   `ci` profile's names, `flaky sightings` and `flaky-sightings.yml` (with
   `scripts/flaky-sightings.sh`), the ticket-only path, the docs; xtask's
-  flaky and pr tests pass. Next: step 7, the entries and their fix tickets,
-  from CI's history of 2026-12-03 to 17.
+  flaky and pr tests pass.
+- Found and fixed: `flaky-failures.sh`'s `gh api …/logs` lost every
+  coloured log (gh refuses escape sequences unasked); guarded by
+  `every_log_fetch_keeps_the_logs_colours`. Fixture of run 49143118047.
+- Step 7: tickets 4223–4225 written (block 42), 3079's clause for 4225.
+  Next: the entries' rates from CI's history of 2026-12-03 to 17, and the
+  sightings over it.
 
 ## Completion notes
 
