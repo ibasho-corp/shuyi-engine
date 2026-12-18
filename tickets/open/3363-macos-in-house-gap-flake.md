@@ -178,3 +178,8 @@ heading drop what it moved out.)*
   `capture.py`'s `skipped` refuses it in a macOS timing unless the backend owns it
   (`output_owns`); the cells name the output's silent callbacks, overloads and
   slowest callback. Next: the calibration dispatch on a scratch branch.
+- Step 5: calibration run 50227763334 dispatched on `scratch/3363-calibrate`
+  (de4d2650). Agreed with peers, for the PR body: 3958 (its `tools/flaky.ron`
+  entries; this PR's entry nets to nil), 3359 (its README row and this ticket's
+  line 116 taken at whichever merge is second), 3385 (lands after this on
+  `capture.py`, writing against `read_probe`'s shape). Next: read the 20 matrices.
