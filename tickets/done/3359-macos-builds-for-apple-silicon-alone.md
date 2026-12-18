@@ -141,3 +141,4 @@ Behaviour: shuyi-cli: `shuyi export macos` makes an `arm64`-only `.app` that nee
 Game: nothing to adopt, the game exports with the engine's `shuyi export`; its next pin move gets the arm64-only package.
 Follow-ups: none
 Coordinated: told 4202, 3958, 3385 and 3363 (`[shuyi-intent]`, sent after the edits began); no overlap agreement yet
+Coordinated: 3363 (both edit tools/sound-parity/README.md, different parts: 3363 two paragraphs, this PR the macOS row; whichever lands second takes the other's tickets/open/3363 line 116, and if 3363 lands first this PR drops that hunk)
