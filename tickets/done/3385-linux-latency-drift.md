@@ -249,8 +249,9 @@ marker waits at most a period after its step for its callback.
 No break. Nothing in the game changes: `gh search code --repo ibasho-corp/visions-of-shuyi
 'sound-probe'` finds only its done ticket 1241, and `taken_ms_since` nothing.
 Game: nothing to adopt, the game neither builds the probe nor reads the gate.
-Coordinated: 3958 (#1044 adds this cell's `tools/flaky.ron` entry naming 3385: whichever
-lands second drops it, keeping the Cut's two bounding comments); 3363 (lands first on
+Coordinated: 3958 (#1044 added this cell's `tools/flaky.ron` entry naming 3385 and landed
+first; this PR removes it and its comment line, keeping the Cut's two bounding comments,
+as the cell holds at its rule over calibration run 50252358943); 3363 (lands first on
 `tools/sound-parity/capture.py`; this ticket's one line there, `output_path`, is written
 against its `read_probe` shape); 4202 (no overlap; its run 50228348931 is a sighting
 here); 3359 (no answer, no overlap).
