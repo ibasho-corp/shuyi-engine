@@ -5,10 +5,10 @@ type: infra
 milestone: After MVP
 model: sonnet-5.5 / gpt-6.1-terra
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-18
 ---
 
 # 3958 — A failure that passes on a plain re-run is in the flaky ledger with its fix ticket, and CI's nextest is pinned
@@ -278,33 +278,34 @@ check and its workflow) into a new ticket.
 
 ## Acceptance criteria
 
-- [ ] `explain` matches a `Log` entry on a failed job whose log holds the
+- [x] `explain` matches a `Log` entry on a failed job whose log holds the
       text and no failed test, and not on one whose log also names a
       failed test (only if 3910 isn't done: with it, no `Log` cell is
       written, as the clause says); a `Step` entry on a job failed in that step, and on
       one whose step never finished; neither on another job or step
       (unit tests over fixtures).
-- [ ] `flaky rerun` on the `jobs.json` of run 49143118047's attempt 1
+- [x] `flaky rerun` on the `jobs.json` of run 49143118047's attempt 1
       (as a fixture, its steps from the jobs API) decides a re-run with
-      step 7's entries, and decides none without them.
-- [ ] Guard: `flaky sightings` over fixture runs lists an unlisted cell
+      a `Step` entry for its lost step (step 7's plan before 4009 fixed
+      that flake, Q3), and decides none without it.
+- [x] Guard: `flaky sightings` over fixture runs lists an unlisted cell
       seen in two runs and exits 1; with that cell listed it exits 0; a
       cell seen once is reported and doesn't fail.
-- [ ] `flaky-sightings.yml`'s dry run ran on the PR and touched no issue
+- [x] `flaky-sightings.yml`'s dry run ran on the PR and touched no issue
       (link and summary in the notes); zizmor, `cargo xtask check-pins`
       and `cargo xtask check-workflows` pass it.
-- [ ] Guard: the nextest pin test fails on a workflow line `tool:
+- [x] Guard: the nextest pin test fails on a workflow line `tool:
       cargo-nextest` or `cargo-nextest@0.9.153`, and passes on the
       repository.
-- [ ] Guard: the `ci` profile test fails on a fixture override naming a
+- [x] Guard: the `ci` profile test fails on a fixture override naming a
       test that doesn't exist, and passes on the repository.
-- [ ] `tools/flaky.ron` holds step 7's entries; `cargo xtask ticket-lint`
+- [x] `tools/flaky.ron` holds step 7's entries; `cargo xtask ticket-lint`
       passes, each entry naming an open ticket.
-- [ ] A ticket-only PR that changes `tools/flaky.ron` passes the
+- [x] A ticket-only PR that changes `tools/flaky.ron` passes the
       `tickets` job's title check (a test in `pr.rs`).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -318,21 +319,107 @@ check and its workflow) into a new ticket.
 - Integration: the PR's `pull_request` dry run of `flaky-sightings.yml`
   (step 6); GitHub can't dispatch it before it is on `main`.
 
-## Progress
-
-- Steps 1–6, 8, 9: the cells, the steps in jobs.json, nextest pinned, the
-  `ci` profile's names, `flaky sightings` and `flaky-sightings.yml` (with
-  `scripts/flaky-sightings.sh`), the ticket-only path, the docs; xtask's
-  flaky and pr tests pass.
-- Found and fixed: `flaky-failures.sh`'s `gh api …/logs` lost every
-  coloured log (gh refuses escape sequences unasked); guarded by
-  `every_log_fetch_keeps_the_logs_colours`. Fixture of run 49143118047.
-- Step 7: tickets 4223–4225 written (block 42), 3079's clause for 4225.
-  Next: the entries' rates from CI's history of 2026-12-03 to 17, and the
-  sightings over it.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+**What was done.**
+
+- `tools/flaky.ron` gains two cells (`crates/xtask/src/flaky.rs`):
+  `Log(job, text)`, a failure of the job whose log holds a line with the
+  text and names no failed test, and `Step(job, step)`, a failure in that
+  step: its first step that failed, else its first with no conclusion (a
+  lost runner). `explain` tries them after a job's failed tests, and the
+  unmatched reason names the step.
+- `scripts/flaky-failures.sh` keeps each job's steps in `jobs.json`.
+- nextest is pinned at 0.9.152 on every `taiki-e/install-action` line that
+  installs it (`ci.yml`, four in `mutants.yml`); `NEXTEST` in `flaky.rs`
+  names it, and `every_workflow_installs_the_nextest_the_ledgers_parser_reads`
+  holds the workflows to it and says what to read before moving it.
+- `the_ci_profiles_overrides_name_tests_that_exist` reads
+  `.config/nextest.toml`'s overrides and finds each named test's `fn`; a
+  filter it can't read asks to be taught.
+- `cargo xtask flaky sightings` lists each cell no entry lists, seen in
+  the first attempts of two runs or more that passed on a re-run, then
+  those seen once, and exits 1 on the first list. `flaky-sightings.yml`
+  runs it each Monday through `scripts/flaky-sightings.sh` and keeps one
+  issue labelled `flaky`; a PR that changes it runs it as a dry run, with
+  a token that can't write an issue.
+- Fourteen entries in `tools/flaky.ron` (below), with four fix tickets:
+  4223 (the in-house dry-ring test, in three jobs), 4224 (the attach
+  bridge's test), 4225 (the Linux in-house latency ratio, which drifted
+  from 0.42–0.51 at 3032 to 0.640–0.654 against its 0.64), 4226 (CI's
+  downloads of crates and of Rust on a runner's network blip). 3079 gains
+  the other side of 4225's clause.
+- `tools/flaky.ron` is a ticket-only path (`TICKET_ONLY_PATHS`), with the
+  docs: the ledger's header, run-gates' *When CI fails but local passes*,
+  `tickets/README.md`'s *Pull requests*, `write-ticket`'s *A ticket-only
+  PR*, the docs map's row, and `usage.txt`.
+
+**The sightings over CI's history.** CI's runs of 2026-12-03 to 17: 1,597,
+of which 48 passed on a re-run after a failed first attempt. With the
+entries, `flaky sightings` over them lists three cells seen twice, each
+fixed after its runs, so no entry can name it (the lint holds an entry's
+ticket open): `Move the default endpoint while music streams` of
+`sound-parity-windows` (4009, last seen 2026-12-16 09:19, merged 19:05),
+`Record both backends` of `sound-parity-macos` (4045), and `Set up Linux`
+of `tutorial (2/2)` (3952). They leave the 14 days by 2026-12-30, so the
+first weekly issues will list them; run-gates says to leave such a cell.
+The entries' rates count those first attempts against the attempts in
+which the job ran in the same days (the ledger's comment says how).
+
+**Deviations:**
+
+- **Every coloured log was lost** (found here): `gh api …/logs` refuses a
+  response with terminal escape sequences unless given
+  `--allow-escape-sequences`, and CI's logs are coloured
+  (`CARGO_TERM_COLOR: always`). `flaky-failures.sh` swallowed the error,
+  so a failed job had no log and no failed test: run 49186178773's re-run
+  warned that attempt 1's `test (windows-latest)` "failed with no failed
+  test in its log", though its log names the attach test. No `Test` cell
+  could have matched in CI. The fetch passes the flag and says a missing
+  log; `every_log_fetch_keeps_the_logs_colours` fails on any script or
+  workflow that fetches a log without it. The ticket's cells needed it.
+- No entry for the Windows sound gate's lost runner: 4009 fixed it after
+  the ticket was written (Q3). The fixture test of run 49143118047 brings
+  its own `Step` entry.
+- The fix tickets are in block 42: 39 filled on 2026-12-16 (Q6).
+- The sightings leave out `api` and `tickets`, the jobs that read the PR
+  as they run (ADR-0208): the history's two `tickets` sightings were a
+  retitle and a reservation fixed between attempts, not flakes.
+  `the_jobs_left_out_of_the_sightings_are_the_ones_that_read_the_pr`
+  holds the list to `ci.yml`'s jobs that run `scripts/pr-title.sh`.
+- `flaky sightings` takes `--repo` for its links (Q7), and runs no `gh`:
+  the script fetches, so there is no runner closure to stub.
+- `NEXTEST` is a `#[cfg(test)]` constant, not `pub` (Q8).
+- The runs are listed a day at a time: the runs API gives at most 1,000 a
+  query, and CI made 1,597 in 15 days.
+- Entries beyond the table, from the sightings: the dry-ring test in the
+  Windows leg and in `sound-parity-windows` (4223), the macOS Intel
+  runner's network (4226), and the two Windows tests under the job's name
+  before 3990 split it, whose runs stay in the 14 days until 2026-12-30.
+- The give-up chain (`tools/sound-parity/footprint.ron`) cuts the sound
+  gate's entries as one block, removes the run's fixture and cuts its
+  test, and quotes `mutants.yml`'s pinned line.
+- Size: 1,360 counted lines. The count passed the ticket's split point
+  (1,000) at the commit that finished steps 5 and 6, written and tested,
+  so they stay (work-ticket §3); under 1,500, it needs no split.
+
+Guard: the pin test, the `ci` profile test, the log-fetch test and the
+`READS_THE_PR` test above, and the weekly sightings for the ledger itself.
+
+No break. Nothing public changed; xtask, the scripts and the workflows are
+the engine's own. A search of the game for `flaky.ron` finds nothing, and
+for `cargo-nextest` only its own CI's prose.
+
+Book: none, no public API or game-facing behaviour changed.
+
+Skills: none, no schema, template, format or problem code changed.
+
+Nick input: none.
+
+Coordinated: local_14041a82-4b67-42bb-9d76-88c22ba33ae7 (3385, quad-snd's
+removal) told of the files and of 3079's new clause for 4225; no answer.
+Coordinated: local_995f4196-5af5-4cb2-9f75-f2ff470f5ea8 (3359) and
+local_9a675701-86d8-4ba8-8014-f91efcd33a94 (3363) told of the files; no
+answer.
+
+Follow-ups: 4223, 4224, 4225, 4226
