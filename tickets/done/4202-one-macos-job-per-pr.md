@@ -183,4 +183,5 @@ No break.
 Follow-ups: none
 Nick input: none.
 Coordinated: 4226 (#1049 numbers its `check-workflows` rule 7, `workflows/retries.rs`, beside this PR's rule 6; in `workflows.rs` and `ci.yml` the PR merged second keeps both)
+Coordinated: 4232 (#1051 numbers its `check-workflows` rule 8, `workflows/downloads.rs`, after this PR's 6 and 4226's 7; in `workflows.rs` and run-gates' `reference/tickets.md` the PR merged second keeps both)
 Coordinated: 3359 (#1042 leaves tickets/open/4202 as main has it; in 3359, 3908 and 4222 the PR merged second keeps both facts: 3359 done, one `sound-macos` leg; 4202 done, the ports off on pull requests; if #1042 merges first, this PR drops its rewrite of 3359's clause, as 3359 is then done)
