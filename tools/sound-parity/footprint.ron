@@ -392,19 +392,6 @@ const NOT_MODULES: [&str; 2] = ["shuyi", "xtask"];"##,
             to: "    ],
     entries: [",
         ),
-        // Ticket 4009: the macOS recording job's own entry (4045) goes with the job.
-        Replace(
-            file: "tools/flaky.ron",
-            find: "        // The macOS runner's machine stopped in each of a play's six recordings,
-        // and the recording job failed (4045). The job, as it uploads nothing to judge.
-        (
-            cell: Job(\"sound-parity / sound-parity-macos\"),
-            ticket: \"4045\", seen: \"2026-12-16\", rate: (failed: 2, runs: 20),
-            runs: [\"calibration run 49724715213, runs 11 and 16\"],
-        ),
-",
-            with: "",
-        ),
         Replace(
             file: ".github/workflows/calibrate.yml",
             find: "          jobs=\"compile-times sound-parity\"
