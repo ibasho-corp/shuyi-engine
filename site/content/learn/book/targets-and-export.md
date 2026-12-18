@@ -213,7 +213,8 @@ game for the target and writes into `dist/export/<target>/`:
   (`libasound.so.2`, on every desktop Linux and SteamOS; a bare container or server may lack it).
   Players start `<bin>`, a launcher that runs the program `<bin>.bin` beside it, or, where a library
   it needs is missing, names the library and the package to install, in a dialog too;
-- `macos`: a folder with one `.app` for Apple silicon and Intel Macs, signed ad hoc;
+- `macos`: a folder with one `.app` for Macs with Apple silicon (the M1 and later) on macOS 14.2 or
+  newer, signed ad hoc; Intel Macs aren't supported;
 - `web`: the web build's folder and a zip of it, `index.html` at its root, as itch.io takes it. A
   file in it that the build didn't make is refused by its path.
 

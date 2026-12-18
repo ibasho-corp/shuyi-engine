@@ -336,7 +336,7 @@ fn the_exporters_are_the_targets_with_their_profiles() {
         profiles,
         ["desktop", "desktop", "desktop", "web", "playdate"]
     );
-    assert_eq!(find("macos").unwrap().triples().len(), 2);
+    assert_eq!(find("macos").unwrap().triples(), ["aarch64-apple-darwin"]);
     assert!(find("steam-deck").is_none());
 }
 
@@ -389,11 +389,42 @@ fn the_version_is_the_app_parts_else_the_packages() {
 }
 
 #[test]
+fn the_macos_package_is_apple_silicons_alone_from_its_floor() {
+    assert_eq!(desktop::MACOS.triples(), ["aarch64-apple-darwin"]);
+    assert_eq!(desktop::MACOS_FLOOR, "14.2");
+    assert_eq!(deployment_target("aarch64-apple-darwin"), Some("14.2"));
+    assert_eq!(deployment_target("x86_64-unknown-linux-gnu"), None);
+    let plist = super::identity::info_plist("hello-grid", None, false);
+    assert!(
+        plist.contains("<key>LSMinimumSystemVersion</key>\n\t<string>14.2</string>"),
+        "{plist}"
+    );
+}
+
+#[test]
+fn the_macos_program_is_the_one_slice_copied_into_the_app() {
+    let cx = cx("macos-program", "macos");
+    let built = cx.out.join("built");
+    fs::write(&built, b"one arm64 slice").unwrap();
+    let macos = cx.out.join("Game.app/Contents/MacOS");
+    let program = desktop::place_program(&built, &macos, "game").unwrap();
+    assert_eq!(program, macos.join("game"));
+    assert_eq!(fs::read(&program).unwrap(), b"one arm64 slice");
+    let missing = desktop::place_program(&cx.out.join("gone"), &macos, "game").unwrap_err();
+    assert!(
+        missing.message().starts_with("copy "),
+        "{}",
+        missing.message()
+    );
+    let _ = fs::remove_dir_all(&cx.out);
+}
+
+#[test]
 fn a_missing_target_says_how_to_add_it() {
     assert_eq!(
-        missing_target("x86_64-apple-darwin").message(),
-        "the Rust target x86_64-apple-darwin isn't installed: run `rustup target add \
-         x86_64-apple-darwin`"
+        missing_target("aarch64-apple-darwin").message(),
+        "the Rust target aarch64-apple-darwin isn't installed: run `rustup target add \
+         aarch64-apple-darwin`"
     );
     assert_eq!(missing_target("x").code(), codes::TOOLCHAIN);
 }

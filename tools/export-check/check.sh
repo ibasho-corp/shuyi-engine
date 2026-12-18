@@ -15,7 +15,8 @@
 #   the program is `<bin>.bin`, and `<bin>` beside it the launcher, a `sh`
 #   script naming it, both executable in the `tar.gz` (ADR-0193);
 # - macos: the `.app` passes `codesign --verify --strict`, is signed
-#   ad hoc, and its program has an arm64 and an x86_64 slice.
+#   ad hoc, and its program is one arm64 slice: Apple silicon alone
+#   (ticket 3359, Nick's decision of 2026-11-29).
 #
 # The exporter itself already refused any path of the build machine, and
 # anything the game's `disclosure` part doesn't allow; this says the part was
@@ -183,8 +184,7 @@ PY
     [ "$signing" = "ad-hoc" ] || { echo "check: the report says $signing"; exit 1; }
     archs=$(lipo -archs "$out/$folder/$app/Contents/MacOS/"*)
     echo "check: slices $archs"
-    case " $archs " in *" arm64 "*) ;; *) echo "check: no arm64 slice"; exit 1 ;; esac
-    case " $archs " in *" x86_64 "*) ;; *) echo "check: no x86_64 slice"; exit 1 ;; esac
+    [ "$archs" = arm64 ] || { echo "check: slices $archs, not arm64 alone"; exit 1; }
     ;;
 esac
 grep -q 'compiled in by gilrs' "$out/$folder/NOTICES.txt" || [ "$target" = web ] || {

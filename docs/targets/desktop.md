@@ -14,7 +14,7 @@ tools are that system's. On another one, `export` says where it builds.
 | ------ | ------- | ---------- | ------- |
 | `windows` | `<game>-<version>-windows.zip`: the `.exe` (its icon and version inside), `NOTICES.txt`, `HOW-TO-OPEN.txt` | `x86_64-pc-windows-gnu`, linked by MSYS2's mingw-w64 GCC, with LLVM's lld when the game's `.cargo/config.toml` selects it (a new game's does) | 64-bit Windows 10 and 11 (Rust's support for this target); Windows on Arm runs it through Windows 11's Prism emulation, untested |
 | `linux` | `<game>-<version>-linux.tar.gz`: `<bin>`, the launcher players start, the program `<bin>.bin` beside it, `NOTICES.txt` and, with an `app` part, `share/` (its desktop entry and icons) | `x86_64-unknown-linux-gnu`, in the Steam Linux Runtime 3.0 ("sniper") SDK | 64-bit x86 Linux with glibc 2.31 or newer (Debian 11, Ubuntu 20.04, SteamOS 3 and later), with ALSA, libudev, X11 and OpenGL |
-| `macos` | `<game>-<version>-macos/`: the `.app` (named after the game), `NOTICES.txt`, `HOW-TO-OPEN.txt` | `aarch64-apple-darwin` and `x86_64-apple-darwin`, joined by `lipo` into one program | Apple silicon and Intel Macs |
+| `macos` | `<game>-<version>-macos/`: the `.app` (named after the game), `NOTICES.txt`, `HOW-TO-OPEN.txt` | `aarch64-apple-darwin` alone, with `MACOSX_DEPLOYMENT_TARGET` 14.2 | Macs with Apple silicon (the M1 and later) on macOS 14.2 and later; no Intel Macs ([decision of 2026-11-29](../decisions.md#2026-11-29-macs-from-the-m1-on-no-older-macs)) |
 
 ## What each package holds
 
@@ -43,7 +43,9 @@ tools are that system's. On another one, `export` says where it builds.
 - **On macOS**, the `.app` has an `Info.plist` and an ad-hoc signature,
   made inside out: the program, then the bundle. Apple silicon runs only
   signed code, and a bundle signed as a whole is offered Open Anyway
-  instead of being called damaged.
+  instead of being called damaged. Its `LSMinimumSystemVersion` is 14.2,
+  the floor, which every M1 runs, so an older Mac says the app needs a newer macOS rather than failing
+  to start it.
 
 ## Who the game is
 

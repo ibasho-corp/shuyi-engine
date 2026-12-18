@@ -546,7 +546,7 @@ another corpus fails: it is never a skip.
 | Chromium, the real loader | Actual output on the same sink, with a real click | This gate |
 | Windows | Actual output on a virtual render endpoint through WASAPI loopback, on the pinned image | This gate (3031) |
 | Each of those, on the new backend | The same scenarios, as `windows-in-house`, `linux-in-house` and `browser-in-house`, with `own` cells (3942) and `old-new` cells against quad-snd on that platform | This gate (3031, 3032, 3942) |
-| macOS | Actual output on Shuyi Loopback, a device of our own whose input is what its output played, as `macos` and `macos-in-house`; CI also builds and tests the in-house backend on both architectures and checks its floor (`sound-macos`) | This gate (3348, 3360) |
+| macOS | Actual output on Shuyi Loopback, a device of our own whose input is what its output played, as `macos` and `macos-in-house`; CI also builds and tests the in-house backend on Apple silicon and checks its floor, 14.2 (`sound-macos`) | This gate (3348, 3360) |
 | Playdate | Its SDK regressions, unchanged | Not part of this harness |
 | GBA | Not required | Its future ticket |
 

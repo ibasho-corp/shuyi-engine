@@ -90,6 +90,16 @@ case "$(uname -m)" in
   aarch64 | arm64) cpu="aarch64" ;;
   *) die "no prebuilt shuyi for the CPU $(uname -m): build from source: $FROM_SOURCE" ;;
 esac
+# Shuyi supports Macs with Apple silicon alone, from macOS 14.2 (ticket 3359). A
+# shell run under Rosetta says x86_64 on Apple silicon, which then runs the arm64
+# program natively.
+if [ "$os" = apple-darwin ] && [ "$cpu" = x86_64 ]; then
+  if [ "$(sysctl -n sysctl.proc_translated 2> /dev/null || echo 0)" = 1 ]; then
+    cpu="aarch64"
+  else
+    die "Shuyi runs on Macs with Apple silicon (the M1 and later) alone, and this Mac has an Intel CPU"
+  fi
+fi
 target="$cpu-$os"
 
 from="${SHUYI_INSTALL_FROM:-}"

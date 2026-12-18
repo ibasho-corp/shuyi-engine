@@ -62,7 +62,7 @@
 //! - `cargo xtask pr-body (<file> | -) [--base <rev>] [--head <rev>]`
 //! - `cargo xtask docs-rules [--base <rev>] [--head <rev>] [--pr-branch <branch>] [--pr-title <title>]`
 //! - `cargo xtask ticket-commands (--write | --check [--base <rev>] [--pr-branch <branch>] [--pr-title <title>])`
-//! - `cargo xtask flaky rerun|report|calibration …`
+//! - `cargo xtask flaky rerun|report|calibration|sightings …`
 //! - `cargo xtask game-green <commit> [--repo <owner>/<name>]`
 //! - `cargo xtask ci-jobs (--check | --measure [--runs N] [--branch B])`
 //! - `cargo xtask changelog [--site <content dir>] [--format keep-a-changelog] [--base <rev>]`

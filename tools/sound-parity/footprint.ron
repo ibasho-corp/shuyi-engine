@@ -13,6 +13,9 @@
         "crates/app/examples/sound_probe.rs",
         // Ticket 3942: the reference workload, the probe's own module.
         "crates/app/examples/sound_probe",
+        // Ticket 3958: a CI run's jobs, the sound gate's among them, as the
+        // fixture of a lost runner's `Step` cell.
+        "crates/xtask/tests/fixtures/flaky/run-49143118047-attempt-1.json",
         "crates/app/src/audio/in_house",
         "crates/app/src/audio/in_house.rs",
         "crates/cli/web/sound.js",
@@ -391,6 +394,18 @@ const NOT_MODULES: [&str; 2] = ["shuyi", "xtask"];"##,
             from: "        // The sound gate (sound-parity.yml)",
             to: "    ],
     entries: [",
+        ),
+        // Ticket 3958: the sound gate's flakes, and the test of a lost runner
+        // read from a CI run that had the gate.
+        Cut(
+            file: "tools/flaky.ron",
+            from: "        // The sound gate's jobs and cells (sound-parity.yml)",
+            to: "        // End of the sound gate's entries.",
+        ),
+        Cut(
+            file: "crates/xtask/src/flaky/tests.rs",
+            from: "/// Run 49143118047's first attempt",
+            to: "/// A run for [`runs_folder`]",
         ),
         Replace(
             file: ".github/workflows/calibrate.yml",
@@ -1458,7 +1473,7 @@ and neither loads it at run time ([ADR-0142](../adr/0142-in-house-sound-on-linux
         run: bash scripts/setup-linux.sh
       - uses: taiki-e/install-action@
         with:
-          tool: cargo-mutants,cargo-nextest
+          tool: cargo-mutants,cargo-nextest@0.9.152
       # Its own step, without `continue-on-error`: a cgroup that can't be set
       # up fails the job instead of passing as a run that tested nothing.
       - name: Check the total-memory cgroup

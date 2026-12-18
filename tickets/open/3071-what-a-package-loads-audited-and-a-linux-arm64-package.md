@@ -62,8 +62,8 @@ None.
   - `macos`: the program loads only from `/System/Library/` and
     `/usr/lib/`, and it has an `arm64` slice. Macs are Apple silicon
     alone (decision of 2026-11-29), so no Intel slice is asked for:
-    read one `MachOFile` once 3359 is done, or each slice of the
-    `MachOFatFile` while the export still joins two.
+    the export writes one `arm64` slice (3359, done), read as one
+    `MachOFile`.
   - A library the package itself carries beside the executable passes.
   - A failure refuses the package with a new problem code (the next free
     `SH30nn`, its row and its page) and names the library and the rule.

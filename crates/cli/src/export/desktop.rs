@@ -1,9 +1,8 @@
 //! The desktop exporters, which all check the `desktop` profile: `windows`
 //! (`x86_64-pc-windows-gnu`, a zip), `linux` (`x86_64-unknown-linux-gnu`,
 //! a `tar.gz`; CI builds it in the Steam Linux Runtime's sniper SDK, whose
-//! glibc is the floor) and `macos` (one universal program, `lipo` of
-//! `aarch64-apple-darwin` and `x86_64-apple-darwin`, in an ad-hoc signed
-//! `.app`). Each builds on its own system: the linker, the system
+//! glibc is the floor) and `macos` (`aarch64-apple-darwin` alone, for Apple
+//! silicon from macOS [`MACOS_FLOOR`] on, in an ad-hoc signed `.app`). Each builds on its own system: the linker, the system
 //! libraries and the tools are that system's. What ships beside the program
 //! goes beside it in the package; in a `.app`, a folder goes in
 //! `Contents/Resources`, where the engine's backend looks for it and the
@@ -43,8 +42,13 @@ pub static LINUX: Desktop = Desktop {
 pub static MACOS: Desktop = Desktop {
     id: "macos",
     system: System::MacOs,
-    triples: &["aarch64-apple-darwin", "x86_64-apple-darwin"],
+    triples: &["aarch64-apple-darwin"],
 };
+
+/// The oldest macOS a macOS package starts on: Apple silicon only, the M1
+/// and later, every one of which runs it, and CPAL's sound needs it. The build's deployment target and
+/// the `.app`'s `LSMinimumSystemVersion`, so an older Mac says so.
+pub const MACOS_FLOOR: &str = "14.2";
 
 /// The image CI builds the Linux package in: Valve's Steam Linux Runtime 3.0
 /// ("sniper") SDK, whose glibc 2.31 (Debian 11's) is the package's floor
@@ -185,12 +189,8 @@ impl Exporter for Desktop {
         }
         let mut report = match self.system {
             System::MacOs => {
-                let slices = self
-                    .triples
-                    .iter()
-                    .map(|triple| cx.build(triple, false, None))
-                    .collect::<Result<Vec<_>, _>>()?;
-                pack_macos(cx, &slices)
+                let program = cx.build(self.triples[0], false, None)?;
+                pack_macos(cx, &program)
             }
             system => {
                 let resource = if system == System::Windows {
@@ -405,25 +405,17 @@ pub fn pack(
     Ok(report)
 }
 
-/// Writes the macOS package of the program's `slices`: the folder
-/// `<base>/` with the `.app` ([`app_folder`]: the slices joined by `lipo`,
-/// its `Info.plist` and its icon from the game's identity, its pack in
+/// Writes the macOS package of the program `built`: the folder `<base>/`
+/// with the `.app` ([`app_folder`]: the program, its `Info.plist` and its icon from the game's identity, its pack in
 /// `Contents/Resources` if it is packed, signed ad hoc), `NOTICES.txt` and
 /// the players' note.
-fn pack_macos(cx: &ExportCx, slices: &[std::path::PathBuf]) -> Result<ExportReport, ExportError> {
+fn pack_macos(cx: &ExportCx, built: &Path) -> Result<ExportReport, ExportError> {
     let base = cx.base();
     let folder = cx.out.join(&base);
     fresh(&folder)?;
     let app = folder.join(app_folder(cx));
     let contents = app.join("Contents");
-    let macos = contents.join("MacOS");
-    fs::create_dir_all(&macos)
-        .map_err(|e| ExportError::Build(format!("create {}: {e}", macos.display())))?;
-    let program = macos.join(&cx.bin);
-    let mut lipo: Vec<&Path> = vec![Path::new("-create"), Path::new("-output"), &program];
-    lipo.extend(slices.iter().map(std::path::PathBuf::as_path));
-    let xcode = "install Xcode's command line tools: `xcode-select --install`";
-    tool("lipo", &lipo, xcode)?;
+    let program = place_program(built, &contents.join("MacOS"), &cx.bin)?;
     cx.search(&program)?;
     let warnings = bundle_identity(cx, &contents)?;
     cx.native_notices(MACOS.triples[0], &folder)?;
@@ -444,6 +436,22 @@ fn pack_macos(cx: &ExportCx, slices: &[std::path::PathBuf]) -> Result<ExportRepo
     report.pack = pack;
     report.warnings = warnings;
     Ok(report)
+}
+
+/// Copies the program `built` into the `.app`'s folder `macos` (made if
+/// missing) as `bin`, and returns its path there.
+pub(super) fn place_program(built: &Path, macos: &Path, bin: &str) -> Result<PathBuf, ExportError> {
+    fs::create_dir_all(macos)
+        .map_err(|e| ExportError::Build(format!("create {}: {e}", macos.display())))?;
+    let program = macos.join(bin);
+    fs::copy(built, &program).map_err(|e| {
+        ExportError::Build(format!(
+            "copy {} to {}: {e}",
+            built.display(),
+            program.display()
+        ))
+    })?;
+    Ok(program)
 }
 
 /// Writes the `.app`'s `Info.plist` into its `contents` folder, and with an
