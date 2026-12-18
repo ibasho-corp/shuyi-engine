@@ -128,8 +128,8 @@ None: the decision of 2026-11-29 settles it.
   message name ADR-0142 and the decision.
 - The quad-snd check: CI's macOS export job builds Hello, Grid (quad-snd
   alone) with the 14.2 deployment target; this Windows machine can't.
-- Settled clauses that waited on 3359 in 3051, 3071, 3363, 3908, 4202
-  and 4222.
+- Settled clauses that waited on 3359 in 3051, 3071, 3363, 3908 and
+  4222; 4202's are left to #1043, which moves it to `done/`.
 
 Deviations: ADR-0058's status line, `tools/sound-parity/README.md` and
 SH3011's page were not in the ticket's list; each named the universal
@@ -142,3 +142,4 @@ Game: nothing to adopt, the game exports with the engine's `shuyi export`; its n
 Follow-ups: none
 Coordinated: told 4202, 3958, 3385 and 3363 (`[shuyi-intent]`, sent after the edits began); no overlap agreement yet
 Coordinated: 3363 (both edit tools/sound-parity/README.md, different parts: 3363 two paragraphs, this PR the macOS row; whichever lands second takes the other's tickets/open/3363 line 116, and if 3363 lands first this PR drops that hunk)
+Coordinated: 4202 (#1043 moves 4202 to done/, so this PR leaves tickets/open/4202 as main has it, and 4202 takes this PR's text if #1042 merges first; #1043 also rewrites the 3359, 3908 and 4222 clauses, and whichever merges second keeps both facts: 3359 done, one `sound-macos` leg; 4202 done, ports off on PRs)

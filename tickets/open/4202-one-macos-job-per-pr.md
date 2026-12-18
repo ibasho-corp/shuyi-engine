@@ -26,8 +26,8 @@ jobs API (not re-pulled here). A PR can start up to four of them:
   code change.
 - `ci.yml:953-962` calls `.github/workflows/sound-parity.yml` with no
   `ports` input; `sound-parity.yml:19` defines `ports`, the jobs at
-  `:397` and `:433` run `if: inputs.ports`, and `sound-macos` runs on
-  `macos-15` alone (3359 took out its Intel leg). `sound-parity-macos` itself has
+  `:397` and `:433` run `if: inputs.ports`, and the ports matrix at `:438`
+  is `[macos-15, macos-15-intel]`. `sound-parity-macos` itself has
   `runs-on: macos-15` (`:323`).
 
 So a sound PR starts the macOS test leg, `sound-parity-macos` and two
@@ -41,6 +41,10 @@ never cancelled, a macOS-only break skipped on the PR is caught on `main`.
 decides when the sound jobs run, and this ticket only sets `ports: false`
 on PRs; if not, the same, and 3908 keeps the ports off on PRs when it
 narrows the filter.
+
+**Either order with 3359:** if 3359 is done, the Intel port leg is gone
+and the ports matrix has one leg (still off on PRs here); if not, the
+matrix has two and both are off on PRs.
 
 **Either order with 4201:** if 4201 is done, the `macos` output joins its
 selection as the `test (macos)` row's rule; if not, the `macos` output is
@@ -68,7 +72,7 @@ None.
 - A check-workflows rule capping the macOS runners a PR can start.
 
 **Out (do not do):**
-- Removing the Intel slice: 3359 (done).
+- Removing the Intel slice: 3359.
 - Narrowing the sound filter: 3908.
 - The general crate closure: 4201.
 
