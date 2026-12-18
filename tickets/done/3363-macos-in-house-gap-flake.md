@@ -6,10 +6,10 @@ milestone: "Engine: in-house platform"
 tier: 2
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-18
 ---
 
 # 3363 — The macOS in-house sound's underruns cell fails on a gap nobody owns
@@ -136,20 +136,20 @@ None.
 
 ## Acceptance criteria
 
-- [ ] The completion notes say whose the gap of run 47208743491 was, from
+- [x] The completion notes say whose the gap of run 47208743491 was, from
       its recordings, with the frames.
-- [ ] A test fails on a gap of that shape reaching `old-new:underruns`
+- [x] A test fails on a gap of that shape reaching `old-new:underruns`
       unowned (checked once with the fix taken out), and is named on the
       `Guard:` line.
-- [ ] No gap with `dry_callbacks` or `stalled_frames` is refused by a
+- [x] No gap with `dry_callbacks` or `stalled_frames` is refused by a
       widened refusal (a `capture_test.py` case, if the chain was the
       cause).
-- [ ] 20 calibration runs on the fix show no
+- [x] 20 calibration runs on the fix show no
       `macos-in-house old-new:underruns` failure.
-- [ ] `tools/flaky.ron` holds no entry for 3363 at the end.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] `tools/flaky.ron` holds no entry for 3363 at the end.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -161,25 +161,107 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.
-A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
-moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the
-heading drop what it moved out.)*
+**Whose the gap was: the system's.** Core Audio ran the playing process's
+I/O late and wrote nothing from the cycle it missed to where it took the
+process up again, mid-cycle. The recorder runs in a process of its own,
+so it saw no loss. Run 47208743491's `perf-new-7-gap.pcm` (attempt 1,
+artifact 15776379759), frames counted from its onset (frame 85,276),
+against attempt 1's other in-house timings of the same workload
+(`perf-b.pcm` starts its workload on the same cycle):
 
-## Progress
+- 43,520 to 43,748 (cycle 85's first 228 frames): exact zeros where sound
+  was due. That sound is lost.
+- 43,748 to 44,032: the rest of cycle 85, the right sound at the right
+  time.
+- 44,032 to 44,772 (cycle 86 and 228 frames of 87): exact zeros. After
+  them the stream goes on 12 frames past where it stopped, 728 frames
+  late, to the recording's end.
 
-- Step 1: the `tools/flaky.ron` entry is in.
-- Steps 2-4: the gap is the system's (Core Audio ran the playing process's I/O late:
-  exact zeros from a cycle's edge, ending mid-cycle), in both backends' timings: run
-  47208743491, calibration 49738004272 (runs 7 and 13), run 48854251082 (quad-snd).
-  `capture.py`'s `skipped` refuses it in a macOS timing unless the backend owns it
-  (`output_owns`); the cells name the output's silent callbacks, overloads and
-  slowest callback. Next: the calibration dispatch on a scratch branch.
-- Step 5: calibration run 50227763334 dispatched on `scratch/3363-calibrate`
-  (de4d2650). Agreed with peers, for the PR body: 3958 (its `tools/flaky.ron`
-  entries; this PR's entry nets to nil), 3359 (its README row and this ticket's
-  line 116 taken at whichever merge is second), 3385 (lands after this on
-  `capture.py`, writing against `read_probe`'s shape). Next: read the 20 matrices.
+The zeros start on the playing process's cycles but end off them, which
+is why `dropped` (whole cycles only) passed them. The output's ring never
+held under 3,072 of its 4,096 frames, and no stream stalled. The play
+before pair 7's, 7 s earlier, lost 792 frames to an I/O overload, amid a
+burst of the runner's machine stops. The probe's `output` line (`xruns`,
+`took_most_ms`) wasn't kept in a timing's row, so pair 7's overload count
+is unknown; it is kept now.
+
+**The rate.** Every `sound-parity-macos` job of CI and `calibrate.yml`
+from 2026-12-03 to 2026-12-17 (598 jobs; 2 runs' job lists couldn't be
+read: HTTP 502) and the recordings their timings kept:
+
+- The same unowned gap failed `macos-in-house old-new:underruns` twice
+  more, in calibration run 49738004272 (3999's), runs 7 and 13, with no
+  ticket: 1,224 and 1,300 frames of zeros from a cycle's start, ending
+  200 and 276 frames into a cycle, the sound after them 636 frames late
+  and on time.
+- quad-snd's timings had the same shape (run 48854251082, `perf-old-3`:
+  552, 1,496 and 300 frames, each with one edge on its cycles), so it
+  isn't the in-house backend's code.
+- Every other gap a timing kept since 3360's refusals (12 in
+  47048824905 to 47066589433) was whole cycles, which `dropped` now
+  refuses, or 22 to 24 whole cycles (255 to 278 ms) from 3360's third
+  calibration, before the recorder's watchdog refused the machine's stops.
+
+**The fix** (`tools/sound-parity/capture.py`):
+
+- `skipped`: a macOS timing whose recording has exact zeros while
+  everything plays (the window `sound_facts` counts, now
+  `everything_plays`) that begin or end on the playing process's cycle,
+  counted from its onset, 64 frames to 16 cycles long, is recorded again
+  as one that lost frames. Over the 131 timings' recordings downloaded, it
+  matched the four unowned gaps and every whole-cycle one `dropped`
+  matched, and no clean timing. Without the window it matched the
+  silence after quad-snd's marker in every timing; scenarios aren't
+  looked at, as their own silences start on cycles.
+- `output_owns`, in place of `output_dry`: no gap the in-house backend
+  says is its own is refused, by `dropped` or `skipped`. That means its
+  buffer ran dry, a callback was silent for the mix's lock, a callback
+  ran its whole period, or a stream stalled. Before, a stalled stream's
+  whole cycles of nothing were refused. Over 648 kept scenario plays on
+  the runner no callback was silent and the slowest ran 1.65 ms of its
+  11.61 ms period, so these say nothing on a system's lateness.
+- A timing's row keeps the output's `silent_callbacks`, `xruns` and
+  `took_most_ms`; its log line names them. `perf:underruns` and
+  `old-new:underruns` (`crates/xtask/src/sound_parity.rs`,
+  `OutputSaid`) name them beside a gap, and a silent callback makes the
+  gap the output's.
+
+**Calibration run 50227763334** (20 runs of `sound-parity` on
+`de4d2650`, branch `scratch/3363-calibrate`): no
+`macos-in-house old-new:underruns` or `perf:underruns` failure in the 19
+matrices. Run 11 made none: its recording job failed (below), and its
+kept timings have no gap. No timing logged a gap in any of the 20 jobs.
+`skipped` refused 4 recordings (1,632, 92, 1,376 and 996 frames), all in
+run 11, amid about 470 the recorder refused there; `dropped` refused 5.
+Other failures, none an `underruns` cell:
+
+- run 11, `sound-parity-macos`: quad-snd's `decoder-speed:ogg` read
+  inconclusive twice, and its third recording of the timings met a burst
+  of the machine's stops that outlasted 4045's 300 s ("in each of 16
+  recordings over 297 s"). That is 4045's class come back: 4228.
+- run 12: `linux-in-house old-new:latency_ms` (3385's) and
+  `macos-in-house perf:decode_wav_ms` (ratio 1.479).
+- run 14: `macos-in-house slowdown:decode_wav_ms` (the injected slowdown
+  read 1.475). No ticket for these: the timing cells are the gate's
+  flakes, which 4222 reshapes, as 4045's notes say of theirs.
+
+**Deviations:**
+
+- The ticket placed the cell at about lines 680–689 of
+  `sound_parity.rs`; it is now at 785 and on. The cell, the metrics and
+  `dropped` were as it said.
+- The cause was the chain's, and the refusal widened as the ticket's
+  first branch says. The cells naming the output's other counts goes past
+  that branch. It is the second branch's "the cell's detail names it",
+  which a gap that still reaches the cell needs.
+- `dropped`'s exemption widened with `skipped`'s (`output_owns`), as the
+  third criterion asks of any refusal.
+- Run 11's job failure got its own ticket, 4228, rather than a fix here
+  (`work-ticket` §3, scope creep).
+
+Guard: `capture_test.MacPlayer.test_a_timings_nothing_from_a_cycles_edge_is_recorded_again` (fails with the refusal taken out, checked once) and `capture_test.Skipped.test_run_47208743491s_gap_is_found_and_dropped_doesnt_see_it`, which builds run 47208743491's gap, both run by the `sound-parity-macos` job; `test_nothing_from_a_cycles_edge_the_output_says_it_left_is_counted` holds that no gap the backend owns is refused.
+Follow-ups: 4228
+Book: none, no public API changed: a CI tool's refusals and a cell's detail.
+Skills: none, no schema, template, format or problem code changed.
+Coordinated: 3958 (its `tools/flaky.ron` entries; this PR's entry nets to nil), 3359 (its README row; this ticket's line 116 taken at whichever merge is second), 3385 (lands after this on `capture.py`, writing against `read_probe`'s shape)
+Coordinated: 4202 told; no overlap
