@@ -363,6 +363,15 @@ ticket open): `Move the default endpoint while music streams` of
 `Record both backends` of `sound-parity-macos` (4045), and `Set up Linux`
 of `tutorial (2/2)` (3952). They leave the 14 days by 2026-12-30, so the
 first weekly issues will list them; run-gates says to leave such a cell.
+**The PR's dry run** (https://github.com/ibasho-corp/shuyi-engine/actions/runs/50232484414,
+`dry run` passed, `sightings` skipped): 44 runs of the 14 days to
+2026-12-18 whose first attempt failed, "3 cells failed in two runs or
+more and aren't in tools/flaky.ron", and "dry run: would write … to a new
+issue labelled flaky": no issue touched (`APPLY=false`, an `issues: read`
+token). It said each of five jobs had no log (HTTP 404: lost runners'),
+where the old script said nothing. The three are the cells above, the
+run's summary page lists them.
+
 The entries' rates count those first attempts against the attempts in
 which the job ran in the same days (the ledger's comment says how).
 
