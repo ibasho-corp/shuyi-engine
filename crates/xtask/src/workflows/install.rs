@@ -1,4 +1,4 @@
-//! Rule 8 of `check-workflows` (ticket 4231): each job installs the pinned
+//! Rule 9 of `check-workflows` (ticket 4231): each job installs the pinned
 //! Rust through `scripts/install-rust.sh`, which tries again through a
 //! runner's network blip, before it runs cargo or rustup, and every other
 //! rustup download goes through it too.
@@ -9,16 +9,20 @@
 //! variable makes it ride out a blip (run 49488286388), so the script
 //! retries the whole command, waiting longer each time.
 //!
-//! A job fails when its first step whose `run:` runs cargo or rustup (as
-//! rule 7, `retries.rs`, finds them) comes before a step that installs: one whose
+//! A job fails when its first step that runs cargo or rustup comes before a
+//! step that installs. A step runs them when its `run:` does (as rule 7,
+//! `retries.rs`, finds them), or when it `uses:` an action of this
+//! repository's whose folder's name has `cargo` or `rustup` as a
+//! `-`-separated word (`./.github/actions/cargo-deny`): such an action runs
+//! on the runner, and its cargo reaches rustup. A step installs when its
 //! `run:` calls `install-rust.sh` with no argument (the pinned Rust) or
 //! with `toolchain install` (the job's own, as the minimum Rust's job
-//! does), or `setup-linux.sh`, which installs the pinned Rust through it. A step's lines are read in order, so a step
-//! that installs, then runs cargo, passes. A step's `if:` isn't read: the
-//! steps are taken in the order they are written. An action that runs
-//! cargo isn't read: the one the workflows use, `cargo-deny-action`, is a
-//! Docker action with its own Rust in its image, which no install on the
-//! runner reaches.
+//! does), or `setup-linux.sh`, which installs the pinned Rust through it.
+//! A step's lines are read in order, so a step that installs, then runs
+//! cargo, passes. A step's `if:` isn't read: the
+//! steps are taken in the order they are written. Another repository's
+//! action isn't read: `EmbarkStudios/cargo-deny-action` is a Docker action
+//! with its own Rust in its image, which no install on the runner reaches.
 //!
 //! A step fails, anywhere, whose `run:` calls `rustup` with a command that
 //! downloads ([`DOWNLOADS`]) rather than `install-rust.sh` with it.
@@ -56,7 +60,7 @@ enum First {
     Runs,
 }
 
-/// Rule 8 over a workflow's jobs, `display` its path.
+/// Rule 9 over a workflow's jobs, `display` its path.
 pub fn check(display: &str, jobs: &Mapping) -> Vec<String> {
     let mut errors = Vec::new();
     for (job_id, job) in jobs {
@@ -81,7 +85,16 @@ pub fn check(display: &str, jobs: &Mapping) -> Vec<String> {
             if installed {
                 continue;
             }
-            match first_of(run) {
+            let local_tool = step
+                .get("uses")
+                .and_then(Value::as_str)
+                .is_some_and(is_a_local_tool_action);
+            let first = if local_tool {
+                Some(First::Runs)
+            } else {
+                first_of(run)
+            };
+            match first {
                 Some(First::Installs) => installed = true,
                 Some(First::Runs) => {
                     installed = true;
@@ -97,6 +110,21 @@ pub fn check(display: &str, jobs: &Mapping) -> Vec<String> {
         }
     }
     errors
+}
+
+/// Whether a `uses:` names an action of this repository (`./…`) whose
+/// folder's name has `cargo` or `rustup` as a `-`-separated word.
+fn is_a_local_tool_action(uses: &str) -> bool {
+    uses.strip_prefix("./").is_some_and(|path| {
+        path.trim_end_matches('/')
+            .rsplit('/')
+            .next()
+            .is_some_and(|folder| {
+                folder
+                    .split('-')
+                    .any(|word| ["cargo", "rustup"].contains(&word))
+            })
+    })
 }
 
 /// What a `run:` script does first: installs, runs cargo or rustup, or
@@ -206,6 +234,17 @@ mod tests {
         );
         assert_eq!(found.len(), 1, "{found:#?}");
         assert!(found[0].contains("step `step 3`"), "{found:#?}");
+    }
+
+    #[test]
+    fn a_local_cargo_action_first_fails() {
+        let found = errors("      - uses: ./.github/actions/cargo-deny\n");
+        assert_eq!(found.len(), 1, "{found:#?}");
+        let after = "      - run: bash scripts/install-rust.sh\n      \
+                     - uses: ./.github/actions/cargo-deny\n";
+        assert_eq!(errors(after), Vec::<String>::new());
+        assert!(!is_a_local_tool_action("./.github/actions/private-files"));
+        assert!(!is_a_local_tool_action("someone/cargo-thing@v1"));
     }
 
     #[test]
