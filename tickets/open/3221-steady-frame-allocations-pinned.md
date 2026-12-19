@@ -157,7 +157,7 @@ which allocates gets a ticket of its own. This ticket is the first such,
 on the desktop, and its test is how the count is kept from rising
 before 3020 exists.
 
-**Either order with 4118:** if 4118 is done, `shuyi-ui` already dev-depends on `shuyi-alloc-count`; if not, add it here and 4118 reuses it.
+**From 4118 (done):** `shuyi-ui` already dev-depends on `shuyi-alloc-count` (with `global`), and `crates/ui/tests/fill.rs` is a test program of its own on the counter: a whole-buffer clear and a fill over 1,000 sprites allocate nothing once warm.
 
 **From 4119 (done):** run the `frame_alloc` test also with `IdleMotion::On`: `GlyphBuffer::clone_from` now keeps the debug frame's copy of the screens' drawing in its own memory, and `crates/ui/tests/stack_frame_alloc.rs` pins that for the toy's lobby.
 
