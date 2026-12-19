@@ -112,9 +112,11 @@ pub const MAGIC: [u8; 8] = *b"SHUYIPAK";
 /// audio manifest its voice limit (ADR-0139 §4), version 28 holds the
 /// proportional font kind (ADR-0178), version 29's dialogue file its
 /// name and story variables (ADR-0184), version 30's language pack
-/// its name grid's pages (`LangInfo::name_grid`), and version 31's keymap
-/// its layer buttons (`KeymapDef::layer_buttons`).
-pub const VERSION: u32 = 31;
+/// its name grid's pages (`LangInfo::name_grid`), version 31's keymap
+/// its layer buttons (`KeymapDef::layer_buttons`), and version 32's
+/// proportional font its outline pages
+/// (`ProportionalFont::outline_pages`).
+pub const VERSION: u32 = 32;
 
 /// The bytes a baked file in a pack starts with.
 pub const BAKED_MAGIC: [u8; 8] = *b"SHUYIBKD";
