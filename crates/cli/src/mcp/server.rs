@@ -61,10 +61,11 @@ use serde_json::{Value, json};
 
 use super::attached::Attached;
 use super::forward::{Forward, Forwarding, path_of_uri};
-use super::host::{Reply, Request, failed, no_session, one_off};
+use super::host::{Reply, Request, failed, no_session};
 use super::tasks::{EXTENSION, State, Tasks};
 use super::{Expect, Groups, StartInput, group, not_listed, takes_project, tasked, tool, tools_in};
 use crate::contract::codes::{self, Code};
+use crate::contract::dispatch::dispatch;
 use crate::contract::{Op, VERSION};
 use crate::progress::{Built, Step};
 use crate::project::Project;
@@ -1796,16 +1797,16 @@ impl<'a> Server<'a> {
                 return answered(failed(op, code, error));
             }
         }
-        let runs_in_game = crate::contract::cli::runs_the_game(op.name())
+        let runs_in_game = op.runs_the_game()
             && project
                 .as_ref()
                 .is_ok_and(|project| project.config.game.is_some());
         let cwd = self.folder().to_path_buf();
         if !runs_in_game {
-            return answered(one_off(op, arguments, &cwd, &project, None));
+            return answered(dispatch(op, arguments, &cwd, &project, None));
         }
         let Ok(project) = project else {
-            return answered(one_off(op, arguments, &cwd, &project, None));
+            return answered(dispatch(op, arguments, &cwd, &project, None));
         };
         let host = match self.launch.launch(&project) {
             Ok(host) => host,

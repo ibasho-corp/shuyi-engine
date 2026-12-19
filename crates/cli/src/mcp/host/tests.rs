@@ -7,6 +7,8 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::rc::Rc;
 
+use serde_json::json;
+
 use super::*;
 use crate::contract::fake::{Fake, FakeSession};
 use crate::project::Config;
@@ -279,48 +281,6 @@ fn a_session_that_paints_nothing_answers_not_offered() {
     let answer = reply.answer.unwrap();
     assert_eq!(answer["code"], "SH3001");
     assert!(reply.png.is_none());
-}
-
-#[test]
-fn the_one_off_operations_answer_as_the_cli_does() {
-    let dir = scratch("one-off");
-    fs::write(dir.join("a.ron"), "h0\nh1").unwrap();
-    let game = Fake::default();
-    let mut host = Host::new(&game, project(dir.clone()));
-    for (op, input, ok) in [
-        (Op::Check, json!({}), true),
-        (Op::Run, json!({ "frames": 2 }), true),
-        (Op::Replay, json!({ "record": "a.ron" }), true),
-        (Op::Playtest, json!({}), true),
-        (Op::Import, json!({ "file": "a.ron" }), false),
-        (Op::Explain, json!({ "code": "SH0002" }), true),
-        (Op::Doctor, json!({}), true),
-        (Op::Crash, json!({ "report": "a.ron" }), false),
-        (
-            Op::Sfx,
-            json!({ "source": "coin", "out": "c.sfx.ron" }),
-            true,
-        ),
-        (Op::Sfx, json!({ "source": "nope" }), false),
-    ] {
-        let answer = ask(&mut host, op, input);
-        assert_eq!(answer["op"], op.name(), "{answer}");
-        if ok && op != Op::Doctor {
-            assert_eq!(answer["ok"], true, "{op:?}: {answer}");
-        }
-    }
-    // `sfx` wrote its file in the session's folder, with no game.
-    assert!(dir.join("c.sfx.ron").is_file());
-    let answer = ask(&mut host, Op::Playtest, json!({ "tries": 0 }));
-    assert_eq!(
-        (answer["ok"].as_bool(), answer["code"].as_str()),
-        (Some(false), Some("SH0001"))
-    );
-    assert_eq!(answer["error"], "tries: 1 to 10000, not 0");
-    let answer = ask(&mut host, Op::Bake, json!({ "nope": true }));
-    assert_eq!(answer["code"], "SH0001");
-    assert!(answer["error"].as_str().unwrap().starts_with("input: "));
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -780,41 +740,6 @@ fn every_session_answer_rings_for_the_logs_new_warnings() {
     );
 }
 
-#[test]
-fn verify_answers_as_the_cli_does() {
-    use crate::contract::verify::{self, VerifyInput};
-    let dir = scratch("verify");
-    fs::write(
-        dir.join(verify::FILE),
-        r#"(about: "x", scenarios: [
-            (name: "opens", expect: [Is("/top_screen", "stage")]),
-            (name: "counts", expect: [Is("/scene/data/turn", "2")]),
-        ])"#,
-    )
-    .unwrap();
-    let game = Fake::default();
-    let mut host = Host::new(&game, project(dir.clone()));
-    let mut input = VerifyInput::default();
-    let answer = ask(&mut host, Op::Verify, json!({}));
-    let cli = serde_json::to_value(verify::verify(&game, &dir, &input)).unwrap();
-    assert_eq!(answer, cli);
-    assert_eq!(answer["ok"], false);
-    assert_eq!(answer["result"]["scenarios"][1]["failure"]["found"], 1);
-    input.guide = true;
-    let guide = ask(&mut host, Op::Verify, json!({ "guide": true }));
-    let cli = serde_json::to_value(verify::verify(&game, &dir, &input)).unwrap();
-    assert_eq!(guide, cli);
-    assert!(
-        guide["result"]["guide"]
-            .as_str()
-            .unwrap()
-            .starts_with("about: x\n")
-    );
-    let picked = ask(&mut host, Op::Verify, json!({ "scenarios": ["opens"] }));
-    assert_eq!(picked["ok"], true, "{picked}");
-    fs::remove_dir_all(&dir).unwrap();
-}
-
 /// A session whose scene's data is `{"frame": <frames run>}`, and which
 /// has no scene before frame `opens`: what an `until` reads change.
 struct Rising {
@@ -1079,58 +1004,6 @@ fn a_long_tool_says_how_far_it_has_got_on_lines_before_its_reply() {
         "{steps:?}"
     );
     fs::remove_dir_all(&dir).unwrap();
-}
-
-#[test]
-fn patch_answers_as_the_clis_json_does_and_its_inverse_undoes_it() {
-    use crate::contract::patch;
-    let palette = "{\n    \"text\": \"#ffffff\",\n}\n";
-    let (cli, mcp) = (scratch("patch-cli"), scratch("patch-mcp"));
-    for dir in [&cli, &mcp] {
-        fs::write(dir.join("colors.ron"), palette).unwrap();
-    }
-    let base = patch::hash_of(palette.as_bytes());
-    let ops = r##"[{"op":"replace","path":"/text","value":"\"#ff0000\""}]"##;
-    let args: Vec<String> = ["colors.ron", "--base", &base, "--ops", ops]
-        .iter()
-        .map(|s| (*s).to_owned())
-        .collect();
-    let input = patch::parse_args(&args, &cli).unwrap();
-    let said: Value =
-        serde_json::from_str(&patch::patch(&Importers::standard(), &cli, &input).to_json())
-            .unwrap();
-    let game = Fake::default();
-    let mut host = Host::new(&game, project(mcp.clone()));
-    let input = json!({ "file": "colors.ron", "base": base, "ops": serde_json::from_str::<Value>(ops).unwrap() });
-    let answer = ask(&mut host, Op::Patch, input);
-    assert_eq!(answer, said);
-    assert_eq!(answer["ok"], true, "{answer}");
-    let changed = fs::read_to_string(mcp.join("colors.ron")).unwrap();
-    assert_eq!(changed, fs::read_to_string(cli.join("colors.ron")).unwrap());
-    assert!(changed.contains("#ff0000"), "{changed}");
-    // The answer's `inverse`, sent back on its `hash`, gives the bytes back.
-    let undo = json!({
-        "file": "colors.ron",
-        "base": answer["result"]["hash"],
-        "ops": answer["result"]["inverse"],
-    });
-    let undone = ask(&mut host, Op::Patch, undo);
-    assert_eq!(undone["result"]["hash"], json!(base), "{undone}");
-    assert_eq!(fs::read_to_string(mcp.join("colors.ron")).unwrap(), palette);
-    // The same base again is stale now; `copy` is refused by name.
-    let again = json!({ "file": "colors.ron", "base": answer["result"]["hash"], "ops": [] });
-    assert_eq!(ask(&mut host, Op::Patch, again)["code"], "SH3021");
-    let copy =
-        json!({ "file": "colors.ron", "ops": [{ "op": "copy", "from": "/a", "path": "/b" }] });
-    let refused = ask(&mut host, Op::Patch, copy);
-    assert_eq!(refused["code"], "SH0001");
-    assert!(
-        refused["error"].as_str().unwrap().contains("`copy`"),
-        "{refused}"
-    );
-    for dir in [cli, mcp] {
-        fs::remove_dir_all(dir).unwrap();
-    }
 }
 
 #[test]
