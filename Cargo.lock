@@ -2753,6 +2753,7 @@ dependencies = [
  "ron",
  "schemars",
  "serde",
+ "shuyi-alloc-count",
  "shuyi-assets",
  "shuyi-core",
  "shuyi-platform",

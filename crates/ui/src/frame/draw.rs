@@ -435,11 +435,11 @@ impl GlyphBuffer {
         };
         let slice = frame.slice.with_center(CenterFill::Empty);
         for sprite in nine_slice_sprites(&slice, dest, self.pixel_bounds(), Layer::Under) {
-            let parts = match inside.filter(|r| !r.is_empty()) {
+            let (parts, n) = match inside.filter(|r| !r.is_empty()) {
                 Some(hole) => subtract(sprite.clip, hole),
-                None => vec![sprite.clip],
+                None => ([sprite.clip; 4], 1),
             };
-            for clip in parts {
+            for &clip in &parts[..usize::from(n)] {
                 self.add_sprite(Sprite { clip, ..sprite });
             }
         }

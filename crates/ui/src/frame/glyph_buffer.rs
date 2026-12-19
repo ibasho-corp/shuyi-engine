@@ -715,23 +715,50 @@ pub(crate) fn cells_to_px(spec: ConsoleSpec, x: i64, y: i64, w: i64, h: i64) -> 
     ))
 }
 
-/// The parts of `r` outside `hole` (up to four rectangles).
-pub(crate) fn subtract(r: Rect, hole: Rect) -> Vec<Rect> {
+/// The parts of `r` outside `hole`: up to four rectangles, the first `n`
+/// of the array, in a list of their own for none.
+pub(crate) fn subtract(r: Rect, hole: Rect) -> ([Rect; 4], u8) {
+    let mut parts = [r; 4];
     let Some(i) = r.intersect(&hole) else {
-        return vec![r];
+        parts[0] = r;
+        return (parts, 1);
     };
     // Every edge below lies within `r`, so none of this overflows.
     let (r_right, r_bottom) = (r.x + r.w, r.y + r.h);
     let (i_right, i_bottom) = (i.x + i.w, i.y + i.h);
-    [
+    let mut n = 0;
+    for part in [
         Rect::new(r.x, r.y, r.w, i.y - r.y),
         Rect::new(r.x, i_bottom, r.w, r_bottom - i_bottom),
         Rect::new(r.x, i.y, i.x - r.x, i.h),
         Rect::new(i_right, i.y, r_right - i_right, i.h),
-    ]
-    .into_iter()
-    .filter(|p| !p.is_empty())
-    .collect()
+    ] {
+        if !part.is_empty() {
+            parts[usize::from(n)] = part;
+            n += 1;
+        }
+    }
+    (parts, n)
+}
+
+/// What is left of `item` when the pixels `hole` are replaced: the
+/// `visible` of each piece, the first `n` of the array, in draw order.
+/// `hole` itself goes, and a sprite's [overhang](Item::overhang) too.
+fn cut_parts(item: &Item, hole: PxRect) -> ([PxRect; 16], u8) {
+    let overhang = item.overhang(hole);
+    let mut found = ([hole; 16], 0u8);
+    let (parts, n) = subtract(item.visible(), hole);
+    for &part in &parts[..usize::from(n)] {
+        let (pieces, m) = match overhang {
+            Some(overhang) => subtract(part, overhang),
+            None => ([part; 4], 1),
+        };
+        for &piece in &pieces[..usize::from(m)] {
+            found.0[usize::from(found.1)] = piece;
+            found.1 += 1;
+        }
+    }
+    found
 }
 
 /// Border style for [`GlyphBuffer::draw_box`]: single for panels,
@@ -1309,41 +1336,68 @@ impl GlyphBuffer {
         let Some(first) = self.items.iter().position(meets) else {
             return;
         };
-        let mut items = Vec::with_capacity(self.items.len() + 3);
-        items.extend_from_slice(&self.items[..first]);
-        let mut runs_cut = false;
-        for item in &self.items[first..] {
-            if !meets(item) {
-                items.push(*item);
-                continue;
+        // In place, in two passes. Forward from `first`: each item kept,
+        // or a cut one's only piece, moves down to `write`, and those cut
+        // into none are dropped. From the first item cut into more pieces
+        // (`split`) on, a cut item moves down whole, and its pieces past
+        // the first are counted.
+        let (mut write, mut extra, mut runs_cut) = (first, 0, false);
+        let mut split = None;
+        for read in first..self.items.len() {
+            let mut item = self.items[read];
+            if meets(&item) {
+                if let Item::Sprite(Sprite {
+                    text: Some(run),
+                    clip,
+                    ..
+                }) = item
+                    && clip.intersect(&hole).is_some()
+                    && let Some(run) = self
+                        .runs
+                        .as_deref_mut()
+                        .and_then(|runs| runs.0.get_mut(run.index()))
+                {
+                    run.cut = true;
+                    runs_cut = true;
+                }
+                let (parts, n) = cut_parts(&item, hole);
+                match (n, split) {
+                    (0, _) => continue,
+                    (1, None) => item = item.with_visible(parts[0]),
+                    _ => {
+                        split.get_or_insert(write);
+                        extra += usize::from(n) - 1;
+                    }
+                }
             }
-            if let Item::Sprite(Sprite {
-                text: Some(run),
-                clip,
-                ..
-            }) = item
-                && clip.intersect(&hole).is_some()
-                && let Some(run) = self
-                    .runs
-                    .as_deref_mut()
-                    .and_then(|runs| runs.0.get_mut(run.index()))
-            {
-                run.cut = true;
-                runs_cut = true;
-            }
-            let overhang = item.overhang(hole);
-            for part in subtract(item.visible(), hole) {
-                match overhang {
-                    Some(overhang) => items.extend(
-                        subtract(part, overhang)
-                            .into_iter()
-                            .map(|visible| item.with_visible(visible)),
-                    ),
-                    None => items.push(item.with_visible(part)),
+            self.items[write] = item;
+            write += 1;
+        }
+        self.items.truncate(write);
+        // Backward, from the end to `split`: the list grown by the pieces
+        // counted, each item cut there becomes its pieces. Each item is at
+        // least one piece, so none is written over before it is read.
+        if let Some(split) = split {
+            let mut end = write + extra;
+            self.items.resize(end, self.items[split]);
+            for read in (split..write).rev() {
+                #[cfg(all(test, feature = "std"))]
+                rebuilds::rewritten();
+                let item = self.items[read];
+                if !meets(&item) {
+                    end -= 1;
+                    self.items[end] = item;
+                    continue;
+                }
+                let (parts, n) = cut_parts(&item, hole);
+                let n = usize::from(n);
+                end -= n;
+                for (slot, &visible) in self.items[end..end + n].iter_mut().zip(&parts[..n]) {
+                    *slot = item.with_visible(visible);
                 }
             }
         }
-        self.set_items(items);
+        self.tails = sort::Tails::of(&self.items);
         #[cfg(all(test, feature = "std"))]
         rebuilds::count();
         if runs_cut {
@@ -1616,8 +1670,17 @@ impl GlyphBuffer {
         self.unpair_rect(rect);
         self.for_each_in(rect, |_, _, c| *c = cell);
         self.clear_styles(rect);
-        self.cut_items(rect);
-        if !cell.see_through && rect.intersect(&self.bounds()) == Some(self.bounds()) {
+        let whole = rect.intersect(&self.bounds()) == Some(self.bounds());
+        if whole {
+            // Every item is inside the buffer, so the cut would leave none,
+            // nor a run: the lists keep their room for the next frame.
+            self.items.clear();
+            self.tails = sort::Tails::default();
+            self.runs = None;
+        } else {
+            self.cut_items(rect);
+        }
+        if !cell.see_through && whole {
             self.backdrop = None;
             self.whole = None;
             self.hits.0.clear();
@@ -1806,6 +1869,8 @@ mod backdrop_tests;
 mod caps_tests;
 #[cfg(test)]
 mod copy_tests;
+#[cfg(test)]
+mod cut_tests;
 #[cfg(test)]
 mod gizmo_tests;
 #[cfg(test)]
@@ -2439,12 +2504,25 @@ mod tests {
 
     #[test]
     fn subtract_cases() {
+        let parts = |r, hole| {
+            let (parts, n) = subtract(r, hole);
+            parts[..usize::from(n)].to_vec()
+        };
         let r = Rect::new(0, 0, 10, 10);
-        assert_eq!(subtract(r, Rect::new(20, 0, 5, 5)), [r]);
-        let found = subtract(r, Rect::new(-1, -1, 20, 20));
+        assert_eq!(parts(r, Rect::new(20, 0, 5, 5)), [r]);
+        let found = parts(r, Rect::new(-1, -1, 20, 20));
         assert!(found.is_empty(), "{found:?}");
+        // A hole on an edge: the two parts first.
         assert_eq!(
-            subtract(r, Rect::new(2, 3, 4, 5)),
+            parts(r, Rect::new(-2, 4, 5, 2)),
+            [
+                Rect::new(0, 0, 10, 4),
+                Rect::new(0, 6, 10, 4),
+                Rect::new(3, 4, 7, 2),
+            ]
+        );
+        assert_eq!(
+            parts(r, Rect::new(2, 3, 4, 5)),
             [
                 Rect::new(0, 0, 10, 3),
                 Rect::new(0, 8, 10, 2),

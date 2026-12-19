@@ -86,7 +86,7 @@ no rotation or flip. Whether this ticket's rotation and `flip_y` reach
 painted items too is its call; if they do, the raster, `shuyi-app` and
 the one-bit renderer's `draw_painted` take them as they take a sprite's.
 
-**Either order with 4118:** if 4118 is done, add rotated sprites to its `cut_items_reference` property test; if not, 4118's reference test covers them when both are in.
+**From 4118 (done):** add rotated sprites to the drawn kinds of its property test against `cut_items_reference` (`draw` in `crates/ui/src/frame/glyph_buffer/cut_tests.rs`).
 
 ## Nick input
 
