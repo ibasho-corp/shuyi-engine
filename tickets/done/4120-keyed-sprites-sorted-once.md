@@ -151,7 +151,14 @@ Coordinated: local_0fa0b8f9-c297-4b3b-aeb2-e4379fd072d1 (4118, told
 local_2f12a4b6-9802-41bf-ae16-a41caaac411a (4223), local_d63c41ad-5418-4395-a8b0-4911e051cbd4 (4119),
 local_48263dc6-e8cc-4063-bbdb-a28aeae62abd (4227), local_49269c08-fb7d-4c58-96b8-08b313d21cc1 (4010),
 local_120e0cd2-c85b-4d7b-b4aa-96089d9e8e44 (4121), local_0d8b68e7-0062-4e18-9572-3dda6ff84d65 (4228)
-told; no overlap answered.
+told.
+Coordinated: 4119 (its PR #1055 lands first and replaces the derived
+`Clone`; `Tails` stays `Copy` and carries the sealed flag, and the seal
+after the screens draw goes before its `keeps_stack_frame` block).
+Coordinated: 4118 (its in-place cut keeps `cut_items`' leading
+`self.seal()`; a whole clear may reset the tails to their default).
+Coordinated: 4121 (adds a run's sprites through `place` as before: no
+change).
 
 No break: `GlyphBuffer::seal` is an addition, every other changed item
 is private.
