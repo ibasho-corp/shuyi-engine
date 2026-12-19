@@ -145,4 +145,6 @@ Book: none, no public API or book topic changed (CI tooling only).
 Skills: none, no schema, template, format or problem code changed; the
 `run-gates` skill (not the shipped pack) is updated.
 
+Coordinated: 4235 (both edit `.github/workflows/sound-parity.yml`: 4234 only the comment above the macOS job's first recording step, 4235 its apt-get and pip lines; whichever merges second keeps both sides)
+
 Follow-ups: none
