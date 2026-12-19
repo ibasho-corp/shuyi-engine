@@ -245,7 +245,7 @@ table holding a proportional font: only the pack's re-bake reaches it.
 
 Book: chapter 3 (`assets-and-formats.md`) says what `text-font`'s
 outline page is and that it goes in the image table; chapter 4
-(`frame-and-skins.md`) how a run draws an outline from it.
+(`frame-and-skins.md`) that an outline is then one sprite.
 Skills: `shuyi-import-art`'s font row names the outline page.
 Formats: `docs/formats.md`'s proportional-font entry says what an
 outline page is, what it must fit, and when `text-font` writes one.
