@@ -4,12 +4,13 @@
     line_height: 8,
     baseline: 7,
     pages: ["fixture_0.png"],
+    outline_pages: ["fixture_0_outline.png"],
     glyphs: {
         ' ': (page: 0, rect: (x: 0, y: 0, w: 0, h: 0), advance: 3),
-        ',': (page: 0, rect: (x: 0, y: 0, w: 2, h: 3), offset: (1, 5), advance: 4),
-        '?': (page: 0, rect: (x: 3, y: 0, w: 5, h: 7), advance: 6),
-        'A': (page: 0, rect: (x: 9, y: 0, w: 5, h: 7), advance: 6),
-        'B': (page: 0, rect: (x: 15, y: 0, w: 5, h: 7), advance: 6),
-        'W': (page: 0, rect: (x: 21, y: 0, w: 10, h: 7), advance: 11),
+        ',': (page: 0, rect: (x: 1, y: 1, w: 2, h: 3), offset: (1, 5), advance: 4),
+        '?': (page: 0, rect: (x: 5, y: 1, w: 5, h: 7), advance: 6),
+        'A': (page: 0, rect: (x: 12, y: 1, w: 5, h: 7), advance: 6),
+        'B': (page: 0, rect: (x: 19, y: 1, w: 5, h: 7), advance: 6),
+        'W': (page: 0, rect: (x: 26, y: 1, w: 10, h: 7), advance: 11),
     },
 )

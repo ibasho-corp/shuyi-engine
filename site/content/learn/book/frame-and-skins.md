@@ -372,7 +372,8 @@ holds the id, never the font. The cell font itself can draw runs too:
 `FontTable::insert_cells` makes it a text font, each glyph its cell.
 
 The run's glyphs go into the frame as sprites, the shadow first, then
-the outline, then the glyphs, so no outline covers a neighbour. The
+the outline, then the glyphs, so no outline covers a neighbour. With
+an outline page, a glyph's outline is one sprite. The
 frame keeps a record of each run, `texts()`, with what it says, what it
 covers and whether some of it was cut off; the frame's snapshot prints
 it as a line. A test of a run reads that record:
