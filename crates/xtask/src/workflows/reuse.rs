@@ -188,7 +188,9 @@ pub fn run_tests_xtask(run: &str) -> bool {
     if run.contains("--manifest-path") {
         return false;
     }
-    for line in run.lines().map(str::trim) {
+    // One command a line: a line ending in `\` goes on in the next.
+    let joined = run.replace("\\\r\n", " ").replace("\\\n", " ");
+    for line in joined.lines().map(str::trim) {
         if line.starts_with("cd ") || line.contains("(cd ") || line.contains("&& cd ") {
             return false;
         }
@@ -329,6 +331,7 @@ mod tests {
             "cargo nextest run --workspace --exclude shuyi-app",
             "cargo test -p shuyi-app -p xtask",
             "cargo llvm-cov --package xtask",
+            "|\n          cargo test \\\n            --workspace --locked",
         ] {
             let found = rule_5(&testing(run));
             assert_eq!(found.len(), 1, "{run}: {found:?}");
@@ -347,6 +350,7 @@ mod tests {
             "cargo test --manifest-path tools/m/Cargo.toml --workspace",
             "cd site/tutorial/01-new && cargo test --workspace",
             "cargo check --workspace",
+            "|\n          cargo test --workspace \\\n            --exclude xtask --locked",
         ] {
             assert_eq!(rule_5(&testing(run)), Vec::<String>::new(), "{run}");
         }

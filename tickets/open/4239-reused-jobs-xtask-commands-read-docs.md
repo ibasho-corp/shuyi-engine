@@ -29,10 +29,16 @@ commands that read docs or tickets:
 - `sound-give-up` runs `cargo xtask check-docs` and `check-links`, and
   xtask's tests (`check-workflows`' `XTASK_ALLOWED` names it, with why).
 
-A docs push that breaks one of those checks after a green run is caught
-by xtask's tests in `xtask-tests` (they run the same checks on every
-push). But a docs push that fixes one after a failed run reuses the old
-failure, as PR #1057's did (4236's Context).
+A docs push that breaks one of `checks`' commands after a green run is
+caught by xtask's tests in `xtask-tests`, which run the same checks on
+the tree on every push. `sound-give-up`'s are not: they run on the tree
+giving up leaves (`cargo xtask sound-parity give-up --apply`), which no
+other job checks. A page of `docs/research/` linking to
+`.claude/skills/run-gates/reference/sound-parity.md` passes
+`check-links` on the tree, and fails it once giving up removes that file
+(the footprint's check leaves `docs/research/` out). And a docs push that
+fixes a check after a failed run reuses the old failure, as PR #1057's
+did (4236's Context).
 
 ## Nick input
 
@@ -46,6 +52,9 @@ None.
   the readers of the tests; the commands share them).
 - Move each command that reads such a path to a job that runs on every
   push (`tickets`, `site` or `xtask-tests`), or make it read no such path.
+  `sound-give-up`'s checks keep running on the tree giving up leaves: a
+  job that runs them on every push applies `give-up --apply` first, or
+  they stay where they are, listed with why.
 - **Guard:** `check-workflows`' rule 5 fails a reused job that runs a
   `cargo xtask` command a list in `crates/xtask/src/workflows/reuse.rs`
   marks as reading docs, and a test holds that list to the commands'
