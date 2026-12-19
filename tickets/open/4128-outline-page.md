@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -54,6 +54,13 @@ What 4121 found in the code, which shapes the design:
 
 None.
 
+## Open questions
+
+- Q1 [technical] Must an outline page be its page's size? | default: yes, `checked` names one that isn't, so a grown rectangle checked against the page fits the outline page | settled by agent: Scope item 1
+- Q2 [technical] Which glyphs does the grown-rectangle check skip? | default: one with no pixels (a space, `0 × 0` at `(0, 0)`, which layout never draws), and a pair of the same rectangle (one picture under two characters) | settled by agent: Scope item 1
+- Q3 [technical] Is the check applied to a font without outline pages? | default: no, only to a page that has one: the tests' font and every `BMFont` have touching glyphs and must keep loading | settled by agent: Scope item 1
+- Q4 [fact] Does a binary pack form of `ProportionalFont` change with the field? | default: no | settled by doc: `crates/assets/src/fuzz.rs:202` (only the fuzz registry names the kind; no pack form serializes it)
+
 ## Scope
 
 **In:**
@@ -62,8 +69,12 @@ None.
    `outline_pages[n]`, beside the font file like a page. A glyph's outline
    is its `rect` grown by one pixel on each side, at the same place on
    its page's outline page. `problems` names an outline page list whose
-   length isn't the pages' (when not empty), and `page_problems` a glyph
-   whose grown rectangle leaves the page or meets another glyph's.
+   length isn't the pages' (when not empty), and `page_problems`, for a
+   page with an outline page, a glyph whose grown rectangle leaves the
+   page or meets another glyph's (a glyph with no pixels has none, and two
+   glyphs of the same rectangle don't meet). The RON form's `checked`
+   reads each outline page as it reads a page, and names one whose size
+   isn't its page's.
 2. `Face` gains the outline pages' `ImageId`s, found by
    `FontTable::insert` in the image table as the pages are (a missing
    one is an error, as a missing page is).

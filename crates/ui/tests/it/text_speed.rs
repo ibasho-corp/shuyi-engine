@@ -1,6 +1,8 @@
-//! How long an outlined paragraph takes to add (ticket 4121), timed on
-//! the library as it ships: a unit test's build checks each sprite's
-//! place over every item, which would swamp the time.
+//! How long an outlined paragraph takes to add (tickets 4121 and 4128),
+//! timed on the library as it ships: a unit test's build checks each
+//! sprite's place over every item, which would swamp the time. Timed in a
+//! font without an outline page (eight outline sprites a glyph) and in
+//! the same font with one (one a glyph).
 
 use std::io::Write;
 use std::time::{Duration, Instant};
@@ -13,20 +15,24 @@ use shuyi_ui::frame::{Cell, GlyphBuffer, Rgb};
 /// How many times [`median_add`] adds the paragraph.
 const RUNS: usize = 100;
 
-/// A font of `A`, `V`, `B`, `j`, `?` and a space on one 24 × 8 page,
-/// lines 8 pixels apart; `None` if the table refuses it.
-fn fonts() -> Option<(FontTable, FontId)> {
+/// A font of `A`, `V`, `B`, `j`, `?` and a space on one 32 × 8 page,
+/// two pixels apart from `(1, 1)`, lines 8 pixels apart, with an outline
+/// page if `outlined`; `None` if the table refuses it.
+fn fonts(outlined: bool) -> Option<(FontTable, FontId)> {
     let mut font = ProportionalFont::new(8);
     font.baseline = 6;
     font.pages = vec!["speed_0.png".into()];
-    for (c, x) in [('A', 0), ('V', 4), ('B', 8), ('j', 12), ('?', 16)] {
+    if outlined {
+        font.outline_pages = vec!["speed_0_outline.png".into()];
+    }
+    for (c, x) in [('A', 1), ('V', 7), ('B', 13), ('j', 19), ('?', 25)] {
         font.glyphs.insert(
             c,
             Glyph::new(
                 0,
                 ImageRect {
                     x,
-                    y: 0,
+                    y: 1,
                     w: 4,
                     h: 6,
                 },
@@ -47,7 +53,14 @@ fn fonts() -> Option<(FontTable, FontId)> {
             2,
         ),
     );
-    let images = ImageTable::new([("fonts/speed_0.png", ImageInfo::new(24, 8))].into());
+    let size = ImageInfo::new(32, 8);
+    let images = ImageTable::new(
+        [
+            ("fonts/speed_0.png", size),
+            ("fonts/speed_0_outline.png", size),
+        ]
+        .into(),
+    );
     let mut fonts = FontTable::new();
     let id = fonts.insert("fonts/speed", font, &images).ok()?;
     Some((fonts, id))
@@ -100,13 +113,16 @@ fn median_add(face: &Face, id: FontId) -> Duration {
 #[ignore = "a measure, not a check: run it by hand, built for release"]
 fn an_outlined_paragraph_adds_in() {
     assert_eq!(paragraph().chars().count(), 434);
-    let (fonts, id) = fonts().unwrap();
-    let face = fonts.get(id).unwrap();
-    // `--nocapture` shows it; the test asserts nothing more.
-    writeln!(
-        std::io::stdout(),
-        "add_text, 434 characters outlined: {:?}, the median of {RUNS}",
-        median_add(face, id)
-    )
-    .unwrap();
+    for (outlined, called) in [(false, "eight passes"), (true, "an outline page")] {
+        let (fonts, id) = fonts(outlined).unwrap();
+        let face = fonts.get(id).unwrap();
+        assert!(face.font.page_problems(0, 32, 8).is_empty());
+        // `--nocapture` shows it; the test asserts nothing more.
+        writeln!(
+            std::io::stdout(),
+            "add_text, 434 characters outlined, {called}: {:?}, the median of {RUNS}",
+            median_add(face, id)
+        )
+        .unwrap();
+    }
 }

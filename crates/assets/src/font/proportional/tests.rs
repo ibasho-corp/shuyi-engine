@@ -133,3 +133,159 @@ fn pages_are_found_beside_the_font_file() {
         "base/tiny_0.png: not a valid PNG file"
     );
 }
+
+/// A font of `A` and `V` on one page with an outline page, `A` at `(1, 1)`
+/// and `V` `gap` pixels to its right, each 3 × 4.
+fn outlined(gap: u32) -> ProportionalFont {
+    let mut font = ProportionalFont::new(8);
+    font.pages = vec!["o_0.png".into()];
+    font.outline_pages = vec!["o_0_outline.png".into()];
+    let rect = ImageRect {
+        x: 1,
+        y: 1,
+        w: 3,
+        h: 4,
+    };
+    font.glyphs.insert('A', Glyph::new(0, rect, 4));
+    let v = ImageRect {
+        x: 1 + 3 + gap,
+        ..rect
+    };
+    font.glyphs.insert('V', Glyph::new(0, v, 4));
+    font
+}
+
+#[test]
+fn an_old_font_file_without_outline_pages_loads_with_none() {
+    assert!(tiny().outline_pages.is_empty());
+    assert!(ProportionalFont::new(8).outline_pages.is_empty());
+}
+
+#[test]
+fn outline_pages_are_one_a_page_or_none() {
+    let mut font = tiny();
+    font.outline_pages = vec!["tiny_0_outline.png".into()];
+    assert_eq!(
+        font.problems(""),
+        ["the font has 1 outline page(s) for its 2 page(s): one a page, or none"]
+    );
+    font.outline_pages.push("tiny_1_outline.png".into());
+    assert_eq!(font.problems(""), Vec::<String>::new());
+}
+
+#[test]
+fn a_glyphs_outline_is_its_rect_grown_by_a_pixel() {
+    let glyph = |x, y, w, h| Glyph::new(0, ImageRect { x, y, w, h }, 1);
+    let grown = ImageRect {
+        x: 0,
+        y: 2,
+        w: 5,
+        h: 6,
+    };
+    assert_eq!(glyph(1, 3, 3, 4).outline_rect(), Some(grown));
+    // At the page's top or left edge, with no pixels, or at the numbers'
+    // end: none.
+    assert_eq!(glyph(0, 3, 3, 4).outline_rect(), None);
+    assert_eq!(glyph(1, 0, 3, 4).outline_rect(), None);
+    assert_eq!(glyph(1, 1, 0, 0).outline_rect(), None);
+    assert_eq!(glyph(1, 1, u32::MAX, 1).outline_rect(), None);
+}
+
+#[test]
+fn an_outline_leaving_its_page_or_meeting_another_is_named() {
+    // Two apart, a pixel of margin: 1 + 3 + 2 + 3 + 1 = 10 wide, 6 high.
+    let font = outlined(2);
+    assert_eq!(font.page_problems(0, 10, 6), Vec::<String>::new());
+    assert_eq!(
+        font.page_problems(0, 9, 6),
+        [
+            "glyph 'V' (U+0056): its outline, its rect at (6, 1), 3×4, grown by one pixel, \
+             leaves page 0, which is 9×6 pixels"
+        ]
+    );
+    // One apart, the outlines share a column.
+    assert_eq!(
+        outlined(1).page_problems(0, 10, 6),
+        [
+            "glyph 'A' (U+0041)'s outline meets glyph 'V' (U+0056)'s on page 0: lay glyphs \
+             with an outline page two pixels apart"
+        ]
+    );
+    // At the page's left edge, its outline would start before it.
+    let mut edge = outlined(2);
+    edge.glyphs.get_mut(&'A').unwrap().rect.x = 0;
+    assert_eq!(edge.page_problems(0, 10, 6).len(), 1);
+    // A space, and one picture under two characters, are no problem.
+    let mut shared = outlined(2);
+    let a = shared.glyphs[&'A'];
+    shared.glyphs.insert('Á', a);
+    let space = ImageRect {
+        x: 0,
+        y: 0,
+        w: 0,
+        h: 0,
+    };
+    shared.glyphs.insert(' ', Glyph::new(0, space, 2));
+    assert_eq!(shared.page_problems(0, 10, 6), Vec::<String>::new());
+    // A page without an outline page is checked as before: touching
+    // glyphs, at its edge, are fine.
+    let mut plain = outlined(0);
+    plain.outline_pages.clear();
+    plain.glyphs.get_mut(&'A').unwrap().rect.x = 0;
+    assert_eq!(plain.page_problems(0, 10, 6), Vec::<String>::new());
+}
+
+#[test]
+fn outline_pages_are_read_beside_the_font_file_at_their_pages_size() {
+    // `V` at `v`: 6 lays the two two pixels apart.
+    let ron = |v: u32| {
+        format!(
+            "(
+    line_height: 8,
+    baseline: 7,
+    pages: [\"o_0.png\"],
+    outline_pages: [\"o_0_outline.png\"],
+    glyphs: {{
+        'A': (page: 0, rect: (x: 1, y: 1, w: 3, h: 4), advance: 4),
+        'V': (page: 0, rect: (x: {v}, y: 1, w: 3, h: 4), advance: 4),
+    }},
+)"
+        )
+    };
+    let format = ProportionalFontRon::default();
+    let read_at = |v: u32, files: Vec<(&'static str, Vec<u8>)>| {
+        let files = bundle(files);
+        let file = AssetPath::in_bundle(files, "o.ron");
+        format
+            .read(&file, &ron(v), &DecodeCx::in_bundle(files))
+            .map_err(|e| e.iter().map(ToString::to_string).collect::<Vec<_>>())
+    };
+    let read = |files| read_at(6, files);
+    let png = crate::image::png_header;
+    let loaded = read(vec![("o_0.png", png(10, 6)), ("o_0_outline.png", png(10, 6))]).unwrap();
+    assert_eq!(loaded.outline_pages, ["o_0_outline.png"]);
+    assert_eq!(
+        read(vec![("o_0.png", png(10, 6))]),
+        Err(vec![
+            "base/o_0_outline.png: file not found in asset bundle".to_owned()
+        ])
+    );
+    assert_eq!(
+        read(vec![("o_0.png", png(10, 6)), ("o_0_outline.png", png(10, 7))]),
+        Err(vec![
+            "base/o_0_outline.png: an outline page of 10×7 pixels, and its page is 10×6: it \
+             must be its page's size"
+                .to_owned()
+        ])
+    );
+    // One apart: the outlines meet, named with the page.
+    let errors = read_at(5, vec![("o_0.png", png(10, 6)), ("o_0_outline.png", png(10, 6))])
+        .unwrap_err();
+    assert_eq!(
+        errors,
+        [
+            "base/o.ron: glyph 'A' (U+0041)'s outline meets glyph 'V' (U+0056)'s on page 0: \
+             lay glyphs with an outline page two pixels apart (o_0.png)"
+        ]
+    );
+}
