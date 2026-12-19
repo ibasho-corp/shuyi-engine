@@ -1381,6 +1381,8 @@ impl GlyphBuffer {
             let mut end = write + extra;
             self.items.resize(end, self.items[split]);
             for read in (split..write).rev() {
+                #[cfg(all(test, feature = "std"))]
+                rebuilds::rewritten();
                 let item = self.items[read];
                 if !meets(&item) {
                     end -= 1;

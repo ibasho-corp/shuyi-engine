@@ -174,7 +174,11 @@ sprite on the hole's edge:
   checks the same `items()`, `texts()` and tails after each fill. Fixed
   cases: a hole inside one sprite (four pieces, in its place), a hole on
   a text run's edge, an overhanging sprite, and a whole-buffer fill that
-  leaves a buffer equal to a new one. Broken on purpose, the tests fail
+  leaves a buffer equal to a new one; and, on a test-only count of the
+  items the backward pass rewrites, a fill that splits nothing into
+  several pieces rewrites none, and one that splits the last item
+  rewrites only it (CI's mutants found the shortcut for a single piece
+  untested). Broken on purpose, the tests fail
   (the merge skipped, the pieces reversed, a single piece left uncut).
 - `crates/ui/tests/fill.rs`, a test program of its own on
   `shuyi-alloc-count`'s global counter (new dev-dependency of

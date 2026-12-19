@@ -268,4 +268,32 @@ fn a_whole_buffer_fill_clears_the_items_and_the_runs() {
     assert_eq!(buf, GlyphBuffer::new(8, 4, BLANK));
 }
 
+/// A cut moves each item once unless it splits one into several pieces,
+/// and then rewrites only the items from the first one split: the
+/// backward pass is what a steady frame's fills save on.
+#[cfg(feature = "std")]
+#[test]
+fn only_the_items_from_the_first_split_are_rewritten() {
+    let mut buf = GlyphBuffer::new(8, 4, BLANK);
+    for y in 0..4 {
+        for x in 0..8 {
+            buf.add_sprite(sprite(0, Rect::new(x * 8, y * 16, 8, 16), Layer::Under));
+        }
+    }
+    buf.add_sprite(sprite(1, Rect::new(0, 0, 64, 64), Layer::Over));
+    let rewritten = |buf: &mut GlyphBuffer, hole| {
+        let before = rebuilds::rewritten_so_far();
+        buf.fill_rect(hole, BLANK);
+        rebuilds::rewritten_so_far() - before
+    };
+    // Eight tiles go whole, and the cover's right part is its only piece.
+    let mut whole = buf.clone();
+    assert_eq!(rewritten(&mut whole, Rect::new(0, 0, 2, 4)), 0);
+    assert_eq!(whole.items().len(), 24 + 1);
+    // Inside the cover: four tiles go, and the cover, the last item,
+    // splits into four; only it is rewritten.
+    assert_eq!(rewritten(&mut buf, Rect::new(3, 1, 2, 2)), 1);
+    assert_eq!(buf.items().len(), 28 + 4);
+}
+
 mod timing;
