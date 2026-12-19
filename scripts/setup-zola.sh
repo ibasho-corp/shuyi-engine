@@ -22,7 +22,8 @@ fi
 archive="zola-${version}-x86_64-unknown-linux-gnu.tar.gz"
 dir="$(mktemp -d)"
 trap 'rm -rf "$dir"' EXIT
-curl --proto '=https' --tlsv1.2 -fsSL -o "$dir/$archive" \
+curl --proto '=https' --tlsv1.2 -fsSL --retry 40 --retry-delay 10 --retry-all-errors \
+  -o "$dir/$archive" \
   "https://github.com/getzola/zola/releases/download/${version}/${archive}"
 echo "${sha256}  $dir/$archive" | sha256sum --check --strict
 tar -xzf "$dir/$archive" -C "$dir"
