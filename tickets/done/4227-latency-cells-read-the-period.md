@@ -166,6 +166,10 @@ Deviations:
     always six, so an older probe's one-marker timing keeps its window.
   - The ADR and the README state the onset window as the code takes it: 50 ms before
     the step up to, not including, 0.45 s after.
+- 1,044 counted lines, past 1,000 with the review's fixes. It would split cleanly at
+  the gate's pairing by `pair` (`paired`, its test and the calibration helpers' use of
+  it), which stands apart from the markers; it stays here, as the markers made the
+  missing values it guards against likelier.
 
 Book: none, the change is the sound gate's probe, capture and budget, which no
 game-facing chapter names; `tools/sound-parity/README.md`'s latency paragraph says it.
