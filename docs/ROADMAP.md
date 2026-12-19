@@ -813,7 +813,7 @@ Nick ran a sweep of the engine through Lauren Tan's four "delusional" prompts. T
 | 4118 | fill_rect cuts sprites in place: no new item list per fill and no Vec per edge sprite |
 | 4119 | A debug or bench frame stops deep-cloning the whole frame: GlyphBuffer::clone_from reuses memory |
 | 4120 | Out-of-order keyed sprites are sorted once per frame, not inserted with a memmove each |
-| 4121 | An outlined text run looks each glyph up once, not once a pass |
+| 4121 (done) | An outlined text run looks each glyph up once, not once a pass |
 | 4128 | An outlined text run on a font with an outline page draws 3 sprites a glyph, not 10 |
 | 4122 | Shrink Item from 160 bytes by moving rare fields out of line |
 | 4201 | CI runs only the code jobs a diff's crates can reach (reverse-dependency closure), starting with xtask-only PRs |
