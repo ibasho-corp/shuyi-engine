@@ -5,7 +5,7 @@ type: bug
 milestone: "Engine: in-house platform"
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -73,6 +73,10 @@ None.
 - Q8 [technical] Does 3363's `skipped` refusal count toward it? | default: as any `LostFrames` does | settled by agent: *Scope*
 - Q9 [technical] An ADR? | default: no, a refinement of 4045's fix in a CI tool | settled by agent: here
 - Q10 [fact] Is 20 runs enough, at 1 in 20? | default: no proof alone; the guard replays run 11's shape | settled by agent: *Acceptance criteria*
+- Q11 [fact] (needs Q1) Would the loopback test's first plays have caught run 11? | default: yes | settled by doc: job 154910343877's log, 05:22:54 to 05:22:59 (its one play lost nothing), and the 39 other jobs of 50227763334 and 50160650942 (none lost any there)
+- Q12 [technical] (needs Q11) What, then, fails a runner at once? | default: the loopback test's plays | settled by agent: *Scope*, the second bullet of *Fix the class*, from the 40 jobs' logs
+- Q13 [technical] (needs Q12) Does a job-wide time budget stay beside it? | default: yes, `MAC_BUDGET_S` | settled by agent: *Scope*, the first bullet of *Fix the class*
+- Q14 [technical] Who re-runs a given-up runner once this ticket's `Job` entry goes? | default: the entry | settled by agent: *Scope*, the third bullet of *Fix the class*: a narrower `Log` entry under 4234, which makes it the ledger's no more
 
 ## Scope
 
@@ -88,16 +92,33 @@ None.
 - **Fix the class, not the window:** a macOS job on a runner that keeps
   losing frames ends in bounded time and is recorded again elsewhere,
   never passed:
-  - one budget for the whole job: `mac_patience()` reads and writes what
-    the job has spent in a small file under `--dir` (outside the
-    uploaded platform folders), so `loopback_test.py`, the main step and
-    every `--perf-only` re-run share `MAC_BUDGET_S`;
-  - a runner that loses frames in most of its first plays (the loopback
-    test's) fails at once, with a message saying so, for the `Job` entry
-    to re-run on a fresh runner. The threshold comes from run 11's log
-    against 4045's calibrations (3 to 32 lossy recordings a job);
+  - one ledger for the whole job: `mac_patience(dir)` keeps what the job
+    has spent in a small file under `--dir` (`mac-patience.json`,
+    outside the uploaded platform folders), so `loopback_test.py`, the
+    main step and every `--perf-only` re-run share it, and a macOS
+    recording made under a patience with no ledger is refused, as 4045
+    refuses one made outside a retry. It counts the job's lossy
+    recordings and its plays that lost every quick try. A time budget
+    past the quick tries (`MAC_BUDGET_S`) goes: once a second such play
+    fails the job it can't bind (one window, 300 s, against 900 s), and
+    it never counted the quick tries, which were most of run 11's
+    losses;
+  - a runner that keeps losing frames fails at once, saying `this runner
+    keeps losing frames`: the job's second play to lose all its quick
+    tries (`MAC_BURSTS`, 1 allowed), its 75th lossy recording
+    (`MAC_LOSSY`), or a play whose window runs out. From the 40 jobs'
+    logs: run 11's loopback test lost nothing, so its first plays can't
+    tell; the 39 healthy jobs had at most one play past its quick tries
+    and at most 37 lossy recordings (32 in 4045's set), and run 11 had a
+    second such play 31 minutes in and its 75th 38 minutes in, failing
+    at 53;
+  - a given-up runner is recorded again on a fresh one: the `Job` entry
+    gives way to `Log(job: "sound-parity / sound-parity-macos", text:
+    "this runner keeps losing frames")` under 4234, which teaches
+    `flaky rerun` a runner the job gave up itself. A second macOS job in
+    the run would break ADR-0239's one macOS runner a pull request;
   - `MAC_WINDOW_S` stays a play's limit. A wider window alone is the fix
-    that didn't hold. 3363's `skipped` refusals spend the budget as any
+    that didn't hold. 3363's `skipped` refusals count as any
     `LostFrames` does.
 - **The guard:** a test of `capture.py` (`capture_test.py`) that fails
   if a burst longer than the window passes, or makes the job run past
@@ -122,7 +143,7 @@ None.
 3. Write the guard test first, failing on a burst longer than the window.
 4. Fix the class (*Scope*), every path that records the loopback.
 5. A `calibrate.yml` dispatch on a scratch branch; read its 20 jobs.
-6. Remove the `tools/flaky.ron` entry; update
+6. Replace the `tools/flaky.ron` entry with 4234's (*Scope*); update
    `tools/sound-parity/README.md`'s paragraph on the runner's stops.
 
 ## Acceptance criteria
@@ -151,3 +172,7 @@ None.
 deviations, notes for Nick, and always a `Follow-ups:` line naming the
 tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
 line: what now fails if the problem comes back, or `Guard: none, <why>`.)*
+
+## Progress
+
+- Step 1: `Job` entry in `tools/flaky.ron`; `flaky matrices` and `ticket-lint` ok. Questions Q11 to Q14 settled from 40 jobs' logs (run 11's loopback test lost nothing; the healthy jobs' most: one play past its quick tries, 37 lossy recordings), the scope rewritten, 4234 written. Next: the guard test.
