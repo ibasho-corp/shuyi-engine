@@ -70,12 +70,10 @@ Plain Escape and Delete may not appear: the rebinding screen keeps them, Escape 
 out of a capture and Delete to empty a slot. `cargo shuyi check` reads the file and names
 a wrong line. On a Nintendo-style pad the engine swaps Confirm and Cancel by itself.
 
-Two buttons pressed together are a **button chord**, written `"East+West"` in `pad`: it
-does its own action instead of either button's. Name a button in `layer_buttons` to make
-it a **layer button**, held first for as long as you like: while it is held, its chords'
-other buttons do the chord's action; tapped alone it does its own action when it is let
-go. A game shows a guide while one is held: `InputState::held_layer` says which and for
-how long, and `Keymap::chords_with` lists its chords.
+Two buttons pressed together are a **button chord**, written `"East+West"` in `pad`. A
+button named in `layer_buttons` is a **layer button**: held, its chords' other buttons do
+the chord's action; tapped alone, it does its own. `InputState::held_layer` and
+`Keymap::chords_with` tell a guide what to show while it is held.
 
 ```ron
 pad: { "Zoom": ["RightTrigger"], "NextTool": ["RightTrigger+West"], /* … */ },
