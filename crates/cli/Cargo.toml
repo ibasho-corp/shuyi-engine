@@ -155,6 +155,10 @@ insta.workspace = true
 # the tests (`font_atlas::outline::tests::fixture_ttf`), so no font file is
 # committed. Its `read-fonts` is `skrifa`'s.
 write-fonts = { version = "0.56", default-features = false, features = ["tables"] }
+# A port bound and held but not listened on: an address that refuses a
+# connection and that no other test can take (`test_port`, ticket 4237).
+# MIT OR Apache-2.0; already in the lock through tokio.
+socket2 = { version = "0.6", default-features = false }
 
 # `crash --symbols`'s tests (ticket 3441), where test builds carry DWARF:
 # `object` finds a function of the test program in its symbol table, and

@@ -15,6 +15,11 @@ use rustls::{ServerConfig, ServerConnection, StreamOwned};
 use shuyi_app::net::{ConnectError, WsClient, WsClose, WsError, WsEvent, WsOptions};
 use tungstenite::Message;
 
+// A port held that refuses a connection: the CLI's helper (ticket 4237).
+#[path = "../../cli/src/test_port.rs"]
+mod test_port;
+use test_port::Refused;
+
 /// What a test server does with its one connection.
 #[derive(Clone, Copy)]
 enum Server {
@@ -201,11 +206,9 @@ fn a_close_from_the_client_is_closed_and_ends_its_sends() {
 
 #[test]
 fn a_port_that_refuses_is_refused_within_the_timeout() {
-    // A port that was free a moment ago, and that nothing listens on now.
-    let address = TcpListener::bind("127.0.0.1:0")
-        .unwrap_or_else(|e| panic!("{e}"))
-        .local_addr()
-        .unwrap_or_else(|e| panic!("{e}"));
+    // A port held, that nothing listens on (ticket 4237).
+    let refused = Refused::new();
+    let address = refused.address();
     let options = WsOptions::new();
     let limit = options.connect_timeout() + Duration::from_secs(1);
     let start = Instant::now();
@@ -237,10 +240,8 @@ fn a_close_before_the_link_opens_is_closed_at_once() {
 fn a_timeout_past_what_the_clock_holds_still_connects() {
     // `Duration::MAX` overflows an `Instant`: the deadline must not panic
     // the thread, which then never says how the link ended.
-    let address = TcpListener::bind("127.0.0.1:0")
-        .unwrap_or_else(|e| panic!("{e}"))
-        .local_addr()
-        .unwrap_or_else(|e| panic!("{e}"));
+    let refused = Refused::new();
+    let address = refused.address();
     let options = WsOptions::new().with_connect_timeout(Duration::MAX);
     let mut client =
         WsClient::connect(&format!("ws://{address}"), options).unwrap_or_else(|e| panic!("{e}"));

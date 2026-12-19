@@ -2,12 +2,13 @@
 //! runs the link's server on the toy game in a thread, as a backend's
 //! listener does (`crate::toy::link`).
 
-use std::net::{Ipv4Addr, TcpListener};
+use std::net::Ipv4Addr;
 use std::path::PathBuf;
 
 use shuyi_ui::perf::PerfLine;
 
 use super::*;
+use crate::test_port::Refused;
 use crate::toy::link::{LinkHost as Host, TOKEN, other_version};
 
 fn args(items: &[&str]) -> Vec<String> {
@@ -238,9 +239,8 @@ fn an_action_is_pressed_by_its_key_and_one_it_cant_press_is_named() {
 
 #[test]
 fn no_build_listening_is_a_setup_to_fix() {
-    let free = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
-    let address = free.local_addr().unwrap().to_string();
-    drop(free);
+    let nowhere = Refused::new();
+    let address = nowhere.address();
     let answer = attach(&input(&address, Vec::new()), &scratch("none"));
     assert_eq!(answer.code.as_deref(), Some(codes::NO_BUILD.0));
     assert_eq!(answer.exit_code(), 3);

@@ -9,6 +9,11 @@ use std::time::{Duration, Instant};
 use shuyi::net::{Channel, DisconnectReason, NetEvent, PeerId, SendError, Transport, connect};
 use tungstenite::Message;
 
+// A port held that refuses a connection: the CLI's helper (ticket 4237).
+#[path = "../../cli/src/test_port.rs"]
+mod test_port;
+use test_port::Refused;
+
 const SERVER: PeerId = PeerId(0);
 
 /// A server on 127.0.0.1 for one connection: it sends back each binary
@@ -124,10 +129,8 @@ fn a_disconnect_closes_the_link() {
 
 #[test]
 fn a_refused_connect_is_disconnected_as_refused() {
-    let address = TcpListener::bind("127.0.0.1:0")
-        .unwrap_or_else(|e| panic!("{e}"))
-        .local_addr()
-        .unwrap_or_else(|e| panic!("{e}"));
+    let refused = Refused::new();
+    let address = refused.address();
     let mut transport = connect(&format!("ws://{address}")).unwrap_or_else(|e| panic!("{e}"));
     // Longer than the outbound cap (1 MiB): it never fits.
     let len = (1 << 20) + 1;

@@ -136,3 +136,6 @@ shuyi-platform = { path = "../platform", features = ["harness"] }
 # The echo server `net::connect`'s test talks to (`tests/net.rs`).
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+# A port held that refuses a connection (`tests/net.rs`, through the CLI's
+# `test_port`, ticket 4237). MIT OR Apache-2.0; in the lock through tokio.
+socket2 = { version = "0.6", default-features = false }

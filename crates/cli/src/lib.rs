@@ -92,6 +92,12 @@ pub mod worktrees;
 pub(crate) mod test_exe;
 #[cfg(test)]
 mod test_exe_guard;
+// An address that refuses a connection, held while a test runs, and the
+// guard that no test drops a listener to find a free port (ticket 4237).
+#[cfg(test)]
+pub(crate) mod test_port;
+#[cfg(test)]
+mod test_port_guard;
 
 use std::path::{Path, PathBuf};
 
