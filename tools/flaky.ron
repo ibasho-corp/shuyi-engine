@@ -17,6 +17,12 @@
 //   first that never finished: a lost runner), naming no failed test. Jobs
 //   are named as the jobs API names them (a reusable workflow's job is
 //   `<caller> / <job>`).
+// - A job that gives up its own runner (one it found bad, which a fresh
+//   runner fixes and no ticket can) has no entry: it prints
+//   `::error title=runner given up::runner given up: <why>`, and a failure
+//   whose log holds that line and names no failed test is re-run once as a
+//   listed cell is, with a warning naming the job and the line (ticket 4234).
+//   `flaky sightings` counts these apart, under *Runners given up*.
 // - `rate` is what the runs named beside it measured (a calibration run,
 //   .github/workflows/calibrate.yml, or CI's history). A second sighting of a
 //   flake gets an entry and a ticket: the weekly flaky-sightings.yml finds it
@@ -72,17 +78,8 @@
             runs: ["49198236046"],
         ),
         // The sound gate's jobs and cells (sound-parity.yml), which giving up the
-        // sound replacement removes with the gate.
-        // A macOS runner the job gave up as one that keeps losing frames (4228), to
-        // be recorded on a fresh one: re-run here until 4234 teaches `flaky rerun`
-        // such a failure. Its rate: run 11 of 50227763334, which failed before the
-        // line was printed and would have given its runner up, of the 60 jobs of
-        // that calibration, 4045's last (50160650942) and 4228's (50456622300).
-        (
-            cell: Log(job: "sound-parity / sound-parity-macos", text: "this runner keeps losing frames"),
-            ticket: "4234", seen: "2026-12-18", rate: (failed: 1, runs: 60),
-            runs: ["calibration run 50227763334, run 11 of 20"],
-        ),
+        // sound replacement removes with the gate. (A macOS runner the job gives up,
+        // 4228, needs none: it prints `runner given up`, 4234.)
         // End of the sound gate's entries.
     ],
 )

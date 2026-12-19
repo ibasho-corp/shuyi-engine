@@ -169,6 +169,19 @@ class Burst(unittest.TestCase):
         self.assertIn(f"in each of {len(played)} recordings over {clock.now:.0f} s", str(failed.exception))
         self.assertIn("this runner keeps losing frames", str(failed.exception))
 
+    def test_a_runner_is_given_up_in_the_annotation_flaky_rerun_reads(self):
+        """`cargo xtask flaky rerun` re-runs a job that gave its runner up (ticket 4234):
+        one GitHub annotation, on one line, whose message starts with its title, as
+        the log keeps the message alone (`##[error]runner given up: …`)."""
+        clock = Clock()
+        play, _ = clock.plays(BURST_RECORDING_S, *[LostFrames("lost")] * 100)
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(RunnerLosesFrames) as failed:
+            whole(play, clock.patience())
+        said = str(failed.exception)
+        self.assertTrue(said.startswith("::error title=runner given up::runner given up: this runner keeps losing frames: "), said)
+        self.assertNotIn("\n", said)
+        self.assertEqual(capture.give_up("why"), "::error title=runner given up::runner given up: why")
+
     def test_a_second_play_past_its_quick_tries_gives_the_runner_up_at_once(self):
         clock = Clock()
         patience = clock.patience()

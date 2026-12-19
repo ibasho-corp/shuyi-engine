@@ -5,8 +5,9 @@
 //! - `ticket-lint` holds each entry's ticket open: fixing a flake removes its
 //!   entry ([`lint`]).
 //! - `flaky rerun` judges a failed CI run (`.github/workflows/flaky-rerun.yml`):
-//!   when every failed job failed on listed cells, CI is re-run **once**.
-//!   A cell not listed gets no re-run.
+//!   when every failed job failed on listed cells, or gave its runner up
+//!   ([`given_up`], ticket 4234), CI is re-run **once**. A cell not listed
+//!   gets no re-run.
 //! - `flaky report` names, on the re-run attempt's `ci-result`, what the
 //!   attempt before it failed on, as a warning: a re-run is never a pass with
 //!   no trace.
@@ -16,7 +17,8 @@
 //! - `flaky sightings` finds a flake's second sighting (ticket 3958): over
 //!   CI's runs whose first attempt failed and whose last passed, the cells
 //!   seen in two runs or more that no entry lists
-//!   (`.github/workflows/flaky-sightings.yml` keeps an issue of them).
+//!   (`.github/workflows/flaky-sightings.yml` keeps an issue of them), and
+//!   apart from them the jobs that gave their runner up.
 //!
 //! A failed job's facts come from `scripts/flaky-failures.sh`, as JSON: every
 //! job of the attempt with its conclusion and steps, and for a failed one its
@@ -259,6 +261,39 @@ pub struct StepRecord {
     pub name: String,
     /// `success`, `failure`, `skipped`… or null when it never finished.
     pub conclusion: Option<String>,
+}
+
+/// The title of the annotation a job prints to give its runner up (ticket
+/// 4234), whose message starts with it too: `::error title=runner given
+/// up::runner given up: <why>`. GitHub's log keeps an annotation's message
+/// and drops its title (`##[error]runner given up: <why>`), so the message
+/// carries the words [`given_up`] reads.
+pub const GIVEN_UP: &str = "runner given up";
+
+/// The line a job printed to give its runner up: a log line, after its
+/// timestamp and colours, that starts `##[error]runner given up: ` (as
+/// GitHub's log keeps the annotation) or `::error title=runner given
+/// up::runner given up: ` (as printed). Its message, the first such line's.
+/// A script's text that only echoes the annotation (`echo "::error …`)
+/// starts otherwise and isn't read.
+pub fn given_up(log: &str) -> Option<String> {
+    let said = format!("{GIVEN_UP}: ");
+    let raw = format!("::error title={GIVEN_UP}::");
+    log.lines().find_map(|line| {
+        let line = strip_ansi(line);
+        let mut rest = line.trim();
+        if let Some((first, after)) = rest.split_once(' ')
+            && is_timestamp(first)
+        {
+            rest = after.trim_start();
+        }
+        let message = rest
+            .strip_prefix("##[error]")
+            .or_else(|| rest.strip_prefix(raw.as_str()))?;
+        message
+            .starts_with(&said)
+            .then(|| message.trim_end().to_string())
+    })
 }
 
 /// What a job's failure was, read from its log, steps and matrix.
@@ -528,19 +563,38 @@ pub struct Judgement<'a> {
     pub matched: Vec<(String, Vec<&'a Entry>)>,
     /// Each failed job none does, and why.
     pub unmatched: Vec<(String, String)>,
+    /// Each failed job that gave its runner up and names no failed test,
+    /// with the line it printed ([`given_up`]).
+    pub given_up: Vec<(String, String)>,
 }
 
 /// Matches each failed job of an attempt against the ledger. The aggregator
-/// is left out: it fails whenever another job does.
+/// is left out: it fails whenever another job does. A job that gave its
+/// runner up and names no failed test needs no entry: a fresh runner runs it
+/// again (ticket 4234).
 pub fn judge<'a>(ledger: &'a Ledger, jobs: &[Job]) -> Judgement<'a> {
     let mut judgement = Judgement::default();
     for job in jobs.iter().filter(|j| j.failed && j.name != AGGREGATOR) {
+        if let Some(line) = gave_up(job) {
+            judgement.given_up.push((job.name.clone(), line));
+            continue;
+        }
         match explain(ledger, job) {
             Ok(entries) => judgement.matched.push((job.name.clone(), entries)),
             Err(why) => judgement.unmatched.push((job.name.clone(), why)),
         }
     }
     judgement
+}
+
+/// The line a failed job printed to give its runner up, when its log names
+/// no failed test: a failed test beside it is a real failure.
+fn gave_up(job: &Job) -> Option<String> {
+    if job.failed_tests.is_empty() {
+        given_up(&job.log)
+    } else {
+        None
+    }
 }
 
 /// The entries that explain a failed job, or why none do.
@@ -620,8 +674,8 @@ fn listed(cells: impl Iterator<Item = Cell>, ledger: &Ledger) -> Result<Vec<&Ent
 }
 
 /// What to re-run after attempt `attempt` failed, and why, as warnings.
-/// Only a first attempt whose every failed job a listed cell explains is
-/// re-run. A cell judged from another job's recording re-runs that job, when
+/// Only a first attempt whose every failed job a listed cell explains, or
+/// gave its runner up, is re-run. A cell judged from another job's recording re-runs that job, when
 /// its judge is the only failed job; with others failed too, nothing is
 /// re-run, as one call can't re-run both.
 pub fn rerun(ledger: &Ledger, jobs: &[Job], attempt: u32) -> (Rerun, Vec<String>) {
@@ -632,10 +686,12 @@ pub fn rerun(ledger: &Ledger, jobs: &[Job], attempt: u32) -> (Rerun, Vec<String>
             "no re-run: `{job}` failed with {why} in {LEDGER}; see {RULE}"
         ));
     }
-    if judgement.matched.is_empty() || !judgement.unmatched.is_empty() {
+    if (judgement.matched.is_empty() && judgement.given_up.is_empty())
+        || !judgement.unmatched.is_empty()
+    {
         return (Rerun::None, notes);
     }
-    let named = describe(&judgement.matched);
+    let named = describe(&judgement.matched, &judgement.given_up);
     if attempt != 1 {
         notes.push(format!(
             "no re-run: attempt {attempt} is past the first, and CI re-runs once: {named}"
@@ -652,7 +708,7 @@ pub fn rerun(ledger: &Ledger, jobs: &[Job], attempt: u32) -> (Rerun, Vec<String>
         notes.push(format!("re-running the failed jobs once: {named}"));
         return (Rerun::Failed, notes);
     };
-    if recorders.len() > 1 || judgement.matched.len() > 1 {
+    if recorders.len() > 1 || judgement.matched.len() + judgement.given_up.len() > 1 {
         notes.push(format!(
             "no re-run: a cell re-runs the job that recorded it, `{recorder}`, and other jobs failed too: {named}"
         ));
@@ -693,7 +749,12 @@ pub fn report(ledger: &Ledger, jobs: &[Job], attempt: u32) -> Vec<String> {
     if !judgement.matched.is_empty() {
         warnings.push(format!(
             "this is a re-run: attempt {attempt} failed on listed flakes ({LEDGER}): {}. Name the re-run and its link in the PR body ({RULE})",
-            describe(&judgement.matched)
+            describe(&judgement.matched, &[])
+        ));
+    }
+    for (job, line) in &judgement.given_up {
+        warnings.push(format!(
+            "this is a re-run: attempt {attempt}'s `{job}` gave its runner up, `{line}`, and runs on a fresh one. Name the re-run and its link in the PR body ({RULE})"
         ));
     }
     for (job, why) in &judgement.unmatched {
@@ -704,15 +765,17 @@ pub fn report(ledger: &Ledger, jobs: &[Job], attempt: u32) -> Vec<String> {
     warnings
 }
 
-fn describe(matched: &[(String, Vec<&Entry>)]) -> String {
-    matched
+/// The explained jobs of a judgement: each listed one with its entries, then
+/// each that gave its runner up with its line.
+fn describe(matched: &[(String, Vec<&Entry>)], given_up: &[(String, String)]) -> String {
+    let listed = matched.iter().map(|(job, entries)| {
+        let entries: Vec<String> = entries.iter().map(ToString::to_string).collect();
+        format!("`{job}` on {}", entries.join("; "))
+    });
+    let given_up = given_up
         .iter()
-        .map(|(job, entries)| {
-            let entries: Vec<String> = entries.iter().map(ToString::to_string).collect();
-            format!("`{job}` on {}", entries.join("; "))
-        })
-        .collect::<Vec<_>>()
-        .join("; ")
+        .map(|(job, line)| format!("`{job}` gave its runner up, `{line}`"));
+    listed.chain(given_up).collect::<Vec<_>>().join("; ")
 }
 
 /// The cells a failed job failed on, for `flaky sightings`: a matrix job's
@@ -760,50 +823,65 @@ fn cells_of(ledger: &Ledger, job: &Job) -> Vec<Cell> {
 /// commit, and is re-run by design, so its re-run that passes is no flake.
 const READS_THE_PR: [&str; 2] = ["api", "tickets"];
 
-/// The cells no entry lists, each with the runs whose first attempt failed
-/// on it: of each run's failed jobs but the aggregator and
-/// [`READS_THE_PR`], the cells [`cells_of`] gives. A job an entry explains
-/// ([`explain`]) has all its cells listed; otherwise each cell is listed
-/// when an entry names it.
-pub fn sightings(ledger: &Ledger, runs: &[(u64, Vec<Job>)]) -> BTreeMap<Cell, BTreeSet<u64>> {
-    let mut unlisted: BTreeMap<Cell, BTreeSet<u64>> = BTreeMap::new();
+/// What `flaky sightings` found over CI's runs.
+#[derive(Debug, Default)]
+pub struct Sightings {
+    /// The cells no entry lists, each with the runs whose first attempt
+    /// failed on it.
+    pub unlisted: BTreeMap<Cell, BTreeSet<u64>>,
+    /// The jobs that gave their runner up ([`given_up`]), each with the runs
+    /// whose first attempt it did so in: their own kind, never a cell.
+    pub given_up: BTreeMap<String, BTreeSet<u64>>,
+}
+
+/// Of each run's failed jobs but the aggregator and [`READS_THE_PR`]: each
+/// that gave its runner up, apart, and the cells [`cells_of`] gives of the
+/// others that no entry lists. A job an entry explains ([`explain`]) has all
+/// its cells listed; otherwise each cell is listed when an entry names it.
+pub fn sightings(ledger: &Ledger, runs: &[(u64, Vec<Job>)]) -> Sightings {
+    let mut found = Sightings::default();
     for (run, jobs) in runs {
         let flaky =
             |j: &&Job| j.failed && j.name != AGGREGATOR && !READS_THE_PR.contains(&j.name.as_str());
         for job in jobs.iter().filter(flaky) {
+            if gave_up(job).is_some() {
+                found
+                    .given_up
+                    .entry(job.name.clone())
+                    .or_default()
+                    .insert(*run);
+                continue;
+            }
             if explain(ledger, job).is_ok() {
                 continue;
             }
             for cell in cells_of(ledger, job) {
                 if !ledger.entries.iter().any(|e| e.cell == cell) {
-                    unlisted.entry(cell).or_default().insert(*run);
+                    found.unlisted.entry(cell).or_default().insert(*run);
                 }
             }
         }
     }
-    unlisted
+    found
 }
 
 /// What ends the `flaky` issue's body: how a session works it.
 const SIGHTINGS_WORK: &str = "Work it with a ticket-only PR: a fix ticket for each cause and its entry in `tools/flaky.ron` (the run-gates skill, *When CI fails but local passes*).";
 
 /// `flaky sightings`' Markdown: each unlisted cell seen in two runs or more,
-/// with its runs' links, then those seen once. The weekly workflow makes it
-/// the `flaky` issue's body.
-pub fn sightings_summary(
-    unlisted: &BTreeMap<Cell, BTreeSet<u64>>,
-    runs: usize,
-    repo: &str,
-    days: u32,
-) -> String {
-    let line = |cell: &Cell, seen: &BTreeSet<u64>| {
-        let links: Vec<String> = seen
-            .iter()
+/// with its runs' links, then those seen once, then the jobs that gave their
+/// runner up and how often. The weekly workflow makes it the `flaky` issue's
+/// body.
+pub fn sightings_summary(found: &Sightings, runs: usize, repo: &str, days: u32) -> String {
+    let links = |seen: &BTreeSet<u64>| {
+        seen.iter()
             .map(|run| format!("[{run}](https://github.com/{repo}/actions/runs/{run})"))
-            .collect();
-        format!("- {cell}: {}\n", links.join(", "))
+            .collect::<Vec<_>>()
+            .join(", ")
     };
-    let (twice, once): (Vec<_>, Vec<_>) = unlisted.iter().partition(|(_, seen)| seen.len() > 1);
+    let line = |cell: &Cell, seen: &BTreeSet<u64>| format!("- {cell}: {}\n", links(seen));
+    let (twice, once): (Vec<_>, Vec<_>) =
+        found.unlisted.iter().partition(|(_, seen)| seen.len() > 1);
     let mut out = format!(
         "## Flakes seen twice, not in the ledger\n\n\
          CI's runs of the last {days} days whose first attempt failed and whose last attempt passed: {runs}. \
@@ -819,6 +897,15 @@ pub fn sightings_summary(
         out.push_str("\n## Seen once\n\n");
         for (cell, seen) in &once {
             out.push_str(&line(cell, seen));
+        }
+    }
+    if !found.given_up.is_empty() {
+        out.push_str(
+            "\n## Runners given up\n\n\
+             Jobs that gave their runner up (`::error title=runner given up::`), each re-run on a fresh one with no entry (ticket 4234), and in how many runs:\n\n",
+        );
+        for (job, seen) in &found.given_up {
+            let _ = writeln!(out, "- `{job}`: {} ({})", seen.len(), links(seen));
         }
     }
     if !twice.is_empty() {
@@ -1049,14 +1136,18 @@ fn command(repo_root: &Path, args: &[String]) -> Result<Vec<String>, Vec<String>
                 .map_err(|e| vec![format!("--days: {e}")])?;
             let ledger = read_ledger(repo_root)?;
             let runs = load_runs(Path::new(&get("runs")?)).map_err(|e| vec![e])?;
-            let unlisted = sightings(&ledger, &runs);
+            let found = sightings(&ledger, &runs);
             let summary = get("summary")?;
             std::fs::write(
                 &summary,
-                sightings_summary(&unlisted, runs.len(), &get("repo")?, days),
+                sightings_summary(&found, runs.len(), &get("repo")?, days),
             )
             .map_err(|e| vec![format!("--summary: {e}")])?;
-            let twice = unlisted.values().filter(|seen| seen.len() > 1).count();
+            let twice = found
+                .unlisted
+                .values()
+                .filter(|seen| seen.len() > 1)
+                .count();
             if twice > 0 {
                 return Err(vec![format!(
                     "{twice} cells failed in two runs or more and aren't in {LEDGER}: {summary} lists them"

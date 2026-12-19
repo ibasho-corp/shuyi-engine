@@ -152,7 +152,8 @@ meets it is technical, and the ADR this ticket writes records the choice.
   runner that keeps losing frames is given up at once (`this runner
   keeps losing frames`: the job's second play past its quick tries, its
   104th lossy recording, or a play past its window), to be re-run on a
-  fresh runner through `tools/flaky.ron` (4234). A recording path this
+  fresh runner by `flaky rerun`, which reads the `runner given up`
+  annotation it prints (4234, done). A recording path this
   ticket adds goes through `whole` with `mac_patience(dir)`, as
   `waits_bursts_out` refuses any other. **From 3363
   (done):** the macOS in-house gap nobody owned was Core Audio running

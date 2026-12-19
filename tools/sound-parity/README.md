@@ -546,9 +546,11 @@ failing with `this runner keeps losing frames`, on a play past its window, on th
 job's second play to lose all six quick tries (`MAC_BURSTS`), or on its 104th lossy
 recording (`MAC_LOSSY`). Of the 59 other macOS jobs of that run, 4045's last and
 4228's own calibration, none had more than one such play nor more than 52 lossy
-recordings, and run 11 would have been given up 31 minutes in. `tools/flaky.ron` re-runs a run whose macOS job gave its
-runner up, on a fresh runner (ticket 4234), as ADR-0239 allows a pull request one macOS
-runner, so not a second job in the run. To start a ledger over by hand, delete it.
+recordings, and run 11 would have been given up 31 minutes in. The job gives its runner
+up in a `::error title=runner given up::runner given up: …` annotation, and `cargo xtask
+flaky rerun` re-runs it once on a fresh runner, with no entry in `tools/flaky.ron`
+(ticket 4234), as ADR-0239 allows a pull request one macOS runner, so not a second job
+in the run. To start a ledger over by hand, delete it.
 (A recorder cycle of 4,096 frames overloaded less, but lost frames it never
 said.) Its timings are wide, and two are too coarse there to hold: a play's file reads
 took 3 to 27 ms, and the injected slowdown read as little as 1.33 on them and 1.47 on

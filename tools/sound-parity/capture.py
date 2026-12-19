@@ -613,9 +613,21 @@ class StillLost(Exception):
     """Each recording of a play lost frames, until its `Patience` ran out."""
 
 
+# The title of the annotation a job prints to give its runner up, which its message
+# starts with too, as GitHub's log keeps the message alone (ticket 4234): `cargo xtask
+# flaky rerun` re-runs a job that printed it, and named no failed test, on a fresh
+# runner, with no entry in `tools/flaky.ron`.
+GIVEN_UP = "runner given up"
+
+
+def give_up(why: str) -> str:
+    """The line that gives the job's runner up, saying `why` (ticket 4234)."""
+    return f"::error title={GIVEN_UP}::{GIVEN_UP}: {why}"
+
+
 class RunnerLosesFrames(SystemExit):
     """A runner given up as one that keeps losing frames (ticket 4228): the job fails
-    at once, saying so, to be run again on a fresh runner."""
+    at once, printing `give_up`'s line, to be run again on a fresh runner (4234)."""
 
 
 # The patience the recording being made is retried under: `outlasted` sets it.
@@ -649,7 +661,7 @@ def outlasted(play: Callable[[], T], patience: Patience) -> T:
             if pause is None:
                 why = why or f"its window of {patience.window:.0f} s ran out"
                 said = f"this runner keeps losing frames: {lost}, in each of {made} recordings over {patience.clock() - began:.0f} s, and {why} (ticket 4228): run the job again on a fresh runner"
-                raise RunnerLosesFrames(said) from lost
+                raise RunnerLosesFrames(give_up(said)) from lost
             print(f"::warning::{lost}: recording it again{f' in {pause:.0f} s' if pause else ''}", file=sys.stderr, flush=True)
             if pause:
                 patience.sleep(pause)
