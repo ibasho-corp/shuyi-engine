@@ -73,6 +73,16 @@
         ),
         // The sound gate's jobs and cells (sound-parity.yml), which giving up the
         // sound replacement removes with the gate.
+        // A macOS runner the job gave up as one that keeps losing frames (4228), to
+        // be recorded on a fresh one: re-run here until 4234 teaches `flaky rerun`
+        // such a failure. Its rate: run 11 of 50227763334, which failed before the
+        // line was printed and would have given its runner up, of the 60 jobs of
+        // that calibration, 4045's last (50160650942) and 4228's (50456622300).
+        (
+            cell: Log(job: "sound-parity / sound-parity-macos", text: "this runner keeps losing frames"),
+            ticket: "4234", seen: "2026-12-18", rate: (failed: 1, runs: 60),
+            runs: ["calibration run 50227763334, run 11 of 20"],
+        ),
         // End of the sound gate's entries.
     ],
 )

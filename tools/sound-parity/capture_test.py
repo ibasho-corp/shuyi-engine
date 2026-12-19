@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import array
 import contextlib
+import dataclasses
 import io
 import json
 import os
@@ -13,6 +14,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from itertools import permutations
 from pathlib import Path
 from random import Random
 from types import SimpleNamespace
@@ -29,6 +31,7 @@ from capture import (
     Native,
     GAP,
     Patience,
+    RunnerLosesFrames,
     heard_after,
     heard_ms,
     mac_usage,
@@ -78,8 +81,9 @@ class Clock:
         self.slept.append(seconds)
         self.now += seconds
 
-    def patience(self, tries: int = capture.MAC_TRIES, window: float = capture.MAC_WINDOW_S, budget: float = capture.MAC_BUDGET_S) -> Patience:
-        return Patience(tries, window, capture.MAC_PAUSE_S, budget, clock=self, sleep=self.sleep)
+    def patience(self, tries: int = capture.MAC_TRIES, window: float = capture.MAC_WINDOW_S) -> Patience:
+        """macOS's limits on this clock, on no ledger: one process's alone."""
+        return Patience(tries, window, capture.MAC_PAUSE_S, capture.MAC_BURSTS, capture.MAC_LOSSY, clock=self, sleep=self.sleep)
 
     def plays(self, seconds: float, *outcomes: object):
         """`plays`, each recording taking `seconds` of this clock."""
@@ -152,27 +156,27 @@ class Burst(unittest.TestCase):
 
     def test_the_window_outlasts_three_times_the_longest_burst_seen(self):
         self.assertGreaterEqual(capture.MAC_WINDOW_S, 3 * BURST_S)
-        self.assertLessEqual(capture.MAC_WINDOW_S, capture.MAC_BUDGET_S)
 
     def test_a_burst_past_the_window_fails_in_bounded_time_saying_how_long(self):
         clock = Clock()
         play, played = clock.plays(BURST_RECORDING_S, *[LostFrames("lost")] * 100)
-        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as failed:
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(RunnerLosesFrames) as failed:
             whole(play, clock.patience())
         self.assertLessEqual(clock.now, capture.MAC_WINDOW_S + BURST_RECORDING_S)
         self.assertIn(f"in each of {len(played)} recordings over {clock.now:.0f} s", str(failed.exception))
+        self.assertIn("this runner keeps losing frames", str(failed.exception))
 
-    def test_the_steps_budget_is_spent_by_every_play_and_then_only_the_quick_tries_are_left(self):
+    def test_a_second_play_past_its_quick_tries_gives_the_runner_up_at_once(self):
         clock = Clock()
-        patience = clock.patience(budget=60.0)
-        play, played = clock.plays(BURST_RECORDING_S, *[LostFrames("lost")] * 100)
-        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+        patience = clock.patience()
+        play, played = clock.plays(BURST_RECORDING_S, *[LostFrames("first")] * (capture.MAC_TRIES + 2), "lines")
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(whole(play, patience), "lines")
+        play, played = clock.plays(BURST_RECORDING_S, *[LostFrames("second")] * 100)
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(RunnerLosesFrames) as failed:
             whole(play, patience)
-        self.assertEqual(len(played), capture.MAC_TRIES + 3, "two pauses and recordings, 44 s, and a third begun with 16 s left")
-        play, played = clock.plays(BURST_RECORDING_S, *[LostFrames("lost")] * 100)
-        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
-            whole(play, patience)
-        self.assertEqual(len(played), capture.MAC_TRIES, "the budget is spent")
+        self.assertEqual(len(played), capture.MAC_TRIES, "no window for it")
+        self.assertIn("the job's second play to lose all 6 quick tries (the first: first)", str(failed.exception))
 
     def test_without_a_window_the_tries_are_all(self):
         clock = Clock()
@@ -184,15 +188,16 @@ class Burst(unittest.TestCase):
 
     def test_a_macos_player_waits_bursts_out_on_a_patience_of_its_own(self):
         stage = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.assertEqual(Mac(Path("probe"), stage).patience, capture.mac_patience())
+        self.assertEqual(Mac(Path("probe"), stage).patience, capture.mac_patience(stage))
         self.assertIsNot(Mac(Path("probe"), stage).patience, Mac(Path("probe"), stage).patience)
 
 
 class EveryMacRecording(unittest.TestCase):
     """Every macOS recording, the loopback's or the device loss's, in any script, is
-    refused unless a retry that waits bursts out makes it (ticket 4045): calibration
-    run 50133805957 failed in `loopback_test.py`, whose three tries 4045's first fix
-    missed."""
+    refused unless a retry that waits bursts out makes it (ticket 4045), on the job's
+    ledger (ticket 4228): calibration run 50133805957 failed in `loopback_test.py`,
+    whose three tries 4045's first fix missed, and run 11 of 50227763334 in a
+    `--perf-only` re-run whose patience started afresh."""
 
     class Started(Exception):
         """The recorder got past the check and started."""
@@ -216,15 +221,165 @@ class EveryMacRecording(unittest.TestCase):
             self.assertIn("waits a burst of the machine's stops out", str(refused.exception))
             with self.assertRaises(SystemExit) as refused:
                 whole(make, capture.TRIES)
-            self.assertIn("ticket 4045", str(refused.exception))
+            self.assertIn("tickets 4045 and 4228", str(refused.exception))
+            with self.assertRaises(SystemExit) as refused:
+                whole(make, Patience(capture.MAC_TRIES, capture.MAC_WINDOW_S, capture.MAC_PAUSE_S))
+            self.assertIn("on the job's ledger", str(refused.exception))
 
     def test_one_a_macos_patience_retries_starts(self):
         self.enterContext(mock.patch("capture.subprocess.Popen", self.started))
         self.enterContext(mock.patch("capture.subprocess.run", self.started))
         for make in (self.record, self.device_loss):
             with self.assertRaises(self.Started):
-                whole(make, capture.mac_patience())
+                whole(make, capture.mac_patience(Path(self.enterContext(tempfile.TemporaryDirectory()))))
             self.assertIsNone(capture.RETRYING.get(), "the retry's patience ends with it")
+
+
+# What ticket 4228 read in the 59 healthy macOS jobs of calibration runs 50160650942,
+# 50227763334 and 50456622300: at most this many recordings of a job lost frames (32,
+# 37 and 52), and at most this many of its plays lost all their quick tries.
+HEALTHY_LOSSY = 52
+HEALTHY_BURSTS = 1
+# Run 11 of 50227763334, the job that failed (154910343877): its loopback test lost
+# nothing; its main step lost frames in 26 recordings, each made again once or twice;
+# its first `--perf-only` re-run in 10 more before a play lost all six quick tries
+# and 3 window tries (05:48), then 12 more, then a play that lost all six and 11
+# window tries (05:53 to 05:57). Its second re-run then failed on a burst past the
+# window, 53 minutes in.
+RUN_11 = [("loopback", []), ("main", [1] * 26), ("perf", [1] * 10 + [9] + [1] * 12 + [17] + [1] * 40)]
+
+
+class JobLedger(unittest.TestCase):
+    """Every process of a macOS job that records the loopback shares one ledger under
+    `--dir` (ticket 4228): a runner that keeps losing frames is given up in bounded
+    time, whichever path it shows in, and never passed. The paths: `loopback_test.py`,
+    `capture.py macos`'s plays and its device loss, and each `--perf-only` re-run, a
+    process of its own."""
+
+    LOST = "the recorder lost frames 1 times (the machine stopped 19 ms at frame 15872)"
+
+    def setUp(self):
+        self.fresh()
+        real = capture.mac_patience
+
+        def timed(job: Path) -> Patience:
+            return dataclasses.replace(real(job), clock=self.clock, sleep=self.clock.sleep)
+
+        self.enterContext(mock.patch("capture.mac_patience", timed))
+        self.enterContext(mock.patch("loopback_test.mac_patience", timed))
+        self.enterContext(contextlib.redirect_stderr(io.StringIO()))
+        self.enterContext(contextlib.redirect_stdout(io.StringIO()))
+
+    def fresh(self) -> None:
+        """A new job: its folder, and a clock that its recordings and pauses move."""
+        self.job = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.clock = Clock()
+        self.recordings = 0
+
+    def runner(self, lossy: int | None):
+        """A runner on which each play loses frames in its first `lossy` recordings
+        (every one if `None`), each recording taking a burst's recording."""
+        made = [0]
+
+        def record() -> None:
+            self.clock.now += BURST_RECORDING_S
+            self.recordings += 1
+            made[0] += 1
+            if lossy is None or made[0] <= lossy:
+                raise LostFrames(self.LOST)
+
+        return record
+
+    def loopback(self, record) -> None:
+        whole_one = LoopbackRoundTrip.QUIET + loopback_test.signal() + LoopbackRoundTrip.QUIET
+
+        def played(*_: object) -> array.array:
+            record()
+            return whole_one
+
+        with mock.patch("loopback_test.played", played):
+            self.assertEqual(loopback_test.main(["loopback_test.py", "mac-record", str(self.job)]), 0)
+
+    def main(self, record) -> None:
+        with mock.patch.object(Mac, "play_once", lambda *_a, **_k: record() or ["played"]):
+            Mac(Path("probe"), self.job).play("scenario x\n", Path("x.pcm"))
+
+    def device_loss(self, record) -> None:
+        def once(_player: object) -> dict:
+            try:
+                record()
+            except LostFrames as lost:
+                return {"heard_ms": 1.0, "lost": str(lost)}
+            return {"heard_ms": 380.0}
+
+        with mock.patch("capture.mac_device_loss", once):
+            write_mac_device_loss(Mac(Path("probe"), self.job), self.job)
+
+    def perf(self, record) -> None:
+        """A `--perf-only` re-run's timing: a new process, so a new patience on the job's ledger."""
+        with mock.patch.object(Mac, "play_once", lambda *_a, **_k: record() or ["played"]):
+            Mac(Path("probe"), self.job).play("perf 0\n", Path("perf.pcm"))
+
+    def paths(self):
+        return {"loopback": self.loopback, "main": self.main, "device loss": self.device_loss, "perf": self.perf}
+
+    def test_a_burst_longer_than_the_window_never_passes_and_ends_in_bounded_time_in_every_path(self):
+        for name, path in self.paths().items():
+            with self.subTest(path=name):
+                self.fresh()
+                with self.assertRaises(RunnerLosesFrames) as given_up:
+                    path(self.runner(None))
+                self.assertIn("this runner keeps losing frames", str(given_up.exception))
+                self.assertLessEqual(self.clock.now, capture.MAC_WINDOW_S + BURST_RECORDING_S)
+
+    def test_a_second_burst_in_any_later_path_or_process_gives_the_runner_up_at_once(self):
+        outlasted = capture.MAC_TRIES + 3
+        for (first, one), (then, other) in permutations(self.paths().items(), 2):
+            with self.subTest(first=first, then=then):
+                self.fresh()
+                one(self.runner(outlasted))
+                waited = self.clock.now
+                with self.assertRaises(RunnerLosesFrames) as given_up:
+                    other(self.runner(outlasted))
+                self.assertEqual(self.clock.now - waited, capture.MAC_TRIES * BURST_RECORDING_S, "no window for the second")
+                self.assertIn("the job's second play to lose all 6 quick tries", str(given_up.exception))
+
+    def test_the_jobs_lossy_recordings_are_counted_across_its_paths_and_processes(self):
+        paths = list(self.paths().values())
+        with self.assertRaises(RunnerLosesFrames) as given_up:
+            for play in range(capture.MAC_LOSSY):
+                paths[play % len(paths)](self.runner(1))
+        self.assertEqual(play + 1, capture.MAC_LOSSY)
+        self.assertIn(f"{capture.MAC_LOSSY} of the job's recordings lost frames", str(given_up.exception))
+
+    def test_the_healthiest_jobs_seen_are_never_given_up(self):
+        self.assertGreaterEqual(capture.MAC_LOSSY, 2 * HEALTHY_LOSSY)
+        self.assertGreaterEqual(capture.MAC_BURSTS, HEALTHY_BURSTS)
+        paths = list(self.paths().values())
+        paths[1](self.runner(int(BURST_S // BURST_RECORDING_S)))
+        for play in range(HEALTHY_LOSSY):
+            paths[play % len(paths)](self.runner(1))
+
+    def test_run_11_is_given_up_at_its_second_burst_not_53_minutes_in(self):
+        paths = self.paths()
+        with self.assertRaises(RunnerLosesFrames) as given_up:
+            for name, plays in RUN_11:
+                for lossy in plays or [0]:
+                    paths[name](self.runner(lossy))
+        said = str(given_up.exception)
+        self.assertIn("the job's second play to lose all 6 quick tries", said)
+        ledger = json.loads((self.job / capture.MAC_LEDGER).read_text(encoding="utf-8"))
+        self.assertEqual(ledger["lossy"], 26 + 10 + 9 + 12 + capture.MAC_TRIES)
+        self.assertEqual(len(ledger["bursts"]), 2)
+
+    def test_the_ledger_is_the_jobs_folder_outside_the_uploaded_ones_for_every_step(self):
+        self.assertEqual(capture.mac_patience(self.job).ledger, self.job / capture.MAC_LEDGER)
+        self.assertNotIn(capture.MAC_LEDGER, ("macos", "macos-in-house"))
+        players = []
+        args = SimpleNamespace(dir=self.job, recorder=Path("mac-record"), set_device=False, probe=Path("old"), new_probe=Path("new"), only=None, take_device=False)
+        with mock.patch("capture.write_backends", lambda _args, old, new, _platforms: players.extend([old, new])):
+            capture.macos(args)
+        self.assertEqual({player.patience.ledger for player in players}, {self.job.resolve() / capture.MAC_LEDGER})
 
 
 class NativeUnderrun(unittest.TestCase):
@@ -376,9 +531,14 @@ class LoopbackRoundTrip(unittest.TestCase):
         """As every recording is (2047): the device's I/O overloads now and then on a runner."""
         whole_one = self.QUIET + loopback_test.signal() + self.QUIET
         play, played = plays(LostFrames("the device's I/O overloaded"), whole_one)
+        job = self.enterContext(tempfile.TemporaryDirectory())
         with mock.patch("loopback_test.played", lambda *_: play()), contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(loopback_test.main(["loopback_test.py", "mac-record"]), 0)
+            self.assertEqual(loopback_test.main(["loopback_test.py", "mac-record", job]), 0)
         self.assertEqual(len(played), 2)
+
+    def test_it_needs_the_jobs_folder_for_its_ledger(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(loopback_test.main(["loopback_test.py", "mac-record"]), 2)
 
 
 class Streams(unittest.TestCase):
@@ -1177,18 +1337,18 @@ class MacDeviceLoss(unittest.TestCase):
 
     def run_loss(self, reports: list[dict], clock: Clock | None = None) -> tuple[dict, int]:
         """`write_mac_device_loss` over `reports`, each recording taking a burst's
-        recording on `clock`'s macOS patience, or at once on three tries."""
+        recording on `clock`'s macOS patience (a new clock's if none)."""
+        clock = clock or Clock()
         left = list(reports)
         played = []
 
         def once(_player: object) -> dict:
             played.append(None)
-            if clock is not None:
-                clock.now += BURST_RECORDING_S
+            clock.now += BURST_RECORDING_S
             return dict(left.pop(0))
 
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        player = SimpleNamespace(patience=clock.patience() if clock is not None else Patience(3))
+        player = SimpleNamespace(patience=clock.patience())
         with mock.patch("capture.mac_device_loss", once), contextlib.redirect_stderr(io.StringIO()):
             write_mac_device_loss(player, folder)
         return json.loads((folder / "device-loss.json").read_text(encoding="utf-8")), len(played)
@@ -1198,12 +1358,10 @@ class MacDeviceLoss(unittest.TestCase):
         self.assertEqual(played, 2)
         self.assertEqual(report, {"heard_ms": 380.0})
 
-    def test_each_lossy_is_an_error_with_no_time(self):
-        report, played = self.run_loss([{"heard_ms": 120.0, "lost": "x"}] * 3)
-        self.assertEqual(played, 3)
-        self.assertIsNone(report["heard_ms"])
-        self.assertEqual(report["lost"], "x")
-        self.assertIn("lost frames (x), in each of 3 recordings", report["error"])
+    def test_a_burst_past_the_window_gives_the_runner_up_and_writes_no_time(self):
+        with self.assertRaises(RunnerLosesFrames) as failed:
+            self.run_loss([{"heard_ms": 120.0, "lost": "x"}] * 100, Clock())
+        self.assertIn("lost frames (x), in each of", str(failed.exception))
 
     def test_a_burst_longer_than_the_tries_is_outlasted(self):
         clock = Clock()

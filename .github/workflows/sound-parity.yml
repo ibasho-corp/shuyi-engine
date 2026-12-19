@@ -360,8 +360,11 @@ jobs:
         run: |
           bash tools/sound-parity/install-loopback.sh target/sound-parity/mac-record
           target/sound-parity/mac-record use "Shuyi Loopback"
+      # Every step that records the loopback keeps what the job spent on lost frames in
+      # its folder's ledger (`mac-patience.json`), and a runner that keeps losing them is
+      # given up, saying `this runner keeps losing frames` (ticket 4228).
       - name: A known signal comes back sample for sample
-        run: python3 tools/sound-parity/loopback_test.py target/sound-parity/mac-record
+        run: python3 tools/sound-parity/loopback_test.py target/sound-parity/mac-record target/sound-parity
       - name: The corpus
         run: cargo xtask sound-parity corpus --out target/sound-parity
       - name: Build the probe of each backend

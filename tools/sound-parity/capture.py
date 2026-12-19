@@ -494,9 +494,19 @@ MAC_WINDOW_S = 300.0
 # The pause before each of those later tries: about two recordings, in which the
 # stops of a burst came every few seconds.
 MAC_PAUSE_S = 15.0
-# The most seconds one step spends on those later tries, pauses and recordings, all
-# plays together: run 16's step took 18 minutes, and the job may take 90.
-MAC_BUDGET_S = 900.0
+# A runner that keeps losing frames is given up, for the job to run again on a fresh
+# one (ticket 4228): calibration run 50227763334's run 11 lost frames in 125
+# recordings, needed the window on six plays, and failed 53 minutes in on a burst past
+# it, in a `--perf-only` re-run whose patience began afresh. Of the 59 other macOS jobs
+# of that run, 4045's last (50160650942) and 4228's own (50456622300), none had more
+# than one play that lost all its quick tries, nor more than 52 lossy recordings. So
+# the job's second such play gives it up at once (run 11's came 31 minutes in), and so
+# does its 104th lossy recording, twice the most seen (run 11's came 47 minutes in).
+MAC_BURSTS = 1
+MAC_LOSSY = 104
+# Where every process of a macOS job that records keeps what the job has spent, in
+# its `--dir`, beside the uploaded platform folders, not in them.
+MAC_LEDGER = "mac-patience.json"
 
 
 @dataclass
@@ -504,34 +514,64 @@ class Patience:
     """How long a play's recordings may keep losing frames before the step fails
     (ticket 4045). The first `tries` follow each other at once. After them a play is
     recorded again, `pause` seconds apart, while the next try would start under
-    `window` seconds from its first recording and the step has `budget` seconds left
-    for such tries: a burst of the machine's stops is waited out, and a runner that
-    loses frames all through fails in a bounded time."""
+    `window` seconds from its first recording: a burst of the machine's stops is
+    waited out. A runner that keeps losing frames is given up (ticket 4228): a play
+    past its window, the job's play past `bursts` to lose all its quick tries, or its
+    `lossy`th recording to lose frames, counted in the job's `ledger` across every
+    process that records, or in this object alone without one."""
 
     tries: int
     window: float = 0.0
     pause: float = 0.0
-    budget: float = 0.0
+    bursts: int | None = None
+    lossy: int | None = None
+    ledger: Path | None = None
     clock: Callable[[], float] = time.monotonic
     sleep: Callable[[float], None] = time.sleep
+    # What the job has spent: its lossy recordings, and what each play that lost all
+    # its quick tries lost first.
+    spent: dict[str, object] = field(default_factory=lambda: {"lossy": 0, "bursts": []})
 
     def pause_after(self, made: int, began: float) -> float | None:
         """The pause before the next recording of a play whose `made` recordings,
         the first begun at `began`, each lost frames: `None` when there is none."""
         if made < self.tries:
             return 0.0
-        if self.clock() + self.pause - began >= self.window or self.budget < self.pause:
+        if self.clock() + self.pause - began >= self.window:
             return None
         return self.pause
 
+    def charge(self, lost: str, burst: bool) -> str | None:
+        """Counts a lossy recording, the last quick try of its play if `burst`, in
+        the job's ledger: why the runner is given up, or `None`."""
+        if self.ledger is not None and self.ledger.exists():
+            self.spent = json.loads(self.ledger.read_text(encoding="utf-8"))
+        self.spent["lossy"] += 1
+        if burst:
+            self.spent["bursts"].append(lost)
+        if self.ledger is not None:
+            self.ledger.write_text(json.dumps(self.spent) + "\n", encoding="utf-8", newline="\n")
+        bursts = self.spent["bursts"]
+        if burst and self.bursts is not None and len(bursts) > self.bursts:
+            nth = {2: "second", 3: "third"}.get(len(bursts), f"number {len(bursts)}")
+            return f"it is the job's {nth} play to lose all {self.tries} quick tries (the first: {bursts[0]})"
+        if self.lossy is not None and self.spent["lossy"] >= self.lossy:
+            return f"{self.spent['lossy']} of the job's recordings lost frames"
+        return None
 
-def mac_patience() -> Patience:
-    """macOS's: one for each step, as its budget is spent by every play in it."""
-    return Patience(MAC_TRIES, MAC_WINDOW_S, MAC_PAUSE_S, MAC_BUDGET_S)
+
+def mac_patience(job: Path) -> Patience:
+    """macOS's, on the ledger of the job whose `--dir` is `job`."""
+    return Patience(MAC_TRIES, MAC_WINDOW_S, MAC_PAUSE_S, MAC_BURSTS, MAC_LOSSY, job / MAC_LEDGER)
 
 
 class StillLost(Exception):
     """Each recording of a play lost frames, until its `Patience` ran out."""
+
+
+class RunnerLosesFrames(SystemExit):
+    """A runner given up as one that keeps losing frames (ticket 4228): the job fails
+    at once, saying so, to be run again on a fresh runner."""
 
 
 # The patience the recording being made is retried under: `outlasted` sets it.
@@ -543,8 +583,8 @@ def waits_bursts_out(what: str) -> None:
     runner's stops out: one recorded with fewer tries failed calibration run
     50133805957 on a burst six tries outlast (ticket 4045)."""
     patience = RETRYING.get()
-    if patience is None or not patience.window:
-        raise SystemExit(f"{what} is made outside a retry that waits a burst of the machine's stops out (`whole` with `mac_patience()`, ticket 4045)")
+    if patience is None or not patience.window or patience.ledger is None:
+        raise SystemExit(f"{what} is made outside a retry that waits a burst of the machine's stops out on the job's ledger (`whole` with `mac_patience(dir)`, tickets 4045 and 4228)")
 
 
 def outlasted(play: Callable[[], T], patience: Patience) -> T:
@@ -553,21 +593,21 @@ def outlasted(play: Callable[[], T], patience: Patience) -> T:
     began = patience.clock()
     made = 0
     while True:
-        started = patience.clock()
         token = RETRYING.set(patience)
         try:
             return play()
         except LostFrames as lost:
             made += 1
-            if made > patience.tries:
-                patience.budget -= patience.clock() - started
-            pause = patience.pause_after(made, began)
+            why = patience.charge(str(lost), made == patience.tries and patience.window > 0)
+            pause = patience.pause_after(made, began) if why is None else None
+            if pause is None and not patience.window:
+                raise StillLost(f"{lost}, in each of {made} recordings") from lost
             if pause is None:
-                over = f" over {patience.clock() - began:.0f} s" if patience.window else ""
-                raise StillLost(f"{lost}, in each of {made} recordings{over}") from lost
+                why = why or f"its window of {patience.window:.0f} s ran out"
+                said = f"this runner keeps losing frames: {lost}, in each of {made} recordings over {patience.clock() - began:.0f} s, and {why} (ticket 4228): run the job again on a fresh runner"
+                raise RunnerLosesFrames(said) from lost
             print(f"::warning::{lost}: recording it again{f' in {pause:.0f} s' if pause else ''}", file=sys.stderr, flush=True)
             if pause:
-                patience.budget -= pause
                 patience.sleep(pause)
         finally:
             RETRYING.reset(token)
@@ -970,8 +1010,13 @@ class Mac(Metered):
     and so is one with whole cycles it played nothing in (`dropped`)."""
 
     tool: Path = Path("mac-record")
-    # Bursts of the machine's stops are waited out (ticket 4045).
-    patience: Patience = field(default_factory=mac_patience, kw_only=True)
+    # Bursts of the machine's stops are waited out (ticket 4045), on the ledger of the
+    # job whose folder it plays in (ticket 4228).
+    patience: Patience = field(default=None, kw_only=True)  # type: ignore[assignment]
+
+    def __post_init__(self) -> None:
+        if self.patience is None:
+            self.patience = mac_patience(self.stage)
 
     def recorder(self, record: Path) -> DeviceRecorder:
         return DeviceRecorder(self.tool, record)
@@ -1929,9 +1974,9 @@ def write_mac_device_loss(player: Mac, base: Path) -> None:
     from the move to the sound, on a recording of the loopback that ran before it
     (`clock: "recording"`, `lead_ms`), as on Linux. A recording the recorder lost
     frames from would count a time too short, so it is made again, as every macOS
-    recording is, as its `patience` says, and if each loses frames the report says so
-    with no time. Whatever goes wrong is in the report, which the gate fails: evidence
-    missing is never a pass."""
+    recording is, as its `patience` says, and a runner that keeps losing frames is given
+    up (ticket 4228). Whatever else goes wrong is in the report, which the gate fails:
+    evidence missing is never a pass."""
     last: dict[str, object] = {}
 
     def play() -> dict[str, object]:
@@ -1941,10 +1986,7 @@ def write_mac_device_loss(player: Mac, base: Path) -> None:
             raise LostFrames(f"the device-loss recording lost frames ({last['lost']})")
         return last
 
-    try:
-        report = outlasted(play, player.patience)
-    except StillLost as failed:
-        report = {**last, "error": str(failed), "heard_ms": None}
+    report = outlasted(play, player.patience)
     (base / "device-loss.json").write_text(json.dumps(report) + "\n", encoding="utf-8", newline="\n")
 
 
@@ -2074,10 +2116,9 @@ def macos(args: argparse.Namespace) -> int:
     tool = args.recorder.resolve()
     if args.set_device:
         subprocess.run([str(tool), "use", MAC_DEVICE], check=True)
-    # One step's budget, which both backends' plays spend.
-    patience = mac_patience()
-    old = Mac(args.probe.resolve(), args.dir.resolve(), tool, patience=patience) if args.probe else None
-    new = Mac(args.new_probe.resolve(), args.dir.resolve(), tool, patience=patience) if args.new_probe else None
+    # Both on the job's ledger in `--dir`, which every step that records shares.
+    old = Mac(args.probe.resolve(), args.dir.resolve(), tool) if args.probe else None
+    new = Mac(args.new_probe.resolve(), args.dir.resolve(), tool) if args.new_probe else None
     write_backends(args, old, new, ("macos", "macos-in-house"))
     if new is not None and args.only is None and args.take_device:
         write_mac_device_loss(new, args.dir / "macos-in-house")
