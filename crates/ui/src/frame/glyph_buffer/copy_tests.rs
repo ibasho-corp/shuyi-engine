@@ -270,6 +270,7 @@ fn a_piece_brought_goes_under_the_buffers_items_drawn_over_it() {
     to.add_overlay(high);
     let mut placed = to.clone();
     placed.add_overlay(from.overlays()[0]);
+    placed.seal();
     to.copy_from(&from, Rect::new(0, 0, 1, 1));
     assert_eq!(to.overlays(), [from.overlays()[0], high]);
     assert_eq!(to.items(), placed.items());

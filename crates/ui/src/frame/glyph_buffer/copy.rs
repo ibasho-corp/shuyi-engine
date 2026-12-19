@@ -75,6 +75,9 @@ impl GlyphBuffer {
                 self.set_glyph_style(x, y, style);
             }
         }
+        // The cut and the merge keep each item's place, which only items
+        // in draw order give it.
+        self.seal();
         let mask = Mask::new(self.spec, &rects);
         match rects[..] {
             [one] => self.cut_items(one),
@@ -87,7 +90,7 @@ impl GlyphBuffer {
             (!parts.is_empty()).then(|| parts != [clip])
         });
         let mut pieces = Vec::new();
-        for item in &other.items {
+        for item in other.items() {
             let item = match *item {
                 Item::Sprite(s) => {
                     let text = s
