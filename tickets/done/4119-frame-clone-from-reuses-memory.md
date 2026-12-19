@@ -154,4 +154,8 @@ Guides: none, no new direction, module or move.
 
 Game: nothing to adopt, the game calls `clone`/`clone_from` as before and gets the saving at its next pin.
 
+Coordinated: 4121 (both write `glyph_buffer/runs.rs`; 4119 owns the `TextRun`/`Runs` `Clone` impls and lands first, 4121 adds any new field to both their methods)
+Coordinated: 4118 (both write `glyph_buffer.rs` and `crates/ui/Cargo.toml`; 4119 lands first, 4118 adds its `cut_scratch` to `GlyphBuffer`'s `Clone` impl, empty on `clone`, left as it is on `clone_from`, and names its test in the same dev-dependency's comment)
+Coordinated: 4120 (both write `glyph_buffer.rs` and `Game::redraw`; 4119 lands first, 4120 adds its fields to `GlyphBuffer`'s `Clone` impl and places `seal()` around the stack-frame copy)
+
 Follow-ups: none
