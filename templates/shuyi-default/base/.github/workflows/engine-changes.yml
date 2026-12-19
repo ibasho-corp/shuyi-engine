@@ -74,7 +74,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           feed="$RUNNER_TEMP/feed.json"
-          curl -fsSL --retry 3 -o "$feed" "$FEED_URL"
+          curl -fsSL --retry 40 --retry-delay 10 --retry-all-errors -o "$feed" "$FEED_URL"
           cargo shuyi changes --feed "$feed" --json > "$RUNNER_TEMP/changes.json" || true
           if jq -e '.code == "SH3022"' "$RUNNER_TEMP/changes.json" > /dev/null; then
             jq -r '.error' "$RUNNER_TEMP/changes.json" > "$RUNNER_TEMP/past.txt"

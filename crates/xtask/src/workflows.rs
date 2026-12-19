@@ -41,6 +41,12 @@
 //!    `bash scripts/install-rust.sh`, which installs the pinned Rust and
 //!    tries again through a network blip, and a `rustup` download run
 //!    outside it (ticket 4231, `workflows/install.rs`).
+//! 9. a `curl` that downloads without retries that wait six minutes after
+//!    any error, a `wget` that downloads, `EmbarkStudios/cargo-deny-action`,
+//!    or a `cargo deny … check` without `--offline`, so a download and
+//!    cargo-deny's fetch of the advisory database outlast a runner's
+//!    network blip (ticket 4232, `workflows/downloads.rs`). It reads the
+//!    composite actions' steps too (`.github/actions/<name>/action.yml`).
 //!
 //! A file that doesn't parse fails too. Each failure names the file, the
 //! job and the step (rule 4: the job and its need).
@@ -53,6 +59,7 @@ use serde_norway::{Mapping, Value};
 use crate::links::display_path;
 use crate::pins::{all_files, is_workflow};
 
+mod downloads;
 mod expr;
 mod install;
 mod macos;
@@ -85,9 +92,13 @@ pub fn run(root: &Path) -> Vec<String> {
     files.sort();
     for file in files {
         let display = display_path(root, &file);
-        if !is_workflow(&display) {
+        let check: fn(&str, &str) -> Vec<String> = if is_workflow(&display) {
+            check
+        } else if is_action(&display) {
+            downloads::check_action
+        } else {
             continue;
-        }
+        };
         match fs::read_to_string(&file) {
             Ok(text) => errors.extend(check(&display, &text)),
             Err(e) => errors.push(format!("{display}: {e}")),
@@ -111,6 +122,7 @@ pub fn check(display: &str, text: &str) -> Vec<String> {
     errors.extend(reuse::check(display, &yaml, jobs));
     errors.extend(retries::check(display, &yaml, jobs));
     errors.extend(install::check(display, jobs));
+    errors.extend(downloads::check(display, jobs));
     for (job_id, job) in jobs {
         let job_id = text_of(job_id).unwrap_or_default();
         let Some(steps) = job.get("steps").and_then(Value::as_sequence) else {
@@ -143,6 +155,14 @@ pub fn check(display: &str, text: &str) -> Vec<String> {
         }
     }
     errors
+}
+
+/// Whether `display`, a path from the root, is a composite action's file
+/// in a `.github/actions` folder (rule 9).
+fn is_action(display: &str) -> bool {
+    let in_actions =
+        display.starts_with(".github/actions/") || display.contains("/.github/actions/");
+    in_actions && (display.ends_with("/action.yml") || display.ends_with("/action.yaml"))
 }
 
 /// A step's name for an error: its `name:`, or its action and its place.

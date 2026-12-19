@@ -429,7 +429,11 @@ cargo xtask check-workflows
     job whose if calls always(), cancelled() or failure() calls one too,
     so it isn't skipped silently; and that a workflow running cargo or
     rustup sets CARGO_NET_RETRY and RUSTUP_MAX_RETRIES at its top env, at
-    least 40 and 10.
+    least 40 and 10; and that each curl that downloads, in a workflow or
+    a composite action, retries for six minutes after any error (curl
+    --retry 40 --retry-delay 10 --retry-all-errors), no wget downloads,
+    and cargo-deny checks offline after .github/actions/cargo-deny
+    fetches with retries.
 
 == check-toolchain | you
 cargo xtask check-toolchain
