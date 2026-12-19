@@ -158,7 +158,7 @@ pub fn check(display: &str, text: &str) -> Vec<String> {
 }
 
 /// Whether `display`, a path from the root, is a composite action's file
-/// in a `.github/actions` folder (rule 8).
+/// in a `.github/actions` folder (rule 9).
 fn is_action(display: &str) -> bool {
     let in_actions =
         display.starts_with(".github/actions/") || display.contains("/.github/actions/");

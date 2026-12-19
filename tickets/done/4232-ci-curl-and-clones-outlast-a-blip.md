@@ -105,23 +105,22 @@ None.
   --offline … check`. Tried locally (cargo-deny 0.20.2): `fetch db`, then
   `--offline --all-features check` of the workspace and of `fuzz/`, both
   `ok`. The image's own `curl` of cargo-deny, untried too, is gone with it.
-- **Deviation:** rule 8 also reads composite actions' steps
+- **Deviation:** rule 9 also reads composite actions' steps
   (`.github/actions/*/action.yml`), as the new action downloads there;
   and it fails a downloading `wget` and a `cargo deny … check` without
-  `--offline`, so the cargo-deny fix holds too. There is no rule 6 in
-  `workflows.rs` on `main`: #1043 (4202) adds rule 6, and this one and
-  #1052 (4231) are both 8 until one merges (Coordinated, below).
+  `--offline`, so the cargo-deny fix holds too. It is rule 9: 4202
+  (#1043) took rule 6 and 4231 (#1052) rule 8, both merged first.
 - **Left:** a `curl` in a script a workflow runs (`scripts/setup-zola.sh`,
-  `site/fetch-changes.sh`, …) is outside what rule 8 reads, and
+  `site/fetch-changes.sh`, …) is outside what rule 9 reads, and
   `taiki-e/install-action` retries a download for about 55 seconds: 4233.
 - No ADR: a CI step's form, under ADR-0037's dependency upkeep; the
   composite action's header says why it exists.
 
-Coordinated: 4231 (both PRs number their rule 8; whichever merges second renumbers its own rule 9 in its merge, and keeps both rules and both tickets.md clauses; once #1052 is on `main`, this branch puts `bash scripts/install-rust.sh` before the cargo-deny action in security.yml, which now reaches rustup through cargo on the host)
+Coordinated: 4231 (#1052 merged first with rule 8, so this one is rule 9; security.yml's `advisories` job runs `bash scripts/install-rust.sh` before the cargo-deny action, as 4231's rule asks)
 Coordinated: 4202 (#1043 adds rule 6; this one is numbered past it)
 Coordinated: 3385, 4223, 3363 told, no overlap
 
-Guard: `cargo xtask check-workflows` rule 8 (`crates/xtask/src/workflows/downloads.rs`) fails a downloading `curl` without six minutes of retries after any error, a downloading `wget`, `EmbarkStudios/cargo-deny-action`, and an online `cargo deny … check`, in every workflow and composite action; on this branch's base it names the 8 sites fixed here
+Guard: `cargo xtask check-workflows` rule 9 (`crates/xtask/src/workflows/downloads.rs`) fails a downloading `curl` without six minutes of retries after any error, a downloading `wget`, `EmbarkStudios/cargo-deny-action`, and an online `cargo deny … check`, in every workflow and composite action; on this branch's base it names the 8 sites fixed here
 Book: none, CI's workflows only: no public API, no page of the book describes them
 Skills: none, no schema, template format or problem code changed; the template's two workflow lines carry retries
 Follow-ups: 4233
