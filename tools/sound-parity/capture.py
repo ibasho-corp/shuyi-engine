@@ -128,6 +128,21 @@ MAC_CYCLE = 512
 DROPPED_CYCLES = 16
 # Past this far from zero a sample is sound, as `sound_facts` finds an onset.
 LOUD = 64
+# The marker's sound, in frames (`corpus.rs` makes `marker.wav` 0.3 s of noise), and a
+# little more for the output's own filters: the timed workload's next marker is looked
+# for past both (ticket 4227).
+MARKER_FRAMES = int(0.3 * RATE)
+MARKER_TAIL = RATE // 50
+# How far from its step a marker's onset may be and still be its own, in seconds. Up
+# to the probe's `MARKER_APART` after it, past which the next marker has played, and
+# up to a little before it: quad-snd plays a marker taken just before its block's edge
+# at once, and the recording's start, read on the wall clock, is a few milliseconds
+# off (calibration run 50445414520 read quad-snd's Linux markers 5 ms early). A sound
+# taken for the wrong marker is at least 0.35 s off.
+MARKER_APART = 0.45
+MARKER_EARLY = 0.05
+# How many markers a timing plays before everything else, the probe's `MARKERS`.
+MARKERS = 6
 
 
 # How the sink's monitor is read.
@@ -407,23 +422,52 @@ def dropped(pcm: Path, cycle: int = MAC_CYCLE) -> list[tuple[int, int]]:
 
 
 def everything_plays(onset: int) -> range:
-    """The frames of a timing's recording whose gaps it counts: from after the marker
-    and its gap, while everything plays."""
+    """The frames of a timing's recording whose gaps it counts: from after its last
+    marker, whose onset is `onset`, and its gap, while everything plays."""
     begin = onset + int(0.6 * RATE)
     return range(begin, begin + int(2.5 * RATE))
 
 
-def skipped(pcm: Path, cycle: int = MAC_CYCLE) -> list[tuple[int, int]]:
-    """Where a timing's recording has exact zeros while everything plays that begin or
-    end on the playing process's cycle, counted from its onset (its first callback's
-    sound), as (first frame, frames): `REPLAY_FRAMES` to `DROPPED_CYCLES` cycles of
+def last_marker(pcm: Path, markers: int = MARKERS) -> int:
+    """Where a timing's last marker starts, from its recording (ticket 4227): the
+    `markers`th sound, each the first past the one before and its sound, as
+    `marker_onsets` finds them; the last one found if fewer are there, 0 in a silent
+    recording."""
+    samples = array.array("h")
+    samples.frombytes(pcm.read_bytes()[: pcm.stat().st_size // 4 * 4])
+    last, frame = 0, 0
+    for _ in range(max(markers, 1)):
+        onset = first_loud(samples, frame)
+        if onset is None:
+            break
+        last, frame = onset, onset + MARKER_FRAMES + MARKER_TAIL
+    return last
+
+
+def markers_played(lines: list[str]) -> int:
+    """How many markers a timing's probe played: its steps (ticket 4227), six from this
+    revision's, one from an older one's."""
+    played = 0
+    for line in lines:
+        with contextlib.suppress(ValueError):
+            played += json.loads(line).get("event") == "step"
+    return played
+
+
+def skipped(pcm: Path, cycle: int = MAC_CYCLE, markers: int = MARKERS) -> list[tuple[int, int]]:
+    """Where a timing's recording has exact zeros while everything plays, past its last
+    of `markers` markers (`last_marker`: their silences between them are their own), that
+    begin or end on the playing process's cycle, counted from its onset (its first
+    callback's sound, the first marker's: a later marker's onset falls on a cycle only
+    if its backend starts each sound on one, which nothing checks for quad-snd), as
+    (first frame, frames): `REPLAY_FRAMES` to `DROPPED_CYCLES` cycles of
     them, whole cycles or not. Core Audio ran that process's I/O late and wrote nothing
     from the cycle it missed to where it took the process up again, mid-cycle, with no
     loss the recorder saw: the in-house backend's timings in run 47208743491 and
     calibration 49738004272, and quad-snd's in run 48854251082 (ticket 3363). What a
     timing plays never sounds exact zeros on both channels that long."""
     runs, onset = zeros_amid_sound(pcm)
-    window = everything_plays(onset)
+    window = everything_plays(last_marker(pcm, markers))
     found = []
     for start, length in runs:
         end = start + length
@@ -494,9 +538,19 @@ MAC_WINDOW_S = 300.0
 # The pause before each of those later tries: about two recordings, in which the
 # stops of a burst came every few seconds.
 MAC_PAUSE_S = 15.0
-# The most seconds one step spends on those later tries, pauses and recordings, all
-# plays together: run 16's step took 18 minutes, and the job may take 90.
-MAC_BUDGET_S = 900.0
+# A runner that keeps losing frames is given up, for the job to run again on a fresh
+# one (ticket 4228): calibration run 50227763334's run 11 lost frames in 125
+# recordings, needed the window on six plays, and failed 53 minutes in on a burst past
+# it, in a `--perf-only` re-run whose patience began afresh. Of the 59 other macOS jobs
+# of that run, 4045's last (50160650942) and 4228's own (50456622300), none had more
+# than one play that lost all its quick tries, nor more than 52 lossy recordings. So
+# the job's second such play gives it up at once (run 11's came 31 minutes in), and so
+# does its 104th lossy recording, twice the most seen (run 11's came 47 minutes in).
+MAC_BURSTS = 1
+MAC_LOSSY = 104
+# Where every process of a macOS job that records keeps what the job has spent, in
+# its `--dir`, beside the uploaded platform folders, not in them.
+MAC_LEDGER = "mac-patience.json"
 
 
 @dataclass
@@ -504,34 +558,64 @@ class Patience:
     """How long a play's recordings may keep losing frames before the step fails
     (ticket 4045). The first `tries` follow each other at once. After them a play is
     recorded again, `pause` seconds apart, while the next try would start under
-    `window` seconds from its first recording and the step has `budget` seconds left
-    for such tries: a burst of the machine's stops is waited out, and a runner that
-    loses frames all through fails in a bounded time."""
+    `window` seconds from its first recording: a burst of the machine's stops is
+    waited out. A runner that keeps losing frames is given up (ticket 4228): a play
+    past its window, the job's play past `bursts` to lose all its quick tries, or its
+    `lossy`th recording to lose frames, counted in the job's `ledger` across every
+    process that records, or in this object alone without one."""
 
     tries: int
     window: float = 0.0
     pause: float = 0.0
-    budget: float = 0.0
+    bursts: int | None = None
+    lossy: int | None = None
+    ledger: Path | None = None
     clock: Callable[[], float] = time.monotonic
     sleep: Callable[[float], None] = time.sleep
+    # What the job has spent: its lossy recordings, and what each play that lost all
+    # its quick tries lost first.
+    spent: dict[str, object] = field(default_factory=lambda: {"lossy": 0, "bursts": []})
 
     def pause_after(self, made: int, began: float) -> float | None:
         """The pause before the next recording of a play whose `made` recordings,
         the first begun at `began`, each lost frames: `None` when there is none."""
         if made < self.tries:
             return 0.0
-        if self.clock() + self.pause - began >= self.window or self.budget < self.pause:
+        if self.clock() + self.pause - began >= self.window:
             return None
         return self.pause
 
+    def charge(self, lost: str, burst: bool) -> str | None:
+        """Counts a lossy recording, the last quick try of its play if `burst`, in
+        the job's ledger: why the runner is given up, or `None`."""
+        if self.ledger is not None and self.ledger.exists():
+            self.spent = json.loads(self.ledger.read_text(encoding="utf-8"))
+        self.spent["lossy"] += 1
+        if burst:
+            self.spent["bursts"].append(lost)
+        if self.ledger is not None:
+            self.ledger.write_text(json.dumps(self.spent) + "\n", encoding="utf-8", newline="\n")
+        bursts = self.spent["bursts"]
+        if burst and self.bursts is not None and len(bursts) > self.bursts:
+            nth = {2: "second", 3: "third"}.get(len(bursts), f"number {len(bursts)}")
+            return f"it is the job's {nth} play to lose all {self.tries} quick tries (the first: {bursts[0]})"
+        if self.lossy is not None and self.spent["lossy"] >= self.lossy:
+            return f"{self.spent['lossy']} of the job's recordings lost frames"
+        return None
 
-def mac_patience() -> Patience:
-    """macOS's: one for each step, as its budget is spent by every play in it."""
-    return Patience(MAC_TRIES, MAC_WINDOW_S, MAC_PAUSE_S, MAC_BUDGET_S)
+
+def mac_patience(job: Path) -> Patience:
+    """macOS's, on the ledger of the job whose `--dir` is `job`."""
+    return Patience(MAC_TRIES, MAC_WINDOW_S, MAC_PAUSE_S, MAC_BURSTS, MAC_LOSSY, job / MAC_LEDGER)
 
 
 class StillLost(Exception):
     """Each recording of a play lost frames, until its `Patience` ran out."""
+
+
+class RunnerLosesFrames(SystemExit):
+    """A runner given up as one that keeps losing frames (ticket 4228): the job fails
+    at once, saying so, to be run again on a fresh runner."""
 
 
 # The patience the recording being made is retried under: `outlasted` sets it.
@@ -543,8 +627,8 @@ def waits_bursts_out(what: str) -> None:
     runner's stops out: one recorded with fewer tries failed calibration run
     50133805957 on a burst six tries outlast (ticket 4045)."""
     patience = RETRYING.get()
-    if patience is None or not patience.window:
-        raise SystemExit(f"{what} is made outside a retry that waits a burst of the machine's stops out (`whole` with `mac_patience()`, ticket 4045)")
+    if patience is None or not patience.window or patience.ledger is None:
+        raise SystemExit(f"{what} is made outside a retry that waits a burst of the machine's stops out on the job's ledger (`whole` with `mac_patience(dir)`, tickets 4045 and 4228)")
 
 
 def outlasted(play: Callable[[], T], patience: Patience) -> T:
@@ -553,21 +637,21 @@ def outlasted(play: Callable[[], T], patience: Patience) -> T:
     began = patience.clock()
     made = 0
     while True:
-        started = patience.clock()
         token = RETRYING.set(patience)
         try:
             return play()
         except LostFrames as lost:
             made += 1
-            if made > patience.tries:
-                patience.budget -= patience.clock() - started
-            pause = patience.pause_after(made, began)
+            why = patience.charge(str(lost), made == patience.tries and patience.window > 0)
+            pause = patience.pause_after(made, began) if why is None else None
+            if pause is None and not patience.window:
+                raise StillLost(f"{lost}, in each of {made} recordings") from lost
             if pause is None:
-                over = f" over {patience.clock() - began:.0f} s" if patience.window else ""
-                raise StillLost(f"{lost}, in each of {made} recordings{over}") from lost
+                why = why or f"its window of {patience.window:.0f} s ran out"
+                said = f"this runner keeps losing frames: {lost}, in each of {made} recordings over {patience.clock() - began:.0f} s, and {why} (ticket 4228): run the job again on a fresh runner"
+                raise RunnerLosesFrames(said) from lost
             print(f"::warning::{lost}: recording it again{f' in {pause:.0f} s' if pause else ''}", file=sys.stderr, flush=True)
             if pause:
-                patience.budget -= pause
                 patience.sleep(pause)
         finally:
             RETRYING.reset(token)
@@ -970,8 +1054,13 @@ class Mac(Metered):
     and so is one with whole cycles it played nothing in (`dropped`)."""
 
     tool: Path = Path("mac-record")
-    # Bursts of the machine's stops are waited out (ticket 4045).
-    patience: Patience = field(default_factory=mac_patience, kw_only=True)
+    # Bursts of the machine's stops are waited out (ticket 4045), on the ledger of the
+    # job whose folder it plays in (ticket 4228).
+    patience: Patience = field(default=None, kw_only=True)  # type: ignore[assignment]
+
+    def __post_init__(self) -> None:
+        if self.patience is None:
+            self.patience = mac_patience(self.stage)
 
     def recorder(self, record: Path) -> DeviceRecorder:
         return DeviceRecorder(self.tool, record)
@@ -992,7 +1081,7 @@ class Mac(Metered):
             raise LostFrames(f"the system played nothing for whole cycles ({where})")
         # A timing's nothing from a cycle's edge, which its continuous sound never has:
         # the system ran the playing process's I/O late (ticket 3363).
-        if order.startswith("perf ") and not owned and (gaps := skipped(record)):
+        if order.startswith("perf ") and not owned and (gaps := skipped(record, markers=markers_played(lines))):
             where = ", ".join(f"{frames} frames at frame {at}" for at, frames in gaps[:5])
             raise LostFrames(f"the system played nothing from a cycle's edge ({where})")
         return lines
@@ -1183,19 +1272,49 @@ def write_run(player: Native | Metered | Browser, run: Path, backend: str) -> No
                 print(f"{run.name} {name}: {stalled}", file=sys.stderr, flush=True)
 
 
-def sound_facts(pcm: Path, start: float, step_wall: float | None) -> dict[str, float]:
-    """The latency and the gaps a run's recording shows."""
+def first_loud(samples: array.array, frame: int) -> int | None:
+    """The first frame from `frame` on that holds a sample past `LOUD`, in either channel."""
+    return next((i // 2 for i in range(frame * 2, len(samples)) if abs(samples[i]) > LOUD), None)
+
+
+def marker_onsets(samples: array.array, start: float, walls: list[float]) -> list[int] | None:
+    """Where each of the timed workload's markers starts in the recording, in frames
+    (ticket 4227). It plays them one after another, each from the step at its `wall`,
+    and each sounds out before the next begins: an onset is the first sound past the
+    marker before and its sound. `None` when a marker went unheard: one missing, or a
+    sound further from its step than `MARKER_EARLY` before it or `MARKER_APART` after,
+    which a heard marker never is. The recording started at `start`, on the steps'
+    clock."""
+    onsets: list[int] = []
+    frame = 0
+    for wall in walls:
+        onset = first_loud(samples, frame)
+        if onset is None or not -MARKER_EARLY <= start + onset / RATE - wall < MARKER_APART:
+            return None
+        onsets.append(onset)
+        frame = onset + MARKER_FRAMES + MARKER_TAIL
+    return onsets
+
+
+def sound_facts(pcm: Path, start: float, walls: list[float]) -> tuple[dict[str, float], list[float]]:
+    """The latency and the gaps a run's recording shows, and each marker's latency in
+    milliseconds. `walls` are the steps that played the probe's markers: a run's
+    `latency_ms` is the mean of their latencies, whose moments fall all over the
+    output's period, so it is what a game hears on average rather than one moment's
+    wait (ticket 4227). A recording with no sound, or a marker unheard, is an underrun."""
     samples = array.array("h")
     samples.frombytes(pcm.read_bytes()[: pcm.stat().st_size // 2 * 2])
     if sys.byteorder == "big":
         samples.byteswap()
-    onset = next((i // 2 for i, s in enumerate(samples) if abs(s) > 64), None)
+    onsets = marker_onsets(samples, start, walls) if walls else [first_loud(samples, 0)]
+    if onsets is None or onsets[-1] is None:
+        return {"underruns": 1.0}, []
+    latencies = [(start + onset / RATE - wall) * 1000 for onset, wall in zip(onsets, walls)]
     facts: dict[str, float] = {}
-    if onset is None:
-        return {"underruns": 1.0}
-    if step_wall is not None:
-        facts["latency_ms"] = (start + onset / RATE - step_wall) * 1000
-    window = everything_plays(onset)
+    if latencies:
+        facts["latency_ms"] = statistics.fmean(latencies)
+    # From after the last marker and its gap: everything plays until the end.
+    window = everything_plays(onsets[-1])
     gaps = 0
     quiet = 0
     for frame in range(window.start, min(window.stop, len(samples) // 2)):
@@ -1205,15 +1324,16 @@ def sound_facts(pcm: Path, start: float, step_wall: float | None) -> dict[str, f
         else:
             quiet = 0
     facts["underruns"] = float(gaps)
-    return facts
+    return facts, latencies
 
 
 def output_path(metrics: dict[str, float]) -> dict[str, float]:
-    """The marker's way through the output, `path_ms`: its latency less the time its
-    play waited for the callback that took it (`taken_ms`, said by the in-house probe
-    natively). That wait is anywhere in the output's period, as the play's moment falls
-    (ticket 3385); the path is the output's buffer and the system's own, which a change
-    to the sound's timing moves and a play's moment never does."""
+    """The markers' way through the output, `path_ms`: their latency less the time
+    their plays waited for the callbacks that took them (`taken_ms`, said by the
+    in-house probe natively), both the markers' mean. That wait is anywhere in the
+    output's period, as a play's moment falls (ticket 3385); the path is the output's
+    buffer and the system's own, which a change to the sound's timing moves and a
+    play's moment never does."""
     if "latency_ms" in metrics and "taken_ms" in metrics:
         return {"path_ms": metrics["latency_ms"] - metrics["taken_ms"]}
     return {}
@@ -1225,11 +1345,12 @@ def one_perf(player: Native | Metered | Browser, base: Path, side: str, pair: in
     record = base / f"perf-{side}.pcm"
     lines = player.play(f"perf {burn}\n", record, perf)
     try:
-        metrics, wall, tracks = read_probe(lines)
+        metrics, steps, tracks = read_probe(lines)
     except ValueError as failed:
         raise SystemExit(f"the perf run failed: {failed}") from None
     metrics.update({k: v for k, v in perf.items() if not k.startswith("_")})
-    metrics.update(sound_facts(record, perf["_start"], wall))
+    facts, latencies = sound_facts(record, perf["_start"], [step["wall"] for step in steps])
+    metrics.update(facts)
     metrics.update(output_path(metrics))
     stalled = stalls_said(tracks)
     if metrics["underruns"] or stalled:
@@ -1245,6 +1366,9 @@ def one_perf(player: Native | Metered | Browser, base: Path, side: str, pair: in
     if metrics["underruns"]:
         shutil.copy(record, base / f"perf-{side}-{pair}-gap.pcm")
     row: dict[str, object] = {"side": side, "pair": pair, "metrics": metrics}
+    # Each marker's moment, latency and wait, which the run's are the mean of (ticket 4227).
+    if latencies:
+        row["markers"] = markers_said(steps, latencies)
     # Each thread's share of `cpu_ms`, or why there is none (ticket 3376).
     split = perf.get("_threads")
     row["threads"] = split if isinstance(split, dict) else NO_THREADS
@@ -1296,9 +1420,26 @@ def charge_decoding(row: dict[str, object]) -> dict[str, object]:
     return row
 
 
-def read_probe(lines: list[str]) -> tuple[dict[str, float], float | None, list[dict[str, object]] | None]:
-    """A run's metrics from the probe's lines, the wall clock of its step, and the
-    tracks the in-house feeder fed (`None` where nothing counts them). Beside a gap,
+def markers_said(steps: list[dict[str, float]], latencies: list[float]) -> list[dict[str, float]]:
+    """Each marker of a timed run, for its row (ticket 4227): its moment after the first
+    could play (`at`, in milliseconds), its latency, and how long its play waited for
+    the callback where the probe says (`taken_ms`), so that a calibration sees the
+    waits fall all over the output's period."""
+    said = []
+    for step, latency in zip(steps, latencies):
+        marker = {"at": float(step.get("at", 0.0)), "latency_ms": round(latency, 3)}
+        if "taken_ms" in step:
+            marker["taken_ms"] = float(step["taken_ms"])
+        said.append(marker)
+    return said
+
+
+def read_probe(lines: list[str]) -> tuple[dict[str, float], list[dict[str, float]], list[dict[str, object]] | None]:
+    """A run's metrics from the probe's lines, its steps (each its `wall` clock, its
+    moment `at` and, where the probe says it, its play's wait for the callback,
+    `taken_ms`), and the tracks the in-house feeder fed (`None` where nothing counts
+    them). The timed workload's steps are its markers (ticket 4227): where each says
+    its wait, `taken_ms` is their mean, as the run's latency is. Beside a gap,
     the output's dry callbacks (ticket 3089) and the tracks' stalled frames (ticket
     3320) say whose it is: `stalled_frames` is their sum, and `lowest_margin` the
     fewest frames any ring held when the worker came round. So do the output's
@@ -1306,14 +1447,14 @@ def read_probe(lines: list[str]) -> tuple[dict[str, float], float | None, list[d
     (`silent_callbacks`, `xruns`, `took_most_ms`, ticket 3363). A failed run is a
     `ValueError`."""
     metrics: dict[str, float] = {}
-    wall = None
+    steps: list[dict[str, float]] = []
     tracks = None
     for line in lines:
         event = json.loads(line)
         if event["event"] == "perf":
             metrics[event["metric"]] = event["value"]
         if event["event"] == "step":
-            wall = event["wall"]
+            steps.append({key: event[key] for key in ("at", "wall", "taken_ms") if key in event})
         if event["event"] == "output":
             for said in ("dry_callbacks", "silent_callbacks", "xruns", "took_most_ms"):
                 if said in event:
@@ -1326,7 +1467,10 @@ def read_probe(lines: list[str]) -> tuple[dict[str, float], float | None, list[d
                 metrics["lowest_margin"] = float(min(margins))
         if event["event"] == "failed":
             raise ValueError(line)
-    return metrics, wall, tracks
+    taken = [step["taken_ms"] for step in steps if "taken_ms" in step]
+    if steps and len(taken) == len(steps):
+        metrics["taken_ms"] = statistics.fmean(taken)
+    return metrics, steps, tracks
 
 
 def stalls_said(tracks: list[dict[str, object]] | None) -> str:
@@ -1929,9 +2073,9 @@ def write_mac_device_loss(player: Mac, base: Path) -> None:
     from the move to the sound, on a recording of the loopback that ran before it
     (`clock: "recording"`, `lead_ms`), as on Linux. A recording the recorder lost
     frames from would count a time too short, so it is made again, as every macOS
-    recording is, as its `patience` says, and if each loses frames the report says so
-    with no time. Whatever goes wrong is in the report, which the gate fails: evidence
-    missing is never a pass."""
+    recording is, as its `patience` says, and a runner that keeps losing frames is given
+    up (ticket 4228). Whatever else goes wrong is in the report, which the gate fails:
+    evidence missing is never a pass."""
     last: dict[str, object] = {}
 
     def play() -> dict[str, object]:
@@ -1941,10 +2085,7 @@ def write_mac_device_loss(player: Mac, base: Path) -> None:
             raise LostFrames(f"the device-loss recording lost frames ({last['lost']})")
         return last
 
-    try:
-        report = outlasted(play, player.patience)
-    except StillLost as failed:
-        report = {**last, "error": str(failed), "heard_ms": None}
+    report = outlasted(play, player.patience)
     (base / "device-loss.json").write_text(json.dumps(report) + "\n", encoding="utf-8", newline="\n")
 
 
@@ -2074,10 +2215,9 @@ def macos(args: argparse.Namespace) -> int:
     tool = args.recorder.resolve()
     if args.set_device:
         subprocess.run([str(tool), "use", MAC_DEVICE], check=True)
-    # One step's budget, which both backends' plays spend.
-    patience = mac_patience()
-    old = Mac(args.probe.resolve(), args.dir.resolve(), tool, patience=patience) if args.probe else None
-    new = Mac(args.new_probe.resolve(), args.dir.resolve(), tool, patience=patience) if args.new_probe else None
+    # Both on the job's ledger in `--dir`, which every step that records shares.
+    old = Mac(args.probe.resolve(), args.dir.resolve(), tool) if args.probe else None
+    new = Mac(args.new_probe.resolve(), args.dir.resolve(), tool) if args.new_probe else None
     write_backends(args, old, new, ("macos", "macos-in-house"))
     if new is not None and args.only is None and args.take_device:
         write_mac_device_loss(new, args.dir / "macos-in-house")

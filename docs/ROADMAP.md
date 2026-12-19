@@ -673,7 +673,8 @@ tickets above and the amendments to open tickets its PR lists:
 | 3910 | A corrupt `.profraw` or a SonarCloud outage no longer fails coverage |
 | 3915 | The ECS research harness builds with `--locked`, and only when what it builds changed |
 | 3363 (done) | The macOS in-house sound's unowned gap is found, fixed and guarded |
-| 4228 | The macOS recording job ends in bounded time on a runner whose machine keeps stopping, and is recorded again elsewhere |
+| 4228 (done) | The macOS recording job ends in bounded time on a runner whose machine keeps stopping, and is recorded again elsewhere |
+| 4234 | A CI job that gives up its own runner is re-run on a fresh one without a ledger entry |
 | 3385 (done) | The in-house sound's Linux latency drift is explained, and its old-new cell holds at its rule |
 | 3364 (done) | A sound gate limit rises only with two sightings and a ticket, checked on every PR |
 | 3376 (done) | The in-house sound on Windows costs at most twice quad-snd's CPU |
@@ -841,7 +842,7 @@ Nick ran a sweep of the engine through Lauren Tan's four "delusional" prompts. T
 | 3835 | The sound-out probe counters are one OutputReport snapshot, not three layers of forwarding getters |
 | 3838 | shuyi-assets puts a problem at its line in one call everywhere: ContentError::near at the 8 sites 2247 doesn't list, one line_u32, one credit check |
 | 3840 | shuyi-assets writes each named enum's variant list once: one named_enum! for onebit's Base and Spelled, plural::Category, GraphicsTier, CreditGroup, Key and Button |
-| 4010 | One contract dispatcher: the CLI parses flags into the op's input and calls the same function the MCP host calls |
+| 4010 (done) | One contract dispatcher: the CLI parses flags into the op's input and calls the same function the MCP host calls |
 | 4011 | Each problem code is declared once: a codes! row gives the const, its doc, its class from the digit, and its page |
 | 4012 | One workflow leak checker: the template test calls check_leaks, and shuyi check-leaks gains the test copy's stricter rules |
 | 4013 | shuyi-cli's hand-written SHA-256 goes: its sha256 module wraps sha2, which the same crate already depends on |

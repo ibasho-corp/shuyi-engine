@@ -166,7 +166,10 @@ impl GlyphBuffer {
             for gone in overhang {
                 parts = parts
                     .into_iter()
-                    .flat_map(|part| subtract(part, gone))
+                    .flat_map(|part| {
+                        let (pieces, n) = subtract(part, gone);
+                        pieces.into_iter().take(usize::from(n))
+                    })
                     .collect();
             }
             items.extend(parts.into_iter().map(|part| item.with_visible(part)));

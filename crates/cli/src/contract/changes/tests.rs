@@ -8,7 +8,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::*;
-use crate::contract::cli::without_project;
 
 /// The fixture feed CI's `templates` job reads too.
 const FIXTURE: &str = include_str!("fixture.json");
@@ -523,7 +522,16 @@ fn the_text_is_markdown_with_the_range_the_diff_and_the_call_sites() {
 fn the_cli_runs_it_with_no_project_and_its_exit_code_says_whether_its_current() {
     let dir = game("cli", Some(&git(&sha("b2"))));
     let args = |items: &[&str]| items.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
-    let code = |items: &[&str]| without_project("changes", &args(items), &dir, "shuyi");
+    let nowhere = Err((
+        crate::contract::codes::NO_PROJECT,
+        "no shuyi.ron".to_owned(),
+    ));
+    let at = crate::contract::cli::At {
+        cwd: &dir,
+        project: &nowhere,
+        game: None,
+    };
+    let code = |items: &[&str]| Some(crate::contract::cli::main(Op::Changes, &args(items), at));
     assert_eq!(code(&["--feed", "feed.json", "--json"]), Some(1));
     assert_eq!(code(&["--feed", "feed.json"]), Some(1));
     let newest = sha("d1");

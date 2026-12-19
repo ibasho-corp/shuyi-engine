@@ -83,7 +83,7 @@ construction. `shuyi-app` does not use macroquad's `draw_line`,
 It is blocked by 2335 because 2335's ADR writes the pixel rule this
 ticket follows.
 
-**Either order with 4118:** if 4118 is done, add the shape items to its `cut_items_reference` property test; if not, 4118's reference test covers them when both are in.
+**From 4118 (done):** add the shape items to the drawn kinds of its property test against `cut_items_reference` (`draw` in `crates/ui/src/frame/glyph_buffer/cut_tests.rs`).
 
 ## Nick input
 

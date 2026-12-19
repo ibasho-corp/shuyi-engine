@@ -1,9 +1,10 @@
 #![cfg(feature = "std")]
 //! How many times this thread's buffers rebuilt their item lists to cut
-//! them, for the tests that a cut of many holes rebuilds it once; and how
-//! many items their draw-order walks looked at, and how many ranks
-//! their seals compared, for the tests that adding an item looks at none
-//! and a frame sorts in O(n log n).
+//! them, for the tests that a cut of many holes rebuilds it once; how
+//! many items their draw-order walks looked at, and how many ranks their
+//! seals compared, for the tests that adding an item looks at none and a
+//! frame sorts in O(n log n); and how many items a cut's backward pass
+//! rewrote, for the tests that a cut splitting none runs none.
 
 std::thread_local! {
     static ITEM_REBUILDS: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
@@ -47,4 +48,19 @@ pub(super) fn compared() {
 /// How many comparisons this thread's seals have made.
 pub(crate) fn compared_so_far() -> usize {
     RANKS_COMPARED.with(core::cell::Cell::get)
+}
+
+std::thread_local! {
+    static ITEMS_REWRITTEN: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+}
+
+/// Counts one item a cut's backward pass rewrote: for the tests that a
+/// cut that splits no item into several pieces moves each item once.
+pub(super) fn rewritten() {
+    ITEMS_REWRITTEN.with(|n| n.set(n.get() + 1));
+}
+
+/// How many items this thread's cuts' backward passes have rewritten.
+pub(crate) fn rewritten_so_far() -> usize {
+    ITEMS_REWRITTEN.with(core::cell::Cell::get)
 }

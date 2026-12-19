@@ -298,7 +298,9 @@ with an old full load, and a timed sleep isn't mixer throughput, so offline
 rendering needs its own budget when it arrives.
 
 The verdict on each metric is the median of the paired ratios and their
-interquartile range. Over the budget's `max_spread` it is `inconclusive`,
+interquartile range, each run set against the other side's run of its own `pair`: a
+run with no value of the metric, a timing whose marker went unheard, leaves its pair
+out of both sides (ticket 4227). Over the budget's `max_spread` it is `inconclusive`,
 which fails like anything else not passed; over `max_ratio` it is `failed`.
 CI's job measures an `inconclusive` platform again, up to twice, keeping every
 attempt's samples: a noisy machine says nothing either way. One rule holds for
@@ -324,18 +326,28 @@ read or a decode ends only at a frame, so the probe times 16 reads of each file 
 whole decodes, and a frame is a few percent of each. Raise a limit only with new
 calibration runs that justify it, written in `budget.ron`, never to pass.
 
-The latency is one play a run, the marker, and two parts (ticket 3385,
+A play's latency has two parts (ticket 3385,
 [ADR-0240](../../docs/adr/0240-a-latency-cell-reads-one-plays-moment-the-outputs-path-is-held-apart.md)):
-the play's wait for the callback that takes it, anywhere in the output's period as the
-play's moment falls, and the output's path from that callback to the sink. The probe
-plays the marker a fixed time after the play that opened the output, so within a job
-the runs land at about one moment, and `latency_ms` reads that moment's wait: a
-change to when the stream starts moves it, the sound unchanged. The in-house probe
-natively says the wait as `taken_ms`, and `capture.py` writes `latency_ms` less it as
-`path_ms`, which the moment moves by 1.8 ms at most, never a period (a play the
-callback takes at once lands 1.8 ms later in its buffer); `own."linux-in-house".path_ms`
-holds it. Read a drift
-of `latency_ms` against the two before any limit moves.
+the play's wait for the callback that takes it, anywhere from none to a period of the
+output as the play's moment falls, and the output's path from that callback to the
+sink. A game's plays fall anywhere in the period, so it hears the path and half a
+period on average. The timed workload plays the marker six times, one after another
+(ticket 4227, [ADR-0241](../../docs/adr/0241-a-latency-cell-reads-the-mean-over-the-outputs-period.md)):
+each at least 0.45 s after the last, so its onset comes after the last one's 0.3 s of
+sound, and each at a moment drawn in its own sixth of a stretch one of quad-snd's
+native blocks long (4,096 frames, 93 ms, the longest of any backend's periods), afresh
+each run (`marker_moments` in the probe). The stretches begin six blocks apart, so the
+six moments cover quad-snd's block evenly, whose wait follows it to 1.7 ms. `capture.py` finds each onset past the marker
+before it, and a run's `latency_ms` is the mean of the six: the mean a game hears, not
+one moment's luck, so a change to when the stream starts no longer moves it. A marker
+unheard, or an onset outside its marker's window, from 50 ms before its step up to, not
+including, 0.45 s after it (`MARKER_EARLY`, `MARKER_APART`), is an underrun.
+The in-house probe natively says each play's wait (`taken_ms` on its step), and
+`capture.py` writes the run's mean latency less their mean wait as `path_ms`, which a
+play's moment moves by 1.8 ms at most, never a period; `own.<platform>.path_ms` holds
+it on Linux, Windows and macOS. Each run's row keeps its markers (`markers`: each one's
+moment, latency and wait), to see that the waits spread over the period. Read a drift
+of `latency_ms` against `path_ms` and `taken_ms` before any limit moves.
 
 On Windows, where `cpu_ms` is the process's cycles (`QueryProcessCycleTime`), the
 capture also reads each of its threads' cycles at the same two moments
@@ -473,7 +485,7 @@ So CI's `sound-parity-macos` installs a device of our own and records its input:
 xcrun clang -fobjc-arc -O2 -framework CoreAudio -framework Foundation -o mac-record tools/sound-parity/mac-record.m
 bash tools/sound-parity/install-loopback.sh ./mac-record
 ./mac-record use "Shuyi Loopback"
-python3 tools/sound-parity/loopback_test.py ./mac-record
+python3 tools/sound-parity/loopback_test.py ./mac-record target/sound-parity
 ```
 
 Shuyi Loopback has a stereo output and a stereo input, 32-bit floats at 44,100 Hz
@@ -518,12 +530,25 @@ three, and then waits a burst out (ticket 4045, `Patience`). Two runs of calibra
 run 49724715213 failed on bursts six tries didn't outlast, one of 97 s or more in which
 12 of 14 recordings lost frames, both still going when the job failed. So a play still
 losing frames after six tries is recorded again every 15 s plus a recording, while
-under 300 s from its first try (`MAC_WINDOW_S`, three times that burst), and the step
-spends at most 900 s on such tries, all plays and both backends together
-(`MAC_BUDGET_S`): a runner losing frames all through still fails in bounded time.
+under 300 s from its first try (`MAC_WINDOW_S`, three times that burst).
 `write_mac_device_loss` and `loopback_test.py` keep the same patience, and a macOS
 recording made outside such a retry is refused at once (`waits_bursts_out`): the
 first fix missed `loopback_test.py`'s three tries, which a burst then failed.
+
+A runner can stay bad longer than any window: run 11 of calibration run 50227763334
+lost frames in 125 recordings, needed the window on six plays, and failed 53 minutes
+in, in its second `--perf-only` re-run, a process whose patience began afresh (ticket
+4228). So every process of the job that records the loopback (`loopback_test.py`,
+`capture.py macos` and each `--perf-only` re-run) keeps what the job has spent in one
+ledger in its `--dir`, `mac-patience.json`, beside the uploaded platform folders, and
+a recording on no ledger is refused too. The runner is given up at once, the job
+failing with `this runner keeps losing frames`, on a play past its window, on the
+job's second play to lose all six quick tries (`MAC_BURSTS`), or on its 104th lossy
+recording (`MAC_LOSSY`). Of the 59 other macOS jobs of that run, 4045's last and
+4228's own calibration, none had more than one such play nor more than 52 lossy
+recordings, and run 11 would have been given up 31 minutes in. `tools/flaky.ron` re-runs a run whose macOS job gave its
+runner up, on a fresh runner (ticket 4234), as ADR-0239 allows a pull request one macOS
+runner, so not a second job in the run. To start a ledger over by hand, delete it.
 (A recorder cycle of 4,096 frames overloaded less, but lost frames it never
 said.) Its timings are wide, and two are too coarse there to hold: a play's file reads
 took 3 to 27 ms, and the injected slowdown read as little as 1.33 on them and 1.47 on

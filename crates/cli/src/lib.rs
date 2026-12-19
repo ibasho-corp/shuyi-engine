@@ -424,21 +424,18 @@ fn main_in(here: &Path, args: Vec<String>, game: Option<&dyn GameTools>) -> u8 {
         {
             return contract::cli::setup_failed(name, rest, code, &e);
         }
-        if (name == "import" || name == "patch") && project.is_err() {
-            let (json, rest) = contract::cli::split_json(rest);
-            let importers = game.map_or_else(contract::import::Importers::standard, |game| {
-                game.importers()
-            });
-            let limit = "no project here: only the engine's standard kinds were tried";
-            return contract::cli::with_kinds(
-                name,
-                json,
-                &rest,
-                &importers,
-                &here,
-                Some(limit),
-                "shuyi",
-            );
+        // The ops that need no project, and `import` and `patch` outside
+        // one, which read the engine's standard kinds.
+        if let Some(op) = Op::named(name)
+            && (!mcp::takes_project(op, false)
+                || (matches!(op, Op::Import | Op::Patch) && project.is_err()))
+        {
+            let at = contract::cli::At {
+                cwd: &here,
+                project: &project,
+                game,
+            };
+            return contract::cli::main(op, rest, at);
         }
     }
     match project {
@@ -505,33 +502,6 @@ fn preview_worker(project: &Project, args: &[String], game: Option<&dyn GameTool
     }
 }
 
-/// Whether op `name` with `args`, one that checks targets, runs in the game's
-/// tool program: when `project` names one, unless it is `export --plan`, which
-/// reads the project file alone.
-fn in_tools(project: &Project, name: &str, args: &[String]) -> bool {
-    project.config.game.is_some() && !(name == "export" && args.iter().any(|arg| arg == "--plan"))
-}
-
-/// `import` or `patch` (`name`) with `args` on `project`, which names no
-/// game tool program: with the engine's standard kinds, and a limit that
-/// says so.
-fn with_standard_kinds(project: &Project, name: &str, args: &[String]) -> u8 {
-    let (json, rest) = contract::cli::split_json(args);
-    let limit = format!(
-        "{} names no game tool program: only the engine's standard kinds were tried",
-        project::FILE
-    );
-    contract::cli::with_kinds(
-        name,
-        json,
-        &rest,
-        &contract::import::Importers::standard(),
-        &project.root,
-        Some(&limit),
-        project.config.command(),
-    )
-}
-
 /// Runs the command `args` on `project`, with the game's tools if they are
 /// at hand (otherwise a command that runs the game runs the game's tool
 /// program), and returns the exit code (see [`main_with`]).
@@ -554,39 +524,21 @@ pub fn run(project: &Project, args: &[String], game: Option<&dyn GameTools>) -> 
     if name == "mcp-host" {
         return mcp_host(project, args, game);
     }
-    if name == "lint" {
-        // On the project's files and cargo: in this program or the game's.
-        return contract::cli::lint(project, args, &contract::lint::ThisMachine);
-    }
-    if name == "modules" || name == "add" {
-        // On the project's files and its engine's: in this program or the
-        // game's.
-        return contract::cli::modules_or_add(project, name, args);
-    }
-    if contract::cli::checks_targets(name, args) {
-        // The controls need the game's tools: in its tool program.
-        let checked = |game| {
-            if name == "export" {
-                contract::cli::export(project, args, game)
-            } else {
-                contract::cli::check_targets(project, args, game)
-            }
+    if let Some(op) = Op::named(name) {
+        // An op that runs the game, with its tools not at hand, runs in the
+        // game's tool program, but `export --plan`, which reads the project
+        // file alone.
+        let plans = op == Op::Export && args.iter().any(|arg| arg == "--plan");
+        if op.runs_the_game() && game.is_none() && project.config.game.is_some() && !plans {
+            return game::run_in_game_program(project, name, args);
+        }
+        let found = Ok(project.clone());
+        let at = contract::cli::At {
+            cwd: &project.root,
+            project: &found,
+            game,
         };
-        return match game {
-            Some(game) => checked(Some(game)),
-            None if in_tools(project, name, args) => game::run_in_game_program(project, name, args),
-            None => checked(None),
-        };
-    }
-    if contract::cli::runs_the_game(name) {
-        return match game {
-            Some(game) => contract::cli::with_game(project, name, args, game),
-            None if (name == "import" || name == "patch") && project.config.game.is_none() => {
-                with_standard_kinds(project, name, args)
-            }
-            None if project.config.game.is_none() => contract::cli::no_game(name, args),
-            None => game::run_in_game_program(project, name, args),
-        };
+        return contract::cli::main(op, args, at);
     }
     let outcome = match name.as_str() {
         "check-keys" => check_keys(project, args),

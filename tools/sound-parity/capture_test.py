@@ -5,14 +5,17 @@ from __future__ import annotations
 
 import array
 import contextlib
+import dataclasses
 import io
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
 import threading
 import unittest
+from itertools import permutations
 from pathlib import Path
 from random import Random
 from types import SimpleNamespace
@@ -29,9 +32,11 @@ from capture import (
     Native,
     GAP,
     Patience,
+    RunnerLosesFrames,
     heard_after,
     heard_ms,
     mac_usage,
+    markers_said,
     output_path,
     pulse_latency_row,
     read_probe,
@@ -41,6 +46,7 @@ from capture import (
     dropped,
     output_owns,
     skipped,
+    sound_facts,
     stalls_said,
     whole,
     write_backends,
@@ -78,8 +84,9 @@ class Clock:
         self.slept.append(seconds)
         self.now += seconds
 
-    def patience(self, tries: int = capture.MAC_TRIES, window: float = capture.MAC_WINDOW_S, budget: float = capture.MAC_BUDGET_S) -> Patience:
-        return Patience(tries, window, capture.MAC_PAUSE_S, budget, clock=self, sleep=self.sleep)
+    def patience(self, tries: int = capture.MAC_TRIES, window: float = capture.MAC_WINDOW_S) -> Patience:
+        """macOS's limits on this clock, on no ledger: one process's alone."""
+        return Patience(tries, window, capture.MAC_PAUSE_S, capture.MAC_BURSTS, capture.MAC_LOSSY, clock=self, sleep=self.sleep)
 
     def plays(self, seconds: float, *outcomes: object):
         """`plays`, each recording taking `seconds` of this clock."""
@@ -152,27 +159,27 @@ class Burst(unittest.TestCase):
 
     def test_the_window_outlasts_three_times_the_longest_burst_seen(self):
         self.assertGreaterEqual(capture.MAC_WINDOW_S, 3 * BURST_S)
-        self.assertLessEqual(capture.MAC_WINDOW_S, capture.MAC_BUDGET_S)
 
     def test_a_burst_past_the_window_fails_in_bounded_time_saying_how_long(self):
         clock = Clock()
         play, played = clock.plays(BURST_RECORDING_S, *[LostFrames("lost")] * 100)
-        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as failed:
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(RunnerLosesFrames) as failed:
             whole(play, clock.patience())
         self.assertLessEqual(clock.now, capture.MAC_WINDOW_S + BURST_RECORDING_S)
         self.assertIn(f"in each of {len(played)} recordings over {clock.now:.0f} s", str(failed.exception))
+        self.assertIn("this runner keeps losing frames", str(failed.exception))
 
-    def test_the_steps_budget_is_spent_by_every_play_and_then_only_the_quick_tries_are_left(self):
+    def test_a_second_play_past_its_quick_tries_gives_the_runner_up_at_once(self):
         clock = Clock()
-        patience = clock.patience(budget=60.0)
-        play, played = clock.plays(BURST_RECORDING_S, *[LostFrames("lost")] * 100)
-        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+        patience = clock.patience()
+        play, played = clock.plays(BURST_RECORDING_S, *[LostFrames("first")] * (capture.MAC_TRIES + 2), "lines")
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(whole(play, patience), "lines")
+        play, played = clock.plays(BURST_RECORDING_S, *[LostFrames("second")] * 100)
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(RunnerLosesFrames) as failed:
             whole(play, patience)
-        self.assertEqual(len(played), capture.MAC_TRIES + 3, "two pauses and recordings, 44 s, and a third begun with 16 s left")
-        play, played = clock.plays(BURST_RECORDING_S, *[LostFrames("lost")] * 100)
-        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
-            whole(play, patience)
-        self.assertEqual(len(played), capture.MAC_TRIES, "the budget is spent")
+        self.assertEqual(len(played), capture.MAC_TRIES, "no window for it")
+        self.assertIn("the job's second play to lose all 6 quick tries (the first: first)", str(failed.exception))
 
     def test_without_a_window_the_tries_are_all(self):
         clock = Clock()
@@ -184,15 +191,16 @@ class Burst(unittest.TestCase):
 
     def test_a_macos_player_waits_bursts_out_on_a_patience_of_its_own(self):
         stage = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.assertEqual(Mac(Path("probe"), stage).patience, capture.mac_patience())
+        self.assertEqual(Mac(Path("probe"), stage).patience, capture.mac_patience(stage))
         self.assertIsNot(Mac(Path("probe"), stage).patience, Mac(Path("probe"), stage).patience)
 
 
 class EveryMacRecording(unittest.TestCase):
     """Every macOS recording, the loopback's or the device loss's, in any script, is
-    refused unless a retry that waits bursts out makes it (ticket 4045): calibration
-    run 50133805957 failed in `loopback_test.py`, whose three tries 4045's first fix
-    missed."""
+    refused unless a retry that waits bursts out makes it (ticket 4045), on the job's
+    ledger (ticket 4228): calibration run 50133805957 failed in `loopback_test.py`,
+    whose three tries 4045's first fix missed, and run 11 of 50227763334 in a
+    `--perf-only` re-run whose patience started afresh."""
 
     class Started(Exception):
         """The recorder got past the check and started."""
@@ -216,15 +224,165 @@ class EveryMacRecording(unittest.TestCase):
             self.assertIn("waits a burst of the machine's stops out", str(refused.exception))
             with self.assertRaises(SystemExit) as refused:
                 whole(make, capture.TRIES)
-            self.assertIn("ticket 4045", str(refused.exception))
+            self.assertIn("tickets 4045 and 4228", str(refused.exception))
+            with self.assertRaises(SystemExit) as refused:
+                whole(make, Patience(capture.MAC_TRIES, capture.MAC_WINDOW_S, capture.MAC_PAUSE_S))
+            self.assertIn("on the job's ledger", str(refused.exception))
 
     def test_one_a_macos_patience_retries_starts(self):
         self.enterContext(mock.patch("capture.subprocess.Popen", self.started))
         self.enterContext(mock.patch("capture.subprocess.run", self.started))
         for make in (self.record, self.device_loss):
             with self.assertRaises(self.Started):
-                whole(make, capture.mac_patience())
+                whole(make, capture.mac_patience(Path(self.enterContext(tempfile.TemporaryDirectory()))))
             self.assertIsNone(capture.RETRYING.get(), "the retry's patience ends with it")
+
+
+# What ticket 4228 read in the 59 healthy macOS jobs of calibration runs 50160650942,
+# 50227763334 and 50456622300: at most this many recordings of a job lost frames (32,
+# 37 and 52), and at most this many of its plays lost all their quick tries.
+HEALTHY_LOSSY = 52
+HEALTHY_BURSTS = 1
+# Run 11 of 50227763334, the job that failed (154910343877): its loopback test lost
+# nothing; its main step lost frames in 26 recordings, each made again once or twice;
+# its first `--perf-only` re-run in 10 more before a play lost all six quick tries
+# and 3 window tries (05:48), then 12 more, then a play that lost all six and 11
+# window tries (05:53 to 05:57). Its second re-run then failed on a burst past the
+# window, 53 minutes in.
+RUN_11 = [("loopback", []), ("main", [1] * 26), ("perf", [1] * 10 + [9] + [1] * 12 + [17] + [1] * 40)]
+
+
+class JobLedger(unittest.TestCase):
+    """Every process of a macOS job that records the loopback shares one ledger under
+    `--dir` (ticket 4228): a runner that keeps losing frames is given up in bounded
+    time, whichever path it shows in, and never passed. The paths: `loopback_test.py`,
+    `capture.py macos`'s plays and its device loss, and each `--perf-only` re-run, a
+    process of its own."""
+
+    LOST = "the recorder lost frames 1 times (the machine stopped 19 ms at frame 15872)"
+
+    def setUp(self):
+        self.fresh()
+        real = capture.mac_patience
+
+        def timed(job: Path) -> Patience:
+            return dataclasses.replace(real(job), clock=self.clock, sleep=self.clock.sleep)
+
+        self.enterContext(mock.patch("capture.mac_patience", timed))
+        self.enterContext(mock.patch("loopback_test.mac_patience", timed))
+        self.enterContext(contextlib.redirect_stderr(io.StringIO()))
+        self.enterContext(contextlib.redirect_stdout(io.StringIO()))
+
+    def fresh(self) -> None:
+        """A new job: its folder, and a clock that its recordings and pauses move."""
+        self.job = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.clock = Clock()
+        self.recordings = 0
+
+    def runner(self, lossy: int | None):
+        """A runner on which each play loses frames in its first `lossy` recordings
+        (every one if `None`), each recording taking a burst's recording."""
+        made = [0]
+
+        def record() -> None:
+            self.clock.now += BURST_RECORDING_S
+            self.recordings += 1
+            made[0] += 1
+            if lossy is None or made[0] <= lossy:
+                raise LostFrames(self.LOST)
+
+        return record
+
+    def loopback(self, record) -> None:
+        whole_one = LoopbackRoundTrip.QUIET + loopback_test.signal() + LoopbackRoundTrip.QUIET
+
+        def played(*_: object) -> array.array:
+            record()
+            return whole_one
+
+        with mock.patch("loopback_test.played", played):
+            self.assertEqual(loopback_test.main(["loopback_test.py", "mac-record", str(self.job)]), 0)
+
+    def main(self, record) -> None:
+        with mock.patch.object(Mac, "play_once", lambda *_a, **_k: record() or ["played"]):
+            Mac(Path("probe"), self.job).play("scenario x\n", Path("x.pcm"))
+
+    def device_loss(self, record) -> None:
+        def once(_player: object) -> dict:
+            try:
+                record()
+            except LostFrames as lost:
+                return {"heard_ms": 1.0, "lost": str(lost)}
+            return {"heard_ms": 380.0}
+
+        with mock.patch("capture.mac_device_loss", once):
+            write_mac_device_loss(Mac(Path("probe"), self.job), self.job)
+
+    def perf(self, record) -> None:
+        """A `--perf-only` re-run's timing: a new process, so a new patience on the job's ledger."""
+        with mock.patch.object(Mac, "play_once", lambda *_a, **_k: record() or ["played"]):
+            Mac(Path("probe"), self.job).play("perf 0\n", Path("perf.pcm"))
+
+    def paths(self):
+        return {"loopback": self.loopback, "main": self.main, "device loss": self.device_loss, "perf": self.perf}
+
+    def test_a_burst_longer_than_the_window_never_passes_and_ends_in_bounded_time_in_every_path(self):
+        for name, path in self.paths().items():
+            with self.subTest(path=name):
+                self.fresh()
+                with self.assertRaises(RunnerLosesFrames) as given_up:
+                    path(self.runner(None))
+                self.assertIn("this runner keeps losing frames", str(given_up.exception))
+                self.assertLessEqual(self.clock.now, capture.MAC_WINDOW_S + BURST_RECORDING_S)
+
+    def test_a_second_burst_in_any_later_path_or_process_gives_the_runner_up_at_once(self):
+        outlasted = capture.MAC_TRIES + 3
+        for (first, one), (then, other) in permutations(self.paths().items(), 2):
+            with self.subTest(first=first, then=then):
+                self.fresh()
+                one(self.runner(outlasted))
+                waited = self.clock.now
+                with self.assertRaises(RunnerLosesFrames) as given_up:
+                    other(self.runner(outlasted))
+                self.assertEqual(self.clock.now - waited, capture.MAC_TRIES * BURST_RECORDING_S, "no window for the second")
+                self.assertIn("the job's second play to lose all 6 quick tries", str(given_up.exception))
+
+    def test_the_jobs_lossy_recordings_are_counted_across_its_paths_and_processes(self):
+        paths = list(self.paths().values())
+        with self.assertRaises(RunnerLosesFrames) as given_up:
+            for play in range(capture.MAC_LOSSY):
+                paths[play % len(paths)](self.runner(1))
+        self.assertEqual(play + 1, capture.MAC_LOSSY)
+        self.assertIn(f"{capture.MAC_LOSSY} of the job's recordings lost frames", str(given_up.exception))
+
+    def test_the_healthiest_jobs_seen_are_never_given_up(self):
+        self.assertGreaterEqual(capture.MAC_LOSSY, 2 * HEALTHY_LOSSY)
+        self.assertGreaterEqual(capture.MAC_BURSTS, HEALTHY_BURSTS)
+        paths = list(self.paths().values())
+        paths[1](self.runner(int(BURST_S // BURST_RECORDING_S)))
+        for play in range(HEALTHY_LOSSY):
+            paths[play % len(paths)](self.runner(1))
+
+    def test_run_11_is_given_up_at_its_second_burst_not_53_minutes_in(self):
+        paths = self.paths()
+        with self.assertRaises(RunnerLosesFrames) as given_up:
+            for name, plays in RUN_11:
+                for lossy in plays or [0]:
+                    paths[name](self.runner(lossy))
+        said = str(given_up.exception)
+        self.assertIn("the job's second play to lose all 6 quick tries", said)
+        ledger = json.loads((self.job / capture.MAC_LEDGER).read_text(encoding="utf-8"))
+        self.assertEqual(ledger["lossy"], 26 + 10 + 9 + 12 + capture.MAC_TRIES)
+        self.assertEqual(len(ledger["bursts"]), 2)
+
+    def test_the_ledger_is_the_jobs_folder_outside_the_uploaded_ones_for_every_step(self):
+        self.assertEqual(capture.mac_patience(self.job).ledger, self.job / capture.MAC_LEDGER)
+        self.assertNotIn(capture.MAC_LEDGER, ("macos", "macos-in-house"))
+        players = []
+        args = SimpleNamespace(dir=self.job, recorder=Path("mac-record"), set_device=False, probe=Path("old"), new_probe=Path("new"), only=None, take_device=False)
+        with mock.patch("capture.write_backends", lambda _args, old, new, _platforms: players.extend([old, new])):
+            capture.macos(args)
+        self.assertEqual({player.patience.ledger for player in players}, {self.job.resolve() / capture.MAC_LEDGER})
 
 
 class NativeUnderrun(unittest.TestCase):
@@ -376,9 +534,14 @@ class LoopbackRoundTrip(unittest.TestCase):
         """As every recording is (2047): the device's I/O overloads now and then on a runner."""
         whole_one = self.QUIET + loopback_test.signal() + self.QUIET
         play, played = plays(LostFrames("the device's I/O overloaded"), whole_one)
+        job = self.enterContext(tempfile.TemporaryDirectory())
         with mock.patch("loopback_test.played", lambda *_: play()), contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(loopback_test.main(["loopback_test.py", "mac-record"]), 0)
+            self.assertEqual(loopback_test.main(["loopback_test.py", "mac-record", job]), 0)
         self.assertEqual(len(played), 2)
+
+    def test_it_needs_the_jobs_folder_for_its_ledger(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(loopback_test.main(["loopback_test.py", "mac-record"]), 2)
 
 
 class Streams(unittest.TestCase):
@@ -393,8 +556,8 @@ class Streams(unittest.TestCase):
     ]
 
     def test_the_stalls_are_summed_and_the_lowest_margin_kept(self):
-        metrics, wall, tracks = read_probe(self.LINES)
-        self.assertEqual(wall, 12.5)
+        metrics, steps, tracks = read_probe(self.LINES)
+        self.assertEqual(steps, [{"at": 0, "wall": 12.5}])
         self.assertEqual(
             metrics,
             {
@@ -618,7 +781,14 @@ class MacPlayer(unittest.TestCase):
         emptied = list(empty or [])
         self.enterContext(mock.patch("capture.dropped", lambda _pcm: emptied.pop(0) if emptied else []))
         cuts = list(cut or [])
-        self.enterContext(mock.patch("capture.skipped", lambda _pcm: cuts.pop(0) if cuts else []))
+        # The markers each timing's `skipped` was told the probe played (ticket 4227).
+        self.markers: list[int] = []
+
+        def cut_at(_pcm: Path, markers: int = capture.MARKERS) -> list[tuple[int, int]]:
+            self.markers.append(markers)
+            return cuts.pop(0) if cuts else []
+
+        self.enterContext(mock.patch("capture.skipped", cut_at))
 
         class Recording:
             def __init__(self, outcome: object) -> None:
@@ -722,10 +892,13 @@ class MacPlayer(unittest.TestCase):
         start, the rest of that cycle sound, then 740 from the next. The output's device
         ran late, its callbacks a hundredth of their period: the system's, and nothing
         the recorder saw."""
-        mac, started = self.player([None, None], [(0.0, 0.0)] * 4, [self.said(), self.said()], cut=[[(128796, 228), (129308, 740)], []])
+        steps = [f'{PREFIX}{{"event":"step","at":{n * 557.3},"wall":{n}.5}}\n' for n in range(6)]
+        said = [*steps, *self.said()]
+        mac, started = self.player([None, None], [(0.0, 0.0)] * 4, [said, said], cut=[[(128796, 228), (129308, 740)], []])
         with contextlib.redirect_stderr(io.StringIO()) as warned:
             mac.play("perf 0\n", Path("perf-new.pcm"), {})
         self.assertEqual(len(started), 2)
+        self.assertEqual(self.markers, [6, 6], "the markers the probe said, each try")
         self.assertIn("played nothing from a cycle's edge (228 frames at frame 128796, 740 frames at frame 129308): recording it again", warned.getvalue())
         mac, started = self.player([None], [(0.0, 0.0)] * 2, [self.said(xruns=0)], cut=[[(9000, 300)]])
         mac.play("scenario loop\n", Path("loop.pcm"), {})
@@ -1099,15 +1272,31 @@ class Dropped(unittest.TestCase):
 
 class Skipped(unittest.TestCase):
     """A timing's nothing from a cycle's edge while everything plays, cycles whole or
-    not, is found (ticket 3363)."""
+    not, is found (ticket 3363): past its six markers and their silences (ticket
+    4227), on the cycles counted from its first sound."""
 
     LEAD = 1000
     ONSET = LEAD
+    # The markers' onsets after the first, in frames: 47 cycles apart (0.546 s), on
+    # the cycles as the in-house mixer starts a sound, or `off` past them.
+    APART = 47 * 512
+    # Where everything plays, in cycles from the onset: past the last marker's onset
+    # (235 cycles) and 0.6 s, as `everything_plays` counts.
+    PLAYING = 300
 
-    def timing(self, frames: int = 4 * 44100) -> list[int]:
-        """A lead of silence, then sound from the onset to the end."""
+    def timing(self, frames: int = 6 * 44100, off: int = 0) -> list[int]:
+        """A lead of silence, six markers of 0.3 s with exact zeros between them, the
+        later ones `off` frames past the cycles, then sound to the end."""
         random = Random(3363)
-        return [0] * (2 * self.LEAD) + [random.choice((-1, 1)) * random.randint(200, 9000) for _ in range(2 * (frames - self.LEAD))]
+        samples = [0] * (2 * frames)
+        last = self.ONSET + 5 * self.APART + off
+        for frame in range(self.ONSET, frames):
+            marker = min(5, (frame - self.ONSET) // self.APART)
+            began = self.ONSET + marker * self.APART + (off if marker else 0)
+            if frame >= last or began <= frame < began + capture.MARKER_FRAMES:
+                samples[2 * frame] = random.choice((-1, 1)) * random.randint(200, 9000)
+                samples[2 * frame + 1] = random.choice((-1, 1)) * random.randint(200, 9000)
+        return samples
 
     def pcm(self, samples: list[int]) -> Path:
         folder = tempfile.TemporaryDirectory()
@@ -1121,31 +1310,65 @@ class Skipped(unittest.TestCase):
 
     def test_run_47208743491s_gap_is_found_and_dropped_doesnt_see_it(self):
         played = self.timing()
-        self.zero(played, 85 * 512, 228)
-        self.zero(played, 86 * 512, 740)
-        expected = [(self.ONSET + 85 * 512, 228), (self.ONSET + 86 * 512, 740)]
+        at = self.PLAYING * 512
+        self.zero(played, at, 228)
+        self.zero(played, at + 512, 740)
+        expected = [(self.ONSET + at, 228), (self.ONSET + at + 512, 740)]
         self.assertEqual(skipped(self.pcm(played)), expected)
         self.assertEqual(dropped(self.pcm(played)), [], "not whole cycles: what reached the cell")
 
     def test_a_gap_that_ends_on_a_cycle_is_found(self):
         """quad-snd's, in run 48854251082: 1,496 frames from 40 into a cycle to the next but two."""
         played = self.timing()
-        self.zero(played, 107 * 512 + 40, 1496)
-        self.assertEqual(skipped(self.pcm(played)), [(self.ONSET + 107 * 512 + 40, 1496)])
+        self.zero(played, (self.PLAYING + 22) * 512 + 40, 1496)
+        self.assertEqual(skipped(self.pcm(played)), [(self.ONSET + (self.PLAYING + 22) * 512 + 40, 1496)])
 
     def test_zeros_off_the_cycles_outside_the_window_or_too_long_arent(self):
         played = self.timing()
-        self.zero(played, 60 * 512 + 100, 300)
+        self.zero(played, (self.PLAYING + 30) * 512 + 100, 300)
         self.assertEqual(skipped(self.pcm(played)), [], "off the cycles at both edges")
         played = self.timing()
-        self.zero(played, 20 * 512, 6000)
-        self.assertEqual(skipped(self.pcm(played)), [], "the marker's gap, before everything plays")
-        played = self.timing()
-        self.zero(played, 90 * 512, 17 * 512)
+        self.zero(played, (self.PLAYING + 40) * 512, 17 * 512)
         self.assertEqual(skipped(self.pcm(played)), [], "past 16 cycles: a stop the recorder's watchdog says")
         played = self.timing()
-        self.zero(played, 90 * 512, 40)
+        self.zero(played, (self.PLAYING + 40) * 512, 40)
         self.assertEqual(skipped(self.pcm(played)), [], "shorter than a gap could be")
+
+    def test_the_markers_and_their_silences_are_not_gaps(self):
+        # Each silence between two markers ends on a cycle, the next marker's onset,
+        # and is exact zeros amid sound: before everything plays, so none counts.
+        played = self.timing()
+        self.assertEqual(skipped(self.pcm(played)), [])
+        self.assertEqual(capture.last_marker(self.pcm(played)), self.ONSET + 5 * self.APART)
+        played = self.timing()
+        self.zero(played, 2 * self.APART + 1024, 228)
+        self.assertEqual(skipped(self.pcm(played)), [], "a gap in a marker, before everything plays")
+
+    def test_a_probe_that_plays_one_marker_has_its_window_from_that_one(self):
+        # An older probe's timing: one marker, then everything; a gap early in what plays
+        # is found when `skipped` counts the markers the probe said, not six.
+        random = Random(4227)
+        frames = 4 * 44100
+        played = [0] * (2 * self.LEAD) + [random.choice((-1, 1)) * random.randint(200, 9000) for _ in range(2 * (frames - self.LEAD))]
+        self.zero(played, 85 * 512, 228)
+        self.assertEqual(skipped(self.pcm(played), markers=1), [(self.ONSET + 85 * 512, 228)])
+        self.assertEqual(skipped(self.pcm(played)), [], "six counted in continuous sound: the window is later")
+        lines = ['{"event":"step","at":0,"wall":1.0}', '{"event":"perf","metric":"cpu_ms","value":4.0}']
+        self.assertEqual(capture.markers_played(lines), 1)
+        self.assertEqual(capture.markers_played(lines * 6 + ["not json"]), 6)
+
+    def test_the_cycles_count_from_the_first_sound_wherever_later_markers_start(self):
+        # Later markers off the cycles, as a backend that starts a sound mid-cycle would
+        # play them: the cycles still count from the recording's first sound.
+        off = 100
+        played = self.timing(off=off)
+        self.assertEqual(capture.last_marker(self.pcm(played)), self.ONSET + 5 * self.APART + off)
+        at = self.PLAYING * 512
+        self.zero(played, at, 228)
+        self.assertEqual(skipped(self.pcm(played)), [(self.ONSET + at, 228)])
+        played = self.timing(off=off)
+        self.zero(played, at + off, 228)
+        self.assertEqual(skipped(self.pcm(played)), [], "on the last marker's cycles, not the first sound's")
 
 
 class OutputOwns(unittest.TestCase):
@@ -1177,18 +1400,18 @@ class MacDeviceLoss(unittest.TestCase):
 
     def run_loss(self, reports: list[dict], clock: Clock | None = None) -> tuple[dict, int]:
         """`write_mac_device_loss` over `reports`, each recording taking a burst's
-        recording on `clock`'s macOS patience, or at once on three tries."""
+        recording on `clock`'s macOS patience (a new clock's if none)."""
+        clock = clock or Clock()
         left = list(reports)
         played = []
 
         def once(_player: object) -> dict:
             played.append(None)
-            if clock is not None:
-                clock.now += BURST_RECORDING_S
+            clock.now += BURST_RECORDING_S
             return dict(left.pop(0))
 
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        player = SimpleNamespace(patience=clock.patience() if clock is not None else Patience(3))
+        player = SimpleNamespace(patience=clock.patience())
         with mock.patch("capture.mac_device_loss", once), contextlib.redirect_stderr(io.StringIO()):
             write_mac_device_loss(player, folder)
         return json.loads((folder / "device-loss.json").read_text(encoding="utf-8")), len(played)
@@ -1198,12 +1421,10 @@ class MacDeviceLoss(unittest.TestCase):
         self.assertEqual(played, 2)
         self.assertEqual(report, {"heard_ms": 380.0})
 
-    def test_each_lossy_is_an_error_with_no_time(self):
-        report, played = self.run_loss([{"heard_ms": 120.0, "lost": "x"}] * 3)
-        self.assertEqual(played, 3)
-        self.assertIsNone(report["heard_ms"])
-        self.assertEqual(report["lost"], "x")
-        self.assertIn("lost frames (x), in each of 3 recordings", report["error"])
+    def test_a_burst_past_the_window_gives_the_runner_up_and_writes_no_time(self):
+        with self.assertRaises(RunnerLosesFrames) as failed:
+            self.run_loss([{"heard_ms": 120.0, "lost": "x"}] * 100, Clock())
+        self.assertIn("lost frames (x), in each of", str(failed.exception))
 
     def test_a_burst_longer_than_the_tries_is_outlasted(self):
         clock = Clock()
@@ -1306,6 +1527,134 @@ class ScreamMode(unittest.TestCase):
         self.assertLess(option, install, "the option is read as the driver loads, at its install")
         self.assertLess(install, check)
         self.assertIn("$options = 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Scream\\Options'", code)
+
+
+# A timed run's markers (ticket 4227): the recording's start on the wall clock, each
+# marker's step on it, and how long after its step each was heard, in seconds. The
+# waits fall over a period of 13.3 ms after a path of 9.4 ms, as on Linux.
+MARKERS_START = 1000.0
+MARKER_STEPS = [1000.5, 1001.03, 1001.61, 1002.14, 1002.72, 1003.25]
+MARKER_HEARD = [0.0094, 0.0227, 0.0161, 0.0128, 0.0194, 0.0110]
+
+
+def marked_recording(path: Path, steps: list[float], heard: list[float], length_s: float = 7.5, everything: float | None = None) -> Path:
+    """A recording of the timed workload: silence, then each marker's 0.3 s of noise
+    `heard` after its step, then everything playing from `everything` on the wall
+    clock, by default half a second past the last marker's step, as the probe starts
+    it."""
+    frames = int(length_s * RATE)
+    samples = array.array("h", [0] * frames * 2)
+    noise = Random(4227)
+
+    def sound(first: int, last: int) -> None:
+        for frame in range(first, min(last, frames)):
+            samples[frame * 2] = noise.randint(-16384, 16384) or 1000
+            samples[frame * 2 + 1] = noise.randint(-16384, 16384) or 1000
+
+    for step, after in zip(steps, heard):
+        onset = round((step + after - MARKERS_START) * RATE)
+        sound(onset, onset + capture.MARKER_FRAMES)
+    if everything is None:
+        everything = steps[-1] + heard[-1] + 0.5
+    sound(round((everything - MARKERS_START) * RATE), frames)
+    path.write_bytes(samples.tobytes())
+    return path
+
+
+class Markers(unittest.TestCase):
+    """A timed run's latency is its markers' mean, each at its own moment of the
+    output's period (ticket 4227)."""
+
+    def facts(self, steps: list[float], heard: list[float]) -> tuple[dict[str, float], list[float]]:
+        with tempfile.TemporaryDirectory() as folder:
+            return sound_facts(marked_recording(Path(folder) / "perf.pcm", steps, heard), MARKERS_START, steps)
+
+    def test_each_marker_is_found_past_the_one_before_and_the_run_reads_their_mean(self):
+        facts, latencies = self.facts(MARKER_STEPS, MARKER_HEARD)
+        self.assertEqual(len(latencies), 6)
+        for latency, heard in zip(latencies, MARKER_HEARD):
+            self.assertAlmostEqual(latency, heard * 1000, delta=0.05)
+        self.assertAlmostEqual(facts["latency_ms"], sum(MARKER_HEARD) / 6 * 1000, delta=0.05)
+        self.assertEqual(facts["underruns"], 0.0, "everything after the last marker plays")
+
+    def test_a_marker_heard_a_period_later_than_the_last_is_still_its_own(self):
+        # quad-snd natively: a wait of a whole block (93 ms) after one of none, the
+        # markers the least apart the probe plays them (0.45 s).
+        steps = [1000.5, 1000.95]
+        facts, latencies = self.facts(steps, [0.030, 0.123])
+        self.assertAlmostEqual(latencies[0], 30.0, delta=0.05)
+        self.assertAlmostEqual(latencies[1], 123.0, delta=0.05)
+        self.assertAlmostEqual(facts["latency_ms"], 76.5, delta=0.05)
+
+    def test_an_unheard_marker_is_an_underrun_not_a_latency(self):
+        # The third marker's noise never came: the fourth's onset would be read as
+        # the third's, past the fourth's own step.
+        with tempfile.TemporaryDirectory() as folder:
+            pcm = Path(folder) / "perf.pcm"
+            marked_recording(pcm, MARKER_STEPS[:2] + MARKER_STEPS[3:], MARKER_HEARD[:2] + MARKER_HEARD[3:])
+            self.assertEqual(sound_facts(pcm, MARKERS_START, MARKER_STEPS), ({"underruns": 1.0}, []))
+            # The last one missing: no sound left to find it, or only what plays half a
+            # second after its step.
+            marked_recording(pcm, MARKER_STEPS[:5], MARKER_HEARD[:5], everything=MARKERS_START + 60)
+            self.assertEqual(sound_facts(pcm, MARKERS_START, MARKER_STEPS), ({"underruns": 1.0}, []))
+            marked_recording(pcm, MARKER_STEPS[:5], MARKER_HEARD[:5], everything=MARKER_STEPS[5] + 0.52)
+            self.assertEqual(sound_facts(pcm, MARKERS_START, MARKER_STEPS), ({"underruns": 1.0}, []))
+
+    def test_a_marker_heard_a_little_before_its_step_is_its_own(self):
+        # quad-snd natively plays a marker taken at its block's edge at once, and the
+        # recording's start is a few milliseconds off the wall clock: calibration run
+        # 50445414520 read Linux's markers down to about -5 ms.
+        facts, latencies = self.facts(MARKER_STEPS[:2], [-0.005, 0.040])
+        self.assertAlmostEqual(latencies[0], -5.0, delta=0.05)
+        self.assertAlmostEqual(facts["latency_ms"], 17.5, delta=0.05)
+        # Further before it, the sound is no marker of this step's.
+        facts, latencies = self.facts(MARKER_STEPS[:2], [-0.08, 0.040])
+        self.assertEqual((facts, latencies), ({"underruns": 1.0}, []))
+
+    def test_a_run_without_steps_reads_its_gaps_alone(self):
+        facts, latencies = self.facts(MARKER_STEPS[:1], MARKER_HEARD[:1])
+        self.assertIn("latency_ms", facts)
+        with tempfile.TemporaryDirectory() as folder:
+            pcm = marked_recording(Path(folder) / "perf.pcm", MARKER_STEPS[:1], MARKER_HEARD[:1])
+            self.assertEqual(sound_facts(pcm, MARKERS_START, []), ({"underruns": 0.0}, []))
+
+    def test_the_waits_are_the_markers_mean_and_each_marker_is_kept(self):
+        lines = [
+            f'{{"event":"step","at":{at},"wall":{wall},"cue":"","secs":0,"taken_ms":{taken}}}'
+            for at, wall, taken in [(37.5, 12.5, 4.0), (571.2, 13.0, 12.5), (1123.9, 13.6, 0.5)]
+        ]
+        metrics, steps, _ = read_probe(lines + ['{"event":"perf","metric":"cpu_ms","value":40.0}'])
+        self.assertAlmostEqual(metrics["taken_ms"], 17.0 / 3)
+        self.assertEqual([step["wall"] for step in steps], [12.5, 13.0, 13.6])
+        self.assertEqual(
+            markers_said(steps, [14.01, 22.3333, 10.2]),
+            [
+                {"at": 37.5, "latency_ms": 14.01, "taken_ms": 4.0},
+                {"at": 571.2, "latency_ms": 22.333, "taken_ms": 12.5},
+                {"at": 1123.9, "latency_ms": 10.2, "taken_ms": 0.5},
+            ],
+        )
+        # The path is then the mean latency less the mean wait: each marker's path, averaged.
+        self.assertAlmostEqual(output_path({"latency_ms": 46.5433 / 3, "taken_ms": metrics["taken_ms"]})["path_ms"], 9.8478, places=3)
+
+    def test_the_markers_are_the_probes(self):
+        # `capture.py` finds as many markers as the probe plays, as far apart at the
+        # least: each said once in each, and held equal here.
+        probe = (Path(__file__).resolve().parents[2] / "crates/app/examples/sound_probe.rs").read_text(encoding="utf-8")
+        said = dict(re.findall(r"^const (MARKERS|MARKER_APART): \w+ = ([0-9.]+);$", probe, re.MULTILINE))
+        self.assertEqual(int(said["MARKERS"]), capture.MARKERS)
+        self.assertEqual(float(said["MARKER_APART"]), capture.MARKER_APART)
+        # The marker's length, which the next marker is looked for past: `corpus.rs`'s.
+        corpus = (Path(__file__).resolve().parents[2] / "crates/xtask/src/sound_parity/corpus.rs").read_text(encoding="utf-8")
+        self.assertIn("let (left, right) = marker(300);", corpus)
+        self.assertEqual(capture.MARKER_FRAMES, 300 * RATE // 1000)
+
+    def test_a_wait_said_by_some_markers_only_is_no_mean(self):
+        # quad-snd's and the browser's probes say none; a run where one marker's wait
+        # timed out would otherwise read as a mean of the rest.
+        lines = ['{"event":"step","at":0,"wall":1.0,"taken_ms":3.0}', '{"event":"step","at":550,"wall":1.55}']
+        metrics, _, _ = read_probe(lines)
+        self.assertNotIn("taken_ms", metrics)
 
 
 class OutputPath(unittest.TestCase):

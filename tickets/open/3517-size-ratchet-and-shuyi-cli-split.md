@@ -195,11 +195,11 @@ crates.io metadata and a place in the release workflow's publish order
 before `shuyi-cli`; if not, nothing to do here (2005 publishes
 `shuyi-contract` with the others, before `shuyi-cli`).
 
-**Either order with 4010:** 4010 makes `contract::dispatch` the one
-router of contract ops and deletes most of `contract/cli.rs`'s routing.
-If 4010 is done, move the smaller `contract/cli.rs` and `dispatch` with
-the rest; if not, move `contract/cli.rs` as it is, and 4010 does its
-work in the new crate.
+**From 4010 (done):** `contract::dispatch`
+(`crates/cli/src/contract/dispatch.rs`) is the one router of contract
+ops, and `contract/cli.rs` only reads each op's flags and prints its
+answer: move both with the rest, and `dispatch/tests.rs`' agreement test
+with them.
 
 **Estimated size:** about 1,700 lines (code 850, tests 450, docs 400).
 The moved files count only their edited lines.
