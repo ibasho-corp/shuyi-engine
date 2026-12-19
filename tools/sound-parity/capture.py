@@ -497,13 +497,13 @@ MAC_PAUSE_S = 15.0
 # A runner that keeps losing frames is given up, for the job to run again on a fresh
 # one (ticket 4228): calibration run 50227763334's run 11 lost frames in 125
 # recordings, needed the window on six plays, and failed 53 minutes in on a burst past
-# it, in a `--perf-only` re-run whose patience began afresh. Of the 39 other macOS jobs
-# of that run and 4045's last (50160650942), none had more than one play that lost all
-# its quick tries, nor more than 37 lossy recordings. So the job's second such play
-# gives it up at once (run 11's came 31 minutes in), and so does its 75th lossy
-# recording, twice the most seen (run 11's came 38 minutes in).
+# it, in a `--perf-only` re-run whose patience began afresh. Of the 59 other macOS jobs
+# of that run, 4045's last (50160650942) and 4228's own (50456622300), none had more
+# than one play that lost all its quick tries, nor more than 52 lossy recordings. So
+# the job's second such play gives it up at once (run 11's came 31 minutes in), and so
+# does its 104th lossy recording, twice the most seen (run 11's came 47 minutes in).
 MAC_BURSTS = 1
-MAC_LOSSY = 75
+MAC_LOSSY = 104
 # Where every process of a macOS job that records keeps what the job has spent, in
 # its `--dir`, beside the uploaded platform folders, not in them.
 MAC_LEDGER = "mac-patience.json"

@@ -531,10 +531,10 @@ in, in its second `--perf-only` re-run, a process whose patience began afresh (t
 ledger in its `--dir`, `mac-patience.json`, beside the uploaded platform folders, and
 a recording on no ledger is refused too. The runner is given up at once, the job
 failing with `this runner keeps losing frames`, on a play past its window, on the
-job's second play to lose all six quick tries (`MAC_BURSTS`), or on its 75th lossy
-recording (`MAC_LOSSY`). Of the 39 other macOS jobs of that run and 4045's last, none
-had more than one such play nor more than 37 lossy recordings, and run 11 would have
-been given up 31 minutes in. `tools/flaky.ron` re-runs a run whose macOS job gave its
+job's second play to lose all six quick tries (`MAC_BURSTS`), or on its 104th lossy
+recording (`MAC_LOSSY`). Of the 59 other macOS jobs of that run, 4045's last and
+4228's own calibration, none had more than one such play nor more than 52 lossy
+recordings, and run 11 would have been given up 31 minutes in. `tools/flaky.ron` re-runs a run whose macOS job gave its
 runner up, on a fresh runner (ticket 4234), as ADR-0239 allows a pull request one macOS
 runner, so not a second job in the run. To start a ledger over by hand, delete it.
 (A recorder cycle of 4,096 frames overloaded less, but lost frames it never

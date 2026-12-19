@@ -5,10 +5,10 @@ type: bug
 milestone: "Engine: in-house platform"
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-19
 ---
 
 # 4228 — The macOS recording job fails when a burst of the runner's machine stops outlasts 4045's five minutes
@@ -105,13 +105,13 @@ None.
     losses;
   - a runner that keeps losing frames fails at once, saying `this runner
     keeps losing frames`: the job's second play to lose all its quick
-    tries (`MAC_BURSTS`, 1 allowed), its 75th lossy recording
-    (`MAC_LOSSY`), or a play whose window runs out. From the 40 jobs'
-    logs: run 11's loopback test lost nothing, so its first plays can't
-    tell; the 39 healthy jobs had at most one play past its quick tries
-    and at most 37 lossy recordings (32 in 4045's set), and run 11 had a
-    second such play 31 minutes in and its 75th 38 minutes in, failing
-    at 53;
+    tries (`MAC_BURSTS`, 1 allowed), its 104th lossy recording
+    (`MAC_LOSSY`, twice the most seen), or a play whose window runs out.
+    From the jobs' logs: run 11's loopback test lost nothing, so its
+    first plays can't tell; the 59 healthy jobs (4045's set, 3363's and
+    this ticket's calibration) had at most one play past its quick tries
+    and at most 52 lossy recordings, and run 11 had a second such play
+    31 minutes in and its 104th 47 minutes in, failing at 53;
   - a given-up runner is recorded again on a fresh one: the `Job` entry
     gives way to `Log(job: "sound-parity / sound-parity-macos", text:
     "this runner keeps losing frames")` under 4234, which teaches
@@ -148,17 +148,17 @@ None.
 
 ## Acceptance criteria
 
-- [ ] The completion notes give run 11's burst with its times.
-- [ ] A test fails when a burst longer than the window passes or runs the
+- [x] The completion notes give run 11's burst with its times.
+- [x] A test fails when a burst longer than the window passes or runs the
       job past its bound (checked once with the fix taken out), named on
       the `Guard:` line.
-- [ ] 20 calibration runs on the fix show no `sound-parity-macos` failure
+- [x] 20 calibration runs on the fix show no `sound-parity-macos` failure
       from lost frames, or one the fix ends as it says. At 1 in 20 that
       proves little alone: the guard replays run 11's burst.
-- [ ] `tools/flaky.ron` holds no entry for 4228 at the end.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] `tools/flaky.ron` holds no entry for 4228 at the end.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -168,12 +168,79 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.)*
+**Run 11's burst** (job 154910343877, 2026-12-18, UTC; the job began at
+05:22:12). It never stopped: it grew denser to the end.
 
-## Progress
+- 05:22:54 to 05:22:59, the loopback test: one play, no loss.
+- 05:27:08 to 05:46:28, the main step (19.3 minutes, against 14.6 to
+  19.3 in the 39 healthy jobs): 26 recordings lost frames, none past
+  its quick tries, as many as a healthy job's (0 to 37).
+- 05:46:30 to 06:02:10, the first `--perf-only` re-run of `macos`
+  (`decoder-speed:ogg` inconclusive, ratio 0.818, spread 0.254): 54
+  lossy recordings, about one every 17 s. Two plays needed the window:
+  05:48:23 to 05:49:10 (3 window tries, then whole), and 05:53:44 to
+  05:57:36 (11 window tries, about 230 s, then whole).
+- 06:02:10 to 06:16:12, the second re-run (inconclusive again, 0.860,
+  0.217): 45 lossy recordings, up to 38 losses in one. Four plays needed
+  the window: 06:04:57 to 06:05:21, 06:06:50 to 06:07:37, 06:10:06 to
+  06:10:30, and 06:12:10 to 06:16:12, which failed "in each of 16
+  recordings over 297 s", 53 minutes in.
 
-- Step 1: `Job` entry in `tools/flaky.ron`; `flaky matrices` and `ticket-lint` ok. Questions Q11 to Q14 settled from 40 jobs' logs (run 11's loopback test lost nothing; the healthy jobs' most: one play past its quick tries, 37 lossy recordings), the scope rewritten, 4234 written. Next: the guard test.
-- Steps 3 and 4: the guard (`capture_test.py`'s `JobLedger`, and `Burst`, `EveryMacRecording` updated) written first, failing at import; the fix in `capture.py` (`Patience.charge`, `RunnerLosesFrames`, `mac_patience(job)`), `loopback_test.py` (`DIR`), `sound-parity.yml`, the README. 99 tests pass; with `charge` taken out 15 checks fail, with the ledger unread 14. Next: the calibration dispatch.
+So 125 recordings lost frames (579 losses by `mac-record`'s count), 31
+window tries over six plays. A fresh runner would have been better than
+waiting: none of the 39 other jobs of 50227763334 and 4045's last
+calibration (50160650942) had a play needing the window more than once
+(one job, once), and none re-ran its timings. A job-wide time budget
+alone wouldn't have changed run 11: its 31 window tries, each a 15 s
+pause and a recording, spent about 700 s, under 900.
+
+**What was done.** `capture.py`'s `Patience` keeps what the job spent
+in a ledger (`mac-patience.json` in `--dir`, beside the uploaded
+folders), which `loopback_test.py` (now `loopback_test.py MAC_RECORD
+DIR`), `capture.py macos` and each `--perf-only` re-run share:
+`mac_patience(job)` makes it, `Mac` takes it from its stage, and
+`waits_bursts_out` refuses a recording on no ledger. `Patience.charge`
+counts each lossy recording, and each play's last quick try. The runner
+is given up (`RunnerLosesFrames`, a `SystemExit`, saying `this runner
+keeps losing frames`) on the job's second play to lose all six quick
+tries (`MAC_BURSTS`), its 104th lossy recording (`MAC_LOSSY`), or a play
+past its 300 s window. 3363's `skipped` refusals count as any
+`LostFrames`. The workflow passes the folder to `loopback_test.py`.
+
+**Calibration** (50456622300, 20 runs of `sound-parity` on 7a5e41c07):
+20 of 20 passed, no runner given up, no play needing the window; the
+loopback test lost one recording in two jobs and recorded it again.
+Their lossy recordings: 2 to 52 (run 15). At 1 in 20 that proves
+little alone: the guard replays run 11.
+
+**Deviations.**
+- The Context's "about 470 recordings" lost frames: the log has 125.
+- The fail-fast reads the whole job, not the loopback test's first plays
+  (Q11, Q12): run 11's lost nothing there, nor did any of the 40 jobs.
+  Settled from the logs before the code, and the scope rewritten in the
+  first commit.
+- `MAC_BUDGET_S` is gone (Q13): with one window a job, it can't bind.
+- The `Job` entry gave way to a `Log` entry under 4234, not to nothing
+  (Q14): a second macOS job in the run would break ADR-0239.
+- `MAC_LOSSY` was 75 (twice 37) in the calibrated commit and is 104
+  (twice 52) after it saw 52: only more lenient.
+- `write_mac_device_loss` no longer writes a report with an error after
+  a play's window: it gives the runner up like every other path.
+
+Guard: `capture_test.py`'s `JobLedger` drives the four paths
+(`loopback_test.main`, a `macos` play, `write_mac_device_loss`, a
+`--perf-only` play in a new process) on one ledger and a fake clock: a
+burst past the window never passes and ends within the window in each;
+a second burst in any later path or process gives the runner up at its
+sixth recording; lossy recordings count across them; run 11's shape is
+given up at its second burst; the healthiest jobs seen pass; `macos`
+puts every player on `--dir`'s ledger. `EveryMacRecording` refuses a
+recording on no ledger. With `Patience.charge` taken out 15 checks
+fail, and with the ledger unread 14.
+
+Book: none, a CI tool's retry, no public API or format.
+Skills: none, no schema, template, format or problem code changed.
+Nothing in the game changes: the change is in `tools/sound-parity/` and
+the sound gate's workflow, which the game neither runs nor pins.
+
+Follow-ups: 4234

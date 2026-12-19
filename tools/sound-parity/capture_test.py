@@ -235,10 +235,10 @@ class EveryMacRecording(unittest.TestCase):
             self.assertIsNone(capture.RETRYING.get(), "the retry's patience ends with it")
 
 
-# What ticket 4228 read in the 39 healthy macOS jobs of calibration runs 50160650942
-# and 50227763334: at most this many recordings of a job lost frames (32 in the first,
-# 37 in the second), and at most this many of its plays lost all their quick tries.
-HEALTHY_LOSSY = 37
+# What ticket 4228 read in the 59 healthy macOS jobs of calibration runs 50160650942,
+# 50227763334 and 50456622300: at most this many recordings of a job lost frames (32,
+# 37 and 52), and at most this many of its plays lost all their quick tries.
+HEALTHY_LOSSY = 52
 HEALTHY_BURSTS = 1
 # Run 11 of 50227763334, the job that failed (154910343877): its loopback test lost
 # nothing; its main step lost frames in 26 recordings, each made again once or twice;

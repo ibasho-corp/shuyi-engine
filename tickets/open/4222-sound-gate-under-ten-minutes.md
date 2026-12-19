@@ -145,18 +145,25 @@ meets it is technical, and the ADR this ticket writes records the choice.
 - The `sound` filter of `changes.yml`: 3908 narrows it.
 - The Intel runner of `sound-macos`: 3359 (done) removed it (decision of
   2026-11-29, `D-2026-11-29.7`).
-- The macOS recorder losing frames when the runner's machine stops
-  (4228). This ticket may delete or shorten the recordings it fails in,
-  and it says so in 4228 if it does. It doesn't fix it. **From 3363
+- The macOS recorder losing frames when the runner's machine stops.
+  This ticket may delete or shorten the recordings it fails in; it
+  doesn't fix it. **From 4228 (done):** every process of the macOS job
+  that records shares one ledger in `--dir` (`mac-patience.json`), and a
+  runner that keeps losing frames is given up at once (`this runner
+  keeps losing frames`: the job's second play past its quick tries, its
+  104th lossy recording, or a play past its window), to be re-run on a
+  fresh runner through `tools/flaky.ron` (4234). A recording path this
+  ticket adds goes through `whole` with `mac_patience(dir)`, as
+  `waits_bursts_out` refuses any other. **From 3363
   (done):** the macOS in-house gap nobody owned was Core Audio running
   the playing process's I/O late, and a macOS timing with its shape is
   recorded again as one that lost frames (`skipped`, `output_owns`,
   `tools/sound-parity/capture.py`), so a runner in a burst takes longer
   here too. **From 4045 (done):** a macOS play still losing
-  frames after six tries is recorded again for up to 300 s, and one step
-  spends at most 900 s on such tries (`MAC_WINDOW_S`, `MAC_BUDGET_S`,
-  `tools/sound-parity/capture.py`): on a runner in a burst the macOS job
-  takes that much longer, which the ten minutes are measured against.
+  frames after six tries is recorded again for up to 300 s
+  (`MAC_WINDOW_S`, `tools/sound-parity/capture.py`), on one play of a
+  job at most since 4228: on a runner in a burst the macOS job takes
+  that much longer, which the ten minutes are measured against.
 - New sound features, new codecs, or any change to the in-house backend's
   behaviour.
 - The Playdate bake's checks, which aren't part of this gate.
