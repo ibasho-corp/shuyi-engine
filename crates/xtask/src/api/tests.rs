@@ -2529,7 +2529,7 @@ fn ci_installs_the_pinned_tools_and_nightly() {
     let ci = include_str!("../../../../.github/workflows/ci.yml");
     for pinned in [
         format!("bash scripts/install-rust.sh toolchain install {NIGHTLY} --profile minimal"),
-        format!("tool: cargo-semver-checks@{SEMVER_CHECKS}"),
+        format!("bash scripts/install-tool.sh cargo-semver-checks@{SEMVER_CHECKS}"),
         format!("cargo install --locked cargo-public-api@{PUBLIC_API}"),
     ] {
         assert!(ci.contains(&pinned), "ci.yml lacks `{pinned}`");

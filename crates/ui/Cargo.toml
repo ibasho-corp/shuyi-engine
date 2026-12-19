@@ -104,7 +104,6 @@ shuyi-platform = { path = "../platform", default-features = false, features = ["
 shuyi-assets = { path = "../assets", default-features = false, features = ["sample-actions", "golden", "parse-count", "png", "parts"] }
 proptest.workspace = true
 insta.workspace = true
-# The heap counter `tests/fill.rs` reads: a fill allocates nothing
-# (ticket 4118). Its own test program, so the others run on the system's
-# allocator.
+# The heap counter `tests/stack_frame_alloc.rs` (ticket 4119) and
+# `tests/fill.rs` (ticket 4118) read, each a test program of its own.
 shuyi-alloc-count = { path = "../alloc-count", features = ["global"] }

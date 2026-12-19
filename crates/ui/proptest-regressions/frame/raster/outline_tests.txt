@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc d866f4452b9097d1dfef7cfee017325762839104cb70d536ea80d71606eb8293 # shrinks to masks = [(1, [[true]])], advances = [0, 0, 0], picks = [0], color = None, outline = Rgb { r: 0, g: 0, b: 0 }, shadow = None, at = (13, 18), clip = (0, 0, 13, 18)

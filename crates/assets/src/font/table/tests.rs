@@ -129,3 +129,34 @@ fn a_cell_font_is_a_text_font_of_its_cells() {
     assert_eq!(face.pages, [page]);
     assert_eq!(face.font.glyphs, font.glyphs);
 }
+
+#[test]
+fn each_pages_outline_page_is_found_beside_the_font() {
+    let mut font = ProportionalFont::new(8);
+    font.pages = vec!["o_0.png".into(), "o_1.png".into()];
+    let images = images(&["fonts/o_0.png", "fonts/o_1.png", "fonts/o_0_outline.png"]);
+    let mut table = FontTable::new();
+    // Without outline pages: none a page.
+    let id = table.insert("fonts/o", font.clone(), &images).unwrap();
+    assert_eq!(table.get(id).unwrap().outlines, [None, None]);
+    // With them: each found, and one the table lacks named with the pages.
+    font.outline_pages = vec!["o_0_outline.png".into(), "o_1_outline.png".into()];
+    let error = table.insert("fonts/o", font.clone(), &images).unwrap_err();
+    assert!(
+        error
+            .message
+            .starts_with("its pages not in the image table: fonts/o_1_outline.png ("),
+        "{}",
+        error.message
+    );
+    font.outline_pages.pop();
+    // A list too short gives the pages past it none (`problems` names it).
+    let id = table.insert("fonts/o", font, &images).unwrap();
+    let outline = images.id("fonts/o_0_outline.png");
+    assert_eq!(table.get(id).unwrap().outlines, [outline, None]);
+    // A cell font has none.
+    let atlas = FontAtlasDef::new(8, 16, BTreeMap::from([('A', 0)]), 1);
+    let page = images.id("fonts/o_0.png").unwrap();
+    let cells = table.insert_cells("fonts/cells", &atlas, page);
+    assert_eq!(table.get(cells).unwrap().outlines, [None]);
+}

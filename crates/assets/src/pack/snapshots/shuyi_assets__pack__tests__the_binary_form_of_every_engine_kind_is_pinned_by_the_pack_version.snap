@@ -2,7 +2,7 @@
 source: crates/assets/src/pack/tests.rs
 expression: out
 ---
-pack format version 31
+pack format version 32
 image:
     02 01
 image pixels:
@@ -24,9 +24,9 @@ credits:
 font atlas:
     08 10 10 02 01 61 00 01 62 01 00 00 00 00 00
 proportional font:
-    08 07 02 0a 74 69 6e 79 5f 30 2e 70 6e 67 0a 74 69 6e 79 5f 31 2e 70 6e 67 04 01 20 00 00 00 00
-    00 00 00 03 01 41 00 00 00 05 07 00 00 06 01 56 00 06 00 05 07 00 00 06 02 d0 96 01 00 00 07 07
-    00 02 08 01 01 41 01 56 01
+    08 07 02 0a 74 69 6e 79 5f 30 2e 70 6e 67 0a 74 69 6e 79 5f 31 2e 70 6e 67 00 04 01 20 00 00 00
+    00 00 00 00 03 01 41 00 00 00 05 07 00 00 06 01 56 00 06 00 05 07 00 00 06 02 d0 96 01 00 00 07
+    07 00 02 08 01 01 41 01 56 01
 palette:
     02 05 62 6c 61 63 6b 00 00 00 05 67 72 61 73 73 00 ff 00
 pattern map:

@@ -155,9 +155,11 @@ None.
   - `rustup show`, and the macroquad system libraries the way
     `release.yml`'s other jobs install them: the tool builds the
     rustdoc of `shuyi-app` and of its baseline, which need them;
-  - `cargo-semver-checks` at `SEMVER_CHECKS` through
-    `taiki-e/install-action`, pinned by the same SHA as in `ci.yml`
-    (`cargo xtask check-pins` wants one SHA per action);
+  - `cargo-semver-checks` at `SEMVER_CHECKS` through `bash
+    scripts/install-tool.sh cargo-semver-checks@<SEMVER_CHECKS>`, as in
+    `ci.yml` (**from 4233 (done):** `cargo xtask check-workflows` rule 9
+    fails `taiki-e/install-action`, whose downloads give up after about
+    55 seconds);
   - no `Swatinem/rust-cache`: no job of the tag's run reads the Actions
     cache (2005). Building each crate twice without a cache takes
     minutes, which is fine once per release;

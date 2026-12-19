@@ -17,7 +17,7 @@ mkdir -p "$dir"
 
 for file in changes.json listing.json; do
   url="${base}changes/$file"
-  status="$(curl -sS --retry 3 --retry-all-errors -o "$dir/$file" -w '%{http_code}' "$url" || true)"
+  status="$(curl -sS --retry 40 --retry-delay 10 --retry-all-errors -o "$dir/$file" -w '%{http_code}' "$url" || true)"
   case "$status" in
     200) echo "fetched $url" ;;
     404)
