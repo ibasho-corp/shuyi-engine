@@ -58,7 +58,7 @@ pixels in one function in `shuyi-ui` that both painters call, as
 `Backdrop::scene_offset` (`crates/ui/src/frame/glyph_buffer/backdrop.rs`)
 does for the backdrop.
 
-**Either order with 4120:** if 4120 is done, the world layers' sort seals through its once-per-frame sort; if not, 4120 seals world layers when it lands.
+**From 4120 (done):** items are pushed as added and put in draw order once by `GlyphBuffer::seal` (ADR-0242), which `Game::redraw` calls after the screens draw and at its end, and the `&mut` paths that need order (`cut_items`, `copy_from`) call first. The world layers' sort seals through it: a new list of items keeps `sort::Tails` true by going through `GlyphBuffer::set_items`, and `seal`'s order is the one the property test `sealing_gives_the_order_of_the_walk` holds.
 
 ## Nick input
 

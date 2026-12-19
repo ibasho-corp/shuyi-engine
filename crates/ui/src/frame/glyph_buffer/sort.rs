@@ -2,13 +2,16 @@
 //! [`Overlay`] carries a [`SortKey`], and a buffer keeps its items in the
 //! order they are drawn, so every painter that draws
 //! [`GlyphBuffer::items`](super::GlyphBuffer::items) in order draws them
-//! by key. [`draw_position`] is the one place that order is decided.
+//! by key. Adding an item pushes it, and [`seal`] puts the items in that
+//! order when one was added out of it: the one place the order is
+//! decided.
 //!
 //! [`Sprite`]: super::Sprite
 //! [`Overlay`]: super::Overlay
 
 use super::{Item, Layer};
 use crate::frame::hit::Hit;
+use crate::prelude::*;
 
 /// Where an item is drawn among the others of its [`Layer`]: by `z` (a
 /// coarse band: ground, units, effects), then by `y` (the console pixel
@@ -93,12 +96,15 @@ pub(super) fn rank(item: &Item) -> (bool, SortKey) {
 /// lower than the last of its layer's (every default one) goes at the
 /// end. Items of the other layer are not compared.
 ///
-/// The walk: [`Tails::place`] answers without it when it can.
+/// The order 3282 kept by inserting each item where this walk put it,
+/// which [`seal`] gives in one sort: kept for the tests that check it
+/// does.
+#[cfg(test)]
 pub(super) fn draw_position(items: &[Item], new: &Item) -> usize {
     let (layer, rank_new) = (new.layer(), rank(new));
     let mut at = items.len();
     for (i, item) in items.iter().enumerate().rev() {
-        #[cfg(all(test, feature = "std"))]
+        #[cfg(feature = "std")]
         super::rebuilds::walked();
         if item.layer() != layer {
             continue;
@@ -111,21 +117,24 @@ pub(super) fn draw_position(items: &[Item], new: &Item) -> usize {
     at
 }
 
-/// What a buffer keeps of its items so that adding one goes where
-/// [`draw_position`] would put it without walking them, when it ranks
-/// no lower than every keyed item of its layer: each
-/// layer's highest key, and where the gizmos start. A function of the
-/// items alone ([`of`](Self::of)), kept true by every change to them.
+/// What a buffer keeps of its items so that adding one says, without
+/// looking at them, whether they are still in draw order: each layer's
+/// highest key, whether a gizmo is among them, and whether every item
+/// ranks no lower than each item of its layer before it (it was added in
+/// order). A function of the items alone ([`of`](Self::of)), kept true
+/// by every change to them.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub(super) struct Tails {
     /// Per layer ([`layer_rank`]): the highest key of its keyed items, or
     /// [`LOWEST`] with none (which every key is no lower than).
     top: [SortKey; 2],
-    /// The index of the first gizmo among the items, or [`NONE`]. Gizmos
-    /// are all in [`Layer::Over`] and rank above its keyed items, so they
-    /// are its last items, from there on. A `u32`, as a frame's buffer is
-    /// kept small.
-    first_gizmo: u32,
+    /// Whether a gizmo is among the items. Gizmos are all in
+    /// [`Layer::Over`] and rank above its keyed items, so a keyed `Over`
+    /// item added after one is out of order.
+    gizmo: bool,
+    /// Whether every item was added in order: the items are in draw
+    /// order, and [`seal`] has nothing to do.
+    sorted: bool,
 }
 
 /// No key is lower.
@@ -135,73 +144,109 @@ const LOWEST: SortKey = SortKey {
     order: i32::MIN,
 };
 
-/// No gizmo.
-const NONE: u32 = u32::MAX;
-
 impl Default for Tails {
     fn default() -> Self {
         Self {
             top: [LOWEST; 2],
-            first_gizmo: NONE,
+            gizmo: false,
+            sorted: true,
         }
     }
 }
 
 impl Tails {
-    /// The tails of `items`, which are in draw order: one pass. Those of
-    /// a list too long for a `u32` index are never read
-    /// ([`place`](Self::place) walks it).
+    /// The tails of `items`: one pass.
     pub(super) fn of(items: &[Item]) -> Self {
         let mut tails = Self::default();
-        for (i, item) in (0..NONE).zip(items) {
-            match item.sort() {
-                Some(key) => {
-                    let top = &mut tails.top[usize::from(layer_rank(item.layer()))];
-                    *top = (*top).max(key);
-                }
-                None => tails.first_gizmo = tails.first_gizmo.min(i),
-            }
+        for item in items {
+            tails.add(item);
         }
         tails
     }
 
-    /// Where `new` goes among `items` (whose tails these are), as
-    /// [`draw_position`] says, noting it there. An item that ranks no
-    /// lower than every keyed item of its layer (every default one, keys
-    /// added in order, a gizmo) walks none: it goes before the gizmos if
-    /// they are of its layer, else at the end. Any other walks back from
-    /// the first gizmo, never over them.
-    pub(super) fn place(&mut self, items: &[Item], new: &Item) -> usize {
-        let len = items.len();
-        let Ok(end) = u32::try_from(len) else {
-            return draw_position(items, new);
+    /// Notes `new`, added after the items these are the tails of, and
+    /// says whether it is in order: whether it ranks no lower than every
+    /// item of its layer before it (every default key, keys added in
+    /// order, a gizmo). One that isn't leaves the items to [`seal`].
+    pub(super) fn add(&mut self, new: &Item) -> bool {
+        let in_order = match new.sort() {
+            None => {
+                self.gizmo = true;
+                true
+            }
+            Some(key) => {
+                let after_gizmo = self.gizmo && new.layer() == Layer::Over;
+                let top = &mut self.top[usize::from(layer_rank(new.layer()))];
+                let in_order = key >= *top && !after_gizmo;
+                *top = (*top).max(key);
+                in_order
+            }
         };
-        let Some(key) = new.sort() else {
-            self.first_gizmo = self.first_gizmo.min(end);
-            return len;
-        };
-        let start = match new.layer() {
-            Layer::Over => self.first_gizmo.min(end),
-            Layer::Under => end,
-        };
-        let top = &mut self.top[usize::from(layer_rank(new.layer()))];
-        let at = if key >= *top {
-            *top = key;
-            index(start)
-        } else {
-            draw_position(&items[..index(start)], new)
-        };
-        // The first gizmo moves up one if `new` goes before it.
-        if self.first_gizmo != NONE && index(self.first_gizmo) >= at {
-            self.first_gizmo += 1;
-        }
-        at
+        self.sorted &= in_order;
+        in_order
+    }
+
+    /// Whether the items are in draw order (no item was added out of
+    /// order since they last were).
+    pub(super) const fn sorted(&self) -> bool {
+        self.sorted
     }
 }
 
-/// `i` as an index into the items.
-fn index(i: u32) -> usize {
-    usize::try_from(i).unwrap_or(usize::MAX)
+/// Puts `items` in draw order: the order adding them one by one where
+/// [`draw_position`] puts each would have given, so that adding any
+/// item is a push and a frame sorts once (4120).
+///
+/// That order, without the walk: an item added in order (a *head*,
+/// [`Tails::add`]) went at the end, and every other item went just
+/// before the next item of its layer in stable key order, and stays
+/// there, joined to it. So each layer's items, sorted stably by rank,
+/// fall into groups that each end with a head, and the items are the
+/// heads in the order added, each after the rest of its group. Items
+/// already in draw order are all heads, so a list sealed, added to and
+/// sealed again is the same as one sealed once. One stable sort per
+/// layer, then one pass; nothing to do when every item was added in
+/// order.
+pub(super) fn seal(items: &mut Vec<Item>) {
+    let mut tails = Tails::default();
+    let head: Vec<bool> = items.iter().map(|item| tails.add(item)).collect();
+    if tails.sorted() {
+        return;
+    }
+    let ranks: Vec<(bool, SortKey)> = items.iter().map(rank).collect();
+    let layer_of = |item: &Item| usize::from(layer_rank(item.layer()));
+    // Each layer's items, by index, sorted stably by rank.
+    let mut layers: [Vec<usize>; 2] = [Vec::new(), Vec::new()];
+    for (i, item) in items.iter().enumerate() {
+        layers[layer_of(item)].push(i);
+    }
+    for order in &mut layers {
+        order.sort_by(|&a, &b| {
+            #[cfg(all(test, feature = "std"))]
+            super::rebuilds::compared();
+            ranks[a].cmp(&ranks[b])
+        });
+    }
+    // For each head, its group: a range of its layer's sorted list,
+    // ending with it.
+    let mut group = vec![0..0; items.len()];
+    for order in &layers {
+        let mut start = 0;
+        for (at, &i) in order.iter().enumerate() {
+            if head[i] {
+                group[i] = start..at + 1;
+                start = at + 1;
+            }
+        }
+    }
+    let mut sealed = Vec::with_capacity(items.len());
+    for (i, item) in items.iter().enumerate() {
+        if head[i] {
+            let order = &layers[layer_of(item)];
+            sealed.extend(order[group[i].clone()].iter().map(|&j| items[j]));
+        }
+    }
+    *items = sealed;
 }
 
 /// A layer's place in draw order: `Under` before `Over`.

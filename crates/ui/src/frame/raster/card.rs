@@ -308,6 +308,8 @@ fn frame(card: ImageId, missing: ImageId, font_page: ImageId) -> GlyphBuffer {
     text_run(&mut buf, font_page);
     backdrop(&mut buf, card);
     gizmos(&mut buf);
+    // `sorted` adds its sprites out of key order, as a frame may.
+    buf.seal();
     buf
 }
 

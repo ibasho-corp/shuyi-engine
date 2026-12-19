@@ -775,8 +775,9 @@ pub struct GlyphBuffer {
     /// In drawing order; each one's [`Item::visible`] lies inside
     /// [`pixel_bounds`](Self::pixel_bounds).
     items: Vec<Item>,
-    /// What [`place`](Self::place) needs to add an item in order without
-    /// walking `items`: [`Tails::of`](sort::Tails::of) them, always.
+    /// Whether `items` are in draw order, and what [`place`](Self::place)
+    /// needs to tell when an item added isn't:
+    /// [`Tails::of`](sort::Tails::of) them, always.
     tails: sort::Tails,
     /// The scene behind the see-through cells, if any.
     /// Boxed: few frames have one, and every frame is moved about.
@@ -1131,13 +1132,35 @@ impl GlyphBuffer {
         Rect::new(0, 0, w, h)
     }
 
-    /// The items, in drawing order: within a layer, later ones on top. The
-    /// buffer keeps them so as they are added ([`SortKey`], ADR-0196):
-    /// each layer's by key, those with equal keys in the order added, and
-    /// the gizmos over the rest of `Over`. A painter draws them in this
-    /// order and sorts nothing.
+    /// The items, in drawing order: within a layer, later ones on top
+    /// ([`SortKey`], ADR-0196): each layer's by key, those with equal
+    /// keys in the order added, and the gizmos over the rest of `Over`. A
+    /// painter draws them in this order and sorts nothing.
+    ///
+    /// Items added out of key order are put in order by
+    /// [`seal`](Self::seal), which [`Game::redraw`](crate::Game::redraw)
+    /// calls once the frame is drawn: a debug build panics when they are
+    /// read before.
     pub fn items(&self) -> &[Item] {
+        debug_assert!(
+            self.tails.sorted(),
+            "the items were read before the frame was sealed (GlyphBuffer::seal)"
+        );
         &self.items
+    }
+
+    /// Puts the items in drawing order ([`items`](Self::items)) when some
+    /// were added out of key order: one stable sort, where adding each
+    /// in its place would move the items after it. Nothing to do when
+    /// every item was added in order (every default key, keys added in
+    /// order). [`Game::redraw`](crate::Game::redraw) calls it after the
+    /// screens draw and once the frame is drawn; a buffer drawn outside a
+    /// game is sealed before it is read.
+    pub fn seal(&mut self) {
+        if !self.tails.sorted() {
+            sort::seal(&mut self.items);
+            self.tails = sort::Tails::of(&self.items);
+        }
     }
 
     /// Only the rectangles, in drawing order.
@@ -1146,7 +1169,7 @@ impl GlyphBuffer {
             Item::Rect(o) => Some(*o),
             _ => None,
         };
-        self.items.iter().filter_map(rect).collect()
+        self.items().iter().filter_map(rect).collect()
     }
 
     /// Only the sprites, in drawing order.
@@ -1155,7 +1178,7 @@ impl GlyphBuffer {
             Item::Sprite(s) => Some(*s),
             _ => None,
         };
-        self.items.iter().filter_map(sprite).collect()
+        self.items().iter().filter_map(sprite).collect()
     }
 
     /// Only the painted pictures' items, in drawing order.
@@ -1164,7 +1187,7 @@ impl GlyphBuffer {
             Item::Painted(p) => Some(*p),
             _ => None,
         };
-        self.items.iter().filter_map(painted).collect()
+        self.items().iter().filter_map(painted).collect()
     }
 
     /// Adds `overlay`, clipped to the buffer; one wholly outside (or empty)
@@ -1225,22 +1248,17 @@ impl GlyphBuffer {
         }
     }
 
-    /// Puts `item` among the items where it is drawn: after those of its
-    /// layer it isn't drawn under, by [`SortKey`] (ADR-0196).
-    /// An item that ranks no lower than every keyed one of its layer goes
-    /// without walking the others ([`Tails`](sort::Tails).
+    /// Adds `item` after the others. One added out of key order
+    /// ([`SortKey`], ADR-0196) leaves the items for [`seal`](Self::seal)
+    /// to put in order ([`Tails`](sort::Tails)).
     fn place(&mut self, item: Item) {
         #[cfg(test)]
         assert_eq!(self.tails, sort::Tails::of(&self.items), "stale tails");
-        let at = self.tails.place(&self.items, &item);
-        if at == self.items.len() {
-            self.items.push(item);
-        } else {
-            self.items.insert(at, item);
-        }
+        self.tails.add(&item);
+        self.items.push(item);
     }
 
-    /// Replaces the items with `items`, in draw order, and their
+    /// Replaces the items with `items` and their
     /// [`Tails`](sort::Tails): the one way a list rebuilt (cut, or
     /// merged with a copy's) is put back.
     fn set_items(&mut self, items: Vec<Item>) {
@@ -1254,7 +1272,7 @@ impl GlyphBuffer {
             Item::Gizmo(g) => Some(*g),
             _ => None,
         };
-        self.items.iter().filter_map(gizmo).collect()
+        self.items().iter().filter_map(gizmo).collect()
     }
 
     /// Adds `gizmo` over everything drawn so far, its `clip` clipped to its
@@ -1297,6 +1315,9 @@ impl GlyphBuffer {
         else {
             return;
         };
+        // An item cut keeps its place, which only items in draw order
+        // give it.
+        self.seal();
         // An item the hole and its overhang miss stays as it is: most
         // fills (a menu's rows over a map) meet few of the items drawn.
         let meets = |item: &Item| {
@@ -1745,7 +1766,7 @@ impl GlyphBuffer {
             offset_clipped(clip, dx, dy, bounds)
                 .map(|visible| visible.w != clip.w || visible.h != clip.h)
         });
-        for item in &other.items {
+        for item in other.items() {
             let Some(visible) = offset_clipped(item.visible(), dx, dy, bounds) else {
                 continue;
             };

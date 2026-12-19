@@ -138,6 +138,11 @@ For "lower on screen in front", key each sprite by its foot and add them in any 
 needs a higher band. The debug view's shapes stay on top, and a snapshot shows a key that
 isn't the default as ` sort=z,y,order`.
 
+The frame puts its items in that order once, when it is **sealed**: the game does it after
+your screens draw, so adding sprites in any order costs no more than one sort. A buffer you
+draw into yourself, outside the game (a test, a tool), calls `buf.seal()` before reading
+`buf.items()` or `buf.sprites()`; a debug build stops there if it didn't.
+
 A unit's hit area takes its key, `Hit::new(rect, widget, n).drawn_as(layer, unit.sort)`
 added with `buf.add_hit`, so a click picks the unit in front. Equal keys keep the order
 recorded: record each hit just after its unit. An area of no sprite (a menu's row) is

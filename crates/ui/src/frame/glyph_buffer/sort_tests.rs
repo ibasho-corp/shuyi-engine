@@ -27,8 +27,10 @@ fn rect(n: u8, layer: Layer, sort: SortKey) -> Overlay {
     Overlay::new(Rect::new(i32::from(n), 0, 4, 4), Rgb::new(n, 0, 0), layer).with_sort(sort)
 }
 
-/// The red of each overlay's colour, in the order kept, for `layer`.
-fn order(b: &GlyphBuffer, layer: Layer) -> Vec<u8> {
+/// The red of each overlay's colour, in the order kept, for `layer`,
+/// once `b` is sealed.
+fn order(b: &mut GlyphBuffer, layer: Layer) -> Vec<u8> {
+    b.seal();
     let red = |item: &Item| match item {
         Item::Rect(o) if o.layer == layer => Some(o.color.r),
         _ => None,
@@ -100,13 +102,13 @@ fn items_of_equal_keys_keep_the_order_they_were_added_in() {
     for n in [5, 3, 9, 1] {
         b.add_overlay(rect(n, Layer::Under, SortKey::DEFAULT));
     }
-    assert_eq!(order(&b, Layer::Under), [5, 3, 9, 1]);
+    assert_eq!(order(&mut b, Layer::Under), [5, 3, 9, 1]);
     let mut b = buf(10, 4);
     let key = SortKey::band(1).with_y(4);
     for n in [5, 3, 9, 1] {
         b.add_overlay(rect(n, Layer::Under, key));
     }
-    assert_eq!(order(&b, Layer::Under), [5, 3, 9, 1]);
+    assert_eq!(order(&mut b, Layer::Under), [5, 3, 9, 1]);
 }
 
 #[test]
@@ -119,8 +121,8 @@ fn a_layer_is_sorted_by_key_and_the_other_is_left_alone() {
     b.add_overlay(rect(4, Layer::Over, at(0)));
     b.add_overlay(rect(5, Layer::Under, at(20)));
     b.add_overlay(rect(6, Layer::Under, SortKey::band(-1).with_y(99)));
-    assert_eq!(order(&b, Layer::Under), [6, 3, 5, 1]);
-    assert_eq!(order(&b, Layer::Over), [4, 2]);
+    assert_eq!(order(&mut b, Layer::Under), [6, 3, 5, 1]);
+    assert_eq!(order(&mut b, Layer::Over), [4, 2]);
 }
 
 #[test]
@@ -132,14 +134,15 @@ fn gizmos_stay_over_every_item_of_over() {
     b.add_overlay(rect(2, Layer::Over, SortKey::band(9)));
     b.add_overlay(rect(3, Layer::Over, SortKey::DEFAULT));
     b.add_overlay(rect(4, Layer::Under, SortKey::band(9)));
+    b.seal();
     let over: Vec<_> = b
         .items()
         .iter()
         .filter(|i| i.layer() == Layer::Over)
         .collect();
     assert!(matches!(over.last(), Some(Item::Gizmo(_))), "{over:?}");
-    assert_eq!(order(&b, Layer::Over), [1, 3, 2]);
-    assert_eq!(order(&b, Layer::Under), [4]);
+    assert_eq!(order(&mut b, Layer::Over), [1, 3, 2]);
+    assert_eq!(order(&mut b, Layer::Under), [4]);
 }
 
 #[test]
@@ -151,9 +154,10 @@ fn blit_sorts_the_items_it_brings_among_those_there() {
     let mut other = buf(2, 1);
     other.add_overlay(rect(3, Layer::Under, at(20)));
     other.add_overlay(rect(4, Layer::Under, at(5)));
+    other.seal();
     // Blitted where it cuts neither of `b`'s overlays.
     b.blit(&other, 6, 2);
-    assert_eq!(order(&b, Layer::Under), [4, 1, 3, 2]);
+    assert_eq!(order(&mut b, Layer::Under), [4, 1, 3, 2]);
 }
 
 #[test]
@@ -166,7 +170,7 @@ fn cutting_keeps_the_parts_in_their_items_place() {
     // A cell in the middle of the wide one: it splits in two, both kept
     // between the other two.
     b.fill_rect(Rect::new(4, 0, 1, 1), BLANK);
-    assert_eq!(order(&b, Layer::Under), [1, 7, 7, 9]);
+    assert_eq!(order(&mut b, Layer::Under), [1, 7, 7, 9]);
 }
 
 #[test]
@@ -181,6 +185,7 @@ fn the_hit_of_the_item_drawn_on_top_is_hit() {
         frame.add_sprite(sprite);
         frame.add_hit(Hit::new(sprite.dest, unit, item).drawn_as(sprite.layer, sprite.sort));
     }
+    frame.seal();
     let drawn: Vec<_> = frame.sprites().iter().map(|s| s.dest).collect();
     assert_eq!(drawn, [b.dest, a.dest]);
     assert_eq!(frame.hit_at(10, 10).and_then(|h| h.item()), Some(0));
@@ -254,6 +259,7 @@ proptest! {
             let rank = if gizmo { SortKey::DEFAULT } else { sort };
             expected[usize::from(layer == Layer::Over)].push((gizmo, rank, x));
         }
+        b.seal();
         // What a stable sort of each layer by (gizmo, key) gives.
         for list in &mut expected {
             list.sort_by_key(|&(gizmo, sort, _)| (gizmo, sort));
@@ -285,6 +291,7 @@ proptest! {
         for (i, &y) in keys.iter().enumerate() {
             keyed.add_overlay(square(i).with_sort(SortKey::DEFAULT.with_y(y)));
         }
+        keyed.seal();
         let mut indices: Vec<usize> = (0..keys.len()).collect();
         indices.sort_by_key(|&i| keys[i]);
         let mut plain = buf(6, 3);
@@ -301,19 +308,24 @@ proptest! {
     }
 }
 
-// Ticket 3292: an item added in order is placed without a walk, and the
-// state that needs (`sort::Tails`) stays the items' own.
+// Tickets 3292 and 4120: adding an item is a push, the state that says
+// whether the items are in order (`sort::Tails`) stays the items' own, and
+// a seal gives the order the walk gave, in one sort.
 
 /// A gizmo over `rect`, in `Over`.
 fn gizmo(rect: PxRect) -> GizmoItem {
     GizmoItem::new("t", GizmoRole::Note, GizmoShape::Rect { rect }, FG)
 }
 
-/// The items `b`'s draw-order walk looks at while `f` runs.
-fn walked(f: impl FnOnce()) -> usize {
-    let before = rebuilds::walked_so_far();
+/// The items draw-order walks look at, and the ranks seals compare,
+/// while `f` runs.
+fn counted(f: impl FnOnce()) -> (usize, usize) {
+    let before = (rebuilds::walked_so_far(), rebuilds::compared_so_far());
     f();
-    rebuilds::walked_so_far() - before
+    (
+        rebuilds::walked_so_far() - before.0,
+        rebuilds::compared_so_far() - before.1,
+    )
 }
 
 /// Whether `b`'s tails are those of its items.
@@ -325,7 +337,7 @@ fn tails_true(b: &GlyphBuffer) -> bool {
 fn items_added_in_order_walk_none_whatever_the_layers() {
     let mut b = buf(40, 22);
     // Alternating layers, default keys; then runs of each; then rising keys.
-    let n = walked(|| {
+    let n = counted(|| {
         for i in 0..300u16 {
             let layer = if i % 2 == 0 {
                 Layer::Under
@@ -343,24 +355,53 @@ fn items_added_in_order_walk_none_whatever_the_layers() {
             };
             b.add_overlay(rect(1, layer, SortKey::band(1).with_y(i.into())));
         }
+        b.seal();
     });
-    assert_eq!(n, 0);
+    assert_eq!(n, (0, 0));
     assert_eq!(b.items().len(), 600);
 }
 
 #[test]
-fn keyed_items_after_the_gizmos_compare_with_none_of_them() {
+fn descending_keys_are_sorted_once_in_n_log_n() {
+    // A top-down map drawn from the bottom row up: every sprite lower
+    // than the last. Before 4120 each was inserted at the front.
+    let n = 2000;
+    let mut b = buf(40, 22);
+    let (walked, compared) = counted(|| {
+        for y in (0..n).rev() {
+            b.add_sprite(
+                Sprite::new(image(), SRC, Rect::new(0, 0, 16, 16), Layer::Under)
+                    .with_sort(SortKey::DEFAULT.with_y(y)),
+            );
+        }
+        b.seal();
+    });
+    let bound = 2.0 * f64::from(n) * f64::from(n).log2();
+    assert_eq!(walked, 0, "no walk, so no insert");
+    assert!(
+        f64::from(u32::try_from(compared).unwrap()) < bound,
+        "{compared} comparisons, over {bound}"
+    );
+    let ys: Vec<i32> = b.items().iter().map(|i| i.sort().unwrap().y).collect();
+    assert_eq!(ys, (0..n).collect::<Vec<_>>());
+    // Sealed again, nothing is compared.
+    assert_eq!(counted(|| b.seal()), (0, 0));
+}
+
+#[test]
+fn keyed_items_after_the_gizmos_go_under_them() {
     let mut b = buf(40, 22);
     for x in 0..100 {
         b.add_gizmo(gizmo(Rect::new(x, 0, 1, 1)));
     }
-    let mut compared = Vec::new();
-    for i in 0..1000 {
-        let n = walked(|| b.add_overlay(rect(1, Layer::Over, SortKey::DEFAULT.with_y(i))));
-        compared.push(n);
-    }
-    assert!(compared.iter().all(|&n| n <= 1), "{compared:?}");
-    // In the walk's order: the keyed items by key, then every gizmo.
+    let n = counted(|| {
+        for i in 0..1000 {
+            b.add_overlay(rect(1, Layer::Over, SortKey::DEFAULT.with_y(i)));
+        }
+    });
+    assert_eq!(n, (0, 0), "a push each, nothing looked at");
+    b.seal();
+    // The keyed items by key, then every gizmo.
     let over: Vec<Option<i32>> = b
         .items()
         .iter()
@@ -372,17 +413,66 @@ fn keyed_items_after_the_gizmos_compare_with_none_of_them() {
 }
 
 #[test]
-fn an_item_out_of_order_walks_from_the_first_gizmo_not_over_them() {
+fn an_item_out_of_order_goes_before_the_gizmos() {
     let mut b = buf(40, 22);
     b.add_overlay(rect(1, Layer::Over, SortKey::band(2)));
     for x in 0..50 {
         b.add_gizmo(gizmo(Rect::new(x, 0, 1, 1)));
     }
-    // Lower than the one keyed item: walks it alone.
-    let n = walked(|| b.add_overlay(rect(2, Layer::Over, SortKey::band(1))));
-    assert_eq!(n, 1);
-    assert_eq!(order(&b, Layer::Over), [2, 1]);
+    b.add_overlay(rect(2, Layer::Over, SortKey::band(1)));
+    assert_eq!(order(&mut b, Layer::Over), [2, 1]);
     assert!(matches!(b.items()[2], Item::Gizmo(_)));
+}
+
+#[test]
+fn an_item_out_of_order_goes_just_before_the_item_of_its_layer_over_it() {
+    // Not after every `Under` item, nor after the `Over` one between: just
+    // before the first item of its layer drawn over it, as the walk put it.
+    let mut b = buf(10, 4);
+    b.add_overlay(rect(1, Layer::Under, SortKey::band(5)));
+    b.add_overlay(rect(2, Layer::Over, SortKey::DEFAULT));
+    b.add_overlay(rect(3, Layer::Under, SortKey::band(1)));
+    b.add_overlay(rect(4, Layer::Over, SortKey::DEFAULT));
+    b.seal();
+    let reds: Vec<u8> = b.overlays().iter().map(|o| o.color.r).collect();
+    assert_eq!(reds, [3, 1, 2, 4]);
+}
+
+#[test]
+fn one_key_out_of_order_at_the_start_goes_before_all_of_its_layer() {
+    let mut b = buf(10, 4);
+    b.add_overlay(rect(9, Layer::Under, SortKey::band(1)));
+    for n in 1..6 {
+        b.add_overlay(rect(n, Layer::Under, SortKey::DEFAULT));
+    }
+    assert_eq!(order(&mut b, Layer::Under), [1, 2, 3, 4, 5, 9]);
+}
+
+#[test]
+fn equal_keys_added_out_of_order_keep_the_order_they_were_added_in() {
+    let mut b = buf(10, 4);
+    let (low, high) = (SortKey::band(1), SortKey::band(2));
+    for (n, key) in [(1, high), (2, low), (3, high), (4, low), (5, low)] {
+        b.add_overlay(rect(n, Layer::Under, key));
+    }
+    assert_eq!(order(&mut b, Layer::Under), [2, 4, 5, 1, 3]);
+}
+
+#[test]
+fn a_fill_between_keyed_sprites_cuts_them_in_their_places() {
+    let mut b = buf(10, 4);
+    let at = |y| SortKey::DEFAULT.with_y(y);
+    let wide = Overlay::new(Rect::new(0, 0, 80, 16), Rgb::new(7, 0, 0), Layer::Under);
+    b.add_overlay(rect(9, Layer::Under, at(90)));
+    b.add_overlay(wide.with_sort(at(50)));
+    b.add_overlay(rect(2, Layer::Over, at(0)));
+    b.add_overlay(rect(1, Layer::Under, at(10)));
+    // The fill seals first: the parts of the wide one keep its place.
+    b.fill_rect(Rect::new(4, 0, 1, 1), BLANK);
+    assert!(b.tails.sorted());
+    b.add_overlay(rect(5, Layer::Under, at(60)));
+    assert_eq!(order(&mut b, Layer::Under), [1, 7, 7, 5, 9]);
+    assert_eq!(order(&mut b, Layer::Over), [2]);
 }
 
 #[test]
@@ -401,15 +491,15 @@ fn the_tails_stay_true_through_blit_fill_and_clear() {
     b.blit(&other, 6, 2);
     assert!(tails_true(&b));
     b.add_overlay(rect(4, Layer::Under, SortKey::band(4)));
-    assert_eq!(order(&b, Layer::Under), [1, 4, 2]);
+    assert!(tails_true(&b) && !b.tails.sorted());
+    assert_eq!(order(&mut b, Layer::Under), [1, 4, 2]);
 
-    // A fill cuts the highest key of `Under` away: the next goes after
-    // what is left, without a walk.
+    // A fill cuts the highest key of `Under` away: the next is in order.
     b.fill_rect(Rect::new(6, 2, 3, 2), BLANK);
     assert!(tails_true(&b));
-    let n = walked(|| b.add_overlay(rect(5, Layer::Under, SortKey::band(4))));
-    assert_eq!(n, 0);
-    assert_eq!(order(&b, Layer::Under), [1, 4, 5]);
+    b.add_overlay(rect(5, Layer::Under, SortKey::band(4)));
+    assert!(b.tails.sorted());
+    assert_eq!(order(&mut b, Layer::Under), [1, 4, 5]);
 
     // A copy of some cells, then a clear: nothing is left to rank under.
     b.copy_from(&other, Rect::new(0, 0, 2, 2));
@@ -417,11 +507,20 @@ fn the_tails_stay_true_through_blit_fill_and_clear() {
     b.fill_rect(b.bounds(), BLANK);
     assert_eq!(b.items(), []);
     assert_eq!(b.tails, sort::Tails::default());
-    let n = walked(|| b.add_overlay(rect(6, Layer::Over, SortKey::band(-9))));
-    assert_eq!(n, 0);
+    b.add_overlay(rect(6, Layer::Over, SortKey::band(-9)));
+    assert!(b.tails.sorted());
 }
 
-/// One step of [`placing_goes_where_the_walk_puts_it`].
+#[test]
+#[should_panic(expected = "sealed")]
+fn reading_items_added_out_of_order_before_the_seal_panics() {
+    let mut b = buf(10, 4);
+    b.add_overlay(rect(1, Layer::Under, SortKey::band(2)));
+    b.add_overlay(rect(2, Layer::Under, SortKey::band(1)));
+    let _ = b.items();
+}
+
+/// One step of [`sealing_gives_the_order_of_the_walk`].
 #[derive(Clone, Debug)]
 enum Step {
     /// An overlay in `Over` or not, at a key.
@@ -432,40 +531,54 @@ enum Step {
     Fill(i32, i32, i32),
     /// A blit of a small frame of keyed items and a gizmo at `(x, y)`.
     Blit(i32, i32, (i32, i32, i32)),
+    /// A seal, and a look at the order.
+    Seal,
 }
 
 fn step() -> impl Strategy<Value = Step> {
     let key = (-2i32..3, -3i32..4, -2i32..3);
     prop_oneof![
-        6 => (any::<bool>(), key.clone()).prop_map(|(over, k)| Step::Add(over, k)),
+        8 => (any::<bool>(), key.clone()).prop_map(|(over, k)| Step::Add(over, k)),
         1 => Just(Step::Gizmo),
         1 => (0i32..8, 0i32..4, 1i32..4).prop_map(|(x, y, w)| Step::Fill(x, y, w)),
         1 => (0i32..8, 0i32..4, key).prop_map(|(x, y, k)| Step::Blit(x, y, k)),
+        1 => Just(Step::Seal),
     ]
+}
+
+/// Puts `item` where the walk before 4120 put it, in `reference`, whose
+/// items are always in draw order.
+fn insert(reference: &mut GlyphBuffer, item: Item) {
+    let mut items = reference.items.clone();
+    items.insert(sort::draw_position(&items, &item), item);
+    reference.set_items(items);
 }
 
 proptest! {
     #[test]
-    fn placing_goes_where_the_walk_puts_it(steps in prop::collection::vec(step(), 0..60)) {
-        let mut b = buf(8, 4);
+    fn sealing_gives_the_order_of_the_walk(steps in prop::collection::vec(step(), 0..60)) {
+        // `b` pushes and seals; `reference` inserts each item where the
+        // walk puts it, as every add did before 4120.
+        let (mut b, mut reference) = (buf(8, 4), buf(8, 4));
         for (i, step) in steps.iter().enumerate() {
             let x = i32::try_from(i % 60).unwrap();
-            let place = |b: &mut GlyphBuffer, item: Item| {
-                // The walk over every item, as before 3292.
-                let mut expected = b.items.clone();
-                expected.insert(sort::draw_position(&b.items, &item), item);
+            let mut add = |item: Item| {
                 b.place(item);
-                assert_eq!(b.items, expected);
+                insert(&mut reference, item);
             };
             match *step {
                 Step::Add(over, (z, y, order)) => {
                     let layer = if over { Layer::Over } else { Layer::Under };
                     let o = Overlay::new(Rect::new(x, 0, 2, 2), FG, layer)
                         .with_sort(SortKey { z, y, order });
-                    place(&mut b, Item::Rect(o));
+                    add(Item::Rect(o));
                 }
-                Step::Gizmo => place(&mut b, Item::Gizmo(gizmo(Rect::new(x, 1, 2, 2)))),
-                Step::Fill(cx, cy, w) => b.fill_rect(Rect::new(cx, cy, w, 1), BLANK),
+                Step::Gizmo => add(Item::Gizmo(gizmo(Rect::new(x, 1, 2, 2)))),
+                Step::Fill(cx, cy, w) => {
+                    b.fill_rect(Rect::new(cx, cy, w, 1), BLANK);
+                    reference.fill_rect(Rect::new(cx, cy, w, 1), BLANK);
+                    prop_assert_eq!(&b.items, &reference.items);
+                }
                 Step::Blit(cx, cy, (z, y, order)) => {
                     let mut other = buf(2, 2);
                     let sort = SortKey { z, y, order };
@@ -473,9 +586,25 @@ proptest! {
                     other.add_overlay(Overlay::new(Rect::new(4, 4, 8, 8), BG, Layer::Over).with_sort(sort));
                     other.add_gizmo(gizmo(Rect::new(0, 0, 4, 4)));
                     b.blit(&other, cx, cy);
+                    // The reference: the blit's cut, then each item it
+                    // brings (pushed after what the cut left) walked in.
+                    let mut cut = reference.clone();
+                    cut.cut_items(Rect::new(cx, cy, 2, 2));
+                    reference.blit(&other, cx, cy);
+                    let brought = reference.items.split_off(cut.items.len());
+                    reference.set_items(reference.items.clone());
+                    for item in brought {
+                        insert(&mut reference, item);
+                    }
+                }
+                Step::Seal => {
+                    b.seal();
+                    prop_assert_eq!(&b.items, &reference.items);
                 }
             }
             prop_assert!(tails_true(&b), "{:?} {:?}", b.tails, sort::Tails::of(&b.items));
         }
+        b.seal();
+        prop_assert_eq!(&b.items, &reference.items);
     }
 }

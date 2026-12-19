@@ -162,7 +162,9 @@ is drawn by its `SortKey`: `z` (a band: ground, units, effects), then
 added. For "lower on screen in front", key a unit by its foot instead of
 sorting the units yourself:
 `Sprite::new(..).with_sort(SortKey::band(1)).sorted_by_foot()` (the
-bottom row of its `base`, else of its `dest`). An `Over` health bar
+bottom row of its `base`, else of its `dest`). The game sorts the frame
+once after the screens draw; a test that draws into a buffer itself
+calls `buf.seal()` before reading `buf.items()`. An `Over` health bar
 beside keyed `Over` units needs a higher band. A unit's hit area takes
 its key too, so a click picks the unit drawn in front:
 `buf.add_hit(Hit::new(rect, widget, n).drawn_as(layer, sprite.sort))`.

@@ -1,8 +1,9 @@
 #![cfg(feature = "std")]
 //! How many times this thread's buffers rebuilt their item lists to cut
 //! them, for the tests that a cut of many holes rebuilds it once; and how
-//! many items their draw-order walks looked at, for the tests that an
-//! item added in order looks at none.
+//! many items their draw-order walks looked at, and how many ranks
+//! their seals compared, for the tests that adding an item looks at none
+//! and a frame sorts in O(n log n).
 
 std::thread_local! {
     static ITEM_REBUILDS: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
@@ -31,4 +32,19 @@ pub(super) fn walked() {
 /// How many items this thread's draw-order walks have looked at.
 pub(crate) fn walked_so_far() -> usize {
     ITEMS_WALKED.with(core::cell::Cell::get)
+}
+
+std::thread_local! {
+    static RANKS_COMPARED: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+}
+
+/// Counts one comparison of two items' ranks by a seal's sort: for the
+/// tests that a frame sorts in O(n log n).
+pub(super) fn compared() {
+    RANKS_COMPARED.with(|n| n.set(n.get() + 1));
+}
+
+/// How many comparisons this thread's seals have made.
+pub(crate) fn compared_so_far() -> usize {
+    RANKS_COMPARED.with(core::cell::Cell::get)
 }

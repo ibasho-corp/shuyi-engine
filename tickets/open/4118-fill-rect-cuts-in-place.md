@@ -48,6 +48,13 @@ them. The in-place cut keeps them true too: a cut only removes or splits
 items, so recomputing after it is enough. `place` asserts in tests that
 they are the items' own, so a cut that forgets fails the crate's tests.
 
+**From 4120 (done):** items are pushed and sorted once at a seal
+(ADR-0242); `cut_items` calls `self.seal()` before it looks at any item,
+so an in-place cut works on items in draw order, as the cut needs (an
+item cut keeps its place). Keep that call ahead of the in-place cut;
+`Tails::of` now also recomputes whether the items are sorted, which a
+cut leaves true.
+
 **Either order with 2335:** if 2335 is done, its rotated sprites go
 through the in-place cut like any sprite (the reference test covers
 them); if not, 2335 adds its item kind to this ticket's reference test.
@@ -73,7 +80,7 @@ None.
 - Item order, text runs' cut flags and the overhang rule unchanged.
 
 **Out (do not do):**
-- Sorting keyed items: 4120.
+- Sorting keyed items: 4120 (done).
 - Making `Item` smaller: 4122.
 - Cloning the frame: 4119.
 
