@@ -2,7 +2,7 @@
 //! ([`dispatch`]). The command line ([`super::cli`]) reads its flags into
 //! the op's input and calls it; the MCP server and the game's host
 //! ([`crate::mcp::host`]) call it with the tool's input. So an op is routed
-//! once, and both answer alike (ticket 4010).
+//! once, and both answer alike.
 
 use std::path::Path;
 

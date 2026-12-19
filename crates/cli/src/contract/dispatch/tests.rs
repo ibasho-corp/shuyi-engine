@@ -1,5 +1,5 @@
-//! The command line and [`dispatch`] answer every op alike: the guard of
-//! ticket 4010, which made the command line call it.
+//! The command line and [`dispatch`] answer every op alike: the guard
+//! that holds the command line to calling it.
 
 use std::fs;
 use std::path::{Path, PathBuf};

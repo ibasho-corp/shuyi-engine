@@ -214,7 +214,7 @@ before: |
   let exit = contract::cli::with_game(&project, "check", &args, &game);
 after: |
   let answer = contract::dispatch::dispatch(Op::Check, serde_json::json!({}), &project.root, &Ok(project.clone()), Some(&game));
-find: ["contract::cli::with_game", "contract::cli::runs_the_game"]
+find: ["contract::cli::with_game"]
 ```
 
 The game uses none of them: `gh search code --repo
