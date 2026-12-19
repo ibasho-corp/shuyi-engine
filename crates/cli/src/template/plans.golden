@@ -7,9 +7,9 @@
 9a3dc5d0b6d5de0f .cargo/config.toml
 6fb8a5f8aaaea98a .devcontainer/devcontainer.json
 7d40805dfb9953ed .github/workflows/ci.yml
-81fd0575c9b5fbd6 .github/workflows/engine-changes.yml
+7115f048bd5fb434 .github/workflows/engine-changes.yml
 e988cace6362efb3 .github/workflows/export.yml
-795a9c01a231810e .github/workflows/release.yml
+a2b9a7702e699e4b .github/workflows/release.yml
 7798fc67608aa8a1 .gitignore
 17296a7984738725 AGENTS.md
 affd7179f0813dc2 CLAUDE.md
@@ -42,17 +42,17 @@ a75efbaa67fe12de rust-toolchain.toml
 2ed9545729103b37 rustfmt.toml
 80f5f765cdace3d9 scripts/git-hooks/post-checkout
 6c5f640413b994ee scripts/install-rust.sh
-327b2a18a4f82c41 scripts/setup-linux.sh
+5169f4a2d20e7c5b scripts/setup-linux.sh
 3e6ef653d960af9c shuyi.ron
 
 [grid] base, stage-top-down-grid
 9a3dc5d0b6d5de0f .cargo/config.toml
 6fb8a5f8aaaea98a .devcontainer/devcontainer.json
 7d40805dfb9953ed .github/workflows/ci.yml
-81fd0575c9b5fbd6 .github/workflows/engine-changes.yml
+7115f048bd5fb434 .github/workflows/engine-changes.yml
 e988cace6362efb3 .github/workflows/export.yml
 690ba812fb5da2d7 .github/workflows/playtest.yml
-795a9c01a231810e .github/workflows/release.yml
+a2b9a7702e699e4b .github/workflows/release.yml
 7798fc67608aa8a1 .gitignore
 17296a7984738725 AGENTS.md
 affd7179f0813dc2 CLAUDE.md
@@ -96,7 +96,7 @@ a75efbaa67fe12de rust-toolchain.toml
 2ed9545729103b37 rustfmt.toml
 80f5f765cdace3d9 scripts/git-hooks/post-checkout
 6c5f640413b994ee scripts/install-rust.sh
-327b2a18a4f82c41 scripts/setup-linux.sh
+5169f4a2d20e7c5b scripts/setup-linux.sh
 9b8d50fda130b6aa shuyi.ron
 
 [blank+private] base, private-files
@@ -104,9 +104,9 @@ a75efbaa67fe12de rust-toolchain.toml
 6fb8a5f8aaaea98a .devcontainer/devcontainer.json
 6a137a90924bd60c .github/actions/private-files/action.yml
 7d40805dfb9953ed .github/workflows/ci.yml
-81fd0575c9b5fbd6 .github/workflows/engine-changes.yml
+7115f048bd5fb434 .github/workflows/engine-changes.yml
 e988cace6362efb3 .github/workflows/export.yml
-795a9c01a231810e .github/workflows/release.yml
+a2b9a7702e699e4b .github/workflows/release.yml
 49ee40e211c25cec .gitignore
 31eebe7518f45ae1 AGENTS.md
 affd7179f0813dc2 CLAUDE.md
@@ -140,5 +140,5 @@ a75efbaa67fe12de rust-toolchain.toml
 2ed9545729103b37 rustfmt.toml
 80f5f765cdace3d9 scripts/git-hooks/post-checkout
 6c5f640413b994ee scripts/install-rust.sh
-327b2a18a4f82c41 scripts/setup-linux.sh
+5169f4a2d20e7c5b scripts/setup-linux.sh
 0682948a464dbbc9 shuyi.ron

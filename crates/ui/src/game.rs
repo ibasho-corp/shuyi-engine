@@ -1150,7 +1150,16 @@ impl<G: GameData> Game<G> {
         // Sprites drawn out of key order are put in order once, here,
         // before the screens' drawing is kept or composed with a look.
         self.buffer.seal();
-        self.stack_frame = self.keeps_stack_frame().then(|| self.buffer.clone());
+        // Kept from frame to frame and copied into: a copy that allocates
+        // nothing once the frame stops growing (ticket 4119).
+        if self.keeps_stack_frame() {
+            match &mut self.stack_frame {
+                Some(frame) => frame.clone_from(&self.buffer),
+                None => self.stack_frame = Some(self.buffer.clone()),
+            }
+        } else {
+            self.stack_frame = None;
+        }
         self.compose_look();
         for (module, installed) in self.modules.iter().zip(&self.installed) {
             if installed.hooks.contains(&Hook::DrawOver) {

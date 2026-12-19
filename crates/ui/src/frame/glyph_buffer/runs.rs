@@ -5,6 +5,7 @@
 use crate::prelude::*;
 
 use shuyi_assets::font::Face;
+use shuyi_assets::image::ImageId;
 
 use super::{GlyphBuffer, Item, Paint, PxRect, Rect, Sprite};
 use crate::frame::text::{TextStyle, layout};
@@ -23,7 +24,7 @@ impl TextRunId {
 
 /// A text run drawn into a frame ([`GlyphBuffer::add_text`]): what it
 /// says and where, for tests and agents to read instead of pixels.
-#[derive(Clone, PartialEq, Eq, Debug, Hash)]
+#[derive(PartialEq, Eq, Debug, Hash)]
 #[non_exhaustive]
 pub struct TextRun {
     /// Its text, as given.
@@ -44,8 +45,38 @@ pub struct TextRun {
 
 /// A frame's text runs, by [`TextRunId`]: never empty where a buffer
 /// keeps it (it keeps `None` instead), so two frames with no runs are equal.
-#[derive(Clone, PartialEq, Debug)]
+#[derive(PartialEq, Debug)]
 pub(super) struct Runs(pub(super) Vec<TextRun>);
+
+impl Clone for TextRun {
+    fn clone(&self) -> Self {
+        Self {
+            text: self.text.clone(),
+            rect: self.rect,
+            style: self.style,
+            cut: self.cut,
+        }
+    }
+
+    /// Keeps its text's memory.
+    fn clone_from(&mut self, source: &Self) {
+        self.text.clone_from(&source.text);
+        self.rect = source.rect;
+        self.style = source.style;
+        self.cut = source.cut;
+    }
+}
+
+impl Clone for Runs {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
+
+    /// Keeps the list's memory and each run's text's.
+    fn clone_from(&mut self, source: &Self) {
+        self.0.clone_from(&source.0);
+    }
+}
 
 /// The eight places one pixel away, where an outline draws each glyph.
 const AROUND: [(i32, i32); 8] = [
@@ -64,10 +95,14 @@ impl GlyphBuffer {
     /// at console pixel `at`, as `style` says: its glyphs laid out
     /// ([`layout`]) and added as sprites ([`add_sprite`](Self::add_sprite),
     /// so the buffer clips them) tagged with the run, first every glyph's
-    /// shadow, then every glyph's outline (the glyph in the outline's
-    /// colour at the eight places one pixel away), then the glyphs
+    /// shadow, then every glyph's outline, then the glyphs
     /// ([`Paint::Solid`] in `style.color`, or [`Paint::Image`] with none).
-    /// So no outline covers a neighbouring glyph.
+    /// So no outline covers a neighbouring glyph. An outline is in the
+    /// outline's colour: one sprite of the glyph's
+    /// [`outline_rect`](shuyi_assets::font::Glyph::outline_rect) on its
+    /// page's outline page ([`Face::outlines`]), a pixel up and left of the
+    /// glyph, or, on a page without one, the glyph at the eight places one
+    /// pixel away.
     ///
     /// Gives the run's id, its [`TextRun`] kept in [`texts`](Self::texts),
     /// or `None` if nothing of it shows (no record is kept).
@@ -95,7 +130,8 @@ impl GlyphBuffer {
     /// let drawn = &buf.texts()[run.index()];
     /// assert_eq!(drawn.text, "11");
     /// assert!(!drawn.cut);
-    /// // Each glyph: a shadow, eight outlines and itself.
+    /// // Each glyph: a shadow, eight outlines and itself; with an outline
+    /// // page, a shadow, one outline and itself.
     /// assert_eq!(buf.sprites().len(), 2 * 10);
     /// ```
     pub fn add_text(
@@ -145,43 +181,75 @@ impl GlyphBuffer {
     ) -> Option<TextRunId> {
         let placed = layout(face, text, style);
         let id = TextRunId(u32::try_from(self.texts().len()).ok()?);
-        let mut passes: Vec<(Paint, (i32, i32))> = Vec::with_capacity(AROUND.len() + 2);
+        // Each glyph's page and pixels on it, and its outline's on its
+        // outline page, found once for every pass.
+        let sources: Vec<Source> = placed
+            .glyphs
+            .iter()
+            .filter_map(|(shaped, rect)| {
+                let glyph = face.font.get(shaped.glyph)?;
+                let page = usize::from(glyph.page);
+                let outline = face
+                    .outlines
+                    .get(page)
+                    .copied()
+                    .flatten()
+                    .zip(glyph.outline_rect())
+                    .map(|(page, src)| (page, Rect::from(src)));
+                Some(Source {
+                    page: *face.pages.get(page)?,
+                    src: Rect::from(glyph.rect),
+                    rect: *rect,
+                    outline,
+                })
+            })
+            .collect();
+        let (mut cut, mut shown) = (placed.cut, false);
+        // Where `s` goes moved `(dx, dy)` from its place.
+        let to = |s: &Source, (dx, dy): (i32, i32)| {
+            moved(s.rect, (at.0.saturating_add(dx), at.1.saturating_add(dy)))
+        };
+        let mut add = |buf: &mut Self, (page, src): (ImageId, PxRect), dest: PxRect, paint| {
+            let mut sprite = Sprite::new(page, src, dest, style.layer);
+            sprite.paint = paint;
+            sprite.text = Some(id);
+            let Some(within) = dest.intersect(&clip) else {
+                cut = true;
+                return;
+            };
+            sprite.clip = within;
+            match buf.add_sprite_clipped(sprite) {
+                Some(clip) => {
+                    shown = true;
+                    cut |= clip != dest;
+                }
+                None => cut = true,
+            }
+        };
         if let Some(shadow) = style.shadow {
-            passes.push((
-                Paint::Solid(shadow.color),
-                (i32::from(shadow.dx), i32::from(shadow.dy)),
-            ));
+            let by = (i32::from(shadow.dx), i32::from(shadow.dy));
+            for s in &sources {
+                add(self, (s.page, s.src), to(s, by), Paint::Solid(shadow.color));
+            }
         }
         if let Some(outline) = style.outline {
-            passes.extend(AROUND.map(|by| (Paint::Solid(outline), by)));
-        }
-        passes.push((style.color.map_or(Paint::Image, Paint::Solid), (0, 0)));
-        let (mut cut, mut shown) = (placed.cut, false);
-        for (paint, (dx, dy)) in passes {
-            for (shaped, rect) in &placed.glyphs {
-                let Some(glyph) = face.font.get(shaped.glyph) else {
-                    continue;
-                };
-                let Some(&page) = face.pages.get(usize::from(glyph.page)) else {
-                    continue;
-                };
-                let dest = moved(*rect, (at.0.saturating_add(dx), at.1.saturating_add(dy)));
-                let mut sprite = Sprite::new(page, Rect::from(glyph.rect), dest, style.layer);
-                sprite.paint = paint;
-                sprite.text = Some(id);
-                let Some(within) = dest.intersect(&clip) else {
-                    cut = true;
-                    continue;
-                };
-                sprite.clip = within;
-                match self.add_sprite_clipped(sprite) {
-                    Some(clip) => {
-                        shown = true;
-                        cut |= clip != dest;
-                    }
-                    None => cut = true,
+            let paint = Paint::Solid(outline);
+            // One sprite of the outline page; the glyph's eight copies on
+            // a page without one.
+            for s in &sources {
+                if let Some(source) = s.outline {
+                    add(self, source, grown(to(s, (-1, -1))), paint);
                 }
             }
+            for by in AROUND {
+                for s in sources.iter().filter(|s| s.outline.is_none()) {
+                    add(self, (s.page, s.src), to(s, by), paint);
+                }
+            }
+        }
+        let paint = style.color.map_or(Paint::Image, Paint::Solid);
+        for s in &sources {
+            add(self, (s.page, s.src), to(s, (0, 0)), paint);
         }
         if !shown {
             return None;
@@ -314,6 +382,26 @@ impl GlyphBuffer {
         }
         ids
     }
+}
+
+/// A glyph of a run, as [`add_text_in`](GlyphBuffer::add_text_in) draws
+/// it.
+struct Source {
+    /// Its page.
+    page: ImageId,
+    /// Its pixels on the page.
+    src: PxRect,
+    /// Where the glyph goes, in console pixels from the run's top-left.
+    rect: PxRect,
+    /// Its outline page and its outline's pixels on it, if its page has
+    /// one.
+    outline: Option<(ImageId, PxRect)>,
+}
+
+/// `r` two pixels wider and higher, saturating: where a glyph's outline
+/// goes, from a pixel up and left of the glyph.
+fn grown(r: PxRect) -> PxRect {
+    Rect::new(r.x, r.y, r.w.saturating_add(2), r.h.saturating_add(2))
 }
 
 /// `v` moved by `d`, held to `i32`'s ends.

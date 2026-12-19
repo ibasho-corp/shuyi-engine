@@ -365,7 +365,7 @@ fn cargo_test_failure(line: &str) -> Option<&str> {
 }
 
 /// The nextest every workflow installs (`cargo-nextest@<this>` on each
-/// `tool:` line of `taiki-e/install-action`, which a test holds them to):
+/// `bash scripts/install-tool.sh` line, which a test holds them to):
 /// the version whose status words [`NEXTEST_FAILURES`] and [`SIGNALS`] were
 /// read from. Before moving it, read nextest's
 /// `nextest-runner/src/reporter/displayer/imp.rs` at the new version

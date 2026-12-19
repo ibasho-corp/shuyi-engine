@@ -566,6 +566,18 @@ What each one reads:
   atlas's ranges and of `--glyphs`, and fails if the font lacks one of
   `--glyphs`. A pixel half covered or more is opaque and the rest clear;
   `--smooth` keeps the coverage. No kerning is read from the font.
+  **An outline page** (ticket 4128): a font's `outline_pages` names one
+  picture a page (or none), beside the font file and its page's size,
+  where each glyph's outline is ready drawn at its `rect` grown by a
+  pixel on each side, which must fit the page and meet no other glyph's.
+  A run draws an outlined glyph as one sprite of it, the same pixels as
+  the glyph drawn at the eight places a pixel away for a font of alpha 0
+  or 255. Without `--smooth`, each pixel opaque or clear, `text-font`
+  lays the glyphs out two pixels apart and a pixel in from the page's
+  edges, and writes `<name>_0_outline.png`, the page dilated over each
+  pixel's eight neighbours, and its `outline_pages` line; with
+  `--smooth` it writes neither, and lays them one apart from the
+  corner.
   `font-atlas` cuts a TTF or OTF into cells the same way, with `--px`.
 - **A language pack** is read from its `lang.ron`, in a folder named by
   its BCP 47 tag as BCP 47 writes it (`lang/fr/lang.ron`,

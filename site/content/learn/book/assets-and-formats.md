@@ -214,7 +214,9 @@ cargo shuyi text-font files-src/my-pixel-font.ttf crates/game/files/fonts --px 8
 
 It writes `my-pixel-font.ron` and its page `my-pixel-font_0.png`, with the glyphs of
 the atlas's ranges; `--glyphs "ЖЁ"` keeps more, and fails if the font lacks one.
-`--smooth` keeps the edges' coverage, for a font that isn't pixel art.
+It writes `my-pixel-font_0_outline.png` too, the glyphs' outlines, for the image table:
+an outline is then one sprite. `--smooth` keeps the edges' coverage, for a font that
+isn't pixel art, and writes none.
 
 A font is named by its id, its path in the bundle without the extension
 (`fonts/my-pixel-font`), and its pages are found beside it in the image table. The game

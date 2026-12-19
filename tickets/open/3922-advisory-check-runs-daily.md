@@ -77,9 +77,10 @@ None.
   ticket-only PR would only turn it red on an advisory it didn't bring;
   the daily run finds that one and files it.
 - `security.yml` runs the script instead of `cargo-deny-action`'s
-  root-only check. It installs `cargo-deny` with the same pinned
-  `taiki-e/install-action` step `lint` uses (`ci.yml:71-74`, one SHA
-  across the repository). Its schedule becomes daily (`0 6 * * *`). Its
+  root-only check. It installs `cargo-deny` with
+  `./.github/actions/cargo-deny`, as step `lint` does (4232; **from 4233
+  (done):** `cargo xtask check-workflows` rule 9 fails
+  `taiki-e/install-action`). Its schedule becomes daily (`0 6 * * *`). Its
   header comment, its label's description ("found by the weekly
   check") and its issue body ("The weekly advisory check failed") say
   daily and "every kept lock". The issue's title stays as it is.

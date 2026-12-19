@@ -24,8 +24,9 @@ impl FontId {
     }
 }
 
-/// A font ready to draw: the font, and the picture of each of its pages,
-/// in the order of [`ProportionalFont::pages`].
+/// A font ready to draw: the font, and the picture of each of its pages
+/// and of each page's outline page, in the order of
+/// [`ProportionalFont::pages`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Face {
@@ -33,6 +34,10 @@ pub struct Face {
     pub font: ProportionalFont,
     /// Page `n`'s picture is `pages[n]`.
     pub pages: Vec<ImageId>,
+    /// Page `n`'s outline page ([`ProportionalFont::outline_pages`]) is
+    /// `outlines[n]`, one a page: `None` for a page without one, whose
+    /// glyphs are outlined by drawing them eight times.
+    pub outlines: Vec<Option<ImageId>>,
 }
 
 /// Every proportional font a game draws, by id. Build it once, from the
@@ -69,13 +74,13 @@ impl FontTable {
     }
 
     /// Adds `font` as `id` (its bundle id, `fonts/ui`), each of its pages
-    /// found in `images` beside the font's file
+    /// and outline pages found in `images` beside the font's file
     /// ([`AssetPath::sibling`]): `fonts/ui_0.png`. A font already there
     /// under `id` is replaced.
     ///
     /// # Errors
     ///
-    /// One error naming every page `images` lacks (a game may have left
+    /// One error naming every page and outline page `images` lacks (a game may have left
     /// them out with the `skip` list of [`ImageTable::load`]); the table is
     /// left as it was.
     pub fn insert(
@@ -85,15 +90,19 @@ impl FontTable {
         images: &ImageTable,
     ) -> Result<FontId, ContentError> {
         let file = AssetPath::new(id);
-        let mut pages = Vec::with_capacity(font.pages.len());
         let mut missing = Vec::new();
-        for name in &font.pages {
+        let mut find = |name: &String| {
             let path = file.sibling(name);
-            match images.id(&path) {
-                Some(page) => pages.push(page),
-                None => missing.push(path),
+            let found = images.id(&path);
+            if found.is_none() {
+                missing.push(path);
             }
-        }
+            found
+        };
+        let pages: Vec<ImageId> = font.pages.iter().filter_map(&mut find).collect();
+        let outlines: Vec<Option<ImageId>> = (0..font.pages.len())
+            .map(|n| font.outline_pages.get(n).and_then(&mut find))
+            .collect();
         if !missing.is_empty() {
             return Err(ContentError::new(
                 id,
@@ -104,7 +113,14 @@ impl FontTable {
                 ),
             ));
         }
-        self.faces.insert(id, Face { font, pages });
+        self.faces.insert(
+            id,
+            Face {
+                font,
+                pages,
+                outlines,
+            },
+        );
         Ok(FontId(id))
     }
 
@@ -156,6 +172,7 @@ impl FontTable {
             Face {
                 font,
                 pages: vec![page],
+                outlines: vec![None],
             },
         );
         FontId(id)

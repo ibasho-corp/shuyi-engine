@@ -100,7 +100,10 @@ if ! command -v rustup > /dev/null; then
   needed=(ca-certificates)
   command -v curl > /dev/null || needed+=(curl)
   install_missing "${needed[@]}"
-  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs |
+  # Retried for 400 seconds after any error, so a runner's network blip
+  # doesn't fail the job.
+  curl --proto '=https' --tlsv1.2 -sSf --retry 40 --retry-delay 10 --retry-all-errors \
+    https://sh.rustup.rs |
     sh -s -- -y --profile minimal --default-toolchain none
   did+=("installed rustup in $HOME/.cargo")
 fi

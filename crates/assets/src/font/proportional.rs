@@ -9,6 +9,12 @@
 //! pages by file name, found beside the font file and checked
 //! ([`ProportionalFont::page_problems`]).
 //!
+//! A font may have an *outline page* for each page: the
+//! page's glyphs each dilated one pixel all round, so an outlined glyph is
+//! one sprite of it ([`Glyph::outline_rect`]) and not the glyph drawn at
+//! the eight places one pixel away. `text-font` writes one for a font whose
+//! alpha is only 0 or 255, its glyphs laid two pixels apart.
+//!
 //! Layout reads a font only through [`ProportionalFont::glyph`],
 //! [`ProportionalFont::get`] and [`ProportionalFont::kerning`], by
 //! [`GlyphRef`]: a shaper replaces that one step later (ADR-0178 §7).
@@ -67,6 +73,12 @@ pub struct ProportionalFont {
     /// (`title_0.png`). A glyph names its page by its place here.
     #[serde(default)]
     pub pages: Vec<String>,
+    /// The outline pages' file names, each beside the font file
+    /// (`title_0_outline.png`): page `n`'s is `outline_pages[n]`, the size
+    /// of page `n`, white where an outline is. Empty for a font with none,
+    /// whose outlines are drawn from the glyphs themselves.
+    #[serde(default)]
+    pub outline_pages: Vec<String>,
     /// Every glyph, by the character it draws.
     #[serde(default)]
     pub glyphs: BTreeMap<char, Glyph>,
@@ -116,6 +128,64 @@ impl Glyph {
         })
     }
 
+    /// What is wrong if this glyph's outline, drawing `c`, leaves a page
+    /// of `width × height` pixels: its rectangle grown by one pixel on each
+    /// side. `None` if it fits, or if the glyph has no pixels.
+    fn outline_outside(&self, c: char, width: u32, height: u32) -> Option<String> {
+        let r = self.rect;
+        if !self.has_pixels() {
+            return None;
+        }
+        let fits = self.outline_rect().is_some_and(|o| {
+            u64::from(o.x) + u64::from(o.w) <= u64::from(width)
+                && u64::from(o.y) + u64::from(o.h) <= u64::from(height)
+        });
+        (!fits).then(|| {
+            format!(
+                "glyph {}: its outline, its rect at ({}, {}), {}×{}, grown by one pixel, leaves \
+                 page {}, which is {width}×{height} pixels",
+                describe(c),
+                r.x,
+                r.y,
+                r.w,
+                r.h,
+                self.page
+            )
+        })
+    }
+
+    /// Its outline's pixels on its page's outline page
+    /// ([`ProportionalFont::outline_pages`]): its rectangle grown by one
+    /// pixel on each side. `None` for a glyph with no pixels, or one at
+    /// the page's top or left edge, whose outline would start before it.
+    ///
+    /// ```
+    /// use shuyi_assets::font::Glyph;
+    /// use shuyi_assets::image::ImageRect;
+    ///
+    /// let glyph = Glyph::new(0, ImageRect { x: 1, y: 1, w: 4, h: 7 }, 5);
+    /// assert_eq!(glyph.outline_rect(), Some(ImageRect { x: 0, y: 0, w: 6, h: 9 }));
+    /// let edge = Glyph::new(0, ImageRect { x: 0, y: 1, w: 4, h: 7 }, 5);
+    /// assert_eq!(edge.outline_rect(), None);
+    /// ```
+    pub fn outline_rect(&self) -> Option<ImageRect> {
+        let r = self.rect;
+        if !self.has_pixels() {
+            return None;
+        }
+        Some(ImageRect {
+            x: r.x.checked_sub(1)?,
+            y: r.y.checked_sub(1)?,
+            w: r.w.checked_add(2)?,
+            h: r.h.checked_add(2)?,
+        })
+    }
+
+    /// Whether its rectangle holds any pixel: not a space's `0 × 0`.
+    const fn has_pixels(&self) -> bool {
+        self.rect.w > 0 && self.rect.h > 0
+    }
+
     /// The glyph at `rect` on page `page`, drawn at the pen and the line's
     /// top (no offset), the pen moving `advance` pixels after it.
     pub const fn new(page: u16, rect: ImageRect, advance: u16) -> Self {
@@ -144,6 +214,7 @@ impl ProportionalFont {
             line_height,
             baseline: line_height,
             pages: Vec::new(),
+            outline_pages: Vec::new(),
             glyphs: BTreeMap::new(),
             kerning: BTreeMap::new(),
         }
@@ -167,9 +238,9 @@ impl ProportionalFont {
     }
 
     /// Problems with the font on its own, in plain words: a line height of
-    /// 0, a baseline below the line, a glyph on a page the font lacks, a
-    /// glyph of `required` it lacks, a kerning pair naming a glyph it
-    /// lacks.
+    /// 0, a baseline below the line, outline pages that aren't one a page,
+    /// a glyph on a page the font lacks, a glyph of `required` it lacks, a
+    /// kerning pair naming a glyph it lacks.
     pub fn problems(&self, required: &str) -> Vec<String> {
         let mut out = Vec::new();
         if self.line_height == 0 {
@@ -182,6 +253,13 @@ impl ProportionalFont {
             ));
         }
         let pages = self.pages.len();
+        let outlines = self.outline_pages.len();
+        if outlines != 0 && outlines != pages {
+            out.push(format!(
+                "the font has {outlines} outline page(s) for its {pages} page(s): one a page, \
+                 or none"
+            ));
+        }
         for (&c, glyph) in &self.glyphs {
             if usize::from(glyph.page) >= pages {
                 out.push(format!(
@@ -217,21 +295,72 @@ impl ProportionalFont {
     }
 
     /// Problems fitting the glyphs of page `page` onto a picture of
-    /// `width × height` pixels: a glyph's rectangle outside it.
+    /// `width × height` pixels: a glyph's rectangle outside it; and, when
+    /// the page has an outline page, a glyph's outline
+    /// ([`Glyph::outline_rect`]) outside it or meeting another glyph's.
     pub fn page_problems(&self, page: u16, width: u32, height: u32) -> Vec<String> {
-        self.glyphs
-            .iter()
-            .filter(|(_, glyph)| glyph.page == page)
-            .filter_map(|(&c, glyph)| glyph.outside(c, width, height))
+        self.placed_problems(page, width, height)
+            .into_iter()
+            .map(|(_, problem)| problem)
             .collect()
     }
 
+    /// [`page_problems`](Self::page_problems), each with the glyph it
+    /// names (the first, of two whose outlines meet).
+    fn placed_problems(&self, page: u16, width: u32, height: u32) -> Vec<(char, String)> {
+        let on_page = || self.glyphs.iter().filter(|(_, g)| g.page == page);
+        let mut out: Vec<(char, String)> = on_page()
+            .filter_map(|(&c, g)| g.outside(c, width, height).map(|m| (c, m)))
+            .collect();
+        if self.outline_pages.get(usize::from(page)).is_none() {
+            return out;
+        }
+        out.extend(
+            on_page().filter_map(|(&c, g)| g.outline_outside(c, width, height).map(|m| (c, m))),
+        );
+        // Each outline's rectangle, moved a pixel right and down so it
+        // starts at the glyph's corner (which changes no meeting), sorted by
+        // its left edge: two meet only if the later starts before the
+        // earlier ends.
+        let mut grown: Vec<(char, Glyph, [u64; 4])> = on_page()
+            .filter(|(_, g)| g.has_pixels())
+            .map(|(&c, &g)| {
+                let r = g.rect;
+                let (x, y) = (u64::from(r.x), u64::from(r.y));
+                (c, g, [x, y, x + u64::from(r.w) + 2, y + u64::from(r.h) + 2])
+            })
+            .collect();
+        grown.sort_by_key(|&(c, _, [x, y, ..])| (x, y, c));
+        let mut rest = grown.as_slice();
+        while let Some((&(c, glyph, [_, top, right, bottom]), later)) = rest.split_first() {
+            rest = later;
+            for &(other, theirs, [x, y, _, below]) in later {
+                if x >= right {
+                    break;
+                }
+                if theirs.rect != glyph.rect && y < bottom && top < below {
+                    out.push((
+                        c,
+                        format!(
+                            "glyph {}'s outline meets glyph {}'s on page {page}: lay glyphs \
+                             with an outline page two pixels apart",
+                            describe(c),
+                            describe(other)
+                        ),
+                    ));
+                }
+            }
+        }
+        out
+    }
+
     /// The font, checked with the pages beside `file`: its
-    /// [`problems`](Self::problems) against `required`, each page's PNG
-    /// read through `cx` (a page missing or not a PNG names the page's
-    /// path), and each glyph inside its page. A glyph's error is placed at
-    /// its line of `file` when `line_of` knows it. Each glyph is checked
-    /// once, however many pages the font names.
+    /// [`problems`](Self::problems) against `required`, each page's and
+    /// outline page's PNG read through `cx` (one missing or not a PNG
+    /// names its path, and an outline page not its page's size too), and
+    /// each page's [`page_problems`](Self::page_problems). A glyph's error
+    /// is placed at its line of `file` when `line_of` knows it. Each glyph
+    /// is checked once, however many pages the font names.
     pub(crate) fn checked(
         self,
         file: &AssetPath,
@@ -244,9 +373,8 @@ impl ProportionalFont {
             .into_iter()
             .map(|m| ContentError::new(file.shown(), m))
             .collect();
-        // Each page's size, if it reads as a PNG.
-        let mut sizes = Vec::with_capacity(self.pages.len());
-        for name in &self.pages {
+        // A picture's size, if it reads as a PNG; an error if it doesn't.
+        let mut size_of = |name: &str| {
             let path = file.sibling(name);
             let size = cx.bytes(&path).map(|bytes| png_size(&bytes));
             let problem = match size {
@@ -255,16 +383,32 @@ impl ProportionalFont {
                 Some(Some(_)) => None,
             };
             errors.extend(problem);
-            sizes.push(size.flatten());
+            (size.flatten(), path)
+        };
+        let sizes: Vec<Option<(u32, u32)>> =
+            self.pages.iter().map(|name| size_of(name).0).collect();
+        let mut wrong_sizes = Vec::new();
+        for (name, &page) in self.outline_pages.iter().zip(&sizes) {
+            if let (Some(outline), path) = size_of(name)
+                && let Some(page) = page.filter(|&page| page != outline)
+            {
+                wrong_sizes.push(ContentError::new(
+                    cx.shown(&path),
+                    format!(
+                        "an outline page of {}×{} pixels, and its page is {}×{}: it must be \
+                         its page's size",
+                        outline.0, outline.1, page.0, page.1
+                    ),
+                ));
+            }
         }
-        for (&c, glyph) in &self.glyphs {
-            // A glyph on a page the font lacks: `problems` said so.
-            let page = usize::from(glyph.page);
-            let Some(&Some((width, height))) = sizes.get(page) else {
+        errors.extend(wrong_sizes);
+        // A glyph on a page the font lacks: `problems` said so.
+        for ((page, name), &size) in (0_u16..).zip(&self.pages).zip(&sizes) {
+            let Some((width, height)) = size else {
                 continue;
             };
-            if let Some(message) = glyph.outside(c, width, height) {
-                let name = &self.pages[page];
+            for (c, message) in self.placed_problems(page, width, height) {
                 let error = ContentError::new(file.shown(), format!("{message} ({name})"));
                 errors.push(match line_of(c) {
                     Some(line) => error.at(line, None),
