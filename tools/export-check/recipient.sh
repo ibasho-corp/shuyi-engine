@@ -26,8 +26,9 @@ rm -rf "$tmp" && mkdir -p "$tmp"
 # The Steam Linux Runtime's SDK image has no OpenSSH client: CI's container
 # runs as root, so add it there.
 if ! command -v ssh-keygen > /dev/null && command -v apt-get > /dev/null && [ "$(id -u)" = 0 ]; then
-  apt-get update -qq || echo "recipient: apt-get update failed for some source; installing anyway" >&2
-  apt-get install -y -qq openssh-client > /dev/null
+  # Under scripts/retry.sh: the image's apt (2.2) retries without waiting
+  # (engine ticket 4235).
+  bash "$root/scripts/retry.sh" sh -c 'apt-get -o Acquire::Retries=20 update -qq || echo "recipient: apt-get update failed for some source; installing anyway" >&2; apt-get -o Acquire::Retries=20 install -y -qq openssh-client > /dev/null'
 fi
 ssh-keygen -q -t ed25519 -N "" -C "ci" -f "$tmp/key"
 rm -rf "$game/dist/reveal" "$game/dist/recipients" "$game/dist/recipients.ron" "$game/dist/recipients.ron.sig"

@@ -35,26 +35,31 @@ as_root() {
 if command -v apt-get > /dev/null; then
   manager=apt
   has() { dpkg-query -W -f '${Status}' "$1" 2> /dev/null | grep -q 'install ok installed'; }
-  # Up to three tries: at a new container's first boot, the image's own
+  # apt retries each download for 481 seconds (`Acquire::Retries=20`,
+  # on apt 2.3.7 and later; engine ticket 4235), and the install is tried
+  # again 15, 30, then 60 seconds apart, 405 seconds in all over nine
+  # tries: an older apt retries without waiting (SteamRT's sniper has
+  # apt 2.2), and at a new container's first boot the image's own
   # start-up work can touch apt's cache while it downloads (engine ticket
-  # 2094), and a later try passes. A source that fails the update, such as
-  # the runner image's packages.microsoft.com (engine ticket 3952), only
-  # warns: apt still refreshed the others, and the install says what is
-  # really missing.
+  # 2094). A source that fails the update, such as the runner image's
+  # packages.microsoft.com (engine ticket 3952), only warns: apt still
+  # refreshed the others, and the install says what is really missing.
   add() {
-    local try
-    for try in 1 2 3; do
-      as_root apt-get update ||
+    local try=1 waits=(15 30 60 60 60 60 60 60)
+    while true; do
+      as_root apt-get -o Acquire::Retries=20 update ||
         echo "setup-linux: apt-get update failed for some source (above); installing from the lists it could refresh" >&2
-      if as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$@"; then
+      if as_root env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=20 install -y --no-install-recommends "$@"; then
         return 0
       fi
-      if [ "$try" -lt 3 ]; then
-        echo "setup-linux: apt-get failed on try $try of 3; trying again in 10 s" >&2
-        sleep 10
+      if [ "$try" -gt "${#waits[@]}" ]; then
+        break
       fi
+      echo "setup-linux: apt-get failed on try $try; trying again in ${waits[$((try - 1))]} s" >&2
+      sleep "${waits[$((try - 1))]}"
+      try=$((try + 1))
     done
-    echo "setup-linux: apt-get failed on try 3 of 3. Run this again by hand once nothing else is installing:" >&2
+    echo "setup-linux: apt-get failed $try times. Run this again by hand once the network is back and nothing else is installing:" >&2
     echo "  bash scripts/setup-linux.sh" >&2
     exit 1
   }

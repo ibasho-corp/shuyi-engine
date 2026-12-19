@@ -58,8 +58,8 @@ jobs:
         run: bash scripts/setup-linux.sh
       - name: Install Blender
         run: |
-          sudo apt-get update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
-          sudo apt-get install -y --no-install-recommends blender
+          sudo apt-get -o Acquire::Retries=20 update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
+          sudo apt-get -o Acquire::Retries=20 install -y --no-install-recommends blender
           blender --version
       - name: The runner on the real Blender
         env:

@@ -1205,6 +1205,7 @@ fn run_setup_linux(
             "apt-get",
             format!(
                 "#!/bin/sh\n\
+                 while [ \"$1\" = -o ]; do shift 2; done\n\
                  case \"$1\" in\n\
                  update)\n\
                  echo 'Err:6 https://packages.microsoft.com/ubuntu/26.04/prod resolute InRelease' >&2\n\
@@ -1289,11 +1290,12 @@ fn setup_linux_installs_after_a_failed_apt_update() {
 
 #[cfg(unix)]
 #[test]
-fn setup_linux_still_gives_up_on_an_install_that_fails_three_times() {
+fn setup_linux_still_gives_up_on_an_install_that_fails_nine_times() {
+    // Nine tries over 405 seconds (engine ticket 4235); `sleep` is faked.
     let (status, stderr, installs) = run_setup_linux("apt-install-fails", 100);
     assert_eq!(status.code(), Some(1), "{stderr}");
-    assert!(stderr.contains("apt-get failed on try 3 of 3"), "{stderr}");
-    assert_eq!(installs.len(), 3, "{stderr}");
+    assert!(stderr.contains("apt-get failed 9 times"), "{stderr}");
+    assert_eq!(installs.len(), 9, "{stderr}");
 }
 
 #[test]
@@ -1346,7 +1348,10 @@ fn no_workflow_installs_doctors_packages_by_hand() {
     assert!(workflows.len() > 3, "{}", workflows.len());
     let packages: Vec<&str> = ROWS.iter().flat_map(|r| [r.apt, r.dnf, r.pacman]).collect();
     for (file, text) in &workflows {
-        for line in text.lines().filter(|l| l.contains("apt-get install")) {
+        for line in text
+            .lines()
+            .filter(|l| l.contains("apt-get") && l.contains(" install "))
+        {
             let words = line.split(|c: char| c.is_whitespace() || c == '"' || c == '\'');
             for word in words {
                 assert!(
@@ -1898,7 +1903,8 @@ const PRIVATE_FILES_ACTION_FILE: &str = ".github/actions/private-files/action.ym
 fn makes_ssh_available(step: &serde_norway::Value) -> bool {
     let run = text_of(step.get("run"));
     run.contains("command -v ssh")
-        && run.contains("apt-get install")
+        && run.contains("apt-get")
+        && run.contains(" install ")
         && run.contains("openssh-client")
 }
 

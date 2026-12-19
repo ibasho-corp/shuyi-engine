@@ -98,8 +98,8 @@ jobs:
       - name: Set up Binaryen
         if: inputs.target == 'web'
         run: |
-          sudo apt-get update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
-          sudo apt-get install -y --no-install-recommends binaryen
+          sudo apt-get -o Acquire::Retries=20 update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
+          sudo apt-get -o Acquire::Retries=20 install -y --no-install-recommends binaryen
           wasm-opt --version
       - name: Set up Rust
         if: runner.os != 'Linux'
