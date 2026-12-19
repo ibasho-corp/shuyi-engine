@@ -56,7 +56,7 @@ reads once 3079 is done. The four below changed the text.
 
 **Either order with 3908:** if 3908 is done, start from its narrowed `sound` filter and its Linux leg that records alongside the others; if not, this ticket gives the Linux leg no `needs` itself (the judge alone waits for the recordings) and leaves the filter to 3908.
 
-**Either order with 4202:** if 4202 is done, the `ports` jobs (`sound-linux-floor`, `sound-macos`) don't run on a pull request and the target below leaves them out; if not, they count toward it.
+**From 4202 (done):** the `ports` jobs (`sound-linux-floor`, `sound-macos`) don't run on a pull request, and the target below leaves them out.
 
 ## Nick input
 
