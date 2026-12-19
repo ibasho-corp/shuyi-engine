@@ -33,9 +33,13 @@ runs:
         curl -fsSL --retry 40 --retry-delay 10 --retry-all-errors -o "$RUNNER_TEMP/$tarball" \
           "https://github.com/EmbarkStudios/cargo-deny/releases/download/$DENY_VERSION/$tarball"
         echo "$DENY_SHA256  $RUNNER_TEMP/$tarball" | sha256sum -c -
-        mkdir -p "$RUNNER_TEMP/cargo-deny"
+        # Into cargo's own bin folder, already on the runner's PATH, so
+        # `cargo deny` finds it with no write to GITHUB_PATH (zizmor's
+        # github-env audit).
+        bin="${CARGO_HOME:-$HOME/.cargo}/bin"
+        mkdir -p "$RUNNER_TEMP/cargo-deny" "$bin"
         tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP/cargo-deny" --strip-components=1
-        echo "$RUNNER_TEMP/cargo-deny" >> "$GITHUB_PATH"
+        install -m 0755 "$RUNNER_TEMP/cargo-deny/cargo-deny" "$bin/cargo-deny"
     # cargo-deny 0.22 tries a fetch of the advisory database once, and has
     # no setting to retry it: a clone that can't reach github.com fails
     # the check (#1049's fuzz run, 2026-12-18). Fetched here, each try 15
