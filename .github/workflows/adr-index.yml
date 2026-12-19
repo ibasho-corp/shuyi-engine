@@ -107,7 +107,7 @@ jobs:
           ref: main
           persist-credentials: false
       - if: steps.key.outputs.ready == 'true'
-        run: rustup show
+        run: bash scripts/install-rust.sh
       # The light xtask (ticket 3963, ADR-0236): the generators need none of
       # the engine's crates. The binary, features and folder `cargo
       # xtask-process` runs below (.cargo/config.toml), so the next step
