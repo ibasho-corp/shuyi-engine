@@ -1156,6 +1156,17 @@ def sound_facts(pcm: Path, start: float, step_wall: float | None) -> dict[str, f
     return facts
 
 
+def output_path(metrics: dict[str, float]) -> dict[str, float]:
+    """The marker's way through the output, `path_ms`: its latency less the time its
+    play waited for the callback that took it (`taken_ms`, said by the in-house probe
+    natively). That wait is anywhere in the output's period, as the play's moment falls
+    (ticket 3385); the path is the output's buffer and the system's own, which a change
+    to the sound's timing moves and a play's moment never does."""
+    if "latency_ms" in metrics and "taken_ms" in metrics:
+        return {"path_ms": metrics["latency_ms"] - metrics["taken_ms"]}
+    return {}
+
+
 def one_perf(player: Native | Metered | Browser, base: Path, side: str, pair: int, burn: int) -> dict[str, object]:
     perf: dict[str, float] = {}
     # The last of each side stays, to look at.
@@ -1167,6 +1178,7 @@ def one_perf(player: Native | Metered | Browser, base: Path, side: str, pair: in
         raise SystemExit(f"the perf run failed: {failed}") from None
     metrics.update({k: v for k, v in perf.items() if not k.startswith("_")})
     metrics.update(sound_facts(record, perf["_start"], wall))
+    metrics.update(output_path(metrics))
     stalled = stalls_said(tracks)
     if metrics["underruns"] or stalled:
         dry = metrics.get("dry_callbacks")
