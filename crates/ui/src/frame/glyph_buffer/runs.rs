@@ -57,7 +57,7 @@ impl Clone for TextRun {
         }
     }
 
-    /// Keeps its text's memory (ticket 4119).
+    /// Keeps its text's memory.
     fn clone_from(&mut self, source: &Self) {
         self.text.clone_from(&source.text);
         self.rect = source.rect;
@@ -71,7 +71,7 @@ impl Clone for Runs {
         Self(self.0.clone())
     }
 
-    /// Keeps the list's memory and each run's text's (ticket 4119).
+    /// Keeps the list's memory and each run's text's.
     fn clone_from(&mut self, source: &Self) {
         self.0.clone_from(&source.0);
     }

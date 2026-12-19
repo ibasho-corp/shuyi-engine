@@ -110,7 +110,7 @@ impl PaintedKind {
 /// write move its [revision](Self::revision).
 ///
 /// Its [`clone_from`](Clone::clone_from) copies the pixels, palette and
-/// mask into its own memory (ticket 4119).
+/// mask into its own memory.
 #[derive(PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Painted {
@@ -410,7 +410,7 @@ impl PaintedSprite {
 ///
 /// Its [`clone_from`](Clone::clone_from) keeps each picture both tables
 /// name, copying into its memory, and allocates only for a picture the
-/// source has and it hasn't (ticket 4119).
+/// source has and it hasn't.
 #[derive(Default, PartialEq, Eq, Debug)]
 pub struct PaintedTable {
     pictures: BTreeMap<PaintedId, Painted>,

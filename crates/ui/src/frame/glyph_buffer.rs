@@ -767,7 +767,7 @@ fn clip_span(start: i32, len: i32, limit: u16) -> core::ops::Range<i32> {
 
 /// A grid of [`Cell`]s, row-major.
 ///
-/// Its [`clone_from`](Clone::clone_from) keeps its memory (ticket 4119):
+/// Its [`clone_from`](Clone::clone_from) keeps its memory:
 /// a frame copied into the same buffer each frame (a debug build's copy
 /// of the screens' drawing, the Playdate's shown frame) allocates nothing
 /// once the two have the same size and hold as much.
