@@ -14,7 +14,7 @@
 // (a ceiling up, a floor such as `min_slowdown` or `marker_correlation` down, or a
 // limit gone) fails unless `version` rose and `raises` has its entry, below.
 (
-    version: 14,
+    version: 15,
     // Each limit that loosened: its path (`section.platform.metric.field`, as the
     // check names it), its value before and after (`None` for a limit removed), at
     // least two CI runs that saw it past the old value (`"<run id>"`, or
@@ -44,6 +44,14 @@
             sightings: ["49859477896/17", "49910719419/12"], ticket: "3999"),
         (path: "old_new.windows-in-house.latency_ms.max_ratio", from: 0.35, to: Some(0.48),
             sightings: ["49859477896/5", "49910719419/12"], ticket: "3999"),
+        // Linux's marker landing later in the output's period since 3370 (ticket 3385),
+        // over the 20 jobs of calibration run 50252358943: against quad-snd's over 0.64
+        // on main and in two jobs, and its own spread over 0.29 in a job whose runs fell
+        // on both sides of a callback, and on a pull request's.
+        (path: "old_new.linux-in-house.latency_ms.max_ratio", from: 0.64, to: Some(0.81),
+            sightings: ["50107236262", "50252358943/17"], ticket: "3385"),
+        (path: "own.linux-in-house.latency_ms.max_spread", from: 0.29, to: Some(1.02),
+            sightings: ["50252358943/1", "50228348931"], ticket: "3385"),
     ],
     correctness: (
         // quad-snd's native mix goes in blocks of 4,096 frames, 93 ms, so a command
@@ -402,14 +410,23 @@
             "latency_ms": (max_ratio: 0.48, max_spread: 0.10, slows: false),
         },
         // On Linux (ticket 3032), over the same 20 runs as its row above: CPU 0.487 to
-        // 0.636 of quad-snd's (spread at most 0.053), latency 0.420 to 0.509 (12 to 19 ms
-        // against 27 to 39; spread 0.143), memory 0.556 to 0.577 (0.024). CPU with
-        // quad-snd charged its music's decoding (ticket 3377, calibration run 49975671417):
-        // 0.438 to 0.546 (0.494 to 0.609 of the window alone), spread at most 0.047.
+        // 0.636 of quad-snd's (spread at most 0.053), memory 0.556 to 0.577 (0.024). CPU
+        // with quad-snd charged its music's decoding (ticket 3377, calibration run
+        // 49975671417): 0.438 to 0.546 (0.494 to 0.609 of the window alone), spread at
+        // most 0.047. Latency 0.499 to 0.646 of quad-snd's over the 20 jobs of calibration
+        // run 50252358943 (19 to 22 ms against 32 to 41; spread at most 0.261, so it
+        // stays), a quarter past which is the limit (ticket 3385). The marker's play waits
+        // for the output's callback, anywhere in its period of 13.3 ms as the play's
+        // moment falls, then takes 9.4 ms through the output, or 11.2 ms when the
+        // callback takes it at once (`own`'s `path_ms`).
+        // Ticket 3370 started the stream a few milliseconds later after the open, so the
+        // probe's marker, played a fixed time after it, waits nearly a period where it
+        // waited about half one: at 3032 the latency was 12 to 19 ms, a ratio of 0.420 to
+        // 0.509, the path the same.
         "linux-in-house": {
             "cpu_ms": (max_ratio: 0.69, max_spread: 0.10, slows: false),
             "peak_kib": (max_ratio: 0.73, max_spread: 0.05, slows: false),
-            "latency_ms": (max_ratio: 0.64, max_spread: 0.29, slows: false),
+            "latency_ms": (max_ratio: 0.81, max_spread: 0.29, slows: false),
         },
         "browser-in-house": {
             // Both pages have the browser decode each track whole before the window, so
@@ -472,12 +489,23 @@
         // CPU 0.390 to 0.517 of the reference's (spread at most 0.080): across the jobs
         // the ratio moved 0.256 and the absolute median 0.645 (34.9 to 67.2 ms, the
         // reference 77 to 173 ms as the runner differed), interquartile 0.187 and 0.040
-        // (most jobs on one kind of runner). Memory 15,480 to 15,636 KiB (0.009); latency
-        // 19.1 to 22.3 ms (0.142).
+        // (most jobs on one kind of runner). Memory 15,480 to 15,636 KiB (0.009). Latency
+        // 19.4 to 22.0 ms over the 20 jobs of calibration run 50252358943 (ticket 3385),
+        // within its limit; its spread at most 0.507, in a job whose marker fell on both
+        // sides of the output's callback, so some runs waited nearly a period and some
+        // none, twice which is the spread. The output's path, the latency less the
+        // marker's wait for its callback (`path_ms`, ADR-0240), which the play's moment
+        // moves by 1.8 ms at most, never a period: 9.4 ms, or 10.9 to 11.3 ms when the
+        // callback takes the play within 3 ms (all 91 such runs of 1,035, in this
+        // calibration, the scratch one 50244476122 and #1047's run 50282610879).
+        // Medians 9.41 to 9.57 ms over the calibration's jobs, 11.17 in #1047's run,
+        // whose marker the callback took at once in most runs; spread at most 0.182. A
+        // quarter past the worst run is the limit.
         "linux-in-house": {
             "cpu_ms": (max_ratio: 0.65, max_spread: 0.16),
             "peak_kib": (max: 19545, max_spread: 0.02),
-            "latency_ms": (max: 28, max_spread: 0.29),
+            "latency_ms": (max: 28, max_spread: 1.02),
+            "path_ms": (max: 14, max_spread: 0.37),
         },
         // CPU 1.163 to 1.203 of the reference's (spread at most 0.040), the browser's
         // own frames in both: across the jobs the ratio moved 0.034 and the absolute

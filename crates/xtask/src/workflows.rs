@@ -29,6 +29,10 @@
 //!    `concurrency.group` that doesn't name `github.run_id`, and a `reuse`
 //!    job whose `JOBS` isn't exactly the jobs its result job needs that skip
 //!    on a reuse (`workflows/reuse.rs`).
+//! 6. in the repository's `ci.yml` and the workflows it calls, more macOS
+//!    runners on a pull request than `tools/ci-jobs.ron`'s `macos_per_pr`
+//!    (ticket 4202, `workflows/macos.rs`): their queue was the tail of the
+//!    slowest pull requests' runs.
 //! 7. a workflow that runs `cargo` or `rustup` whose top `env:` doesn't set
 //!    `CARGO_NET_RETRY` and `RUSTUP_MAX_RETRIES` to at least their floors,
 //!    so a download outlasts a runner's network blip (ticket 4226,
@@ -52,6 +56,8 @@ use crate::links::display_path;
 use crate::pins::{all_files, is_workflow};
 
 mod downloads;
+mod expr;
+mod macos;
 mod retries;
 mod reuse;
 
@@ -93,6 +99,7 @@ pub fn run(root: &Path) -> Vec<String> {
             Err(e) => errors.push(format!("{display}: {e}")),
         }
     }
+    errors.extend(macos::check(root));
     errors
 }
 

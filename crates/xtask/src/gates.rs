@@ -1978,6 +1978,34 @@ mod tests {
         }
     }
 
+    /// The `macos` output (ticket 4202): what builds or behaves differently
+    /// on macOS, and not the repository's own tools.
+    #[test]
+    fn the_classifier_sets_macos_for_what_macos_runs_differently() {
+        for path in [
+            "crates/app/src/lib.rs",
+            "crates/sound-out/src/lib.rs",
+            "crates/platform/src/lib.rs",
+            "crates/net/src/lib.rs",
+            "crates/cli/src/export/macos.rs",
+            "Cargo.lock",
+            ".cargo/config.toml",
+            ".github/workflows/ci.yml",
+        ] {
+            let (outputs, _) = outputs_for(&[path]);
+            assert!(outputs["macos"], "{path}: {outputs:?}");
+        }
+        for path in [
+            "crates/xtask/src/main.rs",
+            "crates/core/src/lib.rs",
+            "crates/cli/src/main.rs",
+            "docs/x.md",
+        ] {
+            let (outputs, _) = outputs_for(&[path]);
+            assert!(!outputs["macos"], "{path}: {outputs:?}");
+        }
+    }
+
     #[test]
     fn fast_runs_the_quick_gates_and_the_lint_only_on_rust() {
         assert_eq!(
