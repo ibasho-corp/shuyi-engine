@@ -26,6 +26,7 @@ mod screens;
 mod scripts;
 mod sessions;
 mod sprites;
+mod text_speed;
 mod tick;
 mod transitions;
 

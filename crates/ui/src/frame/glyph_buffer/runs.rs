@@ -5,6 +5,7 @@
 use crate::prelude::*;
 
 use shuyi_assets::font::Face;
+use shuyi_assets::image::ImageId;
 
 use super::{GlyphBuffer, Item, Paint, PxRect, Rect, Sprite};
 use crate::frame::text::{TextStyle, layout};
@@ -156,17 +157,21 @@ impl GlyphBuffer {
             passes.extend(AROUND.map(|by| (Paint::Solid(outline), by)));
         }
         passes.push((style.color.map_or(Paint::Image, Paint::Solid), (0, 0)));
+        // Each glyph's page and pixels on it, found once for every pass.
+        let sources: Vec<(ImageId, PxRect, PxRect)> = placed
+            .glyphs
+            .iter()
+            .filter_map(|(shaped, rect)| {
+                let glyph = face.font.get(shaped.glyph)?;
+                let &page = face.pages.get(usize::from(glyph.page))?;
+                Some((page, Rect::from(glyph.rect), *rect))
+            })
+            .collect();
         let (mut cut, mut shown) = (placed.cut, false);
         for (paint, (dx, dy)) in passes {
-            for (shaped, rect) in &placed.glyphs {
-                let Some(glyph) = face.font.get(shaped.glyph) else {
-                    continue;
-                };
-                let Some(&page) = face.pages.get(usize::from(glyph.page)) else {
-                    continue;
-                };
-                let dest = moved(*rect, (at.0.saturating_add(dx), at.1.saturating_add(dy)));
-                let mut sprite = Sprite::new(page, Rect::from(glyph.rect), dest, style.layer);
+            for &(page, src, rect) in &sources {
+                let dest = moved(rect, (at.0.saturating_add(dx), at.1.saturating_add(dy)));
+                let mut sprite = Sprite::new(page, src, dest, style.layer);
                 sprite.paint = paint;
                 sprite.text = Some(id);
                 let Some(within) = dest.intersect(&clip) else {
