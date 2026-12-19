@@ -21,6 +21,15 @@ run takes the new result.
   cells, CI re-runs it **once** by itself (`flaky-rerun.yml`), and the
   re-run's `ci-result` names the entries in a warning. A cell not listed
   gets no re-run.
+- A job that gives up its own runner, one it found bad (the macOS sound
+  job's runner that keeps losing frames, ticket 4228), needs no entry
+  (ticket 4234): it prints `::error title=runner given up::runner given
+  up: <why>`, which the log keeps as `##[error]runner given up: <why>`.
+  A failure whose log holds that line and names no failed test is re-run
+  once, on attempt 1 only, as a listed cell is, with a warning naming the
+  job and the line; a failed test beside it is a real failure. A new job
+  that gives its runner up prints that line, never a `Log` entry.
+  `flaky sightings` lists these jobs apart, under *Runners given up*.
 - A re-run you start by hand goes in the PR body with its run link and
   what failed. The re-run's `ci-result` warns with what the attempt
   before it failed on.

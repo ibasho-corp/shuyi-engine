@@ -1,0 +1,12 @@
+2026-12-19T07:40:02.1104560Z ##[group]Run python3 capture.py macos --dir target/rec --perf-only
+2026-12-19T07:40:02.1105210Z [36;1mpython3 capture.py macos --dir target/rec --perf-only[0m
+2026-12-19T07:40:02.1131820Z ##[endgroup]
+2026-12-19T07:41:11.7592730Z ##[warning]the recorder lost frames 1 times (the machine stopped 8 ms at frame 216576): recording it again
+2026-12-19T07:41:12.9456900Z ##[warning]the recorder lost frames 2 times (the device's I/O overloaded at frame 335872; 624 frames at frame 335872): recording it again
+2026-12-19T07:41:14.4114580Z ##[warning]the recorder lost frames 1 times (the machine stopped 9 ms at frame 45568): recording it again
+2026-12-19T07:41:16.0268450Z ##[warning]the recorder lost frames 1 times (the machine stopped 11 ms at frame 79872): recording it again
+2026-12-19T07:41:17.3439160Z ##[warning]the recorder lost frames 3 times (the machine stopped 15 ms at frame 10240; the device's I/O overloaded at frame 10752; 728 frames at frame 10752): recording it again
+2026-12-19T07:41:18.8248740Z ##[warning]the recorder lost frames 1 times (the machine stopped 11 ms at frame 61952): recording it again
+2026-12-19T07:41:18.9021330Z ##[error]runner given up: this runner keeps losing frames: the recorder lost frames 1 times (the machine stopped 11 ms at frame 61952), in each of 6 recordings over 4 s, and it is the job's second play to lose all 6 quick tries (the first: the recorder lost frames 2 times (the machine stopped 9 ms at frame 41984; 512 frames at frame 41984)) (ticket 4228): run the job again on a fresh runner
+2026-12-19T07:41:18.9534410Z ##[error]Process completed with exit code 1.
+2026-12-19T07:41:19.0012250Z Post job cleanup.

@@ -739,9 +739,10 @@ fn sightings_list_an_unlisted_cell_seen_twice_and_fail_until_it_is_listed() {
     let runs = load_runs(&dir).unwrap();
     std::fs::remove_dir_all(&dir).unwrap();
     let listed = ledger(HANG);
-    let unlisted = sightings(&listed, &runs);
-    assert_eq!(unlisted.len(), 1, "{unlisted:?}");
-    let text = sightings_summary(&unlisted, runs.len(), "o/r", 14);
+    let found = sightings(&listed, &runs);
+    assert_eq!(found.unlisted.len(), 1, "{found:?}");
+    assert!(found.given_up.is_empty(), "{found:?}");
+    let text = sightings_summary(&found, runs.len(), "o/r", 14);
     assert!(text.contains("None.\n"), "{text}");
     assert!(text.contains("test `net::once` of `test`"), "{text}");
     assert!(!text.contains("Work it with"), "{text}");
@@ -767,6 +768,7 @@ fn a_sighting_is_a_matrix_cell_a_test_a_step_or_the_job() {
         ],
     )];
     let cells: Vec<String> = sightings(&ledger, &runs)
+        .unlisted
         .keys()
         .map(ToString::to_string)
         .collect();
@@ -788,10 +790,136 @@ fn a_sighting_is_a_matrix_cell_a_test_a_step_or_the_job() {
         }],
     )];
     let cells: Vec<String> = sightings(&ledger, &runs)
+        .unlisted
         .keys()
         .map(ToString::to_string)
         .collect();
     assert_eq!(cells, vec![format!("step `Record` of `{JUDGE}`")]);
+}
+
+/// A macOS recording job's log ending as `capture.py` gives its runner up
+/// (tickets 4228 and 4234): its warnings as job 155686569892 of calibration
+/// run 50456622300 printed them (its step's command shortened), then the
+/// annotation as GitHub's log keeps it, `##[error]runner given up: …`, its
+/// title dropped.
+fn given_up_log() -> String {
+    let path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/flaky/runner-given-up.log");
+    std::fs::read_to_string(path).unwrap()
+}
+
+/// A job that gives its runner up. The mechanism is every job's, so its
+/// tests outlive the sound gate's, and name none of it.
+const MAC: &str = "gate / record-macos";
+
+#[test]
+fn a_given_up_runners_line_is_read_as_the_log_keeps_it_or_as_printed() {
+    let line = given_up(&given_up_log()).unwrap();
+    assert!(
+        line.starts_with("runner given up: this runner keeps losing frames: "),
+        "{line}"
+    );
+    assert!(
+        line.ends_with("run the job again on a fresh runner"),
+        "{line}"
+    );
+    // As printed, untimestamped and coloured.
+    assert_eq!(
+        given_up("\u{1b}[31m::error title=runner given up::runner given up: gone\u{1b}[0m\n"),
+        Some("runner given up: gone".to_string())
+    );
+    // Another error, an echo of the annotation in a script's text, the words
+    // mid-line, or an annotation with another title: none.
+    for log in [
+        "2026-12-19T07:41:18.9534410Z ##[error]Process completed with exit code 1.\n",
+        "2026-12-19T07:41:18.9Z \u{1b}[36;1m  echo \"::error title=runner given up::runner given up: x\"\u{1b}[0m\n",
+        "2026-12-19T07:41:18.9Z note: runner given up: x\n",
+        "::error title=pr-body::runner given up\n",
+    ] {
+        assert_eq!(given_up(log), None, "{log}");
+    }
+}
+
+#[test]
+fn a_job_that_gave_its_runner_up_is_rerun_once_with_no_entry() {
+    let empty = ledger("");
+    let mac = || Job {
+        id: 30,
+        ..logged(MAC, &given_up_log())
+    };
+    let (decision, notes) = rerun(&empty, &[mac(), job("ci-result", 31, true)], 1);
+    assert_eq!(decision, Rerun::Failed, "{notes:?}");
+    assert_eq!(notes.len(), 1, "{notes:?}");
+    assert!(
+        notes[0].contains(&format!(
+            "re-running the failed jobs once: `{MAC}` gave its runner up, `runner given up: this runner keeps losing frames"
+        )),
+        "{notes:?}"
+    );
+    // Never on a later attempt.
+    let (decision, notes) = rerun(&empty, &[mac()], 2);
+    assert_eq!(decision, Rerun::None);
+    assert!(
+        notes[0].contains("attempt 2 is past the first") && notes[0].contains("gave its runner up"),
+        "{notes:?}"
+    );
+    // Beside a listed flake of another job, both are re-run.
+    let label = ledger(LABEL);
+    let (decision, notes) = rerun(&label, &[mac(), job("api-label", 32, true)], 1);
+    assert_eq!(decision, Rerun::Failed, "{notes:?}");
+    // The re-run's report names it.
+    let report = report(&label, &[mac()], 1);
+    assert_eq!(report.len(), 1, "{report:?}");
+    assert!(
+        report[0].contains(&format!("attempt 1's `{MAC}` gave its runner up")),
+        "{report:?}"
+    );
+}
+
+#[test]
+fn a_failed_test_beside_a_given_up_runner_is_a_real_failure() {
+    let ledger = ledger("");
+    let tested = logged(MAC, &format!("{}test a::b ... FAILED\n", given_up_log()));
+    for attempt in [1, 2] {
+        let (decision, notes) = rerun(&ledger, std::slice::from_ref(&tested), attempt);
+        assert_eq!(decision, Rerun::None);
+        assert!(
+            notes[0].contains(&format!("test `a::b` of `{MAC}` not listed")),
+            "{notes:?}"
+        );
+    }
+    // Beside another job's unlisted failure, nothing is re-run either.
+    let (decision, _) = rerun(
+        &ledger,
+        &[logged(MAC, &given_up_log()), job("fmt", 2, true)],
+        1,
+    );
+    assert_eq!(decision, Rerun::None);
+}
+
+#[test]
+fn sightings_count_given_up_runners_apart() {
+    let mac = logged(MAC, &given_up_log());
+    let runs = vec![
+        (201, vec![mac.clone(), job("ci-result", 3, true)]),
+        (202, vec![mac.clone(), job("bench", 2, true)]),
+    ];
+    let found = sightings(&ledger(""), &runs);
+    assert_eq!(
+        found.given_up.get(MAC),
+        Some(&BTreeSet::from([201, 202])),
+        "{found:?}"
+    );
+    let cells: Vec<String> = found.unlisted.keys().map(ToString::to_string).collect();
+    assert_eq!(cells, vec!["job `bench`"]);
+    let text = sightings_summary(&found, 2, "o/r", 14);
+    assert!(text.contains("## Runners given up\n\n"), "{text}");
+    assert!(
+        text.contains(&format!(
+            "- `{MAC}`: 2 ([201](https://github.com/o/r/actions/runs/201), [202](https://github.com/o/r/actions/runs/202))\n"
+        )),
+        "{text}"
+    );
 }
 
 /// The jobs `flaky sightings` leaves out are ci.yml's jobs that read the

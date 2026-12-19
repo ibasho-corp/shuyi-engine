@@ -1,8 +1,8 @@
 name: Flaky re-run
 
-# A failed CI run whose every failed job failed on a cell tools/flaky.ron lists
-# is re-run once (ticket 2064); `cargo xtask flaky rerun` decides. A cell not
-# listed gets no re-run. The re-run attempt's `ci-result` names the entries in
+# A failed CI run whose every failed job failed on a cell tools/flaky.ron lists,
+# or gave its runner up (`runner given up`, ticket 4234), is re-run once (ticket
+# 2064); `cargo xtask flaky rerun` decides. A cell not listed gets no re-run. The re-run attempt's `ci-result` names the entries in
 # a warning, so a re-run never passes without a trace. A run can only be
 # re-run once it has finished, so this runs after it, from main: it checks out
 # main's code, never the run's, and reads the run's logs and matrix as data.
