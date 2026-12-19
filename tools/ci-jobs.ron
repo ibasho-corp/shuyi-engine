@@ -10,9 +10,12 @@
 // - A new job's row holds the time expected of it until it has run;
 //   `cargo xtask ci-jobs --measure` writes the measured times, keeping the
 //   reasons, and `--check` (the `tickets` job) holds ci.yml to this file.
+// - `macos_per_pr`: the most macOS runners a pull request's run may start
+//   (ticket 4202), which `cargo xtask check-workflows` holds ci.yml to.
 (
     measured: "2026-12-01",
     runs: 20,
+    macos_per_pr: Some(1),
     jobs: {
         "api": (seconds: 610),
         "api-label": (seconds: 4, alone: Some("the one job that writes to the PR (its labels): its token never meets the PR's code")),
