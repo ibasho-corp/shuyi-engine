@@ -139,4 +139,5 @@ Skills: `shuyi-new-game` step 3 names the two folders.
 No break.
 Follow-ups: none
 Nick input: none
-Coordinated: 4235, 4236, 4237 told; no overlap answered at the time of the push
+Coordinated: 4235 (#1068 also blesses `plans.golden`; whichever merges second merges main and re-blesses, and keeps `tools/sound-parity/footprint.ron`'s quotes in step)
+Coordinated: 4236, 4237 told; no overlap
