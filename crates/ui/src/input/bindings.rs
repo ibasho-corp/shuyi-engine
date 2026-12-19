@@ -439,7 +439,7 @@ impl<A: ActionSet> PlayerKeys<A> {
     pub fn keymap(&self, def: &KeymapDef<A>, layout: Layout) -> Keymap<A> {
         let keys = self.bindings(def, layout).keymap(def.repeat);
         keys.with_pad(self.pad_bindings(def).pairs())
-            .with_chord(def.chord)
+            .with_def_chords(def)
     }
 
     /// The keymap before any layout is chosen ([`Keymap::layout_picker`]),
