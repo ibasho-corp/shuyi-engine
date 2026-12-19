@@ -253,7 +253,10 @@ Guides: none, no new direction, module or move.
 
 Coordinated: told 4233, 4118, 4119, 4120, 4227, 4010 and 4228 of the
 files (runs.rs, the font files, text-font, the book, formats.md, the
-import-art skill); none answered with an overlap.
+import-art skill).
+Coordinated: 4119 (4119, #1055, lands first: `TextRun` and `Runs` in
+`runs.rs` get a hand-written `Clone`; this ticket adds no field to
+either, only `add_text_in`'s private `Source`, so its merge is clean)
 
 Nick input: none.
 
