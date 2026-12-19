@@ -225,7 +225,7 @@ newer ADR's forward line.
 | [0193](0193-a-linux-package-starts-through-a-launcher.md) | A Linux package starts through a launcher that names a missing library | Accepted |
 | [0194](0194-a-local-run-reads-a-ticket-branch-by-its-diff.md) | A local run with no title reads a `t<NNNN>-` branch by its diff too | Accepted |
 | [0195](0195-every-exhaustive-type-moved-or-argued-before-release.md) | Before a crate's first release, every exhaustive type is under ADR-0039 or argued, and no rename keeps an alias | Accepted; extended by ADR-0209 §1 (an argued type's `//` reason is held by `cargo xtask api`) |
-| [0196](0196-a-frame-keeps-its-items-in-draw-order-by-sort-key.md) | A frame keeps its items in draw order, by a sort key on each sprite and rectangle | Accepted |
+| [0196](0196-a-frame-keeps-its-items-in-draw-order-by-sort-key.md) | A frame keeps its items in draw order, by a sort key on each sprite and rectangle | Accepted; amended by ADR-0242 §2 (items are pushed and put in draw order at a seal, not inserted in it) |
 | [0197](0197-llms-full-txt-lists-the-pages-read-by-name-and-warns-near-its-budget.md) | llms-full.txt lists the pages read by name, the problem codes, and warns within a margin of its budget | Accepted |
 | [0198](0198-one-type-per-concept-picture-rects-clip-clock-fractions.md) | One type per concept before 1.0: `ImageRect` for a picture's pixels, `PxRect` an alias of the frame's `Rect`, `Ctx::clock_ms` for a clip, and `Fixed<16>` for a fraction | Accepted |
 | [0199](0199-fx-products-and-directions-that-round-toward-zero.md) | `Fx` products that round toward zero beside the floor, directions that mirror, and `F` held at 30 or less | Accepted |
@@ -269,6 +269,7 @@ newer ADR's forward line.
 | [0239](0239-one-macos-runner-per-pull-request.md) | A pull request starts at most one macOS runner, and `check-workflows` counts them | Accepted |
 | [0240](0240-a-latency-cell-reads-one-plays-moment-the-outputs-path-is-held-apart.md) | A latency cell measured from one play reads that play's moment in the output's period, so the in-house output's own path is held apart | Accepted; extended by ADR-0241 §2 (`taken_ms` and `path_ms` are the mean of a run's markers); §3 (Windows' and macOS's `own` rows hold `path_ms` too); amended by ADR-0241 §4 (the latency cells read a mean over the output's period, not one play's moment) |
 | [0241](0241-a-latency-cell-reads-the-mean-over-the-outputs-period.md) | A latency cell reads the mean over the output's period, six plays a run at moments drawn across it | Accepted |
+| [0242](0242-a-frame-is-sorted-once-when-sealed.md) | A frame's items are pushed as added and sorted once, when the frame is sealed | Accepted |
 
 <!-- /adr-index -->
 
