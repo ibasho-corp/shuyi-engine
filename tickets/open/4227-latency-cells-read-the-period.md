@@ -5,7 +5,7 @@ type: infra
 milestone: "Engine: in-house platform"
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -41,6 +41,13 @@ other cells still read one moment's wait, on every platform:
 ## Nick input
 
 None.
+
+## Open questions
+
+- Q1 [technical] Spread the marker across a job's runs (one play a run, each at another moment), or within each run (several plays, the run's latency their mean)? | default: within each run | settled by agent: Scope, *The timed workload's latency*: within each run, so each run already reads the mean and the runs' spread stays narrow; one play a run would make every job's spread a whole period
+- Q2 [technical] How many markers a run, how far apart, and at which moments? | default: six, at least 0.45 s apart, each at a moment drawn in its own sixth of 100 ms | settled by agent: `MARKERS`, `MARKER_APART`, `MARKER_SPREAD` and `marker_moments` in `crates/app/examples/sound_probe.rs`: the marker sounds 0.3 s and the next may wait a period (93 ms) less, so 0.45 s keeps each onset past the last marker's sound; drawn afresh each run, so no two runs sample the period alike
+- Q3 [fact] Does the gate's code read one marker anywhere? | default: no, it reads each run's `latency_ms` | settled by doc: `crates/xtask/src/sound_parity.rs` `performance_cells`, `own_verdict` and `old_new_cells` read `metrics.latency_ms` of each row; only `capture.py` finds onsets
+- Q4 [technical] An ADR? | default: yes, ADR-0240 §4 says the cells read one play's moment | settled by agent: a new ADR extends ADR-0240 (§4 and §5), which stays accepted
 
 ## Scope
 
@@ -85,6 +92,10 @@ comments 200, docs 100).
 - Unit: `capture_test.py` for the spread moments and how a job's latency is read
   from them.
 - Integration: the 20-run calibration.
+
+## Progress
+
+- Steps 2 (probe and capture): the probe plays six markers at spread moments, `capture.py` reads each one's onset and a run's latency and wait as their mean (`capture_test.py`'s `Markers`); `calibrate_own` reports `path_ms` and every latency limit by its rule. Next: push, and the 20-run calibration (steps 1 and 3 from it).
 
 ## Completion notes
 

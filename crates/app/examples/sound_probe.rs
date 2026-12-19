@@ -60,6 +60,19 @@ const PERF_READS: usize = 16;
 /// How long the perf workload waits for the music's load, in seconds, as a
 /// scenario's `settle` does.
 const PERF_SETTLE: f64 = 1.5;
+/// How many markers the perf workload plays, one at a time (ticket 4227). A play
+/// waits for the output's callback, anywhere from none to a period as its moment
+/// falls, so one play's latency is one moment's luck. A run's latency is the mean of
+/// these, each at its own moment of the period: what a game hears on average.
+const MARKERS: u32 = 6;
+/// How far apart two markers' moments are at the least, in seconds. The marker
+/// sounds for 0.3 s and the next one may wait a period less, 93 ms on quad-snd
+/// natively, so each onset still comes after the last marker's sound has ended.
+const MARKER_APART: f64 = 0.45;
+/// How long the stretch is that each marker's moment falls in, in seconds, past
+/// its number's share of [`MARKER_APART`]: longer than the longest period of any
+/// backend's output, quad-snd's native blocks of 4,096 frames (93 ms).
+const MARKER_SPREAD: f64 = 0.1;
 /// How many whole decodes one decoder measure is the sum of, the slowdown it
 /// injects into a third measure of the new side, in percent, and how long
 /// `corpus/long`, which they decode, plays, in milliseconds.
@@ -582,35 +595,94 @@ fn request(
     }
 }
 
-/// The marker's play and its step, whose wall clock `capture.py` sets against the
-/// marker's onset in the recording for the latency. On the in-house backend
-/// natively, also when the callback that took the play came, from the step's own
-/// moment (`taken_ms`): what the play's moment within the output's period decides,
-/// which `capture.py` takes off the latency for the output's own path (ticket
-/// 3385). Both count from the step, so the path is the callback to the onset
-/// whatever the play itself took; a callback that took the play before `play`
-/// returned is a negative `taken_ms`.
+/// When each of the perf workload's [`MARKERS`] plays, in seconds after the first
+/// could (ticket 4227): the `n`th at `n` times [`MARKER_APART`] and
+/// [`MARKER_SPREAD`], and a moment of its own within the spread past that. The
+/// spread is cut in a stretch for each marker, and each marker takes one, in an
+/// order and at a place in it that `seed` draws: over a run the plays fall all over
+/// the output's period whatever its length, and no two runs alike.
+fn marker_moments(seed: u64) -> Vec<f64> {
+    let mut chance = Chance(seed);
+    let mut stretches: Vec<(u64, u32)> = (0..MARKERS).map(|n| (chance.next(), n)).collect();
+    stretches.sort_unstable();
+    (0..MARKERS)
+        .zip(stretches)
+        .map(|(n, (_, stretch))| {
+            let within = (f64::from(stretch) + chance.unit()) / f64::from(MARKERS);
+            f64::from(n) * (MARKER_APART + MARKER_SPREAD) + within * MARKER_SPREAD
+        })
+        .collect()
+}
+
+/// Numbers by chance, `SplitMix64`'s: where the markers' moments fall, no more.
+struct Chance(u64);
+
+impl Chance {
+    fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    }
+
+    /// A number from 0 up to 1, not 1.
+    fn unit(&mut self) -> f64 {
+        let high = u32::try_from(self.next() >> 32).unwrap_or(0);
+        f64::from(high) / 4_294_967_296.0
+    }
+}
+
+/// The perf workload's [`MARKERS`], each `requests` played at its own moment of
+/// [`marker_moments`], drawn afresh each run (ticket 4227), the player going on
+/// between them.
+async fn play_markers(
+    player: &mut Player<SoundProbeBackend>,
+    backend: &mut SoundProbeBackend,
+    requests: &[SoundRequest],
+) {
+    let first = seconds();
+    for at in marker_moments(wall_seconds().to_bits()) {
+        while seconds() < first + at {
+            player.play(backend, &[], &[], seconds());
+            tick().await;
+        }
+        play_marker(player, backend, requests, at);
+    }
+}
+
+/// A marker's play and its step, whose wall clock `capture.py` sets against the
+/// marker's onset in the recording for its latency; `at` is its moment after the
+/// first could play, in milliseconds. On the in-house backend natively, the step
+/// also says when the callback that took the play came, from the step's own moment
+/// (`taken_ms`): what the play's moment within the output's period decides, which
+/// `capture.py` takes off the latency for the output's own path (ticket 3385). Both
+/// count from the step, so the path is the callback to the onset whatever the play
+/// itself took; a callback that took the play before `play` returned is a negative
+/// `taken_ms`. It waits for that callback, a period at most, before it says the step.
 fn play_marker(
     player: &mut Player<SoundProbeBackend>,
     backend: &mut SoundProbeBackend,
     requests: &[SoundRequest],
-    music: &[MusicCommand],
+    at: f64,
 ) {
     #[cfg(all(feature = "in-house-sound", not(target_arch = "wasm32")))]
     let asked = std::time::Instant::now();
-    player.play(backend, requests, music, seconds());
+    player.play(backend, requests, &[], seconds());
     // The step's moment, on both clocks at once.
     #[cfg(all(feature = "in-house-sound", not(target_arch = "wasm32")))]
     let stepped = std::time::Instant::now();
     let wall = wall_seconds();
-    say(&format!(
-        r#"{{"event":"step","at":0,"wall":{wall:.4},"cue":"","secs":0}}"#
-    ));
+    let taken = String::new();
     #[cfg(all(feature = "in-house-sound", not(target_arch = "wasm32")))]
-    if let Some(taken) = backend.taken_ms_since(asked) {
+    let taken = backend.taken_ms_since(asked).map_or(taken, |taken| {
         let playing = (stepped - asked).as_secs_f64() * 1000.0;
-        say_measure("taken_ms", taken - playing);
-    }
+        format!(r#","taken_ms":{:.3}"#, taken - playing)
+    });
+    say(&format!(
+        r#"{{"event":"step","at":{:.1},"wall":{wall:.4},"cue":"","secs":0{taken}}}"#,
+        at * 1000.0
+    ));
 }
 
 /// The timed workload: file reads and the context's start apart, the same
@@ -656,14 +728,14 @@ async fn perf(plan: &Plan, burn: u32) -> Result<(), String> {
     }
     requests.clear();
     music.clear();
-    // The marker first: its onset in the recording gives the output latency.
+    // The markers first: their onsets in the recording give the output latency.
     request(
         &Action::Sound("marker".to_owned(), 1.0),
         &mut ids,
         &mut requests,
         &mut music,
     );
-    play_marker(&mut player, &mut backend, &requests, &music);
+    play_markers(&mut player, &mut backend, &requests).await;
     let settle = seconds() + 0.5;
     while seconds() < settle {
         player.play(&mut backend, &[], &[], seconds());
@@ -1203,6 +1275,38 @@ mod tests {
                 assert_eq!(settle, scenario.settle, "{}", scenario.name);
             }
         }
+    }
+
+    /// The perf workload's markers (ticket 4227) each fall in a stretch of their own
+    /// of the spread, every stretch taken once, so their moments cover more than a
+    /// period of any output; each comes [`MARKER_APART`] after the last at the least,
+    /// so no onset is lost under the marker before; and runs differ.
+    #[test]
+    fn the_markers_cover_the_spread_and_keep_apart() {
+        let stretch = MARKER_SPREAD / f64::from(MARKERS);
+        let mut orders = std::collections::BTreeSet::new();
+        for seed in 0..200u64 {
+            let moments = marker_moments(seed.wrapping_mul(0x2545_F491_4F6C_DD1D));
+            assert_eq!(moments.len(), 6);
+            let mut taken = Vec::new();
+            for (n, moment) in (0..MARKERS).zip(&moments) {
+                let within = moment - f64::from(n) * (MARKER_APART + MARKER_SPREAD);
+                assert!(
+                    (0.0..MARKER_SPREAD).contains(&within),
+                    "{seed}: {moments:?}"
+                );
+                taken.push((within / stretch).floor().to_string());
+            }
+            for pair in moments.windows(2) {
+                assert!(pair[1] - pair[0] >= MARKER_APART, "{seed}: {moments:?}");
+            }
+            let mut every = taken.clone();
+            every.sort();
+            assert_eq!(every, ["0", "1", "2", "3", "4", "5"], "{seed}: {moments:?}");
+            orders.insert(taken.join(""));
+        }
+        assert!(MARKER_SPREAD > 0.093, "the spread is past quad-snd's block");
+        assert!(orders.len() > 100, "{} orders of 200", orders.len());
     }
 
     /// The decode ahead is charged what its own thread ran (ticket 3377): a thread's

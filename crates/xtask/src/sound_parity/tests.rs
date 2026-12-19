@@ -64,6 +64,87 @@ fn calibrate_own() {
         old_new_cpu_calibration(&jobs, platform);
     }
     browser_memory_calibration(&jobs);
+    latency_calibration(&jobs);
+}
+
+/// [`calibrate_own`]'s report of every `latency_ms` limit but `own`'s (ticket 4227),
+/// once a run's latency is the mean of markers spread over the output's period:
+/// `performance`'s of each platform, by its rule (1 and twice the worst distance of a
+/// median from 1, at least 1.05; twice the worst spread, at least 0.05), and
+/// `old_new`'s of each in-house platform against quad-snd's, by its own (a quarter past
+/// the worst median, twice the worst spread). Each with the jobs' medians, so a job
+/// past a limit is found by its index.
+fn latency_calibration(jobs: &[PathBuf]) {
+    const LATENCY: &str = "latency_ms";
+    let platforms = [
+        "linux-native",
+        "browser-chromium",
+        "windows",
+        "macos",
+        "linux-in-house",
+        "browser-in-house",
+        "windows-in-house",
+        "macos-in-house",
+    ];
+    for platform in platforms {
+        let (mut medians, mut distance, mut widest) = (Vec::new(), 0.0f64, 0.0f64);
+        for job in jobs {
+            let rows = job_rows(job, platform, "perf.jsonl");
+            let side = |name: &str| -> Vec<f64> {
+                own_runs(&rows, name, LATENCY)
+                    .iter()
+                    .map(|(_, v)| *v)
+                    .collect()
+            };
+            let same = ratios(&side("a"), &side("b"));
+            if same.pairs > 0 {
+                medians.push(format!("{:.3}", same.median));
+                distance = distance.max((same.median - 1.0).abs());
+                widest = widest.max(same.spread);
+            }
+        }
+        if medians.is_empty() {
+            continue;
+        }
+        eprintln!(
+            "{platform} performance latency_ms over {} jobs: medians {}; at most {distance:.3} \
+             from 1, spreads at most {widest:.3} -> (max_ratio: {:.2}, max_spread: {:.2})",
+            medians.len(),
+            medians.join(", "),
+            up(1.0 + 2.0 * distance).max(1.05),
+            up(2.0 * widest).max(0.05),
+        );
+    }
+    for platform in &platforms[4..] {
+        let (mut medians, mut widest) = (Vec::new(), 0.0f64);
+        for job in jobs {
+            let rows = job_rows(job, platform, "old-new.jsonl");
+            let side = |name: &str| -> Vec<f64> {
+                own_runs(&rows, name, LATENCY)
+                    .iter()
+                    .map(|(_, v)| *v)
+                    .collect()
+            };
+            let against = ratios(&side("old"), &side("new"));
+            if against.pairs > 0 {
+                medians.push(against.median);
+                widest = widest.max(against.spread);
+            }
+        }
+        if medians.is_empty() {
+            continue;
+        }
+        let (least, most) = extremes(&medians);
+        let each: Vec<String> = medians.iter().map(|m| format!("{m:.3}")).collect();
+        eprintln!(
+            "{platform} old_new latency_ms over {} jobs: medians {least:.3} to {most:.3} ({}), \
+             spreads at most {widest:.3} -> (max_ratio: {:.2}, max_spread: {:.2})",
+            medians.len(),
+            each.join(", "),
+            up(most * 1.25),
+            up(widest * 2.0),
+        );
+    }
 }
 
 /// [`calibrate_own`]'s report of an in-house row's `old_new` `cpu_ms` (ticket 3377):
@@ -141,8 +222,11 @@ fn own_calibration(jobs: &[PathBuf], platform: &str) {
             cpu_ratio.1.push(relative_spread(&over));
             let values: Vec<f64> = timed("cpu_ms").iter().map(|(_, v)| *v).collect();
             cpu_absolute.push(median(&values));
-            for metric in ["peak_kib", "latency_ms"] {
+            for metric in ["peak_kib", "latency_ms", "path_ms"] {
                 let values: Vec<f64> = timed(metric).iter().map(|(_, v)| *v).collect();
+                if values.is_empty() {
+                    continue;
+                }
                 let entry = absolute.entry(metric).or_default();
                 entry.0.push(median(&values));
                 entry.1.push(relative_spread(&values));

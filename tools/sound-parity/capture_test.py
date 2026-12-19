@@ -31,6 +31,7 @@ from capture import (
     heard_after,
     heard_ms,
     mac_usage,
+    markers_said,
     output_path,
     pulse_latency_row,
     read_probe,
@@ -38,6 +39,7 @@ from capture import (
     write_mac_device_loss,
     replayed,
     dropped,
+    sound_facts,
     stalls_said,
     whole,
     write_backends,
@@ -390,8 +392,8 @@ class Streams(unittest.TestCase):
     ]
 
     def test_the_stalls_are_summed_and_the_lowest_margin_kept(self):
-        metrics, wall, tracks = read_probe(self.LINES)
-        self.assertEqual(wall, 12.5)
+        metrics, steps, tracks = read_probe(self.LINES)
+        self.assertEqual(steps, [{"at": 0, "wall": 12.5}])
         self.assertEqual(
             metrics,
             {"cpu_ms": 40.0, "dry_callbacks": 0.0, "stalled_frames": 512.0, "lowest_margin": 0.0},
@@ -1184,6 +1186,105 @@ class ScreamMode(unittest.TestCase):
         self.assertLess(option, install, "the option is read as the driver loads, at its install")
         self.assertLess(install, check)
         self.assertIn("$options = 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Scream\\Options'", code)
+
+
+# A timed run's markers (ticket 4227): the recording's start on the wall clock, each
+# marker's step on it, and how long after its step each was heard, in seconds. The
+# waits fall over a period of 13.3 ms after a path of 9.4 ms, as on Linux.
+MARKERS_START = 1000.0
+MARKER_STEPS = [1000.5, 1001.03, 1001.61, 1002.14, 1002.72, 1003.25]
+MARKER_HEARD = [0.0094, 0.0227, 0.0161, 0.0128, 0.0194, 0.0110]
+
+
+def marked_recording(path: Path, steps: list[float], heard: list[float], length_s: float = 7.5) -> Path:
+    """A recording of the timed workload: silence, then each marker's 0.3 s of noise
+    `heard` after its step, then everything playing from half a second past the last
+    marker's step, as the probe starts it."""
+    frames = int(length_s * RATE)
+    samples = array.array("h", [0] * frames * 2)
+    noise = Random(4227)
+
+    def sound(first: int, last: int) -> None:
+        for frame in range(first, min(last, frames)):
+            samples[frame * 2] = noise.randint(-16384, 16384) or 1000
+            samples[frame * 2 + 1] = noise.randint(-16384, 16384) or 1000
+
+    for step, after in zip(steps, heard):
+        onset = round((step + after - MARKERS_START) * RATE)
+        sound(onset, onset + capture.MARKER_FRAMES)
+    sound(round((steps[-1] + heard[-1] + 0.5 - MARKERS_START) * RATE), frames)
+    path.write_bytes(samples.tobytes())
+    return path
+
+
+class Markers(unittest.TestCase):
+    """A timed run's latency is its markers' mean, each at its own moment of the
+    output's period (ticket 4227)."""
+
+    def facts(self, steps: list[float], heard: list[float]) -> tuple[dict[str, float], list[float]]:
+        with tempfile.TemporaryDirectory() as folder:
+            return sound_facts(marked_recording(Path(folder) / "perf.pcm", steps, heard), MARKERS_START, steps)
+
+    def test_each_marker_is_found_past_the_one_before_and_the_run_reads_their_mean(self):
+        facts, latencies = self.facts(MARKER_STEPS, MARKER_HEARD)
+        self.assertEqual(len(latencies), 6)
+        for latency, heard in zip(latencies, MARKER_HEARD):
+            self.assertAlmostEqual(latency, heard * 1000, delta=0.05)
+        self.assertAlmostEqual(facts["latency_ms"], sum(MARKER_HEARD) / 6 * 1000, delta=0.05)
+        self.assertEqual(facts["underruns"], 0.0, "everything after the last marker plays")
+
+    def test_a_marker_heard_a_period_later_than_the_last_is_still_its_own(self):
+        # quad-snd natively: a wait of a whole block (93 ms) after one of none, the
+        # markers the least apart the probe plays them (0.45 s).
+        steps = [1000.5, 1000.95]
+        facts, latencies = self.facts(steps, [0.030, 0.123])
+        self.assertAlmostEqual(latencies[0], 30.0, delta=0.05)
+        self.assertAlmostEqual(latencies[1], 123.0, delta=0.05)
+        self.assertAlmostEqual(facts["latency_ms"], 76.5, delta=0.05)
+
+    def test_an_unheard_marker_is_an_underrun_not_a_latency(self):
+        # The third marker's noise never came: the fourth's onset would be read as
+        # the third's, past the fourth's own step.
+        with tempfile.TemporaryDirectory() as folder:
+            pcm = Path(folder) / "perf.pcm"
+            marked_recording(pcm, MARKER_STEPS[:2] + MARKER_STEPS[3:], MARKER_HEARD[:2] + MARKER_HEARD[3:])
+            self.assertEqual(sound_facts(pcm, MARKERS_START, MARKER_STEPS), ({"underruns": 1.0}, []))
+            # The last one missing: no sound left to find it.
+            marked_recording(pcm, MARKER_STEPS[:5], MARKER_HEARD[:5], length_s=3.5)
+            self.assertEqual(sound_facts(pcm, MARKERS_START, MARKER_STEPS), ({"underruns": 1.0}, []))
+
+    def test_a_run_without_steps_reads_its_gaps_alone(self):
+        facts, latencies = self.facts(MARKER_STEPS[:1], MARKER_HEARD[:1])
+        self.assertIn("latency_ms", facts)
+        with tempfile.TemporaryDirectory() as folder:
+            pcm = marked_recording(Path(folder) / "perf.pcm", MARKER_STEPS[:1], MARKER_HEARD[:1])
+            self.assertEqual(sound_facts(pcm, MARKERS_START, []), ({"underruns": 0.0}, []))
+
+    def test_the_waits_are_the_markers_mean_and_each_marker_is_kept(self):
+        lines = [
+            f'{{"event":"step","at":{at},"wall":{wall},"cue":"","secs":0,"taken_ms":{taken}}}'
+            for at, wall, taken in [(37.5, 12.5, 4.0), (571.2, 13.0, 12.5), (1123.9, 13.6, 0.5)]
+        ]
+        metrics, steps, _ = read_probe(lines + ['{"event":"perf","metric":"cpu_ms","value":40.0}'])
+        self.assertAlmostEqual(metrics["taken_ms"], 17.0 / 3)
+        self.assertEqual([step["wall"] for step in steps], [12.5, 13.0, 13.6])
+        self.assertEqual(
+            markers_said(steps, [14.01, 22.3333, 10.2]),
+            [
+                {"at": 37.5, "latency_ms": 14.01, "taken_ms": 4.0},
+                {"at": 571.2, "latency_ms": 22.333, "taken_ms": 12.5},
+                {"at": 1123.9, "latency_ms": 10.2, "taken_ms": 0.5},
+            ],
+        )
+        # The path is then the mean latency less the mean wait: each marker's path, averaged.
+        self.assertAlmostEqual(output_path({"latency_ms": 46.5433 / 3, "taken_ms": metrics["taken_ms"]})["path_ms"], 9.8478, places=3)
+
+    def test_a_wait_said_by_some_markers_only_is_no_mean(self):
+        # quad-snd's and the browser's probes say none; a run where one marker's wait
+        # timed out would otherwise read as a mean of the rest.
+        lines = ['{"event":"step","at":0,"wall":1.0,"taken_ms":3.0}', '{"event":"step","at":550,"wall":1.55}']
+        metrics, _, _ = read_probe(lines)
+        self.assertNotIn("taken_ms", metrics)
 
 
 class OutputPath(unittest.TestCase):
