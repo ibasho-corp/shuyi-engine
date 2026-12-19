@@ -233,7 +233,16 @@ use `Vec` and `rebuilds` without `std`); no gate runs it, and this
 change adds nothing to it.
 
 Coordinated: told 4232, 4223, 4119, 4120, 4227, 4010, 4121 and 4228
-(`[shuyi-intent]`, as `tickets peers` listed them); no answer before
-the PR.
+(`[shuyi-intent]`, as `tickets peers` listed them).
+Coordinated: 4119 (#1055 lands first; 4118 adds no field to
+`GlyphBuffer`, so its hand-written `Clone` needs nothing, and 4118 keeps
+4119's one `shuyi-alloc-count` dev-dependency line, its comment naming
+`tests/fill.rs` too)
+Coordinated: 4120 (whichever of #1057 and #1059 lands second merges;
+`self.seal();` stays first in `cut_items`, whose in-place cut recomputes
+the tails with `Tails::of`, and the whole-buffer clear sets
+`Tails::default()`)
+Coordinated: 4121 (both add a test module to `glyph_buffer.rs`'s list;
+its `add_text_in` change runs through 4118's reference test)
 
 Follow-ups: none
