@@ -61,6 +61,7 @@ pub mod clip;
 pub mod codes;
 pub mod crash;
 pub mod diff;
+pub mod dispatch;
 pub mod docs;
 pub mod doctor;
 pub mod explain;
@@ -267,6 +268,28 @@ impl Op {
     /// tool).
     pub fn named(name: &str) -> Option<Op> {
         Op::ALL.iter().copied().find(|op| op.name() == name)
+    }
+
+    /// Whether it runs on the project's game: in the game's tool program
+    /// when its tools aren't at hand and the project names one.
+    pub fn runs_the_game(self) -> bool {
+        matches!(
+            self,
+            Op::Check
+                | Op::Run
+                | Op::Scene
+                | Op::Replay
+                | Op::Clip
+                | Op::Compare
+                | Op::Verify
+                | Op::Playtest
+                | Op::Autobalance
+                | Op::Import
+                | Op::Patch
+                | Op::Bake
+                | Op::Export
+                | Op::Voice
+        )
     }
 }
 

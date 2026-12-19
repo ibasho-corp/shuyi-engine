@@ -50,10 +50,11 @@ None.
 - The session's second rows (`scene`) stay a short table of their own.
 - The pub signatures (`Op::ALL`, `SESSION`, `name`, `named`,
   `op_schemas`) and `Op::ALL`'s order stay.
-- **Either order with 4010:** if 4010 is done, `contract::dispatch`'s
-  per-op text fn, pre-hook and `takes_project` move into the rows too;
-  if not, leave `cli.rs`'s and `host.rs`'s routing as it is, and 4010
-  reads the rows.
+- **From 4010 (done):** each op's flags parser, text fn and CLI-only
+  step (`contract::cli::answer`'s match) and `takes_project` move into
+  the rows too; `runs_the_game` is now `Op::runs_the_game` in
+  `contract.rs`, and `dispatch`'s match stays the one map from an op to
+  its answer.
 - **Behaviour:** none. Same names, schemas, tools list and usage text.
 
 **Out (do not do):**
