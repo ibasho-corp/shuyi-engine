@@ -2528,7 +2528,7 @@ fn the_cleanup_leaves_another_worktrees_base_alone() {
 fn ci_installs_the_pinned_tools_and_nightly() {
     let ci = include_str!("../../../../.github/workflows/ci.yml");
     for pinned in [
-        format!("rustup toolchain install {NIGHTLY} --profile minimal"),
+        format!("bash scripts/install-rust.sh toolchain install {NIGHTLY} --profile minimal"),
         format!("tool: cargo-semver-checks@{SEMVER_CHECKS}"),
         format!("cargo install --locked cargo-public-api@{PUBLIC_API}"),
     ] {

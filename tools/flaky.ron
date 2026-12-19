@@ -73,17 +73,6 @@
         ),
         // The sound gate's jobs and cells (sound-parity.yml), which giving up the
         // sound replacement removes with the gate.
-        // The macOS Intel runner lost its network: rustup couldn't reach
-        // static.rust-lang.org for the channel's manifest, which it fetches once
-        // (4231; cargo's half, crates.io, retries since 4226).
-        (
-            cell: Log(
-                job: "sound-parity / sound-macos (macos-15-intel)",
-                text: "could not download file from 'https://static.rust-lang.org",
-            ),
-            ticket: "4231", seen: "2026-12-15", rate: (failed: 1, runs: 138),
-            runs: ["49488286388"],
-        ),
         // End of the sound gate's entries.
     ],
 )

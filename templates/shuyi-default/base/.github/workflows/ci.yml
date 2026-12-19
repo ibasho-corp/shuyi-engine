@@ -53,7 +53,7 @@ jobs:
         uses: ./.github/actions/private-files
         with:
           key: ${{ secrets.PRIVATE_ASSETS_KEY }}
-      - run: rustup show
+      - run: bash scripts/install-rust.sh
       # No cache may embed the private files either: `target/` holds builds
       # that do, and a pull request's run, a fork's too, may restore its
       # base branch's caches. A game with private files caches only the
