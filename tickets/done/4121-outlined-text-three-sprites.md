@@ -132,6 +132,8 @@ outline page, are 4128, which says what this ticket found about them
   the tails honest.
 
 Follow-ups: 4128
+Coordinated: 4119 (4119 owns runs.rs's hand-written Clone for TextRun and Runs and lands first; this ticket changes only add_text_in and adds no field to them)
+Coordinated: 4120 (both under glyph_buffer/; this ticket touches only add_text_in in runs.rs, not sort.rs or place)
 Book: none, no public item changed: the run's sprites and record are as before.
 Skills: none, no schema, template, format or problem code changed.
 No break.
