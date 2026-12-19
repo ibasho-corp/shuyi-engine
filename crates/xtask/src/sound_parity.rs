@@ -799,7 +799,7 @@ fn old_new_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Value> {
     );
     let mut cells = vec![cell(platform, "old-new:underruns", true, status, &detail)];
     for (metric, limit) in limits {
-        let (old, new) = (side("old", metric), side("new", metric));
+        let (old, new) = paired(&rows, "old", "new", metric);
         let against = ratios(&old, &new);
         let detail = format!(
             "new against old: median ratio {:.3}, spread {:.3}, {} pairs, new {:.2}, old {:.2}",
@@ -1289,8 +1289,8 @@ fn performance_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Value>
     let detail = gaps_detail(underruns, &both("dry_callbacks"), &output, stalls.as_ref());
     let mut cells = vec![cell(platform, "perf:underruns", true, status, &detail)];
     for (metric, limit) in limits {
-        let before = side("a", metric);
-        let same = ratios(&before, &side("b", metric));
+        let (before, after) = paired(&rows, "a", "b", metric);
+        let same = ratios(&before, &after);
         let status = judge(&same, *limit);
         let detail = format!(
             "median ratio {:.3}, spread {:.3}, {} pairs, median {:.2}",
@@ -1310,7 +1310,8 @@ fn performance_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Value>
             continue;
         }
         let slowed = side("burn", metric);
-        let burned = ratios(&before, &slowed);
+        let (unslowed, burnt) = paired(&rows, "a", "burn", metric);
+        let burned = ratios(&unslowed, &burnt);
         // Noise is `perf:`'s to judge: a slowdown has to show above the limit, and
         // as at least `MIN_SLOWDOWN` of the doubling injected.
         let caught = burned.pairs >= MIN_PAIRS
@@ -1437,6 +1438,37 @@ fn own_verdict(rows: &[Value], metric: &str, own: Own) -> (&'static str, String)
             ),
         ),
     }
+}
+
+/// `metric`'s values of the sides `before` and `after` in `rows`, matched by their
+/// `pair`: only the pairs whose runs on both sides hold it, in `before`'s order. A run
+/// with no value, such as a timing whose marker went unheard (ticket 4227), leaves its
+/// pair out of both sides, never shifting every pair after it onto another's runs.
+fn paired(rows: &[Value], before: &str, after: &str, metric: &str) -> (Vec<f64>, Vec<f64>) {
+    paired_by(rows, before, after, |row| row["metrics"][metric].as_f64())
+}
+
+/// [`paired`], each run's value read by `value`.
+fn paired_by(
+    rows: &[Value],
+    before: &str,
+    after: &str,
+    value: impl Fn(&Value) -> Option<f64>,
+) -> (Vec<f64>, Vec<f64>) {
+    let runs = |side: &str| -> Vec<(u64, f64)> {
+        rows.iter()
+            .filter(|row| row["side"] == side)
+            .filter_map(|row| Some((row["pair"].as_u64()?, value(row)?)))
+            .collect()
+    };
+    let later = runs(after);
+    runs(before)
+        .into_iter()
+        .filter_map(|(pair, earlier)| {
+            let (_, other) = later.iter().find(|(p, _)| *p == pair)?;
+            Some((earlier, *other))
+        })
+        .unzip()
 }
 
 /// The runs of `side` in `perf.jsonl`'s `rows` that hold `metric`: each its pair and

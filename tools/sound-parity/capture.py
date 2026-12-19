@@ -128,6 +128,21 @@ MAC_CYCLE = 512
 DROPPED_CYCLES = 16
 # Past this far from zero a sample is sound, as `sound_facts` finds an onset.
 LOUD = 64
+# The marker's sound, in frames (`corpus.rs` makes `marker.wav` 0.3 s of noise), and a
+# little more for the output's own filters: the timed workload's next marker is looked
+# for past both (ticket 4227).
+MARKER_FRAMES = int(0.3 * RATE)
+MARKER_TAIL = RATE // 50
+# How far from its step a marker's onset may be and still be its own, in seconds. Up
+# to the probe's `MARKER_APART` after it, past which the next marker has played, and
+# up to a little before it: quad-snd plays a marker taken just before its block's edge
+# at once, and the recording's start, read on the wall clock, is a few milliseconds
+# off (calibration run 50445414520 read quad-snd's Linux markers 5 ms early). A sound
+# taken for the wrong marker is at least 0.35 s off.
+MARKER_APART = 0.45
+MARKER_EARLY = 0.05
+# How many markers a timing plays before everything else, the probe's `MARKERS`.
+MARKERS = 6
 
 
 # How the sink's monitor is read.
@@ -407,23 +422,52 @@ def dropped(pcm: Path, cycle: int = MAC_CYCLE) -> list[tuple[int, int]]:
 
 
 def everything_plays(onset: int) -> range:
-    """The frames of a timing's recording whose gaps it counts: from after the marker
-    and its gap, while everything plays."""
+    """The frames of a timing's recording whose gaps it counts: from after its last
+    marker, whose onset is `onset`, and its gap, while everything plays."""
     begin = onset + int(0.6 * RATE)
     return range(begin, begin + int(2.5 * RATE))
 
 
-def skipped(pcm: Path, cycle: int = MAC_CYCLE) -> list[tuple[int, int]]:
-    """Where a timing's recording has exact zeros while everything plays that begin or
-    end on the playing process's cycle, counted from its onset (its first callback's
-    sound), as (first frame, frames): `REPLAY_FRAMES` to `DROPPED_CYCLES` cycles of
+def last_marker(pcm: Path, markers: int = MARKERS) -> int:
+    """Where a timing's last marker starts, from its recording (ticket 4227): the
+    `markers`th sound, each the first past the one before and its sound, as
+    `marker_onsets` finds them; the last one found if fewer are there, 0 in a silent
+    recording."""
+    samples = array.array("h")
+    samples.frombytes(pcm.read_bytes()[: pcm.stat().st_size // 4 * 4])
+    last, frame = 0, 0
+    for _ in range(max(markers, 1)):
+        onset = first_loud(samples, frame)
+        if onset is None:
+            break
+        last, frame = onset, onset + MARKER_FRAMES + MARKER_TAIL
+    return last
+
+
+def markers_played(lines: list[str]) -> int:
+    """How many markers a timing's probe played: its steps (ticket 4227), six from this
+    revision's, one from an older one's."""
+    played = 0
+    for line in lines:
+        with contextlib.suppress(ValueError):
+            played += json.loads(line).get("event") == "step"
+    return played
+
+
+def skipped(pcm: Path, cycle: int = MAC_CYCLE, markers: int = MARKERS) -> list[tuple[int, int]]:
+    """Where a timing's recording has exact zeros while everything plays, past its last
+    of `markers` markers (`last_marker`: their silences between them are their own), that
+    begin or end on the playing process's cycle, counted from its onset (its first
+    callback's sound, the first marker's: a later marker's onset falls on a cycle only
+    if its backend starts each sound on one, which nothing checks for quad-snd), as
+    (first frame, frames): `REPLAY_FRAMES` to `DROPPED_CYCLES` cycles of
     them, whole cycles or not. Core Audio ran that process's I/O late and wrote nothing
     from the cycle it missed to where it took the process up again, mid-cycle, with no
     loss the recorder saw: the in-house backend's timings in run 47208743491 and
     calibration 49738004272, and quad-snd's in run 48854251082 (ticket 3363). What a
     timing plays never sounds exact zeros on both channels that long."""
     runs, onset = zeros_amid_sound(pcm)
-    window = everything_plays(onset)
+    window = everything_plays(last_marker(pcm, markers))
     found = []
     for start, length in runs:
         end = start + length
@@ -1037,7 +1081,7 @@ class Mac(Metered):
             raise LostFrames(f"the system played nothing for whole cycles ({where})")
         # A timing's nothing from a cycle's edge, which its continuous sound never has:
         # the system ran the playing process's I/O late (ticket 3363).
-        if order.startswith("perf ") and not owned and (gaps := skipped(record)):
+        if order.startswith("perf ") and not owned and (gaps := skipped(record, markers=markers_played(lines))):
             where = ", ".join(f"{frames} frames at frame {at}" for at, frames in gaps[:5])
             raise LostFrames(f"the system played nothing from a cycle's edge ({where})")
         return lines
@@ -1228,19 +1272,49 @@ def write_run(player: Native | Metered | Browser, run: Path, backend: str) -> No
                 print(f"{run.name} {name}: {stalled}", file=sys.stderr, flush=True)
 
 
-def sound_facts(pcm: Path, start: float, step_wall: float | None) -> dict[str, float]:
-    """The latency and the gaps a run's recording shows."""
+def first_loud(samples: array.array, frame: int) -> int | None:
+    """The first frame from `frame` on that holds a sample past `LOUD`, in either channel."""
+    return next((i // 2 for i in range(frame * 2, len(samples)) if abs(samples[i]) > LOUD), None)
+
+
+def marker_onsets(samples: array.array, start: float, walls: list[float]) -> list[int] | None:
+    """Where each of the timed workload's markers starts in the recording, in frames
+    (ticket 4227). It plays them one after another, each from the step at its `wall`,
+    and each sounds out before the next begins: an onset is the first sound past the
+    marker before and its sound. `None` when a marker went unheard: one missing, or a
+    sound further from its step than `MARKER_EARLY` before it or `MARKER_APART` after,
+    which a heard marker never is. The recording started at `start`, on the steps'
+    clock."""
+    onsets: list[int] = []
+    frame = 0
+    for wall in walls:
+        onset = first_loud(samples, frame)
+        if onset is None or not -MARKER_EARLY <= start + onset / RATE - wall < MARKER_APART:
+            return None
+        onsets.append(onset)
+        frame = onset + MARKER_FRAMES + MARKER_TAIL
+    return onsets
+
+
+def sound_facts(pcm: Path, start: float, walls: list[float]) -> tuple[dict[str, float], list[float]]:
+    """The latency and the gaps a run's recording shows, and each marker's latency in
+    milliseconds. `walls` are the steps that played the probe's markers: a run's
+    `latency_ms` is the mean of their latencies, whose moments fall all over the
+    output's period, so it is what a game hears on average rather than one moment's
+    wait (ticket 4227). A recording with no sound, or a marker unheard, is an underrun."""
     samples = array.array("h")
     samples.frombytes(pcm.read_bytes()[: pcm.stat().st_size // 2 * 2])
     if sys.byteorder == "big":
         samples.byteswap()
-    onset = next((i // 2 for i, s in enumerate(samples) if abs(s) > 64), None)
+    onsets = marker_onsets(samples, start, walls) if walls else [first_loud(samples, 0)]
+    if onsets is None or onsets[-1] is None:
+        return {"underruns": 1.0}, []
+    latencies = [(start + onset / RATE - wall) * 1000 for onset, wall in zip(onsets, walls)]
     facts: dict[str, float] = {}
-    if onset is None:
-        return {"underruns": 1.0}
-    if step_wall is not None:
-        facts["latency_ms"] = (start + onset / RATE - step_wall) * 1000
-    window = everything_plays(onset)
+    if latencies:
+        facts["latency_ms"] = statistics.fmean(latencies)
+    # From after the last marker and its gap: everything plays until the end.
+    window = everything_plays(onsets[-1])
     gaps = 0
     quiet = 0
     for frame in range(window.start, min(window.stop, len(samples) // 2)):
@@ -1250,15 +1324,16 @@ def sound_facts(pcm: Path, start: float, step_wall: float | None) -> dict[str, f
         else:
             quiet = 0
     facts["underruns"] = float(gaps)
-    return facts
+    return facts, latencies
 
 
 def output_path(metrics: dict[str, float]) -> dict[str, float]:
-    """The marker's way through the output, `path_ms`: its latency less the time its
-    play waited for the callback that took it (`taken_ms`, said by the in-house probe
-    natively). That wait is anywhere in the output's period, as the play's moment falls
-    (ticket 3385); the path is the output's buffer and the system's own, which a change
-    to the sound's timing moves and a play's moment never does."""
+    """The markers' way through the output, `path_ms`: their latency less the time
+    their plays waited for the callbacks that took them (`taken_ms`, said by the
+    in-house probe natively), both the markers' mean. That wait is anywhere in the
+    output's period, as a play's moment falls (ticket 3385); the path is the output's
+    buffer and the system's own, which a change to the sound's timing moves and a
+    play's moment never does."""
     if "latency_ms" in metrics and "taken_ms" in metrics:
         return {"path_ms": metrics["latency_ms"] - metrics["taken_ms"]}
     return {}
@@ -1270,11 +1345,12 @@ def one_perf(player: Native | Metered | Browser, base: Path, side: str, pair: in
     record = base / f"perf-{side}.pcm"
     lines = player.play(f"perf {burn}\n", record, perf)
     try:
-        metrics, wall, tracks = read_probe(lines)
+        metrics, steps, tracks = read_probe(lines)
     except ValueError as failed:
         raise SystemExit(f"the perf run failed: {failed}") from None
     metrics.update({k: v for k, v in perf.items() if not k.startswith("_")})
-    metrics.update(sound_facts(record, perf["_start"], wall))
+    facts, latencies = sound_facts(record, perf["_start"], [step["wall"] for step in steps])
+    metrics.update(facts)
     metrics.update(output_path(metrics))
     stalled = stalls_said(tracks)
     if metrics["underruns"] or stalled:
@@ -1290,6 +1366,9 @@ def one_perf(player: Native | Metered | Browser, base: Path, side: str, pair: in
     if metrics["underruns"]:
         shutil.copy(record, base / f"perf-{side}-{pair}-gap.pcm")
     row: dict[str, object] = {"side": side, "pair": pair, "metrics": metrics}
+    # Each marker's moment, latency and wait, which the run's are the mean of (ticket 4227).
+    if latencies:
+        row["markers"] = markers_said(steps, latencies)
     # Each thread's share of `cpu_ms`, or why there is none (ticket 3376).
     split = perf.get("_threads")
     row["threads"] = split if isinstance(split, dict) else NO_THREADS
@@ -1341,9 +1420,26 @@ def charge_decoding(row: dict[str, object]) -> dict[str, object]:
     return row
 
 
-def read_probe(lines: list[str]) -> tuple[dict[str, float], float | None, list[dict[str, object]] | None]:
-    """A run's metrics from the probe's lines, the wall clock of its step, and the
-    tracks the in-house feeder fed (`None` where nothing counts them). Beside a gap,
+def markers_said(steps: list[dict[str, float]], latencies: list[float]) -> list[dict[str, float]]:
+    """Each marker of a timed run, for its row (ticket 4227): its moment after the first
+    could play (`at`, in milliseconds), its latency, and how long its play waited for
+    the callback where the probe says (`taken_ms`), so that a calibration sees the
+    waits fall all over the output's period."""
+    said = []
+    for step, latency in zip(steps, latencies):
+        marker = {"at": float(step.get("at", 0.0)), "latency_ms": round(latency, 3)}
+        if "taken_ms" in step:
+            marker["taken_ms"] = float(step["taken_ms"])
+        said.append(marker)
+    return said
+
+
+def read_probe(lines: list[str]) -> tuple[dict[str, float], list[dict[str, float]], list[dict[str, object]] | None]:
+    """A run's metrics from the probe's lines, its steps (each its `wall` clock, its
+    moment `at` and, where the probe says it, its play's wait for the callback,
+    `taken_ms`), and the tracks the in-house feeder fed (`None` where nothing counts
+    them). The timed workload's steps are its markers (ticket 4227): where each says
+    its wait, `taken_ms` is their mean, as the run's latency is. Beside a gap,
     the output's dry callbacks (ticket 3089) and the tracks' stalled frames (ticket
     3320) say whose it is: `stalled_frames` is their sum, and `lowest_margin` the
     fewest frames any ring held when the worker came round. So do the output's
@@ -1351,14 +1447,14 @@ def read_probe(lines: list[str]) -> tuple[dict[str, float], float | None, list[d
     (`silent_callbacks`, `xruns`, `took_most_ms`, ticket 3363). A failed run is a
     `ValueError`."""
     metrics: dict[str, float] = {}
-    wall = None
+    steps: list[dict[str, float]] = []
     tracks = None
     for line in lines:
         event = json.loads(line)
         if event["event"] == "perf":
             metrics[event["metric"]] = event["value"]
         if event["event"] == "step":
-            wall = event["wall"]
+            steps.append({key: event[key] for key in ("at", "wall", "taken_ms") if key in event})
         if event["event"] == "output":
             for said in ("dry_callbacks", "silent_callbacks", "xruns", "took_most_ms"):
                 if said in event:
@@ -1371,7 +1467,10 @@ def read_probe(lines: list[str]) -> tuple[dict[str, float], float | None, list[d
                 metrics["lowest_margin"] = float(min(margins))
         if event["event"] == "failed":
             raise ValueError(line)
-    return metrics, wall, tracks
+    taken = [step["taken_ms"] for step in steps if "taken_ms" in step]
+    if steps and len(taken) == len(steps):
+        metrics["taken_ms"] = statistics.fmean(taken)
+    return metrics, steps, tracks
 
 
 def stalls_said(tracks: list[dict[str, object]] | None) -> str:
