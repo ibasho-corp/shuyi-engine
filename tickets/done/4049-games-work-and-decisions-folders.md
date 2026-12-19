@@ -136,6 +136,7 @@ None.
 
 Book: `box-pusher/01-new.md` lists `work/` and `decisions/` among what `shuyi new` writes.
 Skills: `shuyi-new-game` step 3 names the two folders.
+Templates: none, the template format and the composer are as they were: only the built-in template's test and its golden plans changed.
 No break.
 Follow-ups: none
 Nick input: none
