@@ -65,6 +65,11 @@ stays the gate of the sound jobs and those jobs get no `builds:` row
 closure into the module this ticket adds (`crates/xtask/src/ci_closure.rs`)
 and have `api` read it; if not, 4204 reuses this module.
 
+**Either order with 4236:** if 4236 is done, carry the paths it classed as
+`code` (the files code jobs' tests read, such as `site/content/learn/book/`)
+into each job's `paths` list, and point its guard at this ticket's table;
+if not, nothing to do (4236 puts them in the table).
+
 ## Nick input
 
 None.

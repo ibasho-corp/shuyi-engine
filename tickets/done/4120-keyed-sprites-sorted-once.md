@@ -188,4 +188,11 @@ falling keys: no walk, so no insert, and fewer than `2 n log2 n`
 comparisons), `place`'s check in tests that the tails are the items'
 own, and the debug assertion in `items()`.
 
-Follow-ups: none
+**CI's reuse.** The book fix (a push under `site/` only) reused the
+earlier run's `test` and `coverage` failures of xtask's
+`the_book_s_pages_pass`, which reads the book: ADR-0226's classifier
+calls the book docs. The next push (rustdoc in `sort.rs` that named
+tickets, reworded) is under `crates/`, so CI ran again. 4236 fixes the
+class: every file a code job's tests read is classed code, with a guard.
+
+Follow-ups: 4236

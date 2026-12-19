@@ -96,9 +96,9 @@ pub(super) fn rank(item: &Item) -> (bool, SortKey) {
 /// lower than the last of its layer's (every default one) goes at the
 /// end. Items of the other layer are not compared.
 ///
-/// The order 3282 kept by inserting each item where this walk put it,
-/// which [`seal`] gives in one sort: kept for the tests that check it
-/// does.
+/// Inserting each item where this walk puts it keeps the items in
+/// draw order; [`seal`] gives the same order in one sort. Kept for the
+/// tests that check it does.
 #[cfg(test)]
 pub(super) fn draw_position(items: &[Item], new: &Item) -> usize {
     let (layer, rank_new) = (new.layer(), rank(new));
@@ -195,7 +195,7 @@ impl Tails {
 
 /// Puts `items` in draw order: the order adding them one by one where
 /// [`draw_position`] puts each would have given, so that adding any
-/// item is a push and a frame sorts once (4120).
+/// item is a push and a frame sorts once.
 ///
 /// That order, without the walk: an item added in order (a *head*,
 /// [`Tails::add`]) went at the end, and every other item went just
