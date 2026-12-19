@@ -33,6 +33,15 @@ portrait, debug, map_sprite_import and the tileset tools). So it is
 research: measure after the in-place cut (4118) and `clone_from` (4119),
 which remove most item copying, and decide then.
 
+**From 4118 (done):** the cut no longer allocates, but it still moves
+every item after the first one a fill meets, once forward and, when a
+sprite splits, once back: a fill of one menu row over the 3,686-sprite
+scene moves about 3,200 items. The scene and its timing loops are
+`crates/ui/tests/fill.rs`' `timing` (a whole steady frame) and
+`cut_tests::paired_timing` in `crates/ui/src/frame/glyph_buffer/` (the
+fills alone, against the cut before 4118), both run by hand on an
+optimised build.
+
 ## Nick input
 
 None.
