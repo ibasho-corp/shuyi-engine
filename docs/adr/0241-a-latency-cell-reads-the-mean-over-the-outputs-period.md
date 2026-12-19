@@ -31,15 +31,17 @@ at about one moment of the period, and each latency cell read that moment's wait
 1. **Six markers a run, spread over the period.** The probe's timed workload
    (`perf`, `play_markers` in `crates/app/examples/sound_probe.rs`) plays the marker
    `MARKERS` (6) times, one after another. The `n`th plays at `n` times
-   `MARKER_APART` (0.45 s) and `MARKER_SPREAD` (0.1 s), plus a moment within the spread
-   (`marker_moments`): the spread is cut in six stretches, and each marker takes one,
-   in an order and at a place within it drawn afresh each run (SplitMix64, seeded by
-   the wall clock). The spread is longer than the longest period of any backend's
-   output (quad-snd's native blocks of 4,096 frames, 93 ms), so the plays fall all
-   over it, whatever the period; two markers are at least 0.45 s apart, so a marker
-   that waits a period less than the one before still starts after its 0.3 s of
-   sound. The same on both backends, natively and in the browser, where a play falls
-   on the frame past its moment.
+   `MARKER_EVERY`, plus a moment within `MARKER_SPREAD` (`marker_moments`): the spread
+   is cut in six stretches, and each marker takes one, in an order and at a place
+   within it drawn afresh each run (SplitMix64, seeded by the wall clock). The spread
+   is one of quad-snd's native blocks (4,096 frames at 44,100 Hz, 93 ms), the longest
+   period of any backend's output and many of every other's, and `MARKER_EVERY` is six
+   of them, so each stretch lies at one place in quad-snd's blocks and the six moments
+   cover a block evenly, a sixth each. Five blocks between stretches keep two markers
+   at least `MARKER_APART` (0.45 s) apart, so a marker that waits a period less than
+   the one before still starts after its 0.3 s of sound (a compile-time assertion
+   holds it). The same on both backends, natively and in the browser, where a play
+   falls on the frame past its moment.
 2. **A run's latency is their mean.** Each marker's step says its wall clock, its
    moment (`at`) and, on the in-house backend natively, its wait (`taken_ms`, ADR-0240
    §1). `capture.py` finds each marker's onset as the first sound past the marker
@@ -78,6 +80,12 @@ at about one moment of the period, and each latency cell read that moment's wait
 - **More markers closer together** — two markers nearer than the period and the
   marker's length overlap in the recording, and the onset of the second is lost.
   A shorter marker would change `corpus.rs` and every scenario's alignment.
+- **Stretches at any spacing** — the first calibration of this change (run
+  50455582119) began each stretch 0.55 s after the last: 7 ms a marker off quad-snd's
+  block, so the six moments no longer covered it evenly. quad-snd's wait follows its
+  block to 1.7 ms, and a run's mean moved by 9.6 ms from one run to the next on
+  Linux, where the rule would have set its `performance` limit at 1.94. Whole blocks
+  apart make its six moments a sixth of the block each.
 - **A fixed lattice of moments** — an evenly stepped lattice aliases with some period
   (0.5125 s steps cover quad-snd's 93 ms in two clusters); moments drawn in stretches
   cover every period alike.

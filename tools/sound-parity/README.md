@@ -332,9 +332,10 @@ sink. A game's plays fall anywhere in the period, so it hears the path and half 
 period on average. The timed workload plays the marker six times, one after another
 (ticket 4227, [ADR-0241](../../docs/adr/0241-a-latency-cell-reads-the-mean-over-the-outputs-period.md)):
 each at least 0.45 s after the last, so its onset comes after the last one's 0.3 s of
-sound, and each at a moment drawn in its own sixth of a 100 ms stretch, longer than
-any backend's period (quad-snd's native blocks of 4,096 frames, 93 ms), afresh each
-run (`marker_moments` in the probe). `capture.py` finds each onset past the marker
+sound, and each at a moment drawn in its own sixth of a stretch one of quad-snd's
+native blocks long (4,096 frames, 93 ms, the longest of any backend's periods), afresh
+each run (`marker_moments` in the probe). The stretches begin six blocks apart, so the
+six moments cover quad-snd's block evenly, whose wait follows it to 1.7 ms. `capture.py` finds each onset past the marker
 before it, and a run's `latency_ms` is the mean of the six: the mean a game hears, not
 one moment's luck, so a change to when the stream starts no longer moves it. A marker
 unheard, or an onset before its own step or past the next marker's, is an underrun.

@@ -69,10 +69,22 @@ const MARKERS: u32 = 6;
 /// sounds for 0.3 s and the next one may wait a period less, 93 ms on quad-snd
 /// natively, so each onset still comes after the last marker's sound has ended.
 const MARKER_APART: f64 = 0.45;
-/// How long the stretch is that each marker's moment falls in, in seconds, past
-/// its number's share of [`MARKER_APART`]: longer than the longest period of any
-/// backend's output, quad-snd's native blocks of 4,096 frames (93 ms).
-const MARKER_SPREAD: f64 = 0.1;
+/// quad-snd's native mix block, in seconds: 4,096 frames at the sink's 44,100 Hz,
+/// the longest period of any backend's output.
+const QUAD_SND_BLOCK: f64 = 4096.0 / 44_100.0;
+/// How long the stretch is that each marker's moment falls in, in seconds: one of
+/// quad-snd's blocks, many of every other output's periods.
+const MARKER_SPREAD: f64 = QUAD_SND_BLOCK;
+/// How far apart the markers' stretches begin, in seconds: whole blocks of
+/// quad-snd's, so each stretch lies at one place in them, and the six moments, a
+/// sixth of the stretch each, cover a block evenly. quad-snd's wait is its block's
+/// sawtooth to 1.7 ms (calibration run 50455582119, on Linux): with stretches 0.55
+/// s apart, which drifted 7 ms a marker against the block, a run's mean moved by
+/// 9.6 ms from one run to the next. Five blocks between stretches keep the markers
+/// [`MARKER_APART`] apart.
+const MARKER_EVERY: f64 = 6.0 * QUAD_SND_BLOCK;
+// The next stretch begins far enough past the last that its marker is the least apart.
+const _: () = assert!(MARKER_EVERY - MARKER_SPREAD >= MARKER_APART);
 /// How many whole decodes one decoder measure is the sum of, the slowdown it
 /// injects into a third measure of the new side, in percent, and how long
 /// `corpus/long`, which they decode, plays, in milliseconds.
@@ -596,11 +608,11 @@ fn request(
 }
 
 /// When each of the perf workload's [`MARKERS`] plays, in seconds after the first
-/// could (ticket 4227): the `n`th at `n` times [`MARKER_APART`] and
-/// [`MARKER_SPREAD`], and a moment of its own within the spread past that. The
-/// spread is cut in a stretch for each marker, and each marker takes one, in an
-/// order and at a place in it that `seed` draws: over a run the plays fall all over
-/// the output's period whatever its length, and no two runs alike.
+/// could (ticket 4227): the `n`th at `n` times [`MARKER_EVERY`], and a moment of its
+/// own within [`MARKER_SPREAD`] past that. The spread is cut in a stretch for each
+/// marker, and each marker takes one, in an order and at a place in it that `seed`
+/// draws: over a run the plays fall all over the output's period, evenly over
+/// quad-snd's block, and no two runs alike.
 fn marker_moments(seed: u64) -> Vec<f64> {
     let mut chance = Chance(seed);
     let mut stretches: Vec<(u64, u32)> = (0..MARKERS).map(|n| (chance.next(), n)).collect();
@@ -609,7 +621,7 @@ fn marker_moments(seed: u64) -> Vec<f64> {
         .zip(stretches)
         .map(|(n, (_, stretch))| {
             let within = (f64::from(stretch) + chance.unit()) / f64::from(MARKERS);
-            f64::from(n) * (MARKER_APART + MARKER_SPREAD) + within * MARKER_SPREAD
+            f64::from(n) * MARKER_EVERY + within * MARKER_SPREAD
         })
         .collect()
 }
@@ -1278,9 +1290,10 @@ mod tests {
     }
 
     /// The perf workload's markers (ticket 4227) each fall in a stretch of their own
-    /// of the spread, every stretch taken once, so their moments cover more than a
-    /// period of any output; each comes [`MARKER_APART`] after the last at the least,
-    /// so no onset is lost under the marker before; and runs differ.
+    /// of the spread, every stretch taken once, at one place in quad-snd's blocks, so
+    /// their moments cover its block evenly and every shorter period; each comes
+    /// [`MARKER_APART`] after the last at the least, so no onset is lost under the
+    /// marker before; and runs differ.
     #[test]
     fn the_markers_cover_the_spread_and_keep_apart() {
         let stretch = MARKER_SPREAD / f64::from(MARKERS);
@@ -1290,7 +1303,7 @@ mod tests {
             assert_eq!(moments.len(), 6);
             let mut taken = Vec::new();
             for (n, moment) in (0..MARKERS).zip(&moments) {
-                let within = moment - f64::from(n) * (MARKER_APART + MARKER_SPREAD);
+                let within = moment - f64::from(n) * MARKER_EVERY;
                 assert!(
                     (0.0..MARKER_SPREAD).contains(&within),
                     "{seed}: {moments:?}"
@@ -1305,7 +1318,9 @@ mod tests {
             assert_eq!(every, ["0", "1", "2", "3", "4", "5"], "{seed}: {moments:?}");
             orders.insert(taken.join(""));
         }
-        assert!(MARKER_SPREAD > 0.093, "the spread is past quad-snd's block");
+        let blocks = MARKER_EVERY / QUAD_SND_BLOCK;
+        assert!((blocks - blocks.round()).abs() < 1e-9, "{blocks} blocks");
+        assert!((MARKER_SPREAD - 0.092_88).abs() < 1e-4, "quad-snd's block");
         assert!(orders.len() > 100, "{} orders of 200", orders.len());
     }
 

@@ -45,7 +45,7 @@ None.
 ## Open questions
 
 - Q1 [technical] Spread the marker across a job's runs (one play a run, each at another moment), or within each run (several plays, the run's latency their mean)? | default: within each run | settled by agent: Scope, *The timed workload's latency*: within each run, so each run already reads the mean and the runs' spread stays narrow; one play a run would make every job's spread a whole period
-- Q2 [technical] How many markers a run, how far apart, and at which moments? | default: six, at least 0.45 s apart, each at a moment drawn in its own sixth of 100 ms | settled by agent: `MARKERS`, `MARKER_APART`, `MARKER_SPREAD` and `marker_moments` in `crates/app/examples/sound_probe.rs`: the marker sounds 0.3 s and the next may wait a period (93 ms) less, so 0.45 s keeps each onset past the last marker's sound; drawn afresh each run, so no two runs sample the period alike
+- Q2 [technical] How many markers a run, how far apart, and at which moments? | default: six, at least 0.45 s apart, each at a moment drawn in its own sixth of 100 ms | settled by agent: `MARKERS`, `MARKER_APART`, `MARKER_SPREAD`, `MARKER_EVERY` and `marker_moments` in `crates/app/examples/sound_probe.rs`: six, each in its own sixth of a stretch one quad-snd block long (93 ms), the stretches six blocks apart, so the moments cover quad-snd's block evenly; the marker sounds 0.3 s and the next may wait a period less, so five blocks (0.46 s) keep each onset past the last marker's sound; drawn afresh each run, so no two runs sample the period alike
 - Q3 [fact] Does the gate's code read one marker anywhere? | default: no, it reads each run's `latency_ms` | settled by doc: `crates/xtask/src/sound_parity.rs` `performance_cells`, `own_verdict` and `old_new_cells` read `metrics.latency_ms` of each row; only `capture.py` finds onsets
 - Q4 [technical] An ADR? | default: yes, ADR-0240 §4 says the cells read one play's moment | settled by agent: a new ADR extends ADR-0240 (§4 and §5), which stays accepted
 
@@ -97,6 +97,7 @@ comments 200, docs 100).
 
 - Steps 2 (probe and capture): the probe plays six markers at spread moments, `capture.py` reads each one's onset and a run's latency and wait as their mean (`capture_test.py`'s `Markers`); `calibrate_own` reports `path_ms` and every latency limit by its rule. Next: push, and the 20-run calibration (steps 1 and 3 from it).
 - Two-run check (calibration run 50445414520): every platform's markers read as meant, but a third of quad-snd's Linux runs were refused as a marker unheard: its markers taken at a block's edge read up to about 5 ms before their step. `capture.py` now takes an onset from 50 ms before its step to 0.45 s after (`MARKER_EARLY`, `MARKER_APART`). Next: the 20-run calibration.
+- First 20-run calibration (run 50455582119, `f916c7c26`): every in-house latency spread fell (Linux own 0.19, Windows 0.33, macOS 0.25, against 1.02, 1.52 and 1.82), but quad-snd's Linux row would have loosened to 1.94: its wait follows its 93 ms block to 1.7 ms, and the stretches 0.55 s apart drifted 7 ms a marker against it, so a run's mean moved 9.6 ms. The stretches now begin six blocks apart, one block long. Main merged (3363's `skipped` counts its window from the last marker, its cycles from the first sound). Next: a second 20-run calibration of that, and the limits from it.
 
 ## Completion notes
 
