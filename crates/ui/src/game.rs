@@ -1124,7 +1124,9 @@ impl<G: GameData> Game<G> {
     /// ADR-0230) starts here, from the screens' last drawing, at
     /// [`Ctx::clock_s`]; while it plays, the stack's drawing is composed
     /// with it ([`compose`]) before the modules draw over it, and once its
-    /// time is up the frame is the stack's alone. With idle motion off
+    /// time is up the frame is the stack's alone. The frame is
+    /// [sealed](GlyphBuffer::seal) after the screens draw and at the end,
+    /// so its items are in draw order however they were added. With idle motion off
     /// ([`IdleMotion::Off`]) it is dropped, and a cut stops the look
     /// playing.
     pub fn redraw(&mut self) {
@@ -1145,6 +1147,9 @@ impl<G: GameData> Game<G> {
         self.buffer.set_veil(None);
         self.buffer.set_transition_note(None);
         self.stack.draw(&self.ctx, &mut self.buffer);
+        // Sprites drawn out of key order are put in order once, here,
+        // before the screens' drawing is kept or composed with a look.
+        self.buffer.seal();
         // Kept from frame to frame and copied into: a copy that allocates
         // nothing once the frame stops growing (ticket 4119).
         if self.keeps_stack_frame() {
@@ -1163,6 +1168,7 @@ impl<G: GameData> Game<G> {
         }
         self.draw_crank_hint();
         self.draw_gizmos();
+        self.buffer.seal();
     }
 
     /// Starts playing `look` from the screens' last drawing, or from the

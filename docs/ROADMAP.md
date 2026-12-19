@@ -818,6 +818,7 @@ Nick ran a sweep of the engine through Lauren Tan's four "delusional" prompts. T
 | 4128 (done) | An outlined text run on a font with an outline page draws 3 sprites a glyph, not 10 |
 | 4122 | Shrink Item from 160 bytes by moving rare fields out of line |
 | 4201 | CI runs only the code jobs a diff's crates can reach (reverse-dependency closure), starting with xtask-only PRs |
+| 4236 | A docs-only push runs again every code job whose tests read the docs it changed |
 | 4202 (done) | At most one macOS job per PR run: the macOS queue is the tail of slow PR runs |
 | 4203 | `gates --fast` builds no engine: the engine lint and rust_lines move to a light shuyi-lint crate run by the light xtask |
 | 4204 | `cargo xtask api` lists and semver-checks only the API crates in the diff's closure, and caches the base's listings |

@@ -41,6 +41,8 @@ fn cut_items_reference(buf: &mut GlyphBuffer, rect: Rect) {
     else {
         return;
     };
+    // As `cut_items` does: an item cut keeps its place in draw order.
+    buf.seal();
     let meets = |item: &Item| {
         let seen = item.visible();
         seen.intersect(&hole).is_some()
@@ -178,7 +180,8 @@ fn same_as_reference(buf: &GlyphBuffer, holes: &[Rect], between: &[Draw]) {
     for &hole in holes {
         fast.fill_rect(hole, BLANK);
         cut_items_reference(&mut slow, hole);
-        assert_eq!(fast.items(), slow.items(), "items after filling {hole:?}");
+        // The lists as kept: a fill wholly outside seals neither.
+        assert_eq!(fast.items, slow.items, "items after filling {hole:?}");
         assert_eq!(fast.texts(), slow.texts(), "runs after filling {hole:?}");
         assert_eq!(fast.tails, sort::Tails::of(&fast.items), "tails");
         for &d in between {
