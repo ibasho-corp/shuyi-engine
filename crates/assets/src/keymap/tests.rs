@@ -1112,6 +1112,43 @@ fn the_chord_window_is_read_from_the_file() {
     assert_eq!(k.chord, ChordDef { window_ms: 120 });
 }
 
+#[test]
+fn layer_buttons_are_read_from_the_file() {
+    let k = KeymapDef::from_source("k.ron", &source_with_playdate("", "")).unwrap_or_default();
+    assert!(k.layer_buttons.is_empty(), "absent: none");
+    let src = source_with_playdate(
+        "",
+        "    layer_buttons: [\"RightTrigger\", \"LeftShoulder\"],\n",
+    );
+    let k = KeymapDef::from_source("k.ron", &src).unwrap_or_default();
+    assert_eq!(
+        k.layer_buttons,
+        [Button::RightTrigger, Button::LeftShoulder]
+    );
+}
+
+#[test]
+fn an_unknown_or_repeated_layer_button_is_an_error_at_its_line() {
+    let src = source_with_playdate(
+        "",
+        "    layer_buttons: [\n        \"Trigger3\",\n        \"Start\",\n        \"Start\",\n    ],\n",
+    );
+    let errors = KeymapDef::from_source("k.ron", &src)
+        .err()
+        .unwrap_or_default();
+    let text: Vec<String> = errors.iter().map(ToString::to_string).collect();
+    assert_eq!(errors.len(), 2, "{text:?}");
+    assert!(text[0].contains("unknown button \"Trigger3\""), "{text:?}");
+    assert!(text[1].contains("\"Start\" is listed twice"), "{text:?}");
+    let line = |needle: &str| {
+        src.lines()
+            .position(|l| l.contains(needle))
+            .map(|i| u32::try_from(i + 1).unwrap_or(0))
+    };
+    assert_eq!(errors[0].line, line("Trigger3"));
+    assert!(errors[1].line.is_some());
+}
+
 /// Ticket 1035: a notch of the crank, 30° unless the file says; a crank
 /// wound one notch is a button a table can bind.
 #[test]

@@ -851,6 +851,11 @@ pub struct KeymapDef<A: ActionSet> {
     pub repeat: RepeatDef,
     /// How button chords fire (optional in the file).
     pub chord: ChordDef,
+    /// The *layer buttons* (optional in the file, `layer_buttons`), in
+    /// file order: a button here, held, gives the buttons it is in a
+    /// [chord](ButtonChord) with a second meaning for as long as it is
+    /// held, and tapped alone gives its own action (`shuyi_ui::input::state`).
+    pub layer_buttons: Vec<Button>,
     /// How far a stick is pushed to count as a direction.
     pub stick: StickDef,
     /// How far a crank is wound for one notch (optional in the file).
@@ -868,6 +873,7 @@ impl<A: ActionSet> Default for KeymapDef<A> {
             targets: BTreeMap::new(),
             repeat: RepeatDef::default(),
             chord: ChordDef::default(),
+            layer_buttons: Vec::new(),
             stick: StickDef::default(),
             crank: CrankDef::default(),
         }
@@ -938,6 +944,9 @@ struct RawKeymap {
     repeat: RepeatDef,
     #[serde(default)]
     chord: ChordDef,
+    /// Absent (empty) in a file with no layer buttons.
+    #[serde(default)]
+    layer_buttons: Vec<String>,
     stick: StickDef,
     #[serde(default)]
     crank: CrankDef,
@@ -1044,7 +1053,8 @@ impl<A: ActionSet> KeymapDef<A> {
     /// listed, none on an action that [can't be
     /// rebound](ActionSet::is_rebindable), no system menu item in a chord),
     /// plus a bad target id, a Playdate table given both ways, bad repeat
-    /// timing, stick thresholds and crank notch size.
+    /// timing, stick thresholds and crank notch size, and an unknown or
+    /// repeated layer button.
     pub fn from_source(file: &str, source: &str) -> Result<Self, Vec<ContentError>> {
         let raw: RawKeymap = parse_ron(file, source).map_err(|e| vec![e])?;
         let mut errors = Vec::new();
@@ -1113,6 +1123,7 @@ impl<A: ActionSet> KeymapDef<A> {
                 line_of_quoted(source, 0, "stick"),
             ));
         }
+        let layer_buttons = validate_layer_buttons(file, source, &raw.layer_buttons, &mut errors);
         if !(1..=360).contains(&raw.crank.notch_degrees) {
             errors.push(positioned(
                 ContentError::new(file, "crank notch_degrees must be 1 to 360")
@@ -1130,6 +1141,7 @@ impl<A: ActionSet> KeymapDef<A> {
                 targets,
                 repeat: raw.repeat,
                 chord: raw.chord,
+                layer_buttons,
                 stick: raw.stick,
                 crank: raw.crank,
             })
@@ -1246,6 +1258,36 @@ fn validate_targets<A: ActionSet>(
 /// named `label` in messages, validated; its errors go to `errors`. Its
 /// lines are searched for from the first that has `anchor` quoted or as a
 /// field.
+/// The file's `layer_buttons`, each a [`Button`] by name, none twice.
+/// Errors go to `errors`, each at its name's line.
+fn validate_layer_buttons(
+    file: &str,
+    source: &str,
+    raw: &[String],
+    errors: &mut Vec<ContentError>,
+) -> Vec<Button> {
+    let line = line_of_quoted(source, 0, "layer_buttons");
+    let from = line.map_or(0, |line| usize::try_from(line).unwrap_or(0));
+    let mut buttons = Vec::new();
+    for name in raw {
+        let at = line_of_quoted(source, from, name);
+        match Button::parse(name) {
+            Ok(button) if buttons.contains(&button) => errors.push(positioned(
+                ContentError::new(file, format!("layer_buttons: \"{name}\" is listed twice"))
+                    .with_code(codes::DUPLICATE),
+                at,
+            )),
+            Ok(button) => buttons.push(button),
+            Err(e) => errors.push(positioned(
+                ContentError::new(file, format!("layer_buttons: {e}"))
+                    .with_code(codes::UNKNOWN_NAME),
+                at,
+            )),
+        }
+    }
+    buttons
+}
+
 fn validate_pad<A: ActionSet>(
     file: &str,
     source: &str,
