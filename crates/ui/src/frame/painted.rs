@@ -108,7 +108,10 @@ impl PaintedKind {
 /// A picture a skin paints at run time (ADR-0078). Its fields keep their
 /// sizes, so they are read and written through methods; the ones that
 /// write move its [revision](Self::revision).
-#[derive(Clone, PartialEq, Eq)]
+///
+/// Its [`clone_from`](Clone::clone_from) copies the pixels, palette and
+/// mask into its own memory (ticket 4119).
+#[derive(PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Painted {
     /// First, so comparing two pictures stops at it when it differs.
@@ -121,6 +124,34 @@ pub struct Painted {
     palette: Vec<Rgb>,
     /// A one-bit picture's mask, if it has one.
     mask: Option<Vec<u8>>,
+}
+
+impl Clone for Painted {
+    fn clone(&self) -> Self {
+        Self {
+            revision: self.revision,
+            width: self.width,
+            height: self.height,
+            kind: self.kind,
+            pixels: self.pixels.clone(),
+            palette: self.palette.clone(),
+            mask: self.mask.clone(),
+        }
+    }
+
+    /// Copies the bytes into its own lists, which keep their memory when
+    /// the two are as big. Not skipped when the revisions are equal: a
+    /// picture taken out and put in again starts its revisions over, so
+    /// an equal revision doesn't always mean equal pixels.
+    fn clone_from(&mut self, source: &Self) {
+        self.revision = source.revision;
+        self.width = source.width;
+        self.height = source.height;
+        self.kind = source.kind;
+        self.pixels.clone_from(&source.pixels);
+        self.palette.clone_from(&source.palette);
+        self.mask.clone_from(&source.mask);
+    }
 }
 
 impl Painted {
@@ -376,9 +407,34 @@ impl PaintedSprite {
 ///
 /// [`GlyphBuffer`]: crate::frame::glyph_buffer::GlyphBuffer
 /// [`GlyphBuffer::pictures_mut`]: crate::frame::glyph_buffer::GlyphBuffer::pictures_mut
-#[derive(Clone, Default, PartialEq, Eq, Debug)]
+///
+/// Its [`clone_from`](Clone::clone_from) keeps each picture both tables
+/// name, copying into its memory, and allocates only for a picture the
+/// source has and it hasn't (ticket 4119).
+#[derive(Default, PartialEq, Eq, Debug)]
 pub struct PaintedTable {
     pictures: BTreeMap<PaintedId, Painted>,
+}
+
+impl Clone for PaintedTable {
+    fn clone(&self) -> Self {
+        Self {
+            pictures: self.pictures.clone(),
+        }
+    }
+
+    fn clone_from(&mut self, source: &Self) {
+        self.pictures
+            .retain(|id, _| source.pictures.contains_key(id));
+        for (&id, picture) in &source.pictures {
+            match self.pictures.entry(id) {
+                Entry::Occupied(mut slot) => slot.get_mut().clone_from(picture),
+                Entry::Vacant(slot) => {
+                    slot.insert(picture.clone());
+                }
+            }
+        }
+    }
 }
 
 impl PaintedTable {

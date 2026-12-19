@@ -109,7 +109,7 @@ impl GlyphBuffer {
         let pictures = core::mem::take(&mut self.pictures);
         let widths = self.widths.clone();
         let key_caps = self.key_caps.take();
-        *self = other.clone();
+        self.clone_from(other);
         self.pictures = pictures;
         self.absorb_pictures(other);
         self.widths = widths;
