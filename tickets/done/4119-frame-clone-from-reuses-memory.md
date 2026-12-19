@@ -157,5 +157,6 @@ Game: nothing to adopt, the game calls `clone`/`clone_from` as before and gets t
 Coordinated: 4121 (both write `glyph_buffer/runs.rs`; 4119 owns the `TextRun`/`Runs` `Clone` impls and lands first, 4121 adds any new field to both their methods)
 Coordinated: 4118 (both write `glyph_buffer.rs` and `crates/ui/Cargo.toml`; 4119 lands first, 4118 adds no `GlyphBuffer` field and names its `tests/fill.rs` in the same dev-dependency's comment)
 Coordinated: 4120 (both write `glyph_buffer.rs` and `Game::redraw`; 4119 lands first, 4120 adds its fields to `GlyphBuffer`'s `Clone` impl and places `seal()` around the stack-frame copy)
+Coordinated: 4128 (both write `glyph_buffer/runs.rs`; 4119 lands first, 4128 adds no field to `TextRun` or `Runs`)
 
 Follow-ups: none
