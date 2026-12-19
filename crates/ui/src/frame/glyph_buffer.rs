@@ -766,7 +766,12 @@ fn clip_span(start: i32, len: i32, limit: u16) -> core::ops::Range<i32> {
 }
 
 /// A grid of [`Cell`]s, row-major.
-#[derive(Clone, PartialEq, Debug)]
+///
+/// Its [`clone_from`](Clone::clone_from) keeps its memory:
+/// a frame copied into the same buffer each frame (a debug build's copy
+/// of the screens' drawing, the Playdate's shown frame) allocates nothing
+/// once the two have the same size and hold as much.
+#[derive(PartialEq, Debug)]
 pub struct GlyphBuffer {
     /// Its size in cells and the size of a cell.
     spec: ConsoleSpec,
@@ -806,8 +811,18 @@ pub struct GlyphBuffer {
 
 /// A frame's hit areas: never part of what the frame shows, so two
 /// frames that look the same are equal whatever their hits.
-#[derive(Clone, Debug, Default)]
+#[derive(Debug, Default)]
 struct Hits(Vec<Hit>);
+
+impl Clone for Hits {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
+
+    fn clone_from(&mut self, source: &Self) {
+        self.0.clone_from(&source.0);
+    }
+}
 
 impl PartialEq for Hits {
     fn eq(&self, _: &Self) -> bool {
@@ -820,14 +835,39 @@ impl PartialEq for Hits {
 /// frame's buffer small (the box is a pointer where the map is three),
 /// and kept when emptied, so a frame drawn again sets them
 /// without allocating. Equal by what they hold.
-#[derive(Clone, Debug, Default)]
+#[derive(Debug, Default)]
 struct Styles(Option<Box<StyleMap>>);
+
+impl Clone for Styles {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
+
+    /// Keeps the box, and the map when it already holds the same.
+    fn clone_from(&mut self, source: &Self) {
+        self.0.clone_from(&source.0);
+    }
+}
 
 /// The map [`Styles`] boxes: its own type, as the box is for the size of
 /// the buffer that holds it, not to put the map on the heap (which it
 /// is already).
-#[derive(Clone, Debug, Default)]
+#[derive(Debug, Default)]
 struct StyleMap(BTreeMap<usize, GlyphStyle>);
+
+impl Clone for StyleMap {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
+
+    /// A map's nodes can't be kept while it changes, so it is copied only
+    /// when it differs: a frame drawn again holds the same few styles.
+    fn clone_from(&mut self, source: &Self) {
+        if self.0 != source.0 {
+            self.0.clone_from(&source.0);
+        }
+    }
+}
 
 impl Styles {
     fn get(&self, i: usize) -> Option<&GlyphStyle> {
@@ -852,6 +892,50 @@ impl Styles {
 
     fn iter(&self) -> impl Iterator<Item = (&usize, &GlyphStyle)> {
         self.0.as_deref().into_iter().flat_map(|map| &map.0)
+    }
+}
+
+impl Clone for GlyphBuffer {
+    fn clone(&self) -> Self {
+        Self {
+            spec: self.spec,
+            cells: self.cells.clone(),
+            items: self.items.clone(),
+            tails: self.tails,
+            backdrop: self.backdrop.clone(),
+            widths: self.widths.clone(),
+            pictures: self.pictures.clone(),
+            styles: self.styles.clone(),
+            key_caps: self.key_caps.clone(),
+            hits: self.hits.clone(),
+            text_caret: self.text_caret,
+            runs: self.runs.clone(),
+            whole: self.whole.clone(),
+        }
+    }
+
+    /// Becomes a copy of `source` in the memory it has: the cells copied
+    /// in place when the two have as many, every list refilled in its own
+    /// capacity, a painted picture's pixels copied into its own. Equal to
+    /// `*self = source.clone()`, without its allocations.
+    fn clone_from(&mut self, source: &Self) {
+        if self.cells.len() == source.cells.len() {
+            self.cells.copy_from_slice(&source.cells);
+        } else {
+            self.cells.clone_from(&source.cells);
+        }
+        self.spec = source.spec;
+        self.items.clone_from(&source.items);
+        self.tails = source.tails;
+        self.backdrop.clone_from(&source.backdrop);
+        self.widths.clone_from(&source.widths);
+        self.pictures.clone_from(&source.pictures);
+        self.styles.clone_from(&source.styles);
+        self.key_caps.clone_from(&source.key_caps);
+        self.hits.clone_from(&source.hits);
+        self.text_caret = source.text_caret;
+        self.runs.clone_from(&source.runs);
+        self.whole.clone_from(&source.whole);
     }
 }
 
@@ -1804,6 +1888,8 @@ pub fn pixel_size(buf: &GlyphBuffer) -> (u32, u32) {
 mod backdrop_tests;
 #[cfg(test)]
 mod caps_tests;
+#[cfg(test)]
+mod clone_tests;
 #[cfg(test)]
 mod copy_tests;
 #[cfg(test)]

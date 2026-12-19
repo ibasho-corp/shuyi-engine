@@ -24,7 +24,7 @@ impl TextRunId {
 
 /// A text run drawn into a frame ([`GlyphBuffer::add_text`]): what it
 /// says and where, for tests and agents to read instead of pixels.
-#[derive(Clone, PartialEq, Eq, Debug, Hash)]
+#[derive(PartialEq, Eq, Debug, Hash)]
 #[non_exhaustive]
 pub struct TextRun {
     /// Its text, as given.
@@ -45,8 +45,38 @@ pub struct TextRun {
 
 /// A frame's text runs, by [`TextRunId`]: never empty where a buffer
 /// keeps it (it keeps `None` instead), so two frames with no runs are equal.
-#[derive(Clone, PartialEq, Debug)]
+#[derive(PartialEq, Debug)]
 pub(super) struct Runs(pub(super) Vec<TextRun>);
+
+impl Clone for TextRun {
+    fn clone(&self) -> Self {
+        Self {
+            text: self.text.clone(),
+            rect: self.rect,
+            style: self.style,
+            cut: self.cut,
+        }
+    }
+
+    /// Keeps its text's memory.
+    fn clone_from(&mut self, source: &Self) {
+        self.text.clone_from(&source.text);
+        self.rect = source.rect;
+        self.style = source.style;
+        self.cut = source.cut;
+    }
+}
+
+impl Clone for Runs {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
+
+    /// Keeps the list's memory and each run's text's.
+    fn clone_from(&mut self, source: &Self) {
+        self.0.clone_from(&source.0);
+    }
+}
 
 /// The eight places one pixel away, where an outline draws each glyph.
 const AROUND: [(i32, i32); 8] = [
