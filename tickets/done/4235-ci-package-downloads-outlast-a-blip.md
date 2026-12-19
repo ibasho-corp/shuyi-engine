@@ -153,3 +153,4 @@ Skills: none, the template's change is its CI's apt retries, which no skill of t
 No break.
 Follow-ups: 4238
 Coordinated: 4234 (both edit sound-parity.yml and run-gates, on different lines and files; no merge order)
+Coordinated: 4049 (both bless crates/cli/src/template/plans.golden; whichever merges second merges main and re-blesses)
