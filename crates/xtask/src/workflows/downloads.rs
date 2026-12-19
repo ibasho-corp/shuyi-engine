@@ -53,9 +53,15 @@
 //! [`check_scripts`]): `bash scripts/x.sh`, `sh`, `source` or `.` before
 //! the path, or the path as the command, relative or under
 //! `$GITHUB_WORKSPACE`, resolved against the folder that holds the
-//! workflow's `.github`, and the scripts those scripts run in turn. A path
-//! in any other variable, a script that isn't there (a template stage's
-//! workflow runs the base's), or one of [`NOT_CIS`], isn't read.
+//! workflow's `.github`, and the scripts those scripts run in turn. Two
+//! variables are followed too (ticket 4238): a reusable workflow's input
+//! that names a script (`check: tools/x.sh` given to `uses:
+//! ./.github/workflows/<x>.yml`, whose step runs `bash "$CHECK"` with
+//! `CHECK: ${{ inputs.check }}` in its `env:`), and a path under a
+//! script's own folder (`$(dirname "$0")/`, or `$here/` after
+//! `here=$(cd "$(dirname "$0")" && pwd)`). A path in any other variable, a
+//! script that isn't there (a template stage's workflow runs the base's),
+//! or one of [`NOT_CIS`], isn't read.
 //!
 //! A command is read as the shell would split it, roughly: quotes kept
 //! together, `\` joining lines, a comment dropped, and a command ending at
@@ -267,41 +273,223 @@ pub struct Script {
 /// `runners` run by path, or that those scripts run in turn, in the order
 /// they are found.
 pub fn scripts_run(root: &Path, runners: &[(String, String)]) -> Vec<Script> {
-    let mut found: Vec<Script> = Vec::new();
-    let mut seen = HashSet::new();
-    // (the folder that holds `.github`, who runs it, the shell it runs)
-    let mut queue: Vec<(String, String, String)> = runners
-        .iter()
-        .map(|(display, text)| {
-            let base = display
-                .find(".github/")
-                .map_or("", |at| &display[..at])
-                .to_string();
-            (base, display.clone(), runs_of(text).join("\n"))
-        })
-        .collect();
-    let mut next = 0;
-    while let Some((base, by, shell)) = queue.get(next).cloned() {
-        next += 1;
-        for command in commands(&shell) {
-            let Some(relative) = script_path(&command) else {
-                continue;
-            };
-            let path = format!("{base}{relative}");
-            if !seen.insert(path.clone()) {
-                continue;
-            }
-            let Ok(text) = fs::read_to_string(root.join(&path)) else {
-                continue;
-            };
-            queue.push((base.clone(), path.clone(), text));
-            found.push(Script {
-                path,
-                by: by.clone(),
-            });
+    let mut walk = Walk {
+        root,
+        seen: HashSet::new(),
+        queue: Vec::new(),
+        found: Vec::new(),
+    };
+    for (display, text) in runners {
+        let base = display
+            .find(".github/")
+            .map_or("", |at| &display[..at])
+            .to_string();
+        walk.queue.push(Run {
+            base: base.clone(),
+            by: display.clone(),
+            folder: None,
+            shell: runs_of(text).join("\n"),
+        });
+        for (relative, by) in input_scripts(root, &base, display, text) {
+            walk.visit(&base, &relative, by);
         }
     }
-    found
+    let mut next = 0;
+    while let Some(run) = walk.queue.get(next).cloned() {
+        next += 1;
+        let vars = run.folder.as_ref().map(|_| folder_vars(&run.shell));
+        let own = run.folder.as_deref().zip(vars.as_deref());
+        for command in commands(&run.shell) {
+            if let Some(relative) = script_path(&command, own) {
+                walk.visit(&run.base, &relative, run.by.clone());
+            }
+        }
+    }
+    walk.found
+}
+
+/// A shell [`scripts_run`] reads.
+#[derive(Clone)]
+struct Run {
+    /// The folder that holds `.github`, from the root.
+    base: String,
+    /// Who runs it: a workflow, an action or a script.
+    by: String,
+    /// A script's own folder, from `base` (`""` at its top); `None` for a
+    /// workflow's or an action's `run:`s.
+    folder: Option<String>,
+    /// The shell.
+    shell: String,
+}
+
+/// [`scripts_run`]'s queue and what it found.
+struct Walk<'a> {
+    root: &'a Path,
+    seen: HashSet<String>,
+    queue: Vec<Run>,
+    found: Vec<Script>,
+}
+
+impl Walk<'_> {
+    /// Reads the script at `relative` (from `base`) once, if it is there,
+    /// `by` what runs it.
+    fn visit(&mut self, base: &str, relative: &str, by: String) {
+        let path = format!("{base}{relative}");
+        if !self.seen.insert(path.clone()) {
+            return;
+        }
+        let Ok(text) = fs::read_to_string(self.root.join(&path)) else {
+            return;
+        };
+        let folder = Path::new(relative)
+            .parent()
+            .map_or(String::new(), |folder| {
+                folder.to_string_lossy().into_owned()
+            });
+        self.queue.push(Run {
+            base: base.to_string(),
+            by: path.clone(),
+            folder: Some(folder),
+            shell: text,
+        });
+        self.found.push(Script { path, by });
+    }
+}
+
+/// The scripts a workflow (`display`, its `text`) hands a reusable
+/// workflow of its own as an input (ticket 4238): a job's `with:` value
+/// ending `.sh`, given to `uses: ./.github/workflows/<x>.yml`, whose step
+/// takes that input into an `env:` variable and runs `bash "$<VAR>"`. Each
+/// is its path from `base`, and what runs it.
+fn input_scripts(root: &Path, base: &str, display: &str, text: &str) -> Vec<(String, String)> {
+    let Ok(yaml) = serde_norway::from_str::<Value>(text) else {
+        return Vec::new();
+    };
+    let Some(jobs) = yaml.get("jobs").and_then(Value::as_mapping) else {
+        return Vec::new();
+    };
+    let mut scripts = Vec::new();
+    for job in jobs.values() {
+        let Some(callee) = job
+            .get("uses")
+            .and_then(Value::as_str)
+            .and_then(|uses| uses.trim().strip_prefix("./"))
+            .filter(|uses| uses.starts_with(".github/workflows/"))
+        else {
+            continue;
+        };
+        let Some(with) = job.get("with").and_then(Value::as_mapping) else {
+            continue;
+        };
+        let callee = format!("{base}{callee}");
+        let Ok(callee_text) = fs::read_to_string(root.join(&callee)) else {
+            continue;
+        };
+        let inputs = script_inputs(&callee_text);
+        for (key, value) in with {
+            let (Some(key), Some(value)) = (key.as_str(), value.as_str()) else {
+                continue;
+            };
+            let value = value.trim();
+            if inputs.contains(key) && Path::new(value).extension().is_some_and(|ext| ext == "sh") {
+                let relative = value.strip_prefix("./").unwrap_or(value);
+                let by = format!("{display} (input `{key}` of {callee})");
+                scripts.push((relative.to_string(), by));
+            }
+        }
+    }
+    scripts
+}
+
+/// The inputs of a reusable workflow (`text`) that one of its steps runs
+/// as a script: the step's `env:` holds `<VAR>: ${{ inputs.<name> }}`, and
+/// its `run:` runs `bash "$<VAR>"` (or `sh`, `source`, `.`).
+fn script_inputs(text: &str) -> HashSet<String> {
+    let mut inputs = HashSet::new();
+    let Ok(yaml) = serde_norway::from_str::<Value>(text) else {
+        return inputs;
+    };
+    let Some(jobs) = yaml.get("jobs").and_then(Value::as_mapping) else {
+        return inputs;
+    };
+    let steps = jobs
+        .values()
+        .filter_map(|job| job.get("steps").and_then(Value::as_sequence))
+        .flatten();
+    for step in steps {
+        let (Some(env), Some(run)) = (
+            step.get("env").and_then(Value::as_mapping),
+            step.get("run").and_then(Value::as_str),
+        ) else {
+            continue;
+        };
+        let words: Vec<String> = commands(run)
+            .iter()
+            .filter_map(|command| script_word(command).map(str::to_string))
+            .collect();
+        for (var, value) in env {
+            let (Some(var), Some(value)) = (var.as_str(), value.as_str()) else {
+                continue;
+            };
+            let value: String = value.chars().filter(|c| !c.is_whitespace()).collect();
+            let Some(name) = value
+                .strip_prefix("${{inputs.")
+                .and_then(|rest| rest.strip_suffix("}}"))
+            else {
+                continue;
+            };
+            if words
+                .iter()
+                .any(|word| *word == format!("${var}") || *word == format!("${{{var}}}"))
+            {
+                inputs.insert(name.to_string());
+            }
+        }
+    }
+    inputs
+}
+
+/// The ways a script names its own path, in `$(dirname …)`.
+const OWN_PATHS: [&str; 3] = ["$0", "${0}", "${BASH_SOURCE[0]}"];
+
+/// The variables a script (`text`) sets to its own folder (ticket 4238):
+/// `here=$(cd "$(dirname "$0")" && pwd)` or `here=$(dirname "$0")`, quotes
+/// or none, `$0` or `${BASH_SOURCE[0]}`.
+fn folder_vars(text: &str) -> Vec<String> {
+    let forms: Vec<String> = OWN_PATHS
+        .iter()
+        .flat_map(|own| {
+            [
+                format!("$(dirname {own})"),
+                format!("$(cd $(dirname {own}) && pwd)"),
+                format!("$(cd $(dirname {own}); pwd)"),
+            ]
+        })
+        .collect();
+    text.lines()
+        .filter_map(|line| {
+            let line = line.trim().replace('"', "");
+            let (name, value) = line.split_once('=')?;
+            let name_ok =
+                !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+            (name_ok && forms.iter().any(|form| *form == value)).then(|| name.to_string())
+        })
+        .collect()
+}
+
+/// `path` without its start that names the script's own folder: a
+/// variable of `vars` (`$here/`, `${here}/`) or `$(dirname "$0")/`.
+fn in_own_folder<'a>(path: &'a str, vars: &[String]) -> Option<&'a str> {
+    let starts = OWN_PATHS
+        .iter()
+        .map(|own| format!("$(dirname {own})/"))
+        .chain(
+            vars.iter()
+                .flat_map(|var| [format!("${var}/"), format!("${{{var}}}/")]),
+        );
+    starts
+        .into_iter()
+        .find_map(|start| path.strip_prefix(start.as_str()))
 }
 
 /// The shell of every `run:` in a workflow's or an action's YAML (none if
@@ -328,31 +516,46 @@ fn runs_of(text: &str) -> Vec<String> {
     runs
 }
 
-/// The script one command runs by path, relative to the folder that holds
-/// `.github`, if any.
-fn script_path(words: &[String]) -> Option<String> {
+/// The word one command runs as a script: the path after `bash`, `sh`,
+/// `source` or `.`, or the command's own word.
+fn script_word(words: &[String]) -> Option<&str> {
     let start = words
         .iter()
         .position(|word| !PREFIXES.contains(&word.as_str()) && !is_assignment(word))?;
     let program = words[start].as_str();
-    let path = if matches!(program, "bash" | "sh" | "source" | ".") {
+    if matches!(program, "bash" | "sh" | "source" | ".") {
         words[start + 1..]
             .iter()
-            .find(|word| !word.starts_with('-'))?
-            .as_str()
+            .find(|word| !word.starts_with('-'))
+            .map(String::as_str)
     } else {
-        program
-    };
+        Some(program)
+    }
+}
+
+/// The script one command runs by path, relative to the folder that holds
+/// `.github`, if any. `own` is a script's own folder (from that folder)
+/// and the variables it sets to it ([`folder_vars`]), for a path under it.
+fn script_path(words: &[String], own: Option<(&str, &[String])>) -> Option<String> {
+    let path = script_word(words)?;
     let path = ["$GITHUB_WORKSPACE/", "${GITHUB_WORKSPACE}/"]
         .iter()
         .find_map(|workspace| path.strip_prefix(workspace))
         .unwrap_or(path);
+    let (folder, path) = own
+        .and_then(|(folder, vars)| Some((folder, in_own_folder(path, vars)?)))
+        .unwrap_or(("", path));
     let path = path.strip_prefix("./").unwrap_or(path);
     let plain = !path.contains('$') && !path.starts_with('/') && !path.contains("..");
     let shell = Path::new(path)
         .extension()
         .is_some_and(|extension| extension == "sh");
-    (plain && shell).then(|| path.to_string())
+    let path = if folder.is_empty() {
+        path.to_string()
+    } else {
+        format!("{folder}/{path}")
+    };
+    (plain && shell).then_some(path)
 }
 
 /// The ticket that made the rule `why` names: 4235 for apt, pip and
@@ -1071,6 +1274,9 @@ mod tests {
             "scripts/setup-zola.sh",
             "site/fetch-changes.sh",
             "templates/shuyi-default/base/scripts/setup-linux.sh",
+            "tools/export-check/ci.sh",
+            "tools/export-check/identity.sh",
+            "tools/export-check/recipient.sh",
             "tools/web-check/install-browser.sh",
         ] {
             assert!(
@@ -1078,6 +1284,97 @@ mod tests {
                 "{downloading} not among {paths:#?}"
             );
         }
+    }
+
+    #[test]
+    fn a_script_a_reusable_workflow_runs_from_its_input_is_read() {
+        let caller = "on: push\njobs:\n  a:\n    uses: ./.github/workflows/reuse.yml\n    with:\n      check: tools/c.sh\n      dir: x.sh\n";
+        let reuse = "on:\n  workflow_call:\n    inputs:\n      check:\n        type: string\n      dir:\n        type: string\njobs:\n  b:\n    runs-on: ubuntu-latest\n    steps:\n      - env:\n          CHECK: ${{ inputs.check }}\n          DIR: ${{inputs.dir}}\n        run: bash \"$CHECK\" \"$DIR\"\n";
+        let root = tree(
+            "input",
+            &[
+                (".github/workflows/ci.yml", caller),
+                (".github/workflows/reuse.yml", reuse),
+                ("tools/c.sh", "curl -o a https://x.org/a\n"),
+                ("x.sh", "curl -o a https://x.org/a\n"),
+            ],
+        );
+        let runners = vec![
+            (".github/workflows/ci.yml".to_string(), caller.to_string()),
+            (".github/workflows/reuse.yml".to_string(), reuse.to_string()),
+        ];
+        let found = check_scripts(&root, &runners);
+        assert_eq!(found.len(), 1, "{found:#?}");
+        assert!(
+            found[0].starts_with(
+                "tools/c.sh, run by .github/workflows/ci.yml (input `check` of \
+                 .github/workflows/reuse.yml): `curl` downloads"
+            ),
+            "{found:#?}"
+        );
+        let fixed = format!("curl -fsSL {CURL_RETRY} -o a https://x.org/a\n");
+        fs::write(root.join("tools/c.sh"), fixed).expect("write");
+        assert_eq!(check_scripts(&root, &runners), Vec::<String>::new());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_script_under_a_scripts_own_folder_is_read() {
+        let workflow = workflow_running("bash tools/t/ci.sh");
+        let root = tree(
+            "here",
+            &[
+                (".github/workflows/ci.yml", &workflow),
+                (
+                    "tools/t/ci.sh",
+                    "here=$(cd \"$(dirname \"$0\")\" && pwd)\nbash \"$here/a.sh\"\n\
+                     bash \"$(dirname \"$0\")/b.sh\"\nbash \"$other/c.sh\"\n",
+                ),
+                ("tools/t/a.sh", "apt-get install -y x\n"),
+                (
+                    "tools/t/b.sh",
+                    "dir=\"$(dirname \"${BASH_SOURCE[0]}\")\"\nbash \"${dir}/d.sh\"\n",
+                ),
+                ("tools/t/c.sh", "apt-get install -y x\n"),
+                ("tools/t/d.sh", "pip install x\n"),
+            ],
+        );
+        let runners = vec![(".github/workflows/ci.yml".to_string(), workflow.clone())];
+        let paths: Vec<String> = scripts_run(&root, &runners)
+            .into_iter()
+            .map(|script| format!("{} by {}", script.path, script.by))
+            .collect();
+        assert_eq!(
+            paths,
+            [
+                "tools/t/ci.sh by .github/workflows/ci.yml",
+                "tools/t/a.sh by tools/t/ci.sh",
+                "tools/t/b.sh by tools/t/ci.sh",
+                "tools/t/d.sh by tools/t/b.sh",
+            ]
+        );
+        let found = check_scripts(&root, &runners);
+        assert_eq!(found.len(), 2, "{found:#?}");
+        assert!(
+            found[0].starts_with("tools/t/a.sh, run by tools/t/ci.sh: `apt-get install`"),
+            "{found:#?}"
+        );
+        assert!(
+            found[1].starts_with("tools/t/d.sh, run by tools/t/b.sh: `pip install`"),
+            "{found:#?}"
+        );
+        fs::write(
+            root.join("tools/t/a.sh"),
+            format!("apt-get {APT_RETRY} install -y x\n"),
+        )
+        .expect("write");
+        fs::write(
+            root.join("tools/t/d.sh"),
+            format!("pip install {PIP_RETRY} x\n"),
+        )
+        .expect("write");
+        assert_eq!(check_scripts(&root, &runners), Vec::<String>::new());
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
