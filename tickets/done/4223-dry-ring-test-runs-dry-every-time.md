@@ -157,4 +157,5 @@ Coordinated: 3385 (#1047 and this PR each delete adjacent entries of `tools/flak
 Coordinated: 4224 (#1048 deletes its cells between this ticket's; the second to land keeps both deletions)
 Coordinated: 4226 (#1049 changes other entries of `tools/flaky.ron`; the second to land keeps both changes)
 Coordinated: 4231 (it removes its own entry of `tools/flaky.ron`; the second to land keeps both sets of deletions)
+Coordinated: 4228 (it adds its entry to `tools/flaky.ron` between the sound gate's two bounding comments, both kept; the second to land keeps the other's change)
 Follow-ups: none
