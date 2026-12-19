@@ -97,4 +97,6 @@ wrote, whichever writer wrote it. All three fail on the old `capture.py`.
 
 Book: none, a CI tool of the engine's own sound gate; no public API or game-facing behaviour changed.
 
+Coordinated: 4231 (#1052 changes `sound-parity.yml`'s Rust install lines, this PR its timing-retry loops: different lines, either lands first)
+
 Follow-ups: none
