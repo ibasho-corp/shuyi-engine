@@ -9,7 +9,7 @@
 //! pages by file name, found beside the font file and checked
 //! ([`ProportionalFont::page_problems`]).
 //!
-//! A font may have an *outline page* for each page (ticket 4128): the
+//! A font may have an *outline page* for each page: the
 //! page's glyphs each dilated one pixel all round, so an outlined glyph is
 //! one sprite of it ([`Glyph::outline_rect`]) and not the glyph drawn at
 //! the eight places one pixel away. `text-font` writes one for a font whose

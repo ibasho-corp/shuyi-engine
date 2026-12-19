@@ -10,7 +10,7 @@
 //! alpha.
 //!
 //! Without `--smooth`, each pixel opaque or clear, it writes an outline
-//! page too, `<stem>_0_outline.png` (ticket 4128): the page dilated, a
+//! page too, `<stem>_0_outline.png`: the page dilated, a
 //! pixel white where one of its eight neighbours is opaque, so an
 //! outlined glyph is one sprite and not eight. Its glyphs are laid out two
 //! pixels apart, a pixel in from the page's edges, so no glyph's outline
