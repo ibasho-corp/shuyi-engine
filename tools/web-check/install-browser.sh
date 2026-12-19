@@ -9,13 +9,15 @@
 # install`, so one third-party apt source that fails the update (a runner
 # image's packages.microsoft.com, engine ticket 3952) stops it before the
 # install. Here the update only warns, and a last dry run fails the step if
-# any package is still missing.
+# any package is still missing. Playwright's downloader tries a browser five
+# times with no wait between, so its install runs under scripts/retry.sh,
+# which outlasts a runner's network blip (engine ticket 4235).
 
 set -euo pipefail
 python=$1
 browser=${2:-chromium}
 
-sudo apt-get update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
+sudo apt-get -o Acquire::Retries=20 update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
 # The dry run simulates the install from apt's lists and names each
 # missing package on a line of its own, indented by two spaces; it exits 1
 # when it names any.
@@ -23,7 +25,7 @@ listed=$("$python" -m playwright install-deps --dry-run "$browser") || true
 missing=$(printf '%s\n' "$listed" | sed -n 's/^  //p')
 if [ -n "$missing" ]; then
   # shellcheck disable=SC2086 # one word a package
-  sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $missing
+  sudo env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=20 install -y --no-install-recommends $missing
 fi
-"$python" -m playwright install "$browser"
+bash "$(dirname "$0")/../../scripts/retry.sh" "$python" -m playwright install "$browser"
 "$python" -m playwright install-deps --dry-run "$browser"

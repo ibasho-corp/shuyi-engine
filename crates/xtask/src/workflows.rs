@@ -112,6 +112,7 @@ pub fn run(root: &Path) -> Vec<String> {
         }
     }
     errors.extend(downloads::check_scripts(root, &runners));
+    errors.extend(downloads::check_retry_script(root));
     errors.extend(macos::check(root));
     errors
 }

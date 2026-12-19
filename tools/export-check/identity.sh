@@ -54,8 +54,11 @@ case "$target" in
     if ! command -v desktop-file-validate > /dev/null; then
       as_root=""
       if [ "$(id -u)" != 0 ]; then as_root=sudo; fi
-      $as_root apt-get update -qq || echo "identity: apt-get update failed for some source; installing anyway" >&2
-      $as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends desktop-file-utils
+      # Under scripts/retry.sh: the sniper image's apt (2.2) retries
+      # without waiting (engine ticket 4235). An update that fails for some
+      # source only warns; the install says what is missing.
+      # shellcheck disable=SC2086 # $as_root is sudo or nothing
+      bash "$root/scripts/retry.sh" $as_root sh -c 'apt-get -o Acquire::Retries=20 update -qq || echo "identity: apt-get update failed for some source; installing anyway" >&2; DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=20 install -y -qq --no-install-recommends desktop-file-utils'
     fi
     desktop-file-validate "$out/$folder/share/applications/$id.desktop"
     echo "identity: the desktop entry is valid; the icons are at their hicolor paths"

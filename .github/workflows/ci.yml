@@ -523,8 +523,8 @@ jobs:
         run: bash scripts/setup-linux.sh
       - name: Install Xvfb and Mesa's software GL
         run: |
-          sudo apt-get update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
-          sudo apt-get install -y --no-install-recommends xvfb libgl1-mesa-dri mesa-utils
+          sudo apt-get -o Acquire::Retries=20 update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
+          sudo apt-get -o Acquire::Retries=20 install -y --no-install-recommends xvfb libgl1-mesa-dri mesa-utils
       - name: The renderer and Mesa's version
         run: xvfb-run -a -s "-screen 0 1280x1024x24" glxinfo -B
       - name: The capture mode's tests
@@ -651,7 +651,7 @@ jobs:
       - name: Install the checker and Chromium
         run: |
           python3 -m venv "$RUNNER_TEMP/web-check"
-          "$RUNNER_TEMP/web-check/bin/pip" install --require-hashes -r tools/web-check/requirements.txt
+          "$RUNNER_TEMP/web-check/bin/pip" install --retries 12 --require-hashes -r tools/web-check/requirements.txt
           bash tools/web-check/install-browser.sh "$RUNNER_TEMP/web-check/bin/python"
       - name: The checker's fixtures fail
         run: |
@@ -715,8 +715,8 @@ jobs:
       # web export needs wasm-opt (ticket 3099).
       - name: Hello, Grid's packed web export boots
         run: |
-          sudo apt-get update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
-          sudo apt-get install -y --no-install-recommends binaryen
+          sudo apt-get -o Acquire::Retries=20 update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
+          sudo apt-get -o Acquire::Retries=20 install -y --no-install-recommends binaryen
           (cd examples/hello-grid && cargo shuyi export web --release --out dist/export/web-packed)
           page=$(ls -d examples/hello-grid/dist/export/web-packed/hello-grid-*-web)
           test -f "$page/hello-grid.pack"
@@ -808,7 +808,7 @@ jobs:
       - name: Install the checker and Chromium
         run: |
           python3 -m venv "$RUNNER_TEMP/web-check"
-          "$RUNNER_TEMP/web-check/bin/pip" install --require-hashes -r tools/web-check/requirements.txt
+          "$RUNNER_TEMP/web-check/bin/pip" install --retries 12 --require-hashes -r tools/web-check/requirements.txt
           bash tools/web-check/install-browser.sh "$RUNNER_TEMP/web-check/bin/python"
       - name: Copy the tutorial's steps with their exercises' checks
         run: cargo xtask exercises --copy
@@ -907,7 +907,7 @@ jobs:
       - name: Install the client
         run: |
           python3 -m venv "$RUNNER_TEMP/mcp-check"
-          "$RUNNER_TEMP/mcp-check/bin/pip" install --require-hashes -r tools/mcp-check/requirements.txt
+          "$RUNNER_TEMP/mcp-check/bin/pip" install --retries 12 --require-hashes -r tools/mcp-check/requirements.txt
       - name: Build shuyi
         run: cargo build -p shuyi-cli --bin shuyi
       - name: Check the server with the client
@@ -1172,7 +1172,7 @@ jobs:
         run: cargo run -q -p shuyi-cli --locked -- doctor
       # `shuyi lint finds what breaks the game's code` and the release's plan
       # read JSON with jq; actionlint finds a project by its `.git`.
-      - run: apt-get install -y --no-install-recommends jq git
+      - run: apt-get -o Acquire::Retries=20 install -y --no-install-recommends jq git
       - name: Make a game with shuyi new
         run: |
           # shellcheck disable=SC2086 # $PRIVATE and $ANSWERS are words, or none
@@ -1649,7 +1649,7 @@ jobs:
   # in the image the `export-linux` job builds in
   # (`shuyi_cli::export::SNIPER`), so the `Export("linux")` checks build,
   # with that image's glibc floor. git and jq are installed before the
-  # checkout: with git there, it clones (the line count diffs with git,
+  # second checkout: with git there, it clones (the line count diffs with git,
   # and the grader reads the commit with `git rev-parse`). In a container
   # job the `github.workspace` context is the host's path, so the steps
   # use `$GITHUB_WORKSPACE`.
@@ -1667,10 +1667,17 @@ jobs:
       run:
         shell: bash
     steps:
+      # The image's apt (2.2) retries without waiting, so git and jq are
+      # installed under scripts/retry.sh (ticket 4235), from a first
+      # checkout that downloads the commit without git; the second
+      # checkout then replaces it with a clone.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Install git and jq
         run: |
-          apt-get update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git jq ca-certificates
+          # An update that fails for some source only warns; the install says what is missing.
+          bash scripts/retry.sh sh -c 'apt-get -o Acquire::Retries=20 update; DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=20 install -y --no-install-recommends git jq ca-certificates'
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -1912,8 +1919,8 @@ jobs:
         run: bash scripts/setup-linux.sh
       - name: Install Valgrind
         run: |
-          sudo apt-get update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
-          sudo apt-get install -y --no-install-recommends valgrind
+          sudo apt-get -o Acquire::Retries=20 update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
+          sudo apt-get -o Acquire::Retries=20 install -y --no-install-recommends valgrind
           valgrind --version
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -1989,8 +1996,8 @@ jobs:
       - name: Its launcher, with and without ALSA's library
         if: ${{ !cancelled() }}
         run: |
-          sudo apt-get update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
-          sudo apt-get install -y --no-install-recommends xvfb libgl1-mesa-dri libasound2t64 strace
+          sudo apt-get -o Acquire::Retries=20 update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
+          sudo apt-get -o Acquire::Retries=20 install -y --no-install-recommends xvfb libgl1-mesa-dri libasound2t64 strace
           bash tools/export-check/launcher.sh "$RUNNER_TEMP/package-linux"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

@@ -28,6 +28,26 @@
 //!   10` and no `--retry-all-errors`, about 55 seconds against a connection
 //!   that fails at once. `scripts/install-tool.sh` installs CI's tools
 //!   instead, pinned and checked by SHA-256, with [`CURL_RETRY`].
+//! - an `apt-get` (or `apt`) that downloads (`update`, `install`,
+//!   `upgrade` and the others of [`APT_DOWNLOADS`], not simulated) without
+//!   an `-o Acquire::Retries=<n>` whose waits add up to
+//!   [`MIN_WAIT_SECONDS`] (ticket 4235). apt 2.3.7 and later wait
+//!   `min(2^(k-1), 30)` seconds before its retry `k` of a transient
+//!   failure (`apt-pkg/acquire-worker.cc`): a refused or timed-out
+//!   connection, a failed name lookup, a 5xx. [`APT_RETRY`] is the form.
+//! - a `pip install` or `pip download` that reaches an index (no
+//!   `--no-index`) without a `--retries` whose waits add up to
+//!   [`MIN_WAIT_SECONDS`]: pip gives urllib3 `Retry(total=<retries>,
+//!   backoff_factor=0.25)` (`src/pip/_internal/network/session.py`), which
+//!   waits nothing before its first retry, then `0.25 * 2^(k-1)` seconds,
+//!   120 at most. [`PIP_RETRY`] is the form.
+//! - a `playwright install` of a browser: Playwright's downloader tries
+//!   five times with no wait between (`retryCount`,
+//!   `server/registry/browserFetcher.ts`), and has no setting for more.
+//!   It runs under [`RETRY_SCRIPT`].
+//!
+//! Any command run under [`RETRY_SCRIPT`] passes: the script tries it
+//! again after any failure for longer than [`MIN_WAIT_SECONDS`].
 //!
 //! It reads the scripts a `run:` runs by path the same way (ticket 4233,
 //! [`check_scripts`]): `bash scripts/x.sh`, `sh`, `source` or `.` before
@@ -53,6 +73,33 @@ use super::text_of;
 /// apart wait 400 seconds, after any error.
 pub const CURL_RETRY: &str = "--retry 40 --retry-delay 10 --retry-all-errors";
 
+/// The retries every downloading `apt-get` carries: on apt 2.3.7 and later,
+/// waits of 1, 2, 4, 8 and 16 seconds, then fifteen of 30, 481 seconds in
+/// all.
+pub const APT_RETRY: &str = "-o Acquire::Retries=20";
+
+/// The retries every `pip install` carries: urllib3's waits of 0, 0.5, 1
+/// … 64 seconds, then three of 120, 487.5 seconds in all.
+pub const PIP_RETRY: &str = "--retries 12";
+
+/// The script that runs a command until it passes, waiting longer each
+/// time (its `waits=(…)` line, which [`check_retry_script`] holds): the
+/// form of a download whose tool has no retry that waits long enough.
+pub const RETRY_SCRIPT: &str = "scripts/retry.sh";
+
+/// The `apt-get` commands that download.
+pub const APT_DOWNLOADS: [&str; 9] = [
+    "update",
+    "install",
+    "reinstall",
+    "upgrade",
+    "dist-upgrade",
+    "full-upgrade",
+    "download",
+    "source",
+    "build-dep",
+];
+
 /// The least time a download's retries wait in all: six minutes.
 pub const MIN_WAIT_SECONDS: u64 = 360;
 
@@ -70,10 +117,18 @@ pub const INSTALL_ACTION: &str = "taiki-e/install-action";
 /// The longest wait curl's doubling reaches, in seconds.
 const CURL_MAX_BACKOFF: u64 = 600;
 
+/// The longest wait apt's doubling reaches, in seconds
+/// (`Acquire::Retries::Delay::Maximum`'s default).
+const APT_MAX_BACKOFF: u64 = 30;
+
+/// The longest wait urllib3's doubling reaches under pip, in seconds
+/// (`DEFAULT_BACKOFF_MAX`), and its factor in quarter seconds.
+const PIP_MAX_BACKOFF: u64 = 120;
+
 /// Words that may stand before a command's own word.
-const PREFIXES: [&str; 13] = [
+const PREFIXES: [&str; 16] = [
     "if", "then", "else", "elif", "do", "while", "until", "!", "sudo", "time", "exec", "env",
-    "command",
+    "command", "as_root", "$as_root", "$sudo",
 ];
 
 /// Rule 9 over a workflow's jobs, `display` its path.
@@ -132,7 +187,8 @@ fn check_steps(display: &str, owner: &str, steps: &[Value]) -> Vec<String> {
         if let Some(script) = step.get("run").and_then(Value::as_str) {
             for command in commands(script) {
                 if let Some(why) = check_command(&command) {
-                    errors.push(format!("{at}: {why} (ticket 4232)"));
+                    let ticket = ticket_of(&why, "4232");
+                    errors.push(format!("{at}: {why} (ticket {ticket})"));
                 }
             }
         }
@@ -157,14 +213,45 @@ pub fn check_scripts(root: &Path, runners: &[(String, String)]) -> Vec<String> {
         };
         for command in commands(&text) {
             if let Some(why) = check_command(&command) {
+                let ticket = ticket_of(&why, "4233");
                 errors.push(format!(
-                    "{}, run by {}: {why} (ticket 4233)",
+                    "{}, run by {}: {why} (ticket {ticket})",
                     script.path, script.by
                 ));
             }
         }
     }
     errors
+}
+
+/// Rule 9 over [`RETRY_SCRIPT`] itself: its `waits=(…)`, in seconds, add
+/// up to [`MIN_WAIT_SECONDS`].
+pub fn check_retry_script(root: &Path) -> Vec<String> {
+    let text = match fs::read_to_string(root.join(RETRY_SCRIPT)) {
+        Ok(text) => text,
+        Err(e) => return vec![format!("{RETRY_SCRIPT}: {e}")],
+    };
+    let waits = text.lines().find_map(|line| {
+        line.trim()
+            .strip_prefix("waits=(")?
+            .strip_suffix(')')
+            .map(|list| {
+                list.split_whitespace()
+                    .map(str::parse::<u64>)
+                    .collect::<Result<Vec<_>, _>>()
+            })
+    });
+    match waits {
+        Some(Ok(waits)) if waits.iter().sum::<u64>() >= MIN_WAIT_SECONDS => Vec::new(),
+        Some(Ok(waits)) => vec![format!(
+            "{RETRY_SCRIPT}: its waits add up to {} seconds, under {MIN_WAIT_SECONDS} \
+             (ticket 4235)",
+            waits.iter().sum::<u64>()
+        )],
+        _ => vec![format!(
+            "{RETRY_SCRIPT}: no `waits=(…)` line of seconds, which rule 9 reads (ticket 4235)"
+        )],
+    }
 }
 
 /// A script that CI runs by path.
@@ -268,6 +355,17 @@ fn script_path(words: &[String]) -> Option<String> {
     (plain && shell).then(|| path.to_string())
 }
 
+/// The ticket that made the rule `why` names: 4235 for apt, pip and
+/// Playwright, else `otherwise`.
+fn ticket_of<'a>(why: &str, otherwise: &'a str) -> &'a str {
+    let newer = ["`apt-get ", "`pip ", "`playwright "];
+    if newer.iter().any(|start| why.starts_with(start)) {
+        "4235"
+    } else {
+        otherwise
+    }
+}
+
 /// What is wrong with one command, if anything.
 fn check_command(words: &[String]) -> Option<String> {
     let start = words
@@ -275,7 +373,31 @@ fn check_command(words: &[String]) -> Option<String> {
         .position(|word| !PREFIXES.contains(&word.as_str()) && !is_assignment(word))?;
     let program = words[start].rsplit(['/', '\\']).next().unwrap_or_default();
     let args = &words[start + 1..];
+    if matches!(program, "bash" | "sh") && runs_retry_script(args) {
+        return None;
+    }
+    let playwright = if program == "playwright" {
+        Some(args)
+    } else {
+        args.iter()
+            .position(|word| word == "playwright")
+            .map(|at| &args[at + 1..])
+    };
+    if playwright.is_some_and(|rest| {
+        rest.first().is_some_and(|word| word == "install") && !rest.iter().any(|w| w == "--dry-run")
+    }) {
+        return Some(format!(
+            "`playwright install` downloads with five tries and no wait between: run it \
+             under `bash {RETRY_SCRIPT}`"
+        ));
+    }
+    if args.len() >= 2 && args[0] == "-m" && args[1] == "pip" {
+        return pip_fetches(&args[2..]);
+    }
     match program {
+        "apt-get" | "apt" => apt_fetches(args),
+        "pip" | "pip3" => pip_fetches(args),
+        _ if program.starts_with("pip3.") => pip_fetches(args),
         "curl" if downloads(args) => curl_retry(args)
             .err()
             .map(|why| format!("`curl` downloads {why}: write `curl {CURL_RETRY}`")),
@@ -292,6 +414,111 @@ fn check_command(words: &[String]) -> Option<String> {
         "cargo-deny" => deny_fetches(args),
         _ => None,
     }
+}
+
+/// Whether a `bash` or `sh` runs [`RETRY_SCRIPT`] (from any folder).
+fn runs_retry_script(args: &[String]) -> bool {
+    args.iter()
+        .find(|word| !word.starts_with('-'))
+        .is_some_and(|script| {
+            script == RETRY_SCRIPT || script.ends_with(&format!("/{RETRY_SCRIPT}"))
+        })
+}
+
+/// The value of an option written `-o X=v`, `-oX=v` or `--option X=v`
+/// (the last one written), for apt's `name`.
+fn apt_option<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
+    let mut found = None;
+    for (at, arg) in args.iter().enumerate() {
+        let setting = match arg.as_str() {
+            "-o" | "--option" => args.get(at + 1).map(String::as_str),
+            _ => arg.strip_prefix("-o"),
+        };
+        if let Some(value) = setting
+            .and_then(|s| s.strip_prefix(name))
+            .and_then(|s| s.strip_prefix('='))
+        {
+            found = Some(value);
+        }
+    }
+    found
+}
+
+/// What is wrong with an `apt-get`'s retries, if it downloads.
+fn apt_fetches(args: &[String]) -> Option<String> {
+    let command = args
+        .iter()
+        .find(|word| !word.starts_with('-') && !word.contains("::"))?;
+    let simulated = args.iter().any(|word| {
+        matches!(
+            word.as_str(),
+            "-s" | "--simulate"
+                | "--dry-run"
+                | "--just-print"
+                | "--no-act"
+                | "--recon"
+                | "--print-uris"
+        )
+    });
+    if !APT_DOWNLOADS.contains(&command.as_str()) || simulated {
+        return None;
+    }
+    let why = if apt_option(args, "Acquire::Retries::Delay")
+        .is_some_and(|v| matches!(v, "false" | "0" | "no"))
+    {
+        "with `Acquire::Retries::Delay` off, retries that don't wait".to_string()
+    } else {
+        match apt_option(args, "Acquire::Retries").map(str::parse::<u64>) {
+            None => "with apt's three retries, 7 seconds in all".to_string(),
+            Some(Err(_)) => "with an `Acquire::Retries` that isn't a number".to_string(),
+            Some(Ok(tries)) => {
+                let waits: u64 = (0..tries.min(64))
+                    .map(|i| (1u64 << i).min(APT_MAX_BACKOFF))
+                    .sum();
+                if waits >= MIN_WAIT_SECONDS {
+                    return None;
+                }
+                format!("with retries that wait {waits} seconds in all, under {MIN_WAIT_SECONDS}")
+            }
+        }
+    };
+    Some(format!(
+        "`apt-get {command}` downloads {why}: write `apt-get {APT_RETRY}`"
+    ))
+}
+
+/// What is wrong with a `pip`'s retries, if it reaches an index.
+fn pip_fetches(args: &[String]) -> Option<String> {
+    let command = args.iter().find(|word| !word.starts_with('-'))?;
+    if !matches!(command.as_str(), "install" | "download") || args.iter().any(|w| w == "--no-index")
+    {
+        return None;
+    }
+    let tries = args
+        .iter()
+        .position(|arg| arg == "--retries")
+        .map(|at| args.get(at + 1).map_or("", String::as_str))
+        .or_else(|| args.iter().find_map(|arg| arg.strip_prefix("--retries=")));
+    let why = match tries.map(str::parse::<u64>) {
+        None => "with pip's five retries, 7.5 seconds in all".to_string(),
+        Some(Err(_)) => "with a `--retries` that isn't a number".to_string(),
+        Some(Ok(tries)) => {
+            // In quarter seconds: none before the first retry, then 2^(k-1).
+            let quarters: u64 = (1..tries.min(64))
+                .map(|i| (1u64 << i).min(PIP_MAX_BACKOFF * 4))
+                .sum();
+            if quarters >= MIN_WAIT_SECONDS * 4 {
+                return None;
+            }
+            format!(
+                "with retries that wait {} seconds in all, under {MIN_WAIT_SECONDS}",
+                quarters / 4
+            )
+        }
+    };
+    Some(format!(
+        "`pip {command}` downloads {why}: write `pip {command} {PIP_RETRY}`"
+    ))
 }
 
 /// Whether a word is a variable's assignment (`A=b`), not a command.
@@ -564,6 +791,155 @@ mod tests {
         );
     }
 
+    #[test]
+    fn an_apt_get_that_downloads_without_retries_fails() {
+        // ci.yml's Valgrind step, as it was.
+        let found = run(
+            "sudo apt-get update || echo \"::warning::apt-get update failed\"\nsudo apt-get install -y --no-install-recommends valgrind",
+        );
+        assert_eq!(
+            found,
+            [
+                format!(
+                    "ci.yml: job `build`, step `Get`: `apt-get update` downloads with apt's \
+                     three retries, 7 seconds in all: write `apt-get {APT_RETRY}` (ticket 4235)"
+                ),
+                format!(
+                    "ci.yml: job `build`, step `Get`: `apt-get install` downloads with apt's \
+                     three retries, 7 seconds in all: write `apt-get {APT_RETRY}` (ticket 4235)"
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_apt_retry_form_passes() {
+        let script = format!(
+            "sudo apt-get {APT_RETRY} update\nsudo env DEBIAN_FRONTEND=noninteractive apt-get {APT_RETRY} install -y x\nas_root apt-get -oAcquire::Retries=16 install x\n$sudo apt-get --option Acquire::Retries=20 install x"
+        );
+        assert_eq!(run(&script), Vec::<String>::new());
+        let not_downloads = "apt-get install -s x\napt-get --print-uris install x\napt-cache policy x\napt-get clean\necho apt-get install x";
+        assert_eq!(run(not_downloads), Vec::<String>::new());
+    }
+
+    #[test]
+    fn short_or_waitless_apt_retries_fail() {
+        let short = run("apt-get -o Acquire::Retries=15 install x");
+        assert!(short[0].contains("wait 331 seconds"), "{short:#?}");
+        let waitless = run(&format!(
+            "apt-get {APT_RETRY} -o Acquire::Retries::Delay=false install x"
+        ));
+        assert!(
+            waitless[0].contains("`Acquire::Retries::Delay` off"),
+            "{waitless:#?}"
+        );
+        let hidden = run("$as_root apt install x");
+        assert!(hidden[0].contains("`apt-get install`"), "{hidden:#?}");
+        let variable = run("apt-get -o Acquire::Retries=$N install x");
+        assert!(variable[0].contains("isn't a number"), "{variable:#?}");
+    }
+
+    #[test]
+    fn a_pip_install_without_retries_fails() {
+        // ci.yml's checker, as it was.
+        let found = run(
+            "\"$RUNNER_TEMP/web-check/bin/pip\" install --require-hashes -r tools/web-check/requirements.txt",
+        );
+        assert_eq!(
+            found,
+            [format!(
+                "ci.yml: job `build`, step `Get`: `pip install` downloads with pip's five \
+                 retries, 7.5 seconds in all: write `pip install {PIP_RETRY}` (ticket 4235)"
+            )]
+        );
+        let module = run("python3 -m pip install x");
+        assert_eq!(module.len(), 1, "{module:#?}");
+        let short = run("pip3 install --retries 10 x");
+        assert!(short[0].contains("wait 247 seconds"), "{short:#?}");
+    }
+
+    #[test]
+    fn the_pip_retry_form_passes() {
+        let script = format!(
+            "\"$v/bin/pip\" install {PIP_RETRY} --require-hashes -r r.txt\npip download --retries=11 x\npip install --no-index ./x\npip list\npython3 -m venv v"
+        );
+        assert_eq!(run(&script), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_playwright_install_runs_under_the_retry_script() {
+        let found = run("\"$python\" -m playwright install \"$browser\"");
+        assert_eq!(
+            found,
+            [format!(
+                "ci.yml: job `build`, step `Get`: `playwright install` downloads with five \
+                 tries and no wait between: run it under `bash {RETRY_SCRIPT}` (ticket 4235)"
+            )]
+        );
+        let bare = run("npx playwright install chromium");
+        assert_eq!(bare.len(), 1, "{bare:#?}");
+        let script = format!(
+            "bash {RETRY_SCRIPT} \"$python\" -m playwright install chromium\nbash \"$(dirname \"$0\")/../../{RETRY_SCRIPT}\" playwright install\n\"$python\" -m playwright install-deps --dry-run chromium\nplaywright install --dry-run"
+        );
+        assert_eq!(run(&script), Vec::<String>::new());
+    }
+
+    #[test]
+    fn the_retry_script_waits_six_minutes() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(Path::parent)
+            .expect("xtask is at <repo>/crates/xtask");
+        assert_eq!(check_retry_script(root), Vec::<String>::new());
+        let short = tree(
+            "retry",
+            &[(
+                RETRY_SCRIPT,
+                "waits=(15 30 60)\nuntil \"$@\"; do sleep 1; done\n",
+            )],
+        );
+        assert_eq!(
+            check_retry_script(&short),
+            [format!(
+                "{RETRY_SCRIPT}: its waits add up to 105 seconds, under {MIN_WAIT_SECONDS} \
+                 (ticket 4235)"
+            )]
+        );
+        fs::write(
+            short.join(RETRY_SCRIPT),
+            "until \"$@\"; do sleep 600; done\n",
+        )
+        .expect("write");
+        assert!(check_retry_script(&short)[0].contains("no `waits=(…)` line"));
+        let _ = fs::remove_dir_all(&short);
+    }
+
+    /// `setup-linux.sh` also runs in `SteamRT`'s sniper, whose apt 2.2 retries
+    /// without waiting: its own loop outlasts the blip there.
+    #[test]
+    fn setup_linuxs_apt_loop_waits_six_minutes() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(Path::parent)
+            .expect("xtask is at <repo>/crates/xtask");
+        for path in [
+            "scripts/setup-linux.sh",
+            "templates/shuyi-default/base/scripts/setup-linux.sh",
+        ] {
+            let text = fs::read_to_string(root.join(path)).expect("read");
+            let list = text
+                .split_once("waits=(")
+                .and_then(|(_, rest)| rest.split_once(')'))
+                .map(|(list, _)| list)
+                .expect("a waits=(…) list");
+            let sum: u64 = list
+                .split_whitespace()
+                .map(|wait| wait.parse::<u64>().expect("seconds"))
+                .sum();
+            assert!(sum >= MIN_WAIT_SECONDS, "{path}: {sum} seconds");
+        }
+    }
+
     /// A folder of `files` (path, text) under the system's temporary
     /// folder, made afresh.
     fn tree(name: &str, files: &[(&str, &str)]) -> std::path::PathBuf {
@@ -600,7 +976,10 @@ mod tests {
                 ),
                 ("scripts/b.sh", "bash scripts/d.sh\nneeded+=(curl)\n"),
                 ("scripts/c.sh", "curl -fsS http://localhost:8080/ping\n"),
-                ("scripts/d.sh", "wget -q https://x.org/a\n"),
+                (
+                    "scripts/d.sh",
+                    "wget -q https://x.org/a\nas_root apt-get install -y x\n",
+                ),
             ],
         );
         let runners = vec![(".github/workflows/ci.yml".to_string(), workflow.clone())];
@@ -618,7 +997,7 @@ mod tests {
             ]
         );
         let found = check_scripts(&root, &runners);
-        assert_eq!(found.len(), 2, "{found:#?}");
+        assert_eq!(found.len(), 3, "{found:#?}");
         assert!(
             found[0].starts_with(
                 "scripts/a.sh, run by .github/workflows/ci.yml: `curl` downloads without \
@@ -629,6 +1008,11 @@ mod tests {
         assert!(found[0].ends_with("(ticket 4233)"), "{found:#?}");
         assert!(
             found[1].starts_with("scripts/d.sh, run by scripts/b.sh: `wget` downloads"),
+            "{found:#?}"
+        );
+        assert!(
+            found[2].starts_with("scripts/d.sh, run by scripts/b.sh: `apt-get install` downloads")
+                && found[2].ends_with("(ticket 4235)"),
             "{found:#?}"
         );
         let _ = fs::remove_dir_all(&root);
@@ -687,6 +1071,7 @@ mod tests {
             "scripts/setup-zola.sh",
             "site/fetch-changes.sh",
             "templates/shuyi-default/base/scripts/setup-linux.sh",
+            "tools/web-check/install-browser.sh",
         ] {
             assert!(
                 paths.iter().any(|path| path == downloading),
