@@ -1196,10 +1196,11 @@ MARKER_STEPS = [1000.5, 1001.03, 1001.61, 1002.14, 1002.72, 1003.25]
 MARKER_HEARD = [0.0094, 0.0227, 0.0161, 0.0128, 0.0194, 0.0110]
 
 
-def marked_recording(path: Path, steps: list[float], heard: list[float], length_s: float = 7.5) -> Path:
+def marked_recording(path: Path, steps: list[float], heard: list[float], length_s: float = 7.5, everything: float | None = None) -> Path:
     """A recording of the timed workload: silence, then each marker's 0.3 s of noise
-    `heard` after its step, then everything playing from half a second past the last
-    marker's step, as the probe starts it."""
+    `heard` after its step, then everything playing from `everything` on the wall
+    clock, by default half a second past the last marker's step, as the probe starts
+    it."""
     frames = int(length_s * RATE)
     samples = array.array("h", [0] * frames * 2)
     noise = Random(4227)
@@ -1212,7 +1213,9 @@ def marked_recording(path: Path, steps: list[float], heard: list[float], length_
     for step, after in zip(steps, heard):
         onset = round((step + after - MARKERS_START) * RATE)
         sound(onset, onset + capture.MARKER_FRAMES)
-    sound(round((steps[-1] + heard[-1] + 0.5 - MARKERS_START) * RATE), frames)
+    if everything is None:
+        everything = steps[-1] + heard[-1] + 0.5
+    sound(round((everything - MARKERS_START) * RATE), frames)
     path.write_bytes(samples.tobytes())
     return path
 
@@ -1249,9 +1252,23 @@ class Markers(unittest.TestCase):
             pcm = Path(folder) / "perf.pcm"
             marked_recording(pcm, MARKER_STEPS[:2] + MARKER_STEPS[3:], MARKER_HEARD[:2] + MARKER_HEARD[3:])
             self.assertEqual(sound_facts(pcm, MARKERS_START, MARKER_STEPS), ({"underruns": 1.0}, []))
-            # The last one missing: no sound left to find it.
-            marked_recording(pcm, MARKER_STEPS[:5], MARKER_HEARD[:5], length_s=3.5)
+            # The last one missing: no sound left to find it, or only what plays half a
+            # second after its step.
+            marked_recording(pcm, MARKER_STEPS[:5], MARKER_HEARD[:5], everything=MARKERS_START + 60)
             self.assertEqual(sound_facts(pcm, MARKERS_START, MARKER_STEPS), ({"underruns": 1.0}, []))
+            marked_recording(pcm, MARKER_STEPS[:5], MARKER_HEARD[:5], everything=MARKER_STEPS[5] + 0.52)
+            self.assertEqual(sound_facts(pcm, MARKERS_START, MARKER_STEPS), ({"underruns": 1.0}, []))
+
+    def test_a_marker_heard_a_little_before_its_step_is_its_own(self):
+        # quad-snd natively plays a marker taken at its block's edge at once, and the
+        # recording's start is a few milliseconds off the wall clock: calibration run
+        # 50445414520 read Linux's markers down to about -5 ms.
+        facts, latencies = self.facts(MARKER_STEPS[:2], [-0.005, 0.040])
+        self.assertAlmostEqual(latencies[0], -5.0, delta=0.05)
+        self.assertAlmostEqual(facts["latency_ms"], 17.5, delta=0.05)
+        # Further before it, the sound is no marker of this step's.
+        facts, latencies = self.facts(MARKER_STEPS[:2], [-0.08, 0.040])
+        self.assertEqual((facts, latencies), ({"underruns": 1.0}, []))
 
     def test_a_run_without_steps_reads_its_gaps_alone(self):
         facts, latencies = self.facts(MARKER_STEPS[:1], MARKER_HEARD[:1])

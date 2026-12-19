@@ -133,6 +133,14 @@ LOUD = 64
 # for past both (ticket 4227).
 MARKER_FRAMES = int(0.3 * RATE)
 MARKER_TAIL = RATE // 50
+# How far from its step a marker's onset may be and still be its own, in seconds. Up
+# to the probe's `MARKER_APART` after it, past which the next marker has played, and
+# up to a little before it: quad-snd plays a marker taken just before its block's edge
+# at once, and the recording's start, read on the wall clock, is a few milliseconds
+# off (calibration run 50445414520 read quad-snd's Linux markers 5 ms early). A sound
+# taken for the wrong marker is at least 0.35 s off.
+MARKER_APART = 0.45
+MARKER_EARLY = 0.05
 
 
 # How the sink's monitor is read.
@@ -1144,15 +1152,14 @@ def marker_onsets(samples: array.array, start: float, walls: list[float]) -> lis
     (ticket 4227). It plays them one after another, each from the step at its `wall`,
     and each sounds out before the next begins: an onset is the first sound past the
     marker before and its sound. `None` when a marker went unheard: one missing, or a
-    sound before its own step or past the next marker's, which a heard marker never
-    comes so soon or so late as. The recording started at `start`, on the steps' clock."""
+    sound further from its step than `MARKER_EARLY` before it or `MARKER_APART` after,
+    which a heard marker never is. The recording started at `start`, on the steps'
+    clock."""
     onsets: list[int] = []
     frame = 0
-    for index, wall in enumerate(walls):
+    for wall in walls:
         onset = first_loud(samples, frame)
-        if onset is None or start + onset / RATE < wall:
-            return None
-        if index + 1 < len(walls) and start + onset / RATE > walls[index + 1]:
+        if onset is None or not -MARKER_EARLY <= start + onset / RATE - wall < MARKER_APART:
             return None
         onsets.append(onset)
         frame = onset + MARKER_FRAMES + MARKER_TAIL

@@ -96,6 +96,7 @@ comments 200, docs 100).
 ## Progress
 
 - Steps 2 (probe and capture): the probe plays six markers at spread moments, `capture.py` reads each one's onset and a run's latency and wait as their mean (`capture_test.py`'s `Markers`); `calibrate_own` reports `path_ms` and every latency limit by its rule. Next: push, and the 20-run calibration (steps 1 and 3 from it).
+- Two-run check (calibration run 50445414520): every platform's markers read as meant, but a third of quad-snd's Linux runs were refused as a marker unheard: its markers taken at a block's edge read up to about 5 ms before their step. `capture.py` now takes an onset from 50 ms before its step to 0.45 s after (`MARKER_EARLY`, `MARKER_APART`). Next: the 20-run calibration.
 
 ## Completion notes
 
