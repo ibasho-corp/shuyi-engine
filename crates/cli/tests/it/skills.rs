@@ -1,5 +1,6 @@
 //! The engine's skill pack (`skills/`, ticket 1134): it passes
-//! `check-skills` against this `shuyi` and the open tickets, the binary
+//! `check-skills` against this `shuyi` (xtask's tests check it against the
+//! open tickets, on every push: ticket 4236), the binary
 //! embeds it as it is, and `check-skills` runs as a command with no
 //! project.
 
@@ -19,11 +20,13 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
+/// Without the tickets: their `waits_for` ids are xtask's to check against
+/// `tickets/open`, in a job that runs on every push (ticket 4236).
 #[test]
 fn the_skill_pack_passes_check_skills() {
     let pack = Pack::read(&root().join(skills::PACK)).unwrap();
     assert!(!pack.skills.is_empty(), "no skill in skills/");
-    let mut against = Against::this_shuyi(Some(&root().join("tickets/open"))).unwrap();
+    let mut against = Against::this_shuyi(None).unwrap();
     // As the engine's own pack: a description's form fails, not warns.
     against.engine_pack = true;
     let problems: Vec<String> = skills::check(&pack, &against)

@@ -180,8 +180,9 @@ jobs:
   # (`macos`) and the sound gates, whose `sound-parity-macos` is then the
   # pull request's macOS job, don't run. A macOS-only break a pull request
   # skips is caught by `main`'s run, which nothing cancels (ticket 3905).
-  # The leg leaves out xtask, the repository's own tools, which CI runs on
-  # Linux and Windows. The matrix is two whole lists, one picked, as GitHub
+  # No leg runs xtask's tests: they check the repository's docs and
+  # tickets, so they run in `xtask-tests` on every push, never reused
+  # (ticket 4236). The matrix is two whole lists, one picked, as GitHub
   # applies `include` after `exclude` (ticket 3928).
   test:
     name: test (${{ matrix.partition == '1/1' && matrix.os || format('{0}, {1}', matrix.os, matrix.partition) }})
@@ -192,8 +193,8 @@ jobs:
       matrix:
         include: >-
           ${{ fromJSON((github.event_name != 'pull_request' || needs.changes.outputs.macos == 'true' && needs.changes.outputs.sound != 'true')
-          && '[{"os":"windows-latest","partition":"1/2","args":""},{"os":"windows-latest","partition":"2/2","args":""},{"os":"ubuntu-latest","partition":"1/1","args":""},{"os":"macos-latest","partition":"1/1","args":"--exclude xtask"}]'
-          || '[{"os":"windows-latest","partition":"1/2","args":""},{"os":"windows-latest","partition":"2/2","args":""},{"os":"ubuntu-latest","partition":"1/1","args":""}]') }}
+          && '[{"os":"windows-latest","partition":"1/2"},{"os":"windows-latest","partition":"2/2"},{"os":"ubuntu-latest","partition":"1/1"},{"os":"macos-latest","partition":"1/1"}]'
+          || '[{"os":"windows-latest","partition":"1/2"},{"os":"windows-latest","partition":"2/2"},{"os":"ubuntu-latest","partition":"1/1"}]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -221,10 +222,10 @@ jobs:
         # reuse it runs (crates/cli/tests/it/builds.rs, ticket 3978).
         env:
           SHUYI_WORKSPACE_TESTS: "1"
-        run: cargo nextest run --workspace ${{ matrix.args }} --locked --no-fail-fast --profile ci --partition hash:${{ matrix.partition }}
+        run: cargo nextest run --workspace --exclude xtask --locked --no-fail-fast --profile ci --partition hash:${{ matrix.partition }}
       - name: The doctests
         if: ${{ !cancelled() && steps.tests.outcome != 'skipped' && startsWith(matrix.partition, '1/') }}
-        run: cargo test --workspace ${{ matrix.args }} --locked --doc --no-fail-fast
+        run: cargo test --workspace --exclude xtask --locked --doc --no-fail-fast
       # The engine's own code keeps the input and text rules (ticket 2006,
       # the root `shuyi.ron`): `check-keys` and `check-text` in one answer.
       - name: The engine names no key and writes no screen text as a literal
@@ -2167,8 +2168,9 @@ jobs:
           done < <(gh api "repos/$GH_REPO/issues/$PR/labels" --paginate --jq '.[].name | select(startswith("api: ") | not)')
           gh api -X PUT "repos/$GH_REPO/issues/$PR/labels" "${labels[@]}" -f "labels[]=api: $VERDICT" --jq '[.[].name] | join(", ")'
 
-  # Coverage without the platform backend, a Clippy report, and the
-  # SonarCloud scan (ticket 2007, ADR-0017; copied from the game's job).
+  # Coverage without the platform backend and xtask (whose tests run in
+  # `xtask-tests`, ticket 4236), a Clippy report, and the SonarCloud scan
+  # (ticket 2007, ADR-0017; copied from the game's job).
   # The scan is skipped where the secret is absent, as on a fork's PR. It
   # reads the web shell's JS coverage from `web-render` too (3598), so it
   # waits for that job, and still runs when it failed: the scan then counts
@@ -2194,7 +2196,7 @@ jobs:
         run: bash scripts/setup-linux.sh
       - run: bash scripts/install-tool.sh cargo-llvm-cov@0.9.3
       - name: Generate coverage report
-        run: cargo llvm-cov --workspace --exclude shuyi-app --locked --lcov --output-path lcov.info
+        run: cargo llvm-cov --workspace --exclude shuyi-app --exclude xtask --locked --lcov --output-path lcov.info
       - name: Generate Clippy report for SonarCloud
         run: cargo clippy --workspace --all-targets --locked --message-format=json > clippy.json
         continue-on-error: true
@@ -2209,6 +2211,41 @@ jobs:
         uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # xtask's tests (ticket 4236, ADR-0243). xtask is the repository's own
+  # tools, and its tests check the repository as it is: the ticket lint,
+  # the links, the book, the docs map and the decisions read every ticket
+  # and page. So they run on every push, as `tickets` and `site` do, and are
+  # never reused from an earlier run (`reuse`'s JOBS leaves this job out):
+  # a docs push that breaks one fails here, and one that fixes one passes.
+  # Windows runs them too on a push with code, on a reuse (its result can't
+  # be taken from the reused run) and off pull requests; a docs-only pull
+  # request runs Linux alone.
+  xtask-tests:
+    name: xtask-tests (${{ matrix.os }})
+    needs: changes
+    strategy:
+      fail-fast: false
+      matrix:
+        os: >-
+          ${{ fromJSON((github.event_name != 'pull_request' || needs.changes.outputs.code == 'true' || needs.changes.outputs.reuse != '')
+          && '["ubuntu-latest","windows-latest"]'
+          || '["ubuntu-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/install-rust.sh
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+      - name: Set up Linux
+        if: matrix.os == 'ubuntu-latest'
+        run: bash scripts/setup-linux.sh
+      - run: bash scripts/install-tool.sh cargo-nextest@0.9.152
+      - name: The tests
+        run: cargo nextest run -p xtask --locked --no-fail-fast --profile ci
 
   # The ticket lint, the Markdown links, the pins (`check-pins`), the
   # pinned Rust (`check-toolchain`), the book's dev container
@@ -2568,8 +2605,8 @@ jobs:
   # skips every code job, and this waits for that run to finish, then fails
   # on any job of JOBS that failed there, was cancelled or timed out. JOBS
   # is every job `ci-result` needs that skips on a reuse; `tickets`, `site`,
-  # `crew`, `api` and `api-label` read docs (`api` the ticket's `Breaking:`
-  # lines) and run again (`cargo xtask check-workflows` holds the list to
+  # `crew`, `xtask-tests`, `api` and `api-label` read docs (`api` the
+  # ticket's `Breaking:` lines, ADR-0243 the others) and run again (`cargo xtask check-workflows` holds the list to
   # the jobs' `if:`). It holds one runner while that run goes,
   # in place of the dozens the run's jobs would take again.
   reuse:
@@ -2605,7 +2642,7 @@ jobs:
   ci-result:
     name: ci-result
     if: always()
-    needs: [changes, lint, clippy, msrv, test, checks, wasm, export, export-web, export-linux, render, web-render, web-tutorial, sound-parity, sound-give-up, templates, perspectives, tutorial, tutorial-tries, exercises, playtest, mcp-client, skills, eval, compile-times, no-std, determinism, trails-server, bench, modules, api, api-label, coverage, tickets, site, crew, reuse]
+    needs: [changes, lint, clippy, msrv, test, xtask-tests, checks, wasm, export, export-web, export-linux, render, web-render, web-tutorial, sound-parity, sound-give-up, templates, perspectives, tutorial, tutorial-tries, exercises, playtest, mcp-client, skills, eval, compile-times, no-std, determinism, trails-server, bench, modules, api, api-label, coverage, tickets, site, crew, reuse]
     runs-on: ubuntu-latest
     # `actions: read` reads the attempt before a re-run (ticket 2064).
     permissions:

@@ -35,9 +35,14 @@ ci_classify() {
     case "$path" in
       crates/app/src/audio*|crates/app/src/backend.rs|crates/app/src/lib.rs|crates/app/examples/sound_probe.rs|crates/app/examples/sound_probe/*|crates/app/Cargo.toml|crates/platform/src/audio*|crates/assets/src/audio*|crates/ui/src/audio*|crates/cli/web/*|crates/xtask/src/sound_parity*|crates/sound/*|crates/sound-out/*|tools/sound-parity/*|tools/web-check/*|.github/workflows/ci.yml|.github/workflows/changes.yml|Cargo.toml|Cargo.lock|rust-toolchain.toml|scripts/setup-linux.sh) sound=true ;;
     esac
+    # The `code` class holds what `shuyi`'s build embeds (site/content/learn/,
+    # site/data/) and the other files the tests of every crate but xtask
+    # read (ticket 4236): a reused run's code jobs depend on them. xtask's
+    # tests read the whole tree, so they run on every push in `xtask-tests`,
+    # never reused; ci_reuse.rs's guard holds both.
     local class
     case "$path" in
-      crates/*|templates/*|examples/*|skills/*|docs/contract.md|docs/modules.md|docs/modules.ron|docs/guides/*|README.md|site/tutorial/*|site/tutorial-steps/*|site/exercises/*|site/snippets/*|site/static/tutorial-tries/*|site/config.toml) class=code; code=true ;;
+      crates/*|templates/*|examples/*|skills/*|docs/contract.md|docs/modules.md|docs/modules.ron|docs/guides/*|README.md|THIRD_PARTY_ASSETS.md|.claude/settings.json|site/content/learn/*|site/data/*|site/tutorial/*|site/tutorial-steps/*|site/exercises/*|site/snippets/*|site/static/tutorial-tries/*|site/config.toml) class=code; code=true ;;
       *.md|docs/*|tickets/*|.claude/*) class=docs ;;
       site/*) class=site ;;
       *) class=code; code=true ;;

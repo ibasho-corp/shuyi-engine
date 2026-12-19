@@ -51,9 +51,12 @@ than it already fails clippy on the pin (`incompatible_msrv`). Write the
 older form, or raise `rust-version` as the ADR's point 4 says.
 
 CI's `test` job runs the tests on nextest (`cargo nextest run --workspace
---locked --no-fail-fast --profile ci`), each test in its own process,
-then the doctests with `cargo test --workspace --locked --doc
---no-fail-fast` (ADR-0206). On Windows the tests run in two legs, `test
+--exclude xtask --locked --no-fail-fast --profile ci`), each test in its
+own process, then the doctests with `cargo test --workspace --exclude
+xtask --locked --doc --no-fail-fast` (ADR-0206). xtask's tests read the
+repository's docs and tickets, so `xtask-tests` runs them on every push,
+docs-only ones included, and a docs push never reuses their result
+(ADR-0243). On Windows the tests run in two legs, `test
 (windows-latest, 1/2)` and `(2/2)`, each with `--partition hash:M/2`,
 and the doctests in the first (ADR-0225); `cargo nextest list
 --partition hash:M/2` says which leg runs a test. Locally `cargo test`

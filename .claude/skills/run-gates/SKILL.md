@@ -78,6 +78,7 @@ and `cargo xtask check-context --write` writes this table.
 | deny | lint | full | code.md |
 | machete | lint | full | code.md |
 | test | test | full | code.md |
+| xtask | xtask-tests | full | code.md |
 | no-std | no-std | full | code.md |
 | modules | modules | full | code.md |
 | wasm | wasm | full | code.md |
