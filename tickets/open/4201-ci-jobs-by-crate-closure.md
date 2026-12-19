@@ -67,7 +67,7 @@ and have `api` read it; if not, 4204 reuses this module.
 
 **From 4236 (done, ADR-0243):** `scripts/ci-changes.sh` classes as `code`
 what `shuyi`'s build embeds and the other crates' tests read
-(`site/content/learn/`, `site/data/`, `THIRD_PARTY_ASSETS.md`,
+(`site/content/learn/`, `site/data/how-do-i.toml`, `THIRD_PARTY_ASSETS.md`,
 `.claude/settings.json`): carry them into the `paths` list of each job that
 builds `shuyi-cli`, and point `ci_reuse.rs`'s guard
 (`the_paths_the_crates_name_are_code`) at this ticket's table. xtask's

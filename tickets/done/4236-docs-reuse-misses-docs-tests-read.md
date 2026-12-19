@@ -101,7 +101,8 @@ None.
   `xtask-tests`, on every push and never reused, as `tickets` and `site`
   do; `test` and `coverage` leave xtask out (Q2).
 - Class the paths the other crates' tests and builds read as `code` in
-  `ci_classify` (or in 4201's table): `site/content/learn/`, `site/data/`,
+  `ci_classify` (or in 4201's table): `site/content/learn/`,
+  `site/data/how-do-i.toml`,
   `THIRD_PARTY_ASSETS.md`, `.claude/settings.json`. A push that changes
   one of them then runs the code jobs again.
 - **Guard:** a test of `crates/xtask/src/ci_reuse.rs` that fails a
@@ -177,8 +178,8 @@ Done on 2026-12-19.
   a gate `xtask` (`cargo test -p xtask`), written into the run-gates
   skill's table.
 - **`scripts/ci-changes.sh`** classes `site/content/learn/*`,
-  `site/data/*`, `THIRD_PARTY_ASSETS.md` and `.claude/settings.json` as
-  `code`. The cli's check of the skill pack against `tickets/open/` moved
+  `site/data/how-do-i.toml`, `THIRD_PARTY_ASSETS.md` and
+  `.claude/settings.json` as `code`. The cli's check of the skill pack against `tickets/open/` moved
   to xtask's `the_skill_pack_waits_only_for_open_tickets`.
 - **Guards:** `check-workflows`' rule 5 (`workflows/reuse.rs`) fails a
   job that skips on a reuse and runs xtask's tests, but `sound-give-up`

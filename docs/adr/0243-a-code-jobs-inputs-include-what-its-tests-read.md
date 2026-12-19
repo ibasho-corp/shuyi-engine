@@ -42,7 +42,8 @@ would reuse, and every docs-only pull request would run all of CI.
    pass `--exclude xtask`. A docs push that breaks one of xtask's checks
    fails there, and one that fixes it passes there.
 2. **What the other crates' builds and tests read is code**
-   (`scripts/ci-changes.sh`): `site/content/learn/`, `site/data/`,
+   (`scripts/ci-changes.sh`): `site/content/learn/`,
+   `site/data/how-do-i.toml` (`site/data/engine-terms.toml` was already),
    `THIRD_PARTY_ASSETS.md`, `.claude/settings.json`. The cli's check of
    the skill pack's `waits_for` against `tickets/open/` moves to xtask's
    tests.
@@ -60,8 +61,8 @@ would reuse, and every docs-only pull request would run all of CI.
 - A docs-only pull request runs `xtask-tests` on Linux, about ten
   minutes, besides `tickets`, `site` and `crew`; a docs push in a pull
   request with code runs it on both systems and reuses the rest.
-- A change to a Learn page or `site/data/` runs every code job, as a code
-  change does: they are compiled into `shuyi`.
+- A change to a Learn page or `site/data/how-do-i.toml` runs every code
+  job, as a code change does: they are compiled into `shuyi`.
 - `coverage` no longer measures xtask, and SonarCloud sees no coverage of
   it.
 - Commands a reused job runs (`checks`' `cargo xtask check-layers`,
