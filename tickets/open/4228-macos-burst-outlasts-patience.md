@@ -176,3 +176,4 @@ line: what now fails if the problem comes back, or `Guard: none, <why>`.)*
 ## Progress
 
 - Step 1: `Job` entry in `tools/flaky.ron`; `flaky matrices` and `ticket-lint` ok. Questions Q11 to Q14 settled from 40 jobs' logs (run 11's loopback test lost nothing; the healthy jobs' most: one play past its quick tries, 37 lossy recordings), the scope rewritten, 4234 written. Next: the guard test.
+- Steps 3 and 4: the guard (`capture_test.py`'s `JobLedger`, and `Burst`, `EveryMacRecording` updated) written first, failing at import; the fix in `capture.py` (`Patience.charge`, `RunnerLosesFrames`, `mac_patience(job)`), `loopback_test.py` (`DIR`), `sound-parity.yml`, the README. 99 tests pass; with `charge` taken out 15 checks fail, with the ledger unread 14. Next: the calibration dispatch.

@@ -473,7 +473,7 @@ So CI's `sound-parity-macos` installs a device of our own and records its input:
 xcrun clang -fobjc-arc -O2 -framework CoreAudio -framework Foundation -o mac-record tools/sound-parity/mac-record.m
 bash tools/sound-parity/install-loopback.sh ./mac-record
 ./mac-record use "Shuyi Loopback"
-python3 tools/sound-parity/loopback_test.py ./mac-record
+python3 tools/sound-parity/loopback_test.py ./mac-record target/sound-parity
 ```
 
 Shuyi Loopback has a stereo output and a stereo input, 32-bit floats at 44,100 Hz
@@ -518,12 +518,25 @@ three, and then waits a burst out (ticket 4045, `Patience`). Two runs of calibra
 run 49724715213 failed on bursts six tries didn't outlast, one of 97 s or more in which
 12 of 14 recordings lost frames, both still going when the job failed. So a play still
 losing frames after six tries is recorded again every 15 s plus a recording, while
-under 300 s from its first try (`MAC_WINDOW_S`, three times that burst), and the step
-spends at most 900 s on such tries, all plays and both backends together
-(`MAC_BUDGET_S`): a runner losing frames all through still fails in bounded time.
+under 300 s from its first try (`MAC_WINDOW_S`, three times that burst).
 `write_mac_device_loss` and `loopback_test.py` keep the same patience, and a macOS
 recording made outside such a retry is refused at once (`waits_bursts_out`): the
 first fix missed `loopback_test.py`'s three tries, which a burst then failed.
+
+A runner can stay bad longer than any window: run 11 of calibration run 50227763334
+lost frames in 125 recordings, needed the window on six plays, and failed 53 minutes
+in, in its second `--perf-only` re-run, a process whose patience began afresh (ticket
+4228). So every process of the job that records the loopback (`loopback_test.py`,
+`capture.py macos` and each `--perf-only` re-run) keeps what the job has spent in one
+ledger in its `--dir`, `mac-patience.json`, beside the uploaded platform folders, and
+a recording on no ledger is refused too. The runner is given up at once, the job
+failing with `this runner keeps losing frames`, on a play past its window, on the
+job's second play to lose all six quick tries (`MAC_BURSTS`), or on its 75th lossy
+recording (`MAC_LOSSY`). Of the 39 other macOS jobs of that run and 4045's last, none
+had more than one such play nor more than 37 lossy recordings, and run 11 would have
+been given up 31 minutes in. `tools/flaky.ron` re-runs a run whose macOS job gave its
+runner up, on a fresh runner (ticket 4234), as ADR-0239 allows a pull request one macOS
+runner, so not a second job in the run. To start a ledger over by hand, delete it.
 (A recorder cycle of 4,096 frames overloaded less, but lost frames it never
 said.) Its timings are wide, and two are too coarse there to hold: a play's file reads
 took 3 to 27 ms, and the injected slowdown read as little as 1.33 on them and 1.47 on

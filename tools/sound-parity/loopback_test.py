@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """A known signal through macOS's loopback, compared sample for sample (ticket 3348).
 CI's `sound-parity-macos` job runs it once the loopback is installed, before it records
-anything.
+anything, in the job's folder, whose ledger every later step shares (ticket 4228).
 
-    loopback_test.py MAC_RECORD
+    loopback_test.py MAC_RECORD DIR
 
 `afplay`, the system's own player, plays two seconds of noise that differs by channel,
 16-bit stereo at the sink's rate, on the default output, Shuyi Loopback, while
@@ -12,8 +12,8 @@ that are exactly zero: a route that resampled, mixed the channels, changed a lev
 lost or added a frame fails. A player apart from both backends, so neither grades the
 route. A recording the recorder says lost frames (the device's I/O overloaded, as a
 runner's sometimes does) is made again, as `capture.py` makes every macOS recording
-again, a burst of the machine's stops waited out (`whole` with `mac_patience()`, tickets
-2047 and 4045); one that came back changed fails at once.
+again, a burst of the machine's stops waited out (`whole` with `mac_patience(DIR)`,
+tickets 2047, 4045 and 4228); one that came back changed fails at once.
 """
 
 from __future__ import annotations
@@ -77,8 +77,8 @@ def played(tool: Path, wav: Path) -> array.array:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 2:
-        print("usage: loopback_test.py MAC_RECORD", file=sys.stderr)
+    if len(argv) != 3:
+        print("usage: loopback_test.py MAC_RECORD DIR", file=sys.stderr)
         return 2
     want = signal()
     with tempfile.TemporaryDirectory(prefix="loopback-") as folder:
@@ -88,7 +88,7 @@ def main(argv: list[str]) -> int:
             out.setsampwidth(2)
             out.setframerate(RATE)
             out.writeframes(want.tobytes())
-        got = whole(lambda: played(Path(argv[1]), wav), mac_patience())
+        got = whole(lambda: played(Path(argv[1]), wav), mac_patience(Path(argv[2])))
     if sys.byteorder == "big":
         got.byteswap()
     wrong = compare(want, got)
