@@ -143,7 +143,10 @@ pub fn run(options: &RunOptions) -> Result<String, String> {
     ];
     if let Some(name) = outline_name {
         let outline = dilated(&page);
-        files.push((name, encode_png(outline.width, outline.height, &outline.rgba)?));
+        files.push((
+            name,
+            encode_png(outline.width, outline.height, &outline.rgba)?,
+        ));
     }
     let out_dir = &options.out_dir;
     fs::create_dir_all(out_dir).map_err(|e| format!("creating {}: {e}", out_dir.display()))?;
@@ -210,7 +213,9 @@ fn dilated(page: &Image) -> Image {
     let mut out = Image::filled(page.width, page.height, [255, 255, 255, 0]);
     for y in 0..h {
         for x in 0..w {
-            if AROUND.iter().any(|&(dx, dy)| alpha_at(x - dx, y - dy) == 255)
+            if AROUND
+                .iter()
+                .any(|&(dx, dy)| alpha_at(x - dx, y - dy) == 255)
                 && let Some(alpha) = usize::try_from((y * w + x) * 4 + 3)
                     .ok()
                     .and_then(|i| out.rgba.get_mut(i))

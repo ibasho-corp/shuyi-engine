@@ -105,7 +105,10 @@ fn both(masks: &[Mask], advances: &[u16], run: &Run) -> ((Image, usize), (Image,
     }
     let mut outlined = font.clone();
     outlined.outline_pages = vec!["p_0_outline.png".into()];
-    assert_eq!(outlined.page_problems(0, width, height), Vec::<String>::new());
+    assert_eq!(
+        outlined.page_problems(0, width, height),
+        Vec::<String>::new()
+    );
     let info = ImageInfo::new(width, height);
     let images = ImageTable::new([(PAGE, info), (OUTLINE, info)].into());
     let mut fonts = FontTable::new();
@@ -133,7 +136,10 @@ fn both(masks: &[Mask], advances: &[u16], run: &Run) -> ((Image, usize), (Image,
 
 /// Asserts the two pictures of `run` are equal.
 fn same_pixels(masks: &[Mask], run: &Run) {
-    let advances: Vec<u16> = masks.iter().map(|(w, _)| u16::try_from(w + 1).unwrap()).collect();
+    let advances: Vec<u16> = masks
+        .iter()
+        .map(|(w, _)| u16::try_from(w + 1).unwrap())
+        .collect();
     let ((eight, _), (one, _)) = both(masks, &advances, run);
     assert!(eight == one, "{run:?}: the outline page draws other pixels");
 }
@@ -164,7 +170,14 @@ fn a_one_pixel_glyph_outlines_the_same() {
 #[test]
 fn a_glyph_touching_its_rectangles_edges_outlines_the_same() {
     let full = (3, vec![vec![true; 3]; 4]);
-    let edges = (3, vec![vec![true, false, false], vec![false; 3], vec![false, false, true]]);
+    let edges = (
+        3,
+        vec![
+            vec![true, false, false],
+            vec![false; 3],
+            vec![false, false, true],
+        ],
+    );
     same_pixels(&[full, edges], &run("abba", (2, 3), ALL));
 }
 
@@ -173,7 +186,10 @@ fn a_clip_through_the_outline_cuts_it_the_same() {
     let full = (3, vec![vec![true; 3]; 4]);
     // The clip's left edge on the outline's left column, its top through
     // the glyph.
-    same_pixels(core::slice::from_ref(&full), &run("a", (5, 5), Rect::new(4, 7, 20, 20)));
+    same_pixels(
+        core::slice::from_ref(&full),
+        &run("a", (5, 5), Rect::new(4, 7, 20, 20)),
+    );
     // A clip of one pixel of the outline.
     same_pixels(&[full], &run("a", (5, 5), Rect::new(4, 4, 1, 1)));
 }

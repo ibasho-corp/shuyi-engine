@@ -115,10 +115,11 @@ fn the_ron_loads_as_a_proportional_font_beside_its_page() {
     let dir = folder("loads");
     run(&options(&dir, "Ж", false)).unwrap();
     let out = dir.join("out");
-    let files: BTreeMap<String, Vec<u8>> = ["fixture.ron", "fixture_0.png", "fixture_0_outline.png"]
-        .into_iter()
-        .map(|file| (format!("fonts/{file}"), fs::read(out.join(file)).unwrap()))
-        .collect();
+    let files: BTreeMap<String, Vec<u8>> =
+        ["fixture.ron", "fixture_0.png", "fixture_0_outline.png"]
+            .into_iter()
+            .map(|file| (format!("fonts/{file}"), fs::read(out.join(file)).unwrap()))
+            .collect();
     let bundle = Bundle::new(vec![Layer::owned("base".to_owned(), files).unwrap()]);
     let font = Formats::standard()
         .load::<ProportionalFont>(&bundle, "fonts/fixture")

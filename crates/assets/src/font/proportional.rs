@@ -310,9 +310,9 @@ impl ProportionalFont {
         if self.outline_pages.get(usize::from(page)).is_none() {
             return out;
         }
-        out.extend(on_page().filter_map(|(&c, g)| {
-            g.outline_outside(c, width, height).map(|m| (c, m))
-        }));
+        out.extend(
+            on_page().filter_map(|(&c, g)| g.outline_outside(c, width, height).map(|m| (c, m))),
+        );
         // Each outline's rectangle, in pixels that may start at -1, by its
         // left edge: two meet only if the later starts before the earlier
         // ends.

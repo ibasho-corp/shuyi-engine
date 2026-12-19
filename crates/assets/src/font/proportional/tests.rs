@@ -262,7 +262,11 @@ fn outline_pages_are_read_beside_the_font_file_at_their_pages_size() {
     };
     let read = |files| read_at(6, files);
     let png = crate::image::png_header;
-    let loaded = read(vec![("o_0.png", png(10, 6)), ("o_0_outline.png", png(10, 6))]).unwrap();
+    let loaded = read(vec![
+        ("o_0.png", png(10, 6)),
+        ("o_0_outline.png", png(10, 6)),
+    ])
+    .unwrap();
     assert_eq!(loaded.outline_pages, ["o_0_outline.png"]);
     assert_eq!(
         read(vec![("o_0.png", png(10, 6))]),
@@ -271,7 +275,10 @@ fn outline_pages_are_read_beside_the_font_file_at_their_pages_size() {
         ])
     );
     assert_eq!(
-        read(vec![("o_0.png", png(10, 6)), ("o_0_outline.png", png(10, 7))]),
+        read(vec![
+            ("o_0.png", png(10, 6)),
+            ("o_0_outline.png", png(10, 7))
+        ]),
         Err(vec![
             "base/o_0_outline.png: an outline page of 10×7 pixels, and its page is 10×6: it \
              must be its page's size"
@@ -279,8 +286,11 @@ fn outline_pages_are_read_beside_the_font_file_at_their_pages_size() {
         ])
     );
     // One apart: the outlines meet, named with the page.
-    let errors = read_at(5, vec![("o_0.png", png(10, 6)), ("o_0_outline.png", png(10, 6))])
-        .unwrap_err();
+    let errors = read_at(
+        5,
+        vec![("o_0.png", png(10, 6)), ("o_0_outline.png", png(10, 6))],
+    )
+    .unwrap_err();
     assert_eq!(
         errors,
         [
