@@ -159,7 +159,7 @@ before 3020 exists.
 
 **Either order with 4118:** if 4118 is done, `shuyi-ui` already dev-depends on `shuyi-alloc-count`; if not, add it here and 4118 reuses it.
 
-**Either order with 4119:** if 4119 is done, run the `frame_alloc` test also with `IdleMotion::On`; if not, 4119 adds that case.
+**From 4119 (done):** run the `frame_alloc` test also with `IdleMotion::On`: `GlyphBuffer::clone_from` now keeps the debug frame's copy of the screens' drawing in its own memory, and `crates/ui/tests/stack_frame_alloc.rs` pins that for the toy's lobby.
 
 ## Nick input
 
