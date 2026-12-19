@@ -38,7 +38,7 @@ every item after the first one a fill meets, once forward and, when a
 sprite splits, once back: a fill of one menu row over the 3,686-sprite
 scene moves about 3,200 items. The scene and its timing loops are
 `crates/ui/tests/fill.rs`' `timing` (a whole steady frame) and
-`cut_tests::timing::paired_timing` in `crates/ui/src/frame/glyph_buffer/` (the
+`cut_tests::timing_tests::paired_timing` in `crates/ui/src/frame/glyph_buffer/` (the
 fills alone, against the cut before 4118), both run by hand on an
 optimised build.
 

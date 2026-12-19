@@ -207,7 +207,7 @@ menu rows filled; medians of 100):
 | --- | --- | --- |
 | one fill meeting items (`tests/fill.rs` `timing`) | 49–51 µs | 50–52 µs |
 | steady frame (`tests/fill.rs` `timing`) | 701–733 µs | 453–534 µs |
-| one fill, paired in one process (`cut_tests::timing::paired_timing`) | 188–209 µs | 64–70 µs |
+| one fill, paired in one process (`cut_tests::timing_tests::paired_timing`) | 188–209 µs | 64–70 µs |
 | a frame's fills, paired in one process | 3.0–3.5 ms | 596–603 µs |
 
 The before column of `tests/fill.rs` is `main`'s three files swapped in
@@ -229,7 +229,7 @@ Guides: none, no direction, module or move.
 
 Checks: `cargo xtask gates --fast`, `cargo xtask check-no-std` (CI
 found the timing test's `std::` paths first: it is in
-`cut_tests/timing.rs`, a file under `#![cfg(feature = "std")]`), `cargo clippy -p shuyi-ui -p
+`cut_tests/timing_tests.rs`, a file under `#![cfg(feature = "std")]`), `cargo clippy -p shuyi-ui -p
 shuyi-platform --all-targets --all-features -D warnings`, `cargo test -p
 shuyi-ui` (and `--test fill`), `cargo test -p shuyi-platform`, and
 `cargo test -p hello-grid -p snake -p trails` (their snapshots

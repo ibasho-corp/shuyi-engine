@@ -296,4 +296,4 @@ fn only_the_items_from_the_first_split_are_rewritten() {
     assert_eq!(buf.items().len(), 28 + 4);
 }
 
-mod timing;
+mod timing_tests;

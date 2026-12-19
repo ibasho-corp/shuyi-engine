@@ -11,7 +11,7 @@ use super::*;
 /// reference first in every other pair, and the medians. Over the scene
 /// of `tests/fill.rs`' `timing` (3,686 sprites): a fill of one menu row,
 /// and a frame's fills (the whole-buffer clear and 14 menu rows).
-/// `cargo test -p shuyi-ui --release --lib cut_tests::timing -- --ignored --nocapture`
+/// `cargo test -p shuyi-ui --release --lib cut_tests::timing_tests -- --ignored --nocapture`
 #[test]
 #[ignore = "a measurement, run by hand"]
 fn paired_timing() {
