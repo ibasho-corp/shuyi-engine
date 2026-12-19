@@ -119,7 +119,7 @@ None.
   `base/` already. A `shuyi new` into a temporary folder wrote both
   READMEs and no `W-` or `D-` file.
 - The game's `AGENTS.md` gains a short *The backlog and the decisions*
-  section (within its word budget), and its `README.md`'s layout table
+  section of one sentence (the folders, and that each README says the format), within its word budget and `tools/context-budget.ron`'s cap, and its `README.md`'s layout table
   two rows.
 - Test: `the_engine_template_has_blank_and_grid_and_a_stage_for_grid`
   checks each built-in plan has both READMEs, each naming every field of
