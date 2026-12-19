@@ -242,7 +242,7 @@ Coordinated: 4120 (whichever of #1057 and #1059 lands second merges;
 `self.seal();` stays first in `cut_items`, whose in-place cut recomputes
 the tails with `Tails::of`, and the whole-buffer clear sets
 `Tails::default()`)
-Coordinated: 4121 (both add a test module to `glyph_buffer.rs`'s list;
-its `add_text_in` change runs through 4118's reference test)
+Coordinated: 4121 (no overlap: #1056 leaves `glyph_buffer.rs` and the
+sprites `add_text_in` adds as they are)
 
 Follow-ups: none
