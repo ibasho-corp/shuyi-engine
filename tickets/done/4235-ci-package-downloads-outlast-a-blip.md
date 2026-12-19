@@ -152,3 +152,4 @@ Book: none, CI's retries of its own downloads are not a game developer's subject
 Skills: none, the template's change is its CI's apt retries, which no skill of the pack teaches; `run-gates`' `reference/tickets.md` lists the new form.
 No break.
 Follow-ups: 4238
+Coordinated: 4234 (both edit sound-parity.yml and run-gates, on different lines and files; no merge order)
