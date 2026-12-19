@@ -127,6 +127,10 @@ The in-house output counts the callbacks that found the device's buffer empty, a
 add that the output's buffer ran dry so many times, or that it never did, so the gap
 isn't the output's. A gap the output made delays what follows by its own length,
 and nothing of the sound is lost; one the loopback made loses the sound instead.
+Beside a gap they name what else the output counted (ticket 3363): callbacks silent
+for the mix's lock (`silent_callbacks`, which make the gap the output's), the
+device's overloads (`xruns`) and its slowest callback (`took_most_ms`), each in a
+timing's metrics too.
 
 How near the output came to a gap, and why, is in the same line (ticket 3999):
 `gap_most_ms`, the longest from one callback beginning to the next, and
@@ -532,9 +536,19 @@ before: an exact copy of what sounded then, which no corpus sound makes, since n
 loops in a length that divides the period. `capture.py` finds such a copy in a
 scenario's or a timing's recording (`replayed`) and plays it again, as one that lost
 frames. Whole cycles of 512 frames the system wrote nothing for, amid sound, are played
-again the same way (`dropped`), unless the in-house output said its buffer ran dry, when
-they are its own: both backends had them, the in-house one with its buffer never dry,
-and quad-snd's AudioQueue can say neither. And the `sound-feed` worker, at the default class, went unscheduled past its
+again the same way (`dropped`), unless the in-house output said the gap is its own
+(`output_owns`): its buffer ran dry, a callback was silent for the mix's lock or ran
+its whole period, or a stream stalled. Both backends had them, the in-house one with
+none of those, and quad-snd's AudioQueue can say none. Core Audio also runs the
+playing process's own I/O late, which the recorder, in a process of its own, never
+sees (ticket 3363): exact zeros from the cycle it missed, counted from the timing's
+onset, to where it took the process up again mid-cycle, 228 to 1,496 frames, the
+sound after them on time or up to 728 frames late. Both backends' timings had them
+(CI runs 47208743491 and 48854251082, calibration run 49738004272), the in-house
+one's callbacks a hundredth of their period. A timing's recording with such a run
+while everything plays, an edge on a cycle and up to 16 cycles long, is played again
+the same way (`skipped`) unless the output said it is its own; a scenario's isn't
+looked at, as its own silences start on cycles. And the `sound-feed` worker, at the default class, went unscheduled past its
 ring's 93 ms in most timed plays while the output's thread never did, so on macOS
 `raise_worker` gives it a Mach time-constraint policy of its own, at least 2 ms of
 computation in each 10 ms (the runner's kernel grants 5), which needs no rights a player lacks.

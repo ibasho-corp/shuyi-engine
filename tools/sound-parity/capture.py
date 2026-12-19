@@ -370,15 +370,16 @@ def replayed(pcm: Path, period: int = MAC_PERIOD) -> list[tuple[int, int]]:
     return found
 
 
-def dropped(pcm: Path, cycle: int = MAC_CYCLE) -> list[tuple[int, int]]:
-    """Where a recording has whole cycles of exact zeros amid sound, as (first frame,
-    frames): sound within `REPLAY_FRAMES` frames before and after, and up to
-    `DROPPED_CYCLES` cycles. A backend's silence is longer, and its stops don't fall on
-    the device's cycles."""
+def zeros_amid_sound(pcm: Path) -> tuple[list[tuple[int, int]], int]:
+    """A recording's runs of exact zeros amid sound, as (first frame, frames), each with
+    sound past `LOUD` within `REPLAY_FRAMES` frames before and after, and its onset: its
+    first frame past `LOUD`, as `sound_facts` finds it (0 in a silent recording, which
+    has no such run)."""
     samples = array.array("h")
     samples.frombytes(pcm.read_bytes()[: pcm.stat().st_size // 4 * 4])
     frames = len(samples) // 2
     edge = REPLAY_FRAMES
+    onset = next((i // 2 for i, v in enumerate(samples) if abs(v) > LOUD), 0)
 
     def loud(first: int, last: int) -> bool:
         return max((abs(v) for v in samples[2 * first : 2 * last]), default=0) > LOUD
@@ -392,22 +393,69 @@ def dropped(pcm: Path, cycle: int = MAC_CYCLE) -> list[tuple[int, int]]:
         start = at
         while at < frames and not samples[2 * at] and not samples[2 * at + 1]:
             at += 1
-        length = at - start
-        whole_cycles = length % cycle == 0 and cycle <= length <= DROPPED_CYCLES * cycle
-        if whole_cycles and start >= edge and at + edge <= frames and loud(start - edge, start) and loud(at, at + edge):
+        if start >= edge and at + edge <= frames and loud(start - edge, start) and loud(at, at + edge):
+            found.append((start, at - start))
+    return found, onset
+
+
+def dropped(pcm: Path, cycle: int = MAC_CYCLE) -> list[tuple[int, int]]:
+    """Where a recording has whole cycles of exact zeros amid sound, as (first frame,
+    frames), up to `DROPPED_CYCLES` cycles. A backend's silence is longer, and its
+    stops don't fall on the device's cycles."""
+    runs, _ = zeros_amid_sound(pcm)
+    return [(start, length) for start, length in runs if length % cycle == 0 and cycle <= length <= DROPPED_CYCLES * cycle]
+
+
+def everything_plays(onset: int) -> range:
+    """The frames of a timing's recording whose gaps it counts: from after the marker
+    and its gap, while everything plays."""
+    begin = onset + int(0.6 * RATE)
+    return range(begin, begin + int(2.5 * RATE))
+
+
+def skipped(pcm: Path, cycle: int = MAC_CYCLE) -> list[tuple[int, int]]:
+    """Where a timing's recording has exact zeros while everything plays that begin or
+    end on the playing process's cycle, counted from its onset (its first callback's
+    sound), as (first frame, frames): `REPLAY_FRAMES` to `DROPPED_CYCLES` cycles of
+    them, whole cycles or not. Core Audio ran that process's I/O late and wrote nothing
+    from the cycle it missed to where it took the process up again, mid-cycle, with no
+    loss the recorder saw: the in-house backend's timings in run 47208743491 and
+    calibration 49738004272, and quad-snd's in run 48854251082 (ticket 3363). What a
+    timing plays never sounds exact zeros on both channels that long."""
+    runs, onset = zeros_amid_sound(pcm)
+    window = everything_plays(onset)
+    found = []
+    for start, length in runs:
+        end = start + length
+        on_cycle = (start - onset) % cycle == 0 or (end - onset) % cycle == 0
+        if on_cycle and start < window.stop and end > window.start and REPLAY_FRAMES <= length <= DROPPED_CYCLES * cycle:
             found.append((start, length))
     return found
 
 
-def output_dry(lines: list[str]) -> bool:
-    """Whether the in-house output said its buffer ran dry (its `output` line's
-    `dry_callbacks`): then zeros in what it played are its own."""
+def output_owns(lines: list[str]) -> str:
+    """Why zeros in what the in-house backend played are its own, as it said them, or
+    nothing: its buffer ran dry (`dry_callbacks`, ticket 3089), a callback was silent
+    for the mix's lock (`silent_callbacks`), one ran its whole period (`took_most_ms`:
+    it, not the system, made the device late), or a stream stalled (ticket 3320). Such
+    a gap is counted and named, never recorded again (ticket 3363). quad-snd says
+    none of them."""
+    said = []
     for line in lines:
         with contextlib.suppress(ValueError):
             event = json.loads(line)
             if event.get("event") == "output":
-                return bool(event.get("dry_callbacks"))
-    return False
+                if dry := event.get("dry_callbacks"):
+                    said.append(f"its buffer ran dry {dry} times")
+                if silent := event.get("silent_callbacks"):
+                    said.append(f"{silent} callbacks were silent")
+                if calls := event.get("callbacks"):
+                    period = event.get("frames", 0) / calls / RATE * 1000
+                    if (took := event.get("took_most_ms") or 0.0) >= period:
+                        said.append(f"a callback ran {took:.2f} ms of its {period:.2f} ms period")
+            if event.get("event") == "streams" and (stalled := stalls_said(event.get("tracks"))):
+                said.append(stalled)
+    return "; ".join(said)
 
 
 def output_xruns(lines: list[str]) -> int:
@@ -935,12 +983,18 @@ class Mac(Metered):
         if order.startswith(("scenario ", "perf ")) and (copies := replayed(record)):
             where = ", ".join(f"{frames} frames at frame {at}" for at, frames in copies[:5])
             raise LostFrames(f"the system played a cycle again a period late ({where})")
-        # Whole cycles of nothing amid sound that the output didn't say it left empty:
+        # Whole cycles of nothing amid sound that the output didn't say were its own:
         # the system's, as the in-house output showed in calibration run 47066589433,
-        # and quad-snd can say neither.
-        if order.startswith(("scenario ", "perf ")) and not output_dry(lines) and (gaps := dropped(record)):
+        # and quad-snd can say none.
+        owned = output_owns(lines)
+        if order.startswith(("scenario ", "perf ")) and not owned and (gaps := dropped(record)):
             where = ", ".join(f"{frames} frames at frame {at}" for at, frames in gaps[:5])
             raise LostFrames(f"the system played nothing for whole cycles ({where})")
+        # A timing's nothing from a cycle's edge, which its continuous sound never has:
+        # the system ran the playing process's I/O late (ticket 3363).
+        if order.startswith("perf ") and not owned and (gaps := skipped(record)):
+            where = ", ".join(f"{frames} frames at frame {at}" for at, frames in gaps[:5])
+            raise LostFrames(f"the system played nothing from a cycle's edge ({where})")
         return lines
 
     def usage(self, process: subprocess.Popen) -> tuple[float, float]:
@@ -1141,12 +1195,10 @@ def sound_facts(pcm: Path, start: float, step_wall: float | None) -> dict[str, f
         return {"underruns": 1.0}
     if step_wall is not None:
         facts["latency_ms"] = (start + onset / RATE - step_wall) * 1000
-    # From after the marker and its gap: everything plays until the end.
-    begin = onset + int(0.6 * RATE)
-    end = begin + int(2.5 * RATE)
+    window = everything_plays(onset)
     gaps = 0
     quiet = 0
-    for frame in range(begin, min(end, len(samples) // 2)):
+    for frame in range(window.start, min(window.stop, len(samples) // 2)):
         if abs(samples[frame * 2]) <= QUIET and abs(samples[frame * 2 + 1]) <= QUIET:
             quiet += 1
             gaps += quiet == GAP_FRAMES
@@ -1183,6 +1235,10 @@ def one_perf(player: Native | Metered | Browser, base: Path, side: str, pair: in
     if metrics["underruns"] or stalled:
         dry = metrics.get("dry_callbacks")
         whose = "" if dry is None else f"; the output's buffer ran dry {dry:.0f} times"
+        # What else it said, to tell the system's lateness from its own (ticket 3363).
+        whose += f"; {metrics['silent_callbacks']:.0f} callbacks silent" if metrics.get("silent_callbacks") else ""
+        whose += f"; its device ran late {metrics['xruns']:.0f} times" if metrics.get("xruns") else ""
+        whose += f"; its slowest callback ran {metrics['took_most_ms']:.2f} ms" if "took_most_ms" in metrics else ""
         whose += f"; {stalled}" if stalled else ""
         print(f"{record.name} (pair {pair}): {metrics['underruns']:.0f} gaps{whose}", file=sys.stderr, flush=True)
     # One with a gap stays too, to find whose it is (ticket 3360).
@@ -1245,7 +1301,9 @@ def read_probe(lines: list[str]) -> tuple[dict[str, float], float | None, list[d
     tracks the in-house feeder fed (`None` where nothing counts them). Beside a gap,
     the output's dry callbacks (ticket 3089) and the tracks' stalled frames (ticket
     3320) say whose it is: `stalled_frames` is their sum, and `lowest_margin` the
-    fewest frames any ring held when the worker came round. A failed run is a
+    fewest frames any ring held when the worker came round. So do the output's
+    callbacks silent for the lock, its device's overloads and its slowest callback
+    (`silent_callbacks`, `xruns`, `took_most_ms`, ticket 3363). A failed run is a
     `ValueError`."""
     metrics: dict[str, float] = {}
     wall = None
@@ -1256,8 +1314,10 @@ def read_probe(lines: list[str]) -> tuple[dict[str, float], float | None, list[d
             metrics[event["metric"]] = event["value"]
         if event["event"] == "step":
             wall = event["wall"]
-        if event["event"] == "output" and "dry_callbacks" in event:
-            metrics["dry_callbacks"] = float(event["dry_callbacks"])
+        if event["event"] == "output":
+            for said in ("dry_callbacks", "silent_callbacks", "xruns", "took_most_ms"):
+                if said in event:
+                    metrics[said] = float(event[said])
         if event["event"] == "streams":
             tracks = event["tracks"]
             metrics["stalled_frames"] = float(sum(track["stalled"] for track in tracks))

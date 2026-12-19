@@ -39,6 +39,8 @@ from capture import (
     write_mac_device_loss,
     replayed,
     dropped,
+    output_owns,
+    skipped,
     stalls_said,
     whole,
     write_backends,
@@ -385,7 +387,7 @@ class Streams(unittest.TestCase):
     LINES = [
         '{"event":"step","at":0,"wall":12.5,"cue":"","secs":0}',
         '{"event":"perf","metric":"cpu_ms","value":40.0}',
-        '{"event":"output","rebuilds":0,"silent_callbacks":0,"dry_callbacks":0,"raised":true}',
+        '{"event":"output","rebuilds":0,"silent_callbacks":0,"dry_callbacks":0,"raised":true,"xruns":1,"took_most_ms":0.07}',
         '{"event":"streams","raised":true,"tracks":[{"track":"music_a.ogg","stalled":0,"lowest":2816},'
         '{"track":"music_b.ogg","stalled":512,"lowest":0},{"track":"short.wav","stalled":0,"lowest":null}]}',
     ]
@@ -395,7 +397,15 @@ class Streams(unittest.TestCase):
         self.assertEqual(wall, 12.5)
         self.assertEqual(
             metrics,
-            {"cpu_ms": 40.0, "dry_callbacks": 0.0, "stalled_frames": 512.0, "lowest_margin": 0.0},
+            {
+                "cpu_ms": 40.0,
+                "dry_callbacks": 0.0,
+                "silent_callbacks": 0.0,
+                "xruns": 1.0,
+                "took_most_ms": 0.07,
+                "stalled_frames": 512.0,
+                "lowest_margin": 0.0,
+            },
         )
         self.assertEqual([track["track"] for track in tracks], ["music_a.ogg", "music_b.ogg", "short.wav"])
         self.assertEqual(stalls_said(tracks), "the feeder fell behind: music_b.ogg stalled 512 frames")
@@ -595,16 +605,20 @@ class MacPlayer(unittest.TestCase):
         said: list[list[str]] | None = None,
         copies: list[list[tuple[int, int]]] | None = None,
         empty: list[list[tuple[int, int]]] | None = None,
+        cut: list[list[tuple[int, int]]] | None = None,
     ) -> tuple[Mac, list[None]]:
         """A `Mac` whose recordings stop as `recordings` say, in turn, whose probe's
         usage reads `usages` in turn, whose probe says `said`'s lines in turn, and whose
-        recordings hold `copies`' cycles played late, in turn."""
+        recordings hold `copies`' cycles played late, `empty`'s whole cycles of nothing
+        and `cut`'s nothing from a cycle's edge, in turn."""
         started = []
         saying = list(said or [])
         copied = list(copies or [])
         self.enterContext(mock.patch("capture.replayed", lambda _pcm: copied.pop(0) if copied else []))
         emptied = list(empty or [])
         self.enterContext(mock.patch("capture.dropped", lambda _pcm: emptied.pop(0) if emptied else []))
+        cuts = list(cut or [])
+        self.enterContext(mock.patch("capture.skipped", lambda _pcm: cuts.pop(0) if cuts else []))
 
         class Recording:
             def __init__(self, outcome: object) -> None:
@@ -692,6 +706,44 @@ class MacPlayer(unittest.TestCase):
         mac, started = self.player([None], [(0.0, 0.0)] * 2, [dry], empty=[[(9000, 1024)]])
         mac.play("perf 0\n", Path("perf-a.pcm"), {})
         self.assertEqual(len(started), 1, "a gap the output says it left is its own, and counted")
+        stalled = [*self.LINES, f'{PREFIX}{{"event":"streams","tracks":[{{"track":"music_a.ogg","stalled":512,"lowest":0}}]}}\n']
+        mac, started = self.player([None], [(0.0, 0.0)] * 2, [stalled], empty=[[(9000, 1024)]])
+        mac.play("perf 0\n", Path("perf-a.pcm"), {})
+        self.assertEqual(len(started), 1, "a stream that stalled left it: the feeder's, and counted")
+
+    # The output's line on the runner: 512 frames a callback, 11.61 ms at 44,100 Hz.
+    ON_TIME = {"event": "output", "xruns": 1, "dry_callbacks": 0, "silent_callbacks": 0, "callbacks": 286, "frames": 146432, "took_most_ms": 0.07}
+
+    def said(self, **output: object) -> list[str]:
+        return [*self.LINES, f"{PREFIX}{json.dumps(self.ON_TIME | output)}\n"]
+
+    def test_a_timings_nothing_from_a_cycles_edge_is_recorded_again(self):
+        """Run 47208743491's shape (ticket 3363): 228 frames of zeros from a cycle's
+        start, the rest of that cycle sound, then 740 from the next. The output's device
+        ran late, its callbacks a hundredth of their period: the system's, and nothing
+        the recorder saw."""
+        mac, started = self.player([None, None], [(0.0, 0.0)] * 4, [self.said(), self.said()], cut=[[(128796, 228), (129308, 740)], []])
+        with contextlib.redirect_stderr(io.StringIO()) as warned:
+            mac.play("perf 0\n", Path("perf-new.pcm"), {})
+        self.assertEqual(len(started), 2)
+        self.assertIn("played nothing from a cycle's edge (228 frames at frame 128796, 740 frames at frame 129308): recording it again", warned.getvalue())
+        mac, started = self.player([None], [(0.0, 0.0)] * 2, [self.said(xruns=0)], cut=[[(9000, 300)]])
+        mac.play("scenario loop\n", Path("loop.pcm"), {})
+        self.assertEqual(len(started), 1, "a scenario's own silences start on cycles")
+
+    def test_nothing_from_a_cycles_edge_the_output_says_it_left_is_counted(self):
+        """No gap the backend says is its own is refused (ticket 3363): it reaches the
+        cell, which names it."""
+        owns = {
+            "a dry buffer": self.said(dry_callbacks=2),
+            "a callback silent for the lock": self.said(silent_callbacks=1),
+            "a callback that ran its period": self.said(took_most_ms=11.7),
+            "a stalled stream": [*self.LINES, f'{PREFIX}{{"event":"streams","tracks":[{{"track":"music_b.ogg","stalled":300,"lowest":0}}]}}\n'],
+        }
+        for why, lines in owns.items():
+            mac, started = self.player([None], [(0.0, 0.0)] * 2, [lines], cut=[[(9000, 300)]])
+            mac.play("perf 0\n", Path("perf-new.pcm"), {})
+            self.assertEqual(len(started), 1, why)
 
     def test_its_usage_is_every_threads_ticks_in_milliseconds_and_the_lifetime_peak(self):
         """`proc_pid_rusage`'s times are the machine's ticks: `mach_timebase_info` makes
@@ -1043,6 +1095,75 @@ class Dropped(unittest.TestCase):
         long = self.sound(20000)
         long[2 * 1000 : 2 * (1000 + 17 * 512)] = [0] * (2 * 17 * 512)
         self.assertEqual(dropped(self.pcm(long), 512), [], "past 16 cycles it is a backend's silence")
+
+
+class Skipped(unittest.TestCase):
+    """A timing's nothing from a cycle's edge while everything plays, cycles whole or
+    not, is found (ticket 3363)."""
+
+    LEAD = 1000
+    ONSET = LEAD
+
+    def timing(self, frames: int = 4 * 44100) -> list[int]:
+        """A lead of silence, then sound from the onset to the end."""
+        random = Random(3363)
+        return [0] * (2 * self.LEAD) + [random.choice((-1, 1)) * random.randint(200, 9000) for _ in range(2 * (frames - self.LEAD))]
+
+    def pcm(self, samples: list[int]) -> Path:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path = Path(folder.name) / "perf-new.pcm"
+        path.write_bytes(array.array("h", samples).tobytes())
+        return path
+
+    def zero(self, samples: list[int], first: int, frames: int) -> None:
+        samples[2 * (self.ONSET + first) : 2 * (self.ONSET + first + frames)] = [0] * (2 * frames)
+
+    def test_run_47208743491s_gap_is_found_and_dropped_doesnt_see_it(self):
+        played = self.timing()
+        self.zero(played, 85 * 512, 228)
+        self.zero(played, 86 * 512, 740)
+        expected = [(self.ONSET + 85 * 512, 228), (self.ONSET + 86 * 512, 740)]
+        self.assertEqual(skipped(self.pcm(played)), expected)
+        self.assertEqual(dropped(self.pcm(played)), [], "not whole cycles: what reached the cell")
+
+    def test_a_gap_that_ends_on_a_cycle_is_found(self):
+        """quad-snd's, in run 48854251082: 1,496 frames from 40 into a cycle to the next but two."""
+        played = self.timing()
+        self.zero(played, 107 * 512 + 40, 1496)
+        self.assertEqual(skipped(self.pcm(played)), [(self.ONSET + 107 * 512 + 40, 1496)])
+
+    def test_zeros_off_the_cycles_outside_the_window_or_too_long_arent(self):
+        played = self.timing()
+        self.zero(played, 60 * 512 + 100, 300)
+        self.assertEqual(skipped(self.pcm(played)), [], "off the cycles at both edges")
+        played = self.timing()
+        self.zero(played, 20 * 512, 6000)
+        self.assertEqual(skipped(self.pcm(played)), [], "the marker's gap, before everything plays")
+        played = self.timing()
+        self.zero(played, 90 * 512, 17 * 512)
+        self.assertEqual(skipped(self.pcm(played)), [], "past 16 cycles: a stop the recorder's watchdog says")
+        played = self.timing()
+        self.zero(played, 90 * 512, 40)
+        self.assertEqual(skipped(self.pcm(played)), [], "shorter than a gap could be")
+
+
+class OutputOwns(unittest.TestCase):
+    """What the in-house backend said makes a gap its own (ticket 3363)."""
+
+    def test_each_thing_it_counts_is_named(self):
+        output = {"event": "output", "dry_callbacks": 1, "silent_callbacks": 2, "callbacks": 10, "frames": 5120, "took_most_ms": 12.0, "xruns": 3}
+        streams = {"event": "streams", "tracks": [{"track": "music_a.ogg", "stalled": 64, "lowest": 0}]}
+        self.assertEqual(
+            output_owns([json.dumps(output), json.dumps(streams)]),
+            "its buffer ran dry 1 times; 2 callbacks were silent; a callback ran 12.00 ms of its 11.61 ms period; "
+            "the feeder fell behind: music_a.ogg stalled 64 frames",
+        )
+
+    def test_an_overload_alone_and_quad_snds_silence_say_nothing(self):
+        on_time = {"event": "output", "dry_callbacks": 0, "silent_callbacks": 0, "callbacks": 10, "frames": 5120, "took_most_ms": 0.07, "xruns": 3}
+        self.assertEqual(output_owns([json.dumps(on_time), '{"event":"streams","tracks":[]}']), "")
+        self.assertEqual(output_owns(['{"event":"played"}', "not a line of the probe's"]), "")
 
 
 class MacDeviceLoss(unittest.TestCase):
