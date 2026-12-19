@@ -231,7 +231,7 @@ Guard: `capture_test.py`'s `JobLedger` drives the four paths
 (`loopback_test.main`, a `macos` play, `write_mac_device_loss`, a
 `--perf-only` play in a new process) on one ledger and a fake clock: a
 burst past the window never passes and ends within the window in each;
-a second burst in any later path or process gives the runner up at its
+a second burst in any other path or process gives the runner up at its
 sixth recording; lossy recordings count across them; run 11's shape is
 given up at its second burst; the healthiest jobs seen pass; `macos`
 puts every player on `--dir`'s ledger. `EveryMacRecording` refuses a
