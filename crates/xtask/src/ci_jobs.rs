@@ -57,6 +57,8 @@ const HEADER: &str = "\
 // - A new job's row holds the time expected of it until it has run;
 //   `cargo xtask ci-jobs --measure` writes the measured times, keeping the
 //   reasons, and `--check` (the `tickets` job) holds ci.yml to this file.
+// - `macos_per_pr`: the most macOS runners a pull request's run may start
+//   (ticket 4202), which `cargo xtask check-workflows` holds ci.yml to.
 ";
 
 /// `tools/ci-jobs.ron`.
@@ -67,6 +69,10 @@ pub struct Ledger {
     pub measured: String,
     /// How many runs they were measured over.
     pub runs: u32,
+    /// The most macOS runners a pull request's run may start (ticket 4202):
+    /// `cargo xtask check-workflows`' rule 6 holds `ci.yml` to it.
+    #[serde(default)]
+    pub macos_per_pr: Option<u32>,
     /// Each job of `ci.yml`, by its key.
     pub jobs: BTreeMap<String, Row>,
 }
@@ -93,6 +99,9 @@ pub fn render(ledger: &Ledger) -> String {
     out.push_str("(\n");
     let _ = writeln!(out, "    measured: {:?},", ledger.measured);
     let _ = writeln!(out, "    runs: {},", ledger.runs);
+    if let Some(most) = ledger.macos_per_pr {
+        let _ = writeln!(out, "    macos_per_pr: Some({most}),");
+    }
     out.push_str("    jobs: {\n");
     for (job, row) in &ledger.jobs {
         match &row.alone {
@@ -390,6 +399,7 @@ pub fn merge(
     Ledger {
         measured: day.to_owned(),
         runs,
+        macos_per_pr: old.macos_per_pr,
         jobs,
     }
 }
@@ -592,6 +602,7 @@ mod tests {
         Ledger {
             measured: "2026-12-01".into(),
             runs: 3,
+            macos_per_pr: None,
             jobs: rows
                 .iter()
                 .map(|(job, seconds, alone)| {

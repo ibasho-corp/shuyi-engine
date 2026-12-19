@@ -582,6 +582,37 @@ fn request(
     }
 }
 
+/// The marker's play and its step, whose wall clock `capture.py` sets against the
+/// marker's onset in the recording for the latency. On the in-house backend
+/// natively, also when the callback that took the play came, from the step's own
+/// moment (`taken_ms`): what the play's moment within the output's period decides,
+/// which `capture.py` takes off the latency for the output's own path (ticket
+/// 3385). Both count from the step, so the path is the callback to the onset
+/// whatever the play itself took; a callback that took the play before `play`
+/// returned is a negative `taken_ms`.
+fn play_marker(
+    player: &mut Player<SoundProbeBackend>,
+    backend: &mut SoundProbeBackend,
+    requests: &[SoundRequest],
+    music: &[MusicCommand],
+) {
+    #[cfg(all(feature = "in-house-sound", not(target_arch = "wasm32")))]
+    let asked = std::time::Instant::now();
+    player.play(backend, requests, music, seconds());
+    // The step's moment, on both clocks at once.
+    #[cfg(all(feature = "in-house-sound", not(target_arch = "wasm32")))]
+    let stepped = std::time::Instant::now();
+    let wall = wall_seconds();
+    say(&format!(
+        r#"{{"event":"step","at":0,"wall":{wall:.4},"cue":"","secs":0}}"#
+    ));
+    #[cfg(all(feature = "in-house-sound", not(target_arch = "wasm32")))]
+    if let Some(taken) = backend.taken_ms_since(asked) {
+        let playing = (stepped - asked).as_secs_f64() * 1000.0;
+        say_measure("taken_ms", taken - playing);
+    }
+}
+
 /// The timed workload: file reads and the context's start apart, the same
 /// playback for [`PERF_PLAY`] seconds, then whole decodes. Each phase's time
 /// grows by `burn` percent of it, so the gate can prove it sees a slowdown.
@@ -632,11 +663,7 @@ async fn perf(plan: &Plan, burn: u32) -> Result<(), String> {
         &mut requests,
         &mut music,
     );
-    player.play(&mut backend, &requests, &music, seconds());
-    say(&format!(
-        r#"{{"event":"step","at":0,"wall":{:.4},"cue":"","secs":0}}"#,
-        wall_seconds()
-    ));
+    play_marker(&mut player, &mut backend, &requests, &music);
     let settle = seconds() + 0.5;
     while seconds() < settle {
         player.play(&mut backend, &[], &[], seconds());

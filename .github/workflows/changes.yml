@@ -65,6 +65,19 @@ name: Changes
 # root `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`), or the job,
 # this file or `ci.yml`. Always 'true' on other events.
 #
+# `macos` is narrower (ticket 4202, the `test` job's macOS leg): a pull
+# request that changes what may build or behave differently on macOS: the
+# window and its backend (`crates/app/**`), the sound output
+# (`crates/sound-out/**`), the platform (`crates/platform/**`), the
+# network's sockets (`crates/server/**`, `crates/net/**`), the exporters
+# (`crates/cli/src/export*`), what builds them (the root `Cargo.toml`,
+# `Cargo.lock`, `.cargo/**`, `rust-toolchain.toml`) or `ci.yml`. Always
+# 'true' on other events. A pull request starts at most one macOS runner
+# (`tools/ci-jobs.ron`'s `macos_per_pr`, held by `cargo xtask
+# check-workflows`; ci.yml's `test` job says when its leg yields), and a
+# macOS-only break it lets through is caught by `main`'s run, never
+# cancelled (ticket 3905).
+#
 # The path rules are `scripts/ci-changes.sh`'s `ci_classify`, one copy that
 # `scripts/ci-reuse.sh` reads too.
 #
@@ -102,6 +115,9 @@ on:
       trails_server:
         description: "'true' unless the event is a pull request that changes nothing the trails server's binary builds from, or reuses an earlier run"
         value: ${{ jobs.detect.outputs.trails_server }}
+      macos:
+        description: "'true' unless the event is a pull request that changes nothing that builds or behaves differently on macOS, or reuses an earlier run"
+        value: ${{ jobs.detect.outputs.macos }}
       reuse:
         description: "The id of the earlier CI run of this pull request whose code jobs this run takes, or empty"
         value: ${{ jobs.detect.outputs.reuse }}
@@ -124,6 +140,7 @@ jobs:
       sound: ${{ steps.classify.outputs.sound }}
       assets: ${{ steps.classify.outputs.assets }}
       trails_server: ${{ steps.classify.outputs.trails_server }}
+      macos: ${{ steps.classify.outputs.macos }}
       reuse: ${{ steps.classify.outputs.reuse }}
       supersede: ${{ steps.classify.outputs.supersede }}
     steps:
@@ -158,6 +175,7 @@ jobs:
               echo "sound=true"
               echo "assets=true"
               echo "trails_server=true"
+              echo "macos=true"
               echo "reuse="
               echo "supersede="
             } >> "$GITHUB_OUTPUT"
@@ -176,6 +194,7 @@ jobs:
             crates=true
             assets=true
             trails_server=true
+            macos=true
           fi
           if [ -n "$reuse" ]; then
             echo "Reusing run $reuse's code jobs: every code job skips but api."
@@ -183,9 +202,10 @@ jobs:
             sound=false
             assets=false
             trails_server=false
+            macos=false
           fi
           echo "code=$code crates=$crates sound=$sound"
-          echo "assets=$assets trails_server=$trails_server"
+          echo "assets=$assets trails_server=$trails_server macos=$macos"
           echo "reuse=$reuse supersede=$supersede"
           {
             echo "code=$code"
@@ -193,6 +213,7 @@ jobs:
             echo "sound=$sound"
             echo "assets=$assets"
             echo "trails_server=$trails_server"
+            echo "macos=$macos"
             echo "reuse=$reuse"
             echo "supersede=$supersede"
           } >> "$GITHUB_OUTPUT"
