@@ -1449,9 +1449,7 @@ pub fn tasked(op: Op) -> bool {
 /// Whether the tool of `op` takes `project`: the operations that run the
 /// game, and `lint`, `modules` and `add`.
 pub fn takes_project(op: Op, session: bool) -> bool {
-    !session
-        && (crate::contract::cli::runs_the_game(op.name())
-            || matches!(op, Op::Lint | Op::Modules | Op::Add))
+    !session && (op.runs_the_game() || matches!(op, Op::Lint | Op::Modules | Op::Add))
 }
 
 /// The schema of `project`, which every tool that runs the game takes.

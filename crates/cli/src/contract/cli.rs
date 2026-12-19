@@ -6,24 +6,28 @@
 //! to fix before running it again (`SH1nnn`: no project, a project file
 //! that lacks what it needs, the toolchain).
 //!
-//! `new`, `doctor`, `blender`, `sfx`, `explain`, `docs`, `changes`, `attach`, `crash`, `schema`
-//! and `voice setup` need no project. `lint`,
-//! `modules` and `add` run on the project, not its game. The others run on
-//! the project's game, in its tool program; `import` without one reads
-//! only the engine's standard kinds.
+//! Each op is answered by [`dispatch`], as the MCP server's are: the
+//! command line reads its flags into the op's input, and prints the
+//! answer with the op's text. Only what the command line alone does is
+//! here: its flags, `new`'s prompts and repositories, `attach --serve`,
+//! `playtest --report` and `--brief`, and the commands that are no op
+//! ([`without_project`]).
 
 use std::fs;
 use std::path::Path;
 
 use serde::Serialize;
+use serde::de::DeserializeOwned;
+use serde_json::Value;
 
 use super::codes::{self, Code};
+use super::dispatch::dispatch;
 use super::{
     Answer, Op, add, attach, autobalance, bake, blender, changes, check, clip, crash, docs, doctor,
     explain, export, import, lint, modules, new, patch, playtest, replay, run, schemas, sfx,
     verify, voice,
 };
-use crate::game::GameTools;
+use crate::game::{GameOption, GameTools};
 use crate::project::Project;
 
 /// Whether `args` ask for JSON, and the rest of them.
@@ -33,19 +37,6 @@ pub fn split_json(args: &[String]) -> (bool, Vec<String>) {
         json,
         args.iter().filter(|a| *a != "--json").cloned().collect(),
     )
-}
-
-/// Prints `answer` as `json` says, `text` writing its result for people,
-/// and returns its exit code.
-fn print<T: Serialize>(json: bool, answer: &Answer<T>, text: impl FnOnce(&T) -> String) -> u8 {
-    if json {
-        println!("{}", answer.to_json());
-    } else if answer.error.is_some() {
-        eprint!("{}", answer.to_text(text));
-    } else {
-        print!("{}", answer.to_text(text));
-    }
-    answer.exit_code()
 }
 
 /// `answer`, also written to `path` as the JSON `--json` prints. If it
@@ -65,13 +56,6 @@ fn also_written<T: Serialize>(mut answer: Answer<T>, path: &Path, file: &Path) -
         answer = answer.with_code(codes::FILE);
     }
     answer
-}
-
-/// Says that `op`'s arguments are wrong (`error`), with its `usage` as
-/// the help, as `json` says; the exit code is 2 ([`codes::WRONG_ARGUMENTS`]).
-fn wrong(json: bool, op: Op, error: &str, usage: &str) -> u8 {
-    let answer = Answer::<()>::failed(op, codes::WRONG_ARGUMENTS, error).with_help(usage);
-    print(json, &answer, |()| String::new())
 }
 
 /// Says that command `name` can't run with `args`: its setup is wrong
@@ -101,99 +85,24 @@ pub fn no_game(name: &str, args: &[String]) -> u8 {
     setup_failed(name, args, codes::PROJECT_FILE, &error)
 }
 
-/// Runs `name` with `args` if it is an op that needs no project (`new`,
-/// `doctor`, `blender`, `sfx`, `explain`, `docs`, `changes`, `attach`, `crash`, `schema`, and `mcp`, which finds a project per
-/// call), in the working folder `cwd`; `None` if it isn't.
+/// Runs `name` with `args` if it is a command that needs no project and is
+/// no op (`mcp`, which finds a project per call, `setup`, `voice setup`,
+/// `reveal` and `schema`), in the working folder `cwd`; `None` if it isn't.
 pub fn without_project(name: &str, args: &[String], cwd: &Path, command: &str) -> Option<u8> {
-    if name == "mcp" {
-        return Some(crate::mcp::main(args, cwd));
-    }
-    if name == "setup" {
+    match name {
+        "mcp" => Some(crate::mcp::main(args, cwd)),
         // Installs what `doctor` finds missing: no project, and no JSON.
-        return Some(doctor::setup::main(args, command));
-    }
-    if name == "voice" && args.first().is_some_and(|arg| arg == "setup") {
+        "setup" => Some(doctor::setup::main(args, command)),
         // Installs Qwen3-TTS outside any project, once a person says yes.
-        return Some(voice::qwen::setup_main(&args[1..], command));
-    }
-    if name == "reveal" {
+        "voice" if args.first().is_some_and(|arg| arg == "setup") => {
+            Some(voice::qwen::setup_main(&args[1..], command))
+        }
         // The reveal kit: `verify` and `open` need no project, and the
         // others find it from `cwd`.
-        return Some(crate::reveal::main(cwd, args));
+        "reveal" => Some(crate::reveal::main(cwd, args)),
+        "schema" => Some(schema(args, cwd, command)),
+        _ => None,
     }
-    let (json, args) = split_json(args);
-    Some(match name {
-        "new" => match new::questions::parse(&args) {
-            Ok((input, flags)) if input.questions => print(
-                json,
-                &new::questions::listed(cwd, input, &flags),
-                new::wizard::text,
-            ),
-            Ok((input, flags)) => {
-                let made = new::questions::main(cwd, input, &flags, json);
-                print(json, &made.answer, new::text);
-                new::questions::print_repos(&made);
-                made.exit_code()
-            }
-            Err(e) => wrong(json, Op::New, &e, &new::usage(command)),
-        },
-        "doctor" => {
-            if !args.is_empty() {
-                return Some(wrong(
-                    json,
-                    Op::Doctor,
-                    "no arguments",
-                    &doctor::usage(command),
-                ));
-            }
-            let input = doctor::DoctorInput::default();
-            print(
-                json,
-                &doctor::doctor(&doctor::ThisMachine, &input),
-                doctor::text,
-            )
-        }
-        "blender" => match blender::parse_args(&args) {
-            Ok(input) => print(json, &blender::blender(&input, cwd), blender::text),
-            Err(e) => wrong(json, Op::Blender, &e, &blender::usage(command)),
-        },
-        "sfx" => match sfx::parse_args(&args) {
-            Ok(input) => print(json, &sfx::sfx(&input, cwd), sfx::text),
-            Err(e) => wrong(json, Op::Sfx, &e, &sfx::usage(command)),
-        },
-        "explain" => match explain::parse_args(&args) {
-            Ok(input) => print(json, &explain::explain(&input), explain::text),
-            Err(e) => wrong(json, Op::Explain, &e, &explain::usage(command)),
-        },
-        "docs" => match docs::parse_args(&args) {
-            Ok(input) => print(json, &docs::docs(&input), docs::text),
-            Err(e) => wrong(json, Op::Docs, &e, &docs::usage(command)),
-        },
-        "changes" => match changes::parse_args(&args) {
-            Ok(input) => print(json, &changes::changes(&input, cwd), changes::text),
-            Err(e) => wrong(json, Op::Changes, &e, &changes::usage(command)),
-        },
-        "attach" if args.iter().any(|a| a == "--serve") => match attach::serve::parse_args(&args) {
-            Ok(_) if json => wrong(
-                json,
-                Op::Attach,
-                "--json: --serve prints lines until it is stopped, not JSON",
-                &attach::serve::usage(command),
-            ),
-            Ok(input) => attach::serve::main(&input),
-            Err(e) => wrong(json, Op::Attach, &e, &attach::serve::usage(command)),
-        },
-        "attach" => match attach::parse_args(&args) {
-            Ok(input) => print(json, &attach::attach(&input, cwd), attach::text),
-            Err(e) => wrong(json, Op::Attach, &e, &attach::usage(command)),
-        },
-        "crash" => match crash::parse_args(&args) {
-            Ok(input) => print(json, &crash::crash(&input, cwd), crash::text),
-            Err(e) => wrong(json, Op::Crash, &e, &crash::usage(command)),
-        },
-        "schema" => schema(&args, cwd, command),
-        _ => return None,
-    })
 }
 
 /// `shuyi schema`: the schemas' names; `schema <name>`, one of them;
@@ -254,72 +163,280 @@ fn schema(args: &[String], cwd: &Path, command: &str) -> u8 {
     }
 }
 
-/// Whether op `name` with `args` checks targets (`check --target`, and
-/// `export`, which starts with that check), which runs on the project
-/// file alone, without the game's tools.
-pub fn checks_targets(name: &str, args: &[String]) -> bool {
-    name == "export" || (name == "check" && args.iter().any(|a| a == "--target"))
+/// Where an op runs: the working folder `cwd`, the project found from it
+/// (or why there is none), and the game's tools if they are at hand.
+#[derive(Clone, Copy)]
+pub(crate) struct At<'a> {
+    pub(crate) cwd: &'a Path,
+    pub(crate) project: &'a Result<Project, (Code, String)>,
+    pub(crate) game: Option<&'a dyn GameTools>,
 }
 
-/// `check --target` with `args` on `project`, with the game's tools
-/// `game` if they are at hand.
-pub fn check_targets(project: &Project, args: &[String], game: Option<&dyn GameTools>) -> u8 {
-    let (json, args) = split_json(args);
-    match check::parse_args(&args) {
-        Ok(input) => print(
-            json,
-            &check::targets(&project.config, &project.root, &input, game),
-            check::text,
-        ),
-        Err(e) => wrong(json, Op::Check, &e, &check::usage(project.config.command())),
-    }
+/// An op's answer as the command line prints it: the JSON `--json`
+/// prints, the text for people, and the exit code; then what the op
+/// prints after it (`new`'s repositories).
+pub(crate) struct Said {
+    pub(crate) json: String,
+    text: String,
+    failed: bool,
+    exit: u8,
+    after: Option<Box<dyn FnOnce()>>,
 }
 
-/// `export` with `args` on `project`, with the game's tools `game` if
-/// they are at hand (for its check's controls).
-pub fn export(project: &Project, args: &[String], game: Option<&dyn GameTools>) -> u8 {
-    let (json, args) = split_json(args);
-    match export::parse_args(&args) {
-        Ok(input) if input.plan => print(json, &export::plan(project, &input), export::plan_text),
-        Ok(input) if input.detect_recipient.is_some() => {
-            print(json, &export::detect(project, &input), export::detect_text)
+impl Said {
+    /// `answer`, its result written for people by `text`.
+    fn of<T: Serialize>(answer: &Answer<T>, text: impl FnOnce(&T) -> String) -> Self {
+        Self {
+            json: answer.to_json(),
+            text: answer.to_text(text),
+            failed: answer.error.is_some(),
+            exit: answer.exit_code(),
+            after: None,
         }
-        Ok(input) => print(json, &export::export(project, &input, game), export::text),
-        Err(e) => wrong(
-            json,
-            Op::Export,
-            &e,
-            &export::usage(project.config.command()),
-        ),
     }
-}
 
-/// `lint` with `args` on `project`, running cargo with `cargo`.
-pub fn lint(project: &Project, args: &[String], cargo: &dyn lint::Cargo) -> u8 {
-    let (json, args) = split_json(args);
-    if !args.is_empty() {
-        let usage = lint::usage(project.config.command());
-        return wrong(json, Op::Lint, "no arguments", &usage);
-    }
-    let input = lint::LintInput::default();
-    print(json, &lint::lint(cargo, project, &input), lint::text)
-}
-
-/// `modules` or `add` (`name`) with `args` on `project`: on its files,
-/// not its game.
-pub fn modules_or_add(project: &Project, name: &str, args: &[String]) -> u8 {
-    let (json, args) = split_json(args);
-    let command = project.config.command();
-    if name == "modules" {
-        if !args.is_empty() {
-            return wrong(json, Op::Modules, "no arguments", &modules::usage(command));
+    /// Prints it as `json` says; its exit code.
+    fn print(self, json: bool) -> u8 {
+        if json {
+            println!("{}", self.json);
+        } else if self.failed {
+            eprint!("{}", self.text);
+        } else {
+            print!("{}", self.text);
         }
-        let input = modules::ModulesInput::default();
-        return print(json, &modules::modules(project, &input), modules::text);
+        if let Some(after) = self.after {
+            after();
+        }
+        self.exit
     }
-    match add::parse_args(&args) {
-        Ok(input) => print(json, &add::add(project, &input), add::text),
-        Err(e) => wrong(json, Op::Add, &e, &add::usage(command)),
+}
+
+/// `op`'s answer to `input`, from [`dispatch`], read back as the answer
+/// of `T` the op's text is written from. An answer that doesn't read so
+/// fails ([`codes::GAME_ERROR`]): the agreement test over [`Op::ALL`]
+/// finds it.
+fn asked<I: Serialize, T: DeserializeOwned>(op: Op, input: &I, at: At<'_>) -> Answer<T> {
+    // An input of strings, numbers and lists: serializing can't fail.
+    let input = serde_json::to_value(input).unwrap_or(Value::Null);
+    let answer = dispatch(op, input, at.cwd, at.project, at.game);
+    serde_json::from_value(answer)
+        .unwrap_or_else(|e| Answer::failed(op, codes::GAME_ERROR, format!("its answer: {e}")))
+}
+
+/// [`asked`]'s answer, said with `text`.
+fn said<I: Serialize, T: Serialize + DeserializeOwned>(
+    op: Op,
+    input: &I,
+    at: At<'_>,
+    text: impl FnOnce(&T) -> String,
+) -> Said {
+    Said::of(&asked(op, input, at), text)
+}
+
+/// Says that `op`'s arguments are wrong (`error`), with its `usage` as
+/// the help; the exit code is 2 ([`codes::WRONG_ARGUMENTS`]).
+fn wrong(op: Op, error: &str, usage: &str) -> Said {
+    let answer = Answer::<()>::failed(op, codes::WRONG_ARGUMENTS, error).with_help(usage);
+    Said::of(&answer, |()| String::new())
+}
+
+/// Whether `op` with `args` answers without the game's tools: `check
+/// --target` and `export` read the project file, `import` and `patch`
+/// the engine's standard kinds; the other ops that run the game need them.
+fn without_its_game(op: Op, args: &[String]) -> bool {
+    matches!(op, Op::Export | Op::Import | Op::Patch)
+        || (op == Op::Check && args.iter().any(|a| a == "--target"))
+}
+
+/// Runs op `op` with `args` at `at` (the game's tool program decided by
+/// the caller): its flags read into its input, [`dispatch`]ed, and its
+/// answer printed. Returns the exit code.
+pub(crate) fn main(op: Op, args: &[String], at: At<'_>) -> u8 {
+    let (json, args) = split_json(args);
+    match answer(op, json, &args, at) {
+        Ok(said) => said.print(json),
+        Err(exit) => exit,
+    }
+}
+
+/// What the command line answers op `op` with `args` (no `--json`) at
+/// `at`: the op's CLI-only steps first (`attach --serve`, `new`'s
+/// prompts and repositories, `playtest --report` and `--brief`), then its
+/// flags read into its input and [`dispatch`]ed. `Err` with the exit code
+/// when a CLI-only step answered instead (`attach --serve`).
+pub(crate) fn answer(op: Op, json: bool, args: &[String], at: At<'_>) -> Result<Said, u8> {
+    let command = at.project.as_ref().map_or("shuyi", |p| p.config.command());
+    let options = at.game.map_or(&[][..], |game| game.frame_options());
+    let root = at.project.as_ref().map_or(at.cwd, |p| p.root.as_path());
+    if op.runs_the_game() && at.game.is_none() && !without_its_game(op, args) {
+        // What it lacks, before its arguments are read.
+        return Ok(said(op, &Value::Null, at, |()| String::new()));
+    }
+    // Each op's input read from its flags, or why they don't read with its
+    // usage, and how its answer is said.
+    let said = match op {
+        Op::New => return Ok(new_said(json, args, at)),
+        Op::Attach if args.iter().any(|a| a == "--serve") => {
+            return attach_serve(json, args, command);
+        }
+        Op::Playtest => return Ok(playtest_said(args, at, root, options)),
+        Op::Doctor => no_arguments(args, doctor::DoctorInput::default(), doctor::usage(command))
+            .map(|i| said(op, &i, at, doctor::text)),
+        Op::Lint => no_arguments(args, lint::LintInput::default(), lint::usage(command))
+            .map(|i| said(op, &i, at, lint::text)),
+        Op::Modules => no_arguments(
+            args,
+            modules::ModulesInput::default(),
+            modules::usage(command),
+        )
+        .map(|i| said(op, &i, at, modules::text)),
+        Op::Add => {
+            parsed(add::parse_args(args), add::usage(command)).map(|i| said(op, &i, at, add::text))
+        }
+        Op::Blender => parsed(blender::parse_args(args), blender::usage(command))
+            .map(|i| said(op, &i, at, blender::text)),
+        Op::Sfx => {
+            parsed(sfx::parse_args(args), sfx::usage(command)).map(|i| said(op, &i, at, sfx::text))
+        }
+        Op::Explain => parsed(explain::parse_args(args), explain::usage(command))
+            .map(|i| said(op, &i, at, explain::text)),
+        Op::Docs => parsed(docs::parse_args(args), docs::usage(command))
+            .map(|i| said(op, &i, at, docs::text)),
+        Op::Changes => parsed(changes::parse_args(args), changes::usage(command))
+            .map(|i| said(op, &i, at, changes::text)),
+        Op::Attach => parsed(attach::parse_args(args), attach::usage(command))
+            .map(|i| said(op, &i, at, attach::text)),
+        Op::Crash => parsed(crash::parse_args(args), crash::usage(command))
+            .map(|i| said(op, &i, at, crash::text)),
+        Op::Check => parsed(check::parse_args(args), check::usage(command))
+            .map(|i| said(op, &i, at, check::text)),
+        Op::Export => parsed(export::parse_args(args), export::usage(command)).map(|i| {
+            if i.plan {
+                said(op, &i, at, export::plan_text)
+            } else if i.detect_recipient.is_some() {
+                said(op, &i, at, export::detect_text)
+            } else {
+                said(op, &i, at, export::text)
+            }
+        }),
+        Op::Bake => parsed(bake::parse_args(args), bake::usage(command))
+            .map(|i| said(op, &i, at, bake::text)),
+        Op::Voice => parsed(voice::parse_args(args), voice::usage(command))
+            .map(|i| said(op, &i, at, voice::text)),
+        Op::Verify => parsed(verify::parse_args(args), verify::usage(command))
+            .map(|i| said(op, &i, at, verify::text)),
+        Op::Run => parsed(
+            run::parse_args(args, options),
+            run::usage(command, op, options),
+        )
+        .map(|i| said(op, &i, at, run::text)),
+        Op::Scene => parsed(
+            run::parse_args(args, options),
+            run::usage(command, op, options),
+        )
+        .map(|i| said(op, &i, at, run::scene_output_text)),
+        Op::Clip => parsed(
+            clip::parse_args(args, options),
+            clip::usage(command, op, options),
+        )
+        .map(|i| said(op, &i, at, clip::text)),
+        Op::Compare => parsed(
+            clip::parse_compare_args(args, options),
+            clip::usage(command, op, options),
+        )
+        .map(|i| said(op, &i, at, clip::compare_text)),
+        Op::Replay => replay_args(args)
+            .ok_or_else(|| {
+                let error = "one or two records, or --crash and one crash report";
+                (error.to_owned(), replay::usage(command))
+            })
+            .map(|i| said(op, &i, at, replay::text)),
+        Op::Autobalance => parsed(
+            autobalance::parse_args(args, options),
+            autobalance::usage(command, options),
+        )
+        .map(|i| said(op, &i, at, autobalance::text)),
+        Op::Import => parsed(import::parse_args(args), import::usage(command))
+            .map(|i| said(op, &i, at, import::text)),
+        Op::Patch => parsed(patch::parse_args(args, root), patch::usage(command))
+            .map(|i| said(op, &i, at, patch::text)),
+        // No command line names a session tool: `dispatch` says it is one.
+        Op::Start | Op::Step | Op::FramePng | Op::Events | Op::Perf | Op::Reset | Op::Stop => {
+            Ok(said(op, &Value::Null, at, |()| String::new()))
+        }
+    };
+    Ok(said.unwrap_or_else(|(error, usage)| wrong(op, &error, &usage)))
+}
+
+/// `input`, for an op that takes no arguments, or why `args` are wrong,
+/// with `usage`.
+fn no_arguments<I>(args: &[String], input: I, usage: String) -> Result<I, (String, String)> {
+    match args {
+        [] => Ok(input),
+        _ => Err(("no arguments".to_owned(), usage)),
+    }
+}
+
+/// `parsed`'s input, or its error with `usage`.
+fn parsed<I>(parsed: Result<I, String>, usage: String) -> Result<I, (String, String)> {
+    parsed.map_err(|error| (error, usage))
+}
+
+/// `new` from the command line: its questions, as `--questions` lists them
+/// with the flags given, or the game made after the prompts its flags
+/// leave, then `--github`'s repositories. Its flags and prompts are the
+/// command line's alone, so it answers as `dispatch` does only without
+/// them (the agreement test over [`Op::ALL`]).
+fn new_said(json: bool, args: &[String], at: At<'_>) -> Said {
+    let command = at.project.as_ref().map_or("shuyi", |p| p.config.command());
+    match new::questions::parse(args) {
+        Ok((input, flags)) if input.questions => Said::of(
+            &new::questions::listed(at.cwd, input, &flags),
+            new::wizard::text,
+        ),
+        Ok((input, flags)) => {
+            let made = new::questions::main(at.cwd, input, &flags, json);
+            let mut said = Said::of(&made.answer, new::text);
+            said.exit = made.exit_code();
+            said.after = Some(Box::new(move || new::questions::print_repos(&made)));
+            said
+        }
+        Err(e) => wrong(Op::New, &e, &new::usage(command)),
+    }
+}
+
+/// `attach --serve`: the bridge's, which prints lines until it is
+/// stopped; no `--json`.
+fn attach_serve(json: bool, args: &[String], command: &str) -> Result<Said, u8> {
+    let usage = attach::serve::usage(command);
+    match attach::serve::parse_args(args) {
+        Ok(_) if json => Ok(wrong(
+            Op::Attach,
+            "--json: --serve prints lines until it is stopped, not JSON",
+            &usage,
+        )),
+        Ok(input) => Err(attach::serve::main(&input)),
+        Err(e) => Ok(wrong(Op::Attach, &e, &usage)),
+    }
+}
+
+/// `playtest` with `args` at `at`: its answer also written to
+/// `--report`'s file under `root`, and said in brief with `--brief`.
+fn playtest_said(args: &[String], at: At<'_>, root: &Path, options: &[GameOption]) -> Said {
+    let command = at.project.as_ref().map_or("shuyi", |p| p.config.command());
+    let parsed = match playtest::parse_args(args, options) {
+        Ok(parsed) => parsed,
+        Err(e) => return wrong(Op::Playtest, &e, &playtest::usage(command, options)),
+    };
+    let answer = asked(Op::Playtest, &parsed.input, at);
+    let answer = match &parsed.report {
+        Some(file) => also_written(answer, &root.join(file), file),
+        None => answer,
+    };
+    if parsed.brief {
+        Said::of(&answer, |outputs: &Vec<_>| playtest::brief(outputs))
+    } else {
+        Said::of(&answer, |outputs: &Vec<_>| playtest::text(outputs))
     }
 }
 
@@ -347,220 +464,6 @@ pub(super) fn replay_args(args: &[String]) -> Option<replay::ReplayInput> {
     Some(input)
 }
 
-/// Whether `name` is an op that runs on the project's game.
-pub fn runs_the_game(name: &str) -> bool {
-    matches!(
-        name,
-        "check"
-            | "run"
-            | "scene"
-            | "replay"
-            | "clip"
-            | "compare"
-            | "verify"
-            | "playtest"
-            | "autobalance"
-            | "import"
-            | "patch"
-            | "bake"
-            | "export"
-            | "voice"
-    )
-}
-
-/// Runs op `name` (one that [`runs_the_game`]) with `args` on `project`'s
-/// `game`.
-pub fn with_game(project: &Project, name: &str, args: &[String], game: &dyn GameTools) -> u8 {
-    let (json, args) = split_json(args);
-    let command = project.config.command();
-    let options = game.frame_options();
-    match name {
-        "check" => match check::parse_args(&args) {
-            Ok(mut input) => {
-                input.project = Some(project.clone());
-                print(json, &check::check(game, &input), check::text)
-            }
-            Err(e) => wrong(json, Op::Check, &e, &check::usage(command)),
-        },
-        "export" => match export::parse_args(&args) {
-            Ok(input) if input.plan => {
-                print(json, &export::plan(project, &input), export::plan_text)
-            }
-            Ok(input) if input.detect_recipient.is_some() => {
-                print(json, &export::detect(project, &input), export::detect_text)
-            }
-            Ok(input) => print(
-                json,
-                &export::export(project, &input, Some(game)),
-                export::text,
-            ),
-            Err(e) => wrong(json, Op::Export, &e, &export::usage(command)),
-        },
-        "bake" => match bake::parse_args(&args) {
-            Ok(input) => print(json, &bake::bake(game, project, &input), bake::text),
-            Err(e) => wrong(json, Op::Bake, &e, &bake::usage(command)),
-        },
-        "voice" => match voice::parse_args(&args) {
-            Ok(input) => print(json, &voice::voice(game, project, &input), voice::text),
-            Err(e) => wrong(json, Op::Voice, &e, &voice::usage(command)),
-        },
-        "run" | "scene" => {
-            let op = if name == "run" { Op::Run } else { Op::Scene };
-            match run::parse_args(&args, options) {
-                Ok(input) if op == Op::Run => {
-                    print(json, &run::run_at(game, &project.root, &input), run::text)
-                }
-                Ok(input) => print(
-                    json,
-                    &run::scene_at(game, &project.root, &input),
-                    run::scene_output_text,
-                ),
-                Err(e) => wrong(json, op, &e, &run::usage(command, op, options)),
-            }
-        }
-        "clip" | "compare" => clips(json, name == "clip", &args, project, game),
-        "verify" => match verify::parse_args(&args) {
-            Ok(input) => print(
-                json,
-                &verify::verify(game, &project.root, &input),
-                verify::text,
-            ),
-            Err(e) => wrong(json, Op::Verify, &e, &verify::usage(command)),
-        },
-        "replay" => {
-            let Some(input) = replay_args(&args) else {
-                let usage = replay::usage(command);
-                let error = "one or two records, or --crash and one crash report";
-                return wrong(json, Op::Replay, error, &usage);
-            };
-            print(
-                json,
-                &replay::replay(game, &project.root, &input),
-                replay::text,
-            )
-        }
-        "playtest" => match playtest::parse_args(&args, options) {
-            Ok(parsed) => {
-                let answer = playtest::kept(game, &project.root, &parsed.input);
-                let answer = match &parsed.report {
-                    Some(file) => also_written(answer, &project.root.join(file), file),
-                    None => answer,
-                };
-                if parsed.brief {
-                    print(json, &answer, |outputs| playtest::brief(outputs))
-                } else {
-                    print(json, &answer, |outputs| playtest::text(outputs))
-                }
-            }
-            Err(e) => wrong(json, Op::Playtest, &e, &playtest::usage(command, options)),
-        },
-        "autobalance" => match autobalance::parse_args(&args, options) {
-            Ok(input) => print(
-                json,
-                &autobalance::autobalance(game, &input),
-                autobalance::text,
-            ),
-            Err(e) => wrong(
-                json,
-                Op::Autobalance,
-                &e,
-                &autobalance::usage(command, options),
-            ),
-        },
-        "patch" => patch(json, &args, &game.importers(), &project.root, None, command),
-        _ => import(json, &args, &game.importers(), &project.root, None, command),
-    }
-}
-
-/// `clip` (if `is_clip`) or `compare` with `args` (no `--json`) on
-/// `project`'s `game`.
-fn clips(
-    json: bool,
-    is_clip: bool,
-    args: &[String],
-    project: &Project,
-    game: &dyn GameTools,
-) -> u8 {
-    let (command, options, root) = (
-        project.config.command(),
-        game.frame_options(),
-        &project.root,
-    );
-    let op = if is_clip { Op::Clip } else { Op::Compare };
-    let parsed = if is_clip {
-        clip::parse_args(args, options)
-            .map(|input| print(json, &clip::clip(game, root, &input), clip::text))
-    } else {
-        clip::parse_compare_args(args, options)
-            .map(|input| print(json, &clip::compare(game, root, &input), clip::compare_text))
-    };
-    parsed.unwrap_or_else(|e| wrong(json, op, &e, &clip::usage(command, op, options)))
-}
-
-/// `import` with `args` (no `--json`) by `importers`, from `root`, with
-/// `limit` added to its answer if it is given.
-pub fn import(
-    json: bool,
-    args: &[String],
-    importers: &import::Importers,
-    root: &Path,
-    limit: Option<&str>,
-    command: &str,
-) -> u8 {
-    match import::parse_args(args) {
-        Ok(input) => {
-            let mut answer = import::import(importers, root, &input);
-            if let Some(limit) = limit {
-                answer = answer.limited(limit);
-            }
-            print(json, &answer, import::text)
-        }
-        Err(e) => wrong(json, Op::Import, &e, &import::usage(command)),
-    }
-}
-
-/// `patch` with `args` (no `--json`) checked by `importers`, from `root`,
-/// with `limit` added to its answer if it is given.
-pub fn patch(
-    json: bool,
-    args: &[String],
-    importers: &import::Importers,
-    root: &Path,
-    limit: Option<&str>,
-    command: &str,
-) -> u8 {
-    match patch::parse_args(args, root) {
-        Ok(input) => {
-            let mut answer = patch::patch(importers, root, &input);
-            if let Some(limit) = limit {
-                answer = answer.limited(limit);
-            }
-            print(json, &answer, patch::text)
-        }
-        Err(e) => wrong(json, Op::Patch, &e, &patch::usage(command)),
-    }
-}
-
-/// `import` or `patch` (`name`) with `args` (no `--json`) by `importers`,
-/// from `root`, with `limit` added to its answer if it is given: the two
-/// ops that read files with the engine's standard kinds when there is no
-/// game tool program.
-pub fn with_kinds(
-    name: &str,
-    json: bool,
-    args: &[String],
-    importers: &import::Importers,
-    root: &Path,
-    limit: Option<&str>,
-    command: &str,
-) -> u8 {
-    if name == "patch" {
-        patch(json, args, importers, root, limit, command)
-    } else {
-        import(json, args, importers, root, limit, command)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
@@ -578,6 +481,39 @@ mod tests {
             root,
             config: Config::default(),
         }
+    }
+
+    /// Op `name` with `args` on `project`, with the game's tools `game`.
+    fn on(project: &Project, name: &str, args: &[String], game: Option<&dyn GameTools>) -> u8 {
+        let found = Ok(project.clone());
+        let at = At {
+            cwd: &project.root,
+            project: &found,
+            game,
+        };
+        main(Op::named(name).unwrap(), args, at)
+    }
+
+    /// Op `name` with `args` on `project`'s `game`.
+    fn with_game(project: &Project, name: &str, args: &[String], game: &dyn GameTools) -> u8 {
+        on(project, name, args, Some(game))
+    }
+
+    /// Command `name` with `args` from `cwd`, outside any project: a
+    /// command that is no op, or an op that needs no project; `None` for
+    /// any other.
+    fn without_project(name: &str, args: &[String], cwd: &Path, command: &str) -> Option<u8> {
+        let nowhere = Err((codes::NO_PROJECT, "no shuyi.ron".to_owned()));
+        let at = At {
+            cwd,
+            project: &nowhere,
+            game: None,
+        };
+        super::without_project(name, args, cwd, command).or_else(|| {
+            Op::named(name)
+                .filter(|op| !crate::mcp::takes_project(*op, false))
+                .map(|op| main(op, args, at))
+        })
     }
 
     #[test]
@@ -653,22 +589,22 @@ mod tests {
     #[test]
     fn the_ops_that_run_the_game_are_named() {
         for op in [
-            "check",
-            "run",
-            "scene",
-            "replay",
-            "playtest",
-            "autobalance",
-            "import",
-            "patch",
-            "bake",
-            "export",
-            "voice",
+            Op::Check,
+            Op::Run,
+            Op::Scene,
+            Op::Replay,
+            Op::Playtest,
+            Op::Autobalance,
+            Op::Import,
+            Op::Patch,
+            Op::Bake,
+            Op::Export,
+            Op::Voice,
         ] {
-            assert!(runs_the_game(op), "{op}");
+            assert!(op.runs_the_game(), "{op:?}");
         }
-        for other in ["new", "doctor", "sfx", "schema", "frame-png", "check-keys"] {
-            assert!(!runs_the_game(other), "{other}");
+        for other in [Op::New, Op::Doctor, Op::Sfx, Op::Lint, Op::Add] {
+            assert!(!other.runs_the_game(), "{other:?}");
         }
     }
 
@@ -816,36 +752,19 @@ mod tests {
             with_game(&p, "check", &args(&["--target", "all"]), &Fake::default()),
             0
         );
-        assert_eq!(
-            check_targets(&p, &args(&["--target", "all", "--json"]), None),
-            0
-        );
-        assert_eq!(check_targets(&p, &args(&["--target", "web"]), None), 1);
-        assert_eq!(check_targets(&p, &args(&["--target"]), None), 2);
+        let check =
+            |items: &[&str], game: Option<&dyn GameTools>| on(&p, "check", &args(items), game);
+        assert_eq!(check(&["--target", "all", "--json"], None), 0);
+        assert_eq!(check(&["--target", "web"], None), 1);
+        assert_eq!(check(&["--target"], None), 2);
         // With its controls, a warning: its title declares nothing.
         let game = Fake {
             controls: Some(Ok(())),
             ..Fake::default()
         };
-        assert_eq!(
-            check_targets(&p, &args(&["--target", "all"]), Some(&game)),
-            0
-        );
-        assert!(checks_targets("check", &args(&["--target", "all"])));
-        assert!(!checks_targets("check", &args(&["--json"])));
-        assert!(!checks_targets("run", &args(&["--target"])));
-    }
-
-    /// A cargo that runs and finds nothing.
-    struct QuietCargo;
-
-    impl lint::Cargo for QuietCargo {
-        fn run(&self, _root: &Path, _args: &[&str]) -> Result<lint::Ran, String> {
-            Ok(lint::Ran {
-                success: true,
-                ..lint::Ran::default()
-            })
-        }
+        assert_eq!(check(&["--target", "all"], Some(&game)), 0);
+        // Without the game's tools, only `check --target` answers.
+        assert_eq!(check(&["--json"], None), 3);
     }
 
     #[test]
@@ -854,10 +773,10 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("src")).unwrap();
         let mut p = project(dir.clone());
-        p.config.rules = vec!["r".to_owned()];
-        assert_eq!(lint(&p, &[], &QuietCargo), 0);
-        assert_eq!(lint(&p, &args(&["--json"]), &QuietCargo), 0);
-        assert_eq!(lint(&p, &args(&["x"]), &QuietCargo), 2);
+        let lint = |p: &Project, items: &[&str]| on(p, "lint", &args(items), None);
+        assert_eq!(lint(&p, &[]), 0);
+        assert_eq!(lint(&p, &["--json"]), 0);
+        assert_eq!(lint(&p, &["x"]), 2);
         fs::write(
             dir.join("src/a.rs"),
             "fn f() {\n    let _ = Key::Space;\n}\n",
@@ -867,8 +786,8 @@ mod tests {
             rust: vec!["src".to_owned()],
             ..crate::project::CheckKeys::default()
         });
-        assert_eq!(lint(&p, &[], &QuietCargo), 1);
-        assert_eq!(lint(&p, &args(&["--json"]), &QuietCargo), 1);
+        assert_eq!(lint(&p, &[]), 1);
+        assert_eq!(lint(&p, &["--json"]), 1);
         fs::remove_dir_all(&dir).unwrap();
     }
 

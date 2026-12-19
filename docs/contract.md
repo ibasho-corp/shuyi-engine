@@ -7,7 +7,11 @@ typed input and a typed answer
 They are library functions in `shuyi_cli::contract`
 (`crates/cli/src/contract.rs`), and `shuyi <op>` runs them on the
 command line. The MCP server, `shuyi mcp` ([below](#the-mcp-server)),
-is another way to reach them.
+is another way to reach them. Both reach an op through one function,
+`shuyi_cli::contract::dispatch::dispatch`: the command line reads its
+flags into the op's input and calls it, as the server does with a
+tool's arguments, so the two answer alike. A test drives every op both
+ways and compares the answers (ticket 4010).
 
 ## The operations
 
