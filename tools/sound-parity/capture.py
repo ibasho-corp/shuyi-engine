@@ -141,6 +141,8 @@ MARKER_TAIL = RATE // 50
 # taken for the wrong marker is at least 0.35 s off.
 MARKER_APART = 0.45
 MARKER_EARLY = 0.05
+# How many markers a timing plays before everything else, the probe's `MARKERS`.
+MARKERS = 6
 
 
 # How the sink's monitor is read.
@@ -420,23 +422,42 @@ def dropped(pcm: Path, cycle: int = MAC_CYCLE) -> list[tuple[int, int]]:
 
 
 def everything_plays(onset: int) -> range:
-    """The frames of a timing's recording whose gaps it counts: from after the marker
-    and its gap, while everything plays."""
+    """The frames of a timing's recording whose gaps it counts: from after its last
+    marker, whose onset is `onset`, and its gap, while everything plays."""
     begin = onset + int(0.6 * RATE)
     return range(begin, begin + int(2.5 * RATE))
 
 
+def last_marker(pcm: Path) -> int:
+    """Where a timing's last marker starts, from its recording alone (ticket 4227): the
+    `MARKERS`th sound, each the first past the one before and its sound, as
+    `marker_onsets` finds them; the last one found if fewer are there, 0 in a silent
+    recording."""
+    samples = array.array("h")
+    samples.frombytes(pcm.read_bytes()[: pcm.stat().st_size // 4 * 4])
+    last, frame = 0, 0
+    for _ in range(MARKERS):
+        onset = first_loud(samples, frame)
+        if onset is None:
+            break
+        last, frame = onset, onset + MARKER_FRAMES + MARKER_TAIL
+    return last
+
+
 def skipped(pcm: Path, cycle: int = MAC_CYCLE) -> list[tuple[int, int]]:
-    """Where a timing's recording has exact zeros while everything plays that begin or
-    end on the playing process's cycle, counted from its onset (its first callback's
-    sound), as (first frame, frames): `REPLAY_FRAMES` to `DROPPED_CYCLES` cycles of
+    """Where a timing's recording has exact zeros while everything plays, past its last
+    marker (`last_marker`: the markers' silences between them are their own), that
+    begin or end on the playing process's cycle, counted from its onset (its first
+    callback's sound, the first marker's: a later marker's onset falls on a cycle only
+    if its backend starts each sound on one, which nothing checks for quad-snd), as
+    (first frame, frames): `REPLAY_FRAMES` to `DROPPED_CYCLES` cycles of
     them, whole cycles or not. Core Audio ran that process's I/O late and wrote nothing
     from the cycle it missed to where it took the process up again, mid-cycle, with no
     loss the recorder saw: the in-house backend's timings in run 47208743491 and
     calibration 49738004272, and quad-snd's in run 48854251082 (ticket 3363). What a
     timing plays never sounds exact zeros on both channels that long."""
     runs, onset = zeros_amid_sound(pcm)
-    window = everything_plays(onset)
+    window = everything_plays(last_marker(pcm))
     found = []
     for start, length in runs:
         end = start + length
@@ -1238,9 +1259,7 @@ def sound_facts(pcm: Path, start: float, walls: list[float]) -> tuple[dict[str, 
     if latencies:
         facts["latency_ms"] = statistics.fmean(latencies)
     # From after the last marker and its gap: everything plays until the end.
-    onset = onsets[-1]
-    begin = onset + int(0.6 * RATE)
-    end = begin + int(2.5 * RATE)
+    window = everything_plays(onsets[-1])
     gaps = 0
     quiet = 0
     for frame in range(window.start, min(window.stop, len(samples) // 2)):
@@ -1381,8 +1400,10 @@ def read_probe(lines: list[str]) -> tuple[dict[str, float], list[dict[str, float
             metrics[event["metric"]] = event["value"]
         if event["event"] == "step":
             steps.append({key: event[key] for key in ("at", "wall", "taken_ms") if key in event})
-        if event["event"] == "output" and "dry_callbacks" in event:
-            metrics["dry_callbacks"] = float(event["dry_callbacks"])
+        if event["event"] == "output":
+            for said in ("dry_callbacks", "silent_callbacks", "xruns", "took_most_ms"):
+                if said in event:
+                    metrics[said] = float(event[said])
         if event["event"] == "streams":
             tracks = event["tracks"]
             metrics["stalled_frames"] = float(sum(track["stalled"] for track in tracks))

@@ -8,6 +8,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -40,6 +41,8 @@ from capture import (
     write_mac_device_loss,
     replayed,
     dropped,
+    output_owns,
+    skipped,
     sound_facts,
     stalls_said,
     whole,
@@ -1099,15 +1102,31 @@ class Dropped(unittest.TestCase):
 
 class Skipped(unittest.TestCase):
     """A timing's nothing from a cycle's edge while everything plays, cycles whole or
-    not, is found (ticket 3363)."""
+    not, is found (ticket 3363): past its six markers and their silences (ticket
+    4227), on the cycles counted from its first sound."""
 
     LEAD = 1000
     ONSET = LEAD
+    # The markers' onsets after the first, in frames: 47 cycles apart (0.546 s), on
+    # the cycles as the in-house mixer starts a sound, or `off` past them.
+    APART = 47 * 512
+    # Where everything plays, in cycles from the onset: past the last marker's onset
+    # (235 cycles) and 0.6 s, as `everything_plays` counts.
+    PLAYING = 300
 
-    def timing(self, frames: int = 4 * 44100) -> list[int]:
-        """A lead of silence, then sound from the onset to the end."""
+    def timing(self, frames: int = 6 * 44100, off: int = 0) -> list[int]:
+        """A lead of silence, six markers of 0.3 s with exact zeros between them, the
+        later ones `off` frames past the cycles, then sound to the end."""
         random = Random(3363)
-        return [0] * (2 * self.LEAD) + [random.choice((-1, 1)) * random.randint(200, 9000) for _ in range(2 * (frames - self.LEAD))]
+        samples = [0] * (2 * frames)
+        last = self.ONSET + 5 * self.APART + off
+        for frame in range(self.ONSET, frames):
+            marker = min(5, (frame - self.ONSET) // self.APART)
+            began = self.ONSET + marker * self.APART + (off if marker else 0)
+            if frame >= last or began <= frame < began + capture.MARKER_FRAMES:
+                samples[2 * frame] = random.choice((-1, 1)) * random.randint(200, 9000)
+                samples[2 * frame + 1] = random.choice((-1, 1)) * random.randint(200, 9000)
+        return samples
 
     def pcm(self, samples: list[int]) -> Path:
         folder = tempfile.TemporaryDirectory()
@@ -1121,31 +1140,52 @@ class Skipped(unittest.TestCase):
 
     def test_run_47208743491s_gap_is_found_and_dropped_doesnt_see_it(self):
         played = self.timing()
-        self.zero(played, 85 * 512, 228)
-        self.zero(played, 86 * 512, 740)
-        expected = [(self.ONSET + 85 * 512, 228), (self.ONSET + 86 * 512, 740)]
+        at = self.PLAYING * 512
+        self.zero(played, at, 228)
+        self.zero(played, at + 512, 740)
+        expected = [(self.ONSET + at, 228), (self.ONSET + at + 512, 740)]
         self.assertEqual(skipped(self.pcm(played)), expected)
         self.assertEqual(dropped(self.pcm(played)), [], "not whole cycles: what reached the cell")
 
     def test_a_gap_that_ends_on_a_cycle_is_found(self):
         """quad-snd's, in run 48854251082: 1,496 frames from 40 into a cycle to the next but two."""
         played = self.timing()
-        self.zero(played, 107 * 512 + 40, 1496)
-        self.assertEqual(skipped(self.pcm(played)), [(self.ONSET + 107 * 512 + 40, 1496)])
+        self.zero(played, (self.PLAYING + 22) * 512 + 40, 1496)
+        self.assertEqual(skipped(self.pcm(played)), [(self.ONSET + (self.PLAYING + 22) * 512 + 40, 1496)])
 
     def test_zeros_off_the_cycles_outside_the_window_or_too_long_arent(self):
         played = self.timing()
-        self.zero(played, 60 * 512 + 100, 300)
+        self.zero(played, (self.PLAYING + 30) * 512 + 100, 300)
         self.assertEqual(skipped(self.pcm(played)), [], "off the cycles at both edges")
         played = self.timing()
-        self.zero(played, 20 * 512, 6000)
-        self.assertEqual(skipped(self.pcm(played)), [], "the marker's gap, before everything plays")
-        played = self.timing()
-        self.zero(played, 90 * 512, 17 * 512)
+        self.zero(played, (self.PLAYING + 40) * 512, 17 * 512)
         self.assertEqual(skipped(self.pcm(played)), [], "past 16 cycles: a stop the recorder's watchdog says")
         played = self.timing()
-        self.zero(played, 90 * 512, 40)
+        self.zero(played, (self.PLAYING + 40) * 512, 40)
         self.assertEqual(skipped(self.pcm(played)), [], "shorter than a gap could be")
+
+    def test_the_markers_and_their_silences_are_not_gaps(self):
+        # Each silence between two markers ends on a cycle, the next marker's onset,
+        # and is exact zeros amid sound: before everything plays, so none counts.
+        played = self.timing()
+        self.assertEqual(skipped(self.pcm(played)), [])
+        self.assertEqual(capture.last_marker(self.pcm(played)), self.ONSET + 5 * self.APART)
+        played = self.timing()
+        self.zero(played, 2 * self.APART + 1024, 228)
+        self.assertEqual(skipped(self.pcm(played)), [], "a gap in a marker, before everything plays")
+
+    def test_the_cycles_count_from_the_first_sound_wherever_later_markers_start(self):
+        # Later markers off the cycles, as a backend that starts a sound mid-cycle would
+        # play them: the cycles still count from the recording's first sound.
+        off = 100
+        played = self.timing(off=off)
+        self.assertEqual(capture.last_marker(self.pcm(played)), self.ONSET + 5 * self.APART + off)
+        at = self.PLAYING * 512
+        self.zero(played, at, 228)
+        self.assertEqual(skipped(self.pcm(played)), [(self.ONSET + at, 228)])
+        played = self.timing(off=off)
+        self.zero(played, at + off, 228)
+        self.assertEqual(skipped(self.pcm(played)), [], "on the last marker's cycles, not the first sound's")
 
 
 class OutputOwns(unittest.TestCase):
@@ -1415,6 +1455,18 @@ class Markers(unittest.TestCase):
         )
         # The path is then the mean latency less the mean wait: each marker's path, averaged.
         self.assertAlmostEqual(output_path({"latency_ms": 46.5433 / 3, "taken_ms": metrics["taken_ms"]})["path_ms"], 9.8478, places=3)
+
+    def test_the_markers_are_the_probes(self):
+        # `capture.py` finds as many markers as the probe plays, as far apart at the
+        # least: each said once in each, and held equal here.
+        probe = (Path(__file__).resolve().parents[2] / "crates/app/examples/sound_probe.rs").read_text(encoding="utf-8")
+        said = dict(re.findall(r"^const (MARKERS|MARKER_APART): \w+ = ([0-9.]+);$", probe, re.MULTILINE))
+        self.assertEqual(int(said["MARKERS"]), capture.MARKERS)
+        self.assertEqual(float(said["MARKER_APART"]), capture.MARKER_APART)
+        # The marker's length, which the next marker is looked for past: `corpus.rs`'s.
+        corpus = (Path(__file__).resolve().parents[2] / "crates/xtask/src/sound_parity/corpus.rs").read_text(encoding="utf-8")
+        self.assertIn("let (left, right) = marker(300);", corpus)
+        self.assertEqual(capture.MARKER_FRAMES, 300 * RATE // 1000)
 
     def test_a_wait_said_by_some_markers_only_is_no_mean(self):
         # quad-snd's and the browser's probes say none; a run where one marker's wait
