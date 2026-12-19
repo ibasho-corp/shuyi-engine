@@ -5,7 +5,7 @@
 - **Related tickets:** 4227
 - **Amends:** ADR-0240 §4 (the latency cells read a mean over the output's period, not one play's moment)
 - **Extends:** ADR-0240 §2 (`taken_ms` and `path_ms` are the mean of a run's markers); ADR-0240 §3 (Windows' and macOS's `own` rows hold `path_ms` too)
-- **Governs:** `crates/app/examples/sound_probe.rs`, `tools/sound-parity/capture.py`, `tools/sound-parity/budget.ron`
+- **Governs:** `crates/app/examples/sound_probe.rs`, `tools/sound-parity/capture.py`, `tools/sound-parity/budget.ron`, `crates/xtask/src/sound_parity.rs`
 
 ## Context
 
@@ -47,11 +47,18 @@ at about one moment of the period, and each latency cell read that moment's wait
    §1). `capture.py` finds each marker's onset as the first sound past the marker
    before and its sound (`marker_onsets`), and writes the run's `latency_ms` as the
    mean of the six latencies, `taken_ms` as the mean of the six waits, and `path_ms` as
-   the first less the second. A marker unheard, or an onset before its own step or
-   past the next marker's, is an underrun, never a latency. The row keeps each marker
+   the first less the second. An onset is its marker's from 50 ms before its step
+   (`MARKER_EARLY`: quad-snd plays a marker taken at its block's edge at once, and the
+   recording's start is a few milliseconds off the wall clock) up to, not including,
+   0.45 s after it (`MARKER_APART`, the least two steps are apart). A marker unheard,
+   or an onset outside that, is an underrun, never a latency. The row keeps each marker
    (`markers`), so a calibration sees the waits spread.
-3. **The gate's cells are unchanged in code.** `performance`, `own` and `old_new` read
-   each run's `latency_ms` as before; a job's median of means is the mean a game hears.
+3. **The gate's cells read each run's `latency_ms` as before**, so a job's median of
+   means is the mean a game hears. A run with no latency (a marker unheard) leaves its
+   pair out of both sides: `performance` and `old_new` set each run against the other
+   side's run of its own `pair` (`paired` in `crates/xtask/src/sound_parity.rs`), where
+   they had zipped each side's values by position, so one missing value shifted every
+   pair after it onto another's runs.
 4. **Every latency limit is set again by its rule** over a 20-run calibration of this
    change (`calibrate_own`'s report, `latency_calibration`, in xtask's tests): calibration
    run 50490312851, whose 19 jobs that recorded passed every latency cell. A limit the

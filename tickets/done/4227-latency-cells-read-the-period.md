@@ -155,6 +155,17 @@ Deviations:
   six markers before everything, and tests both.
 - Linux's `path_ms` row is untouched (**Out**), though this calibration reads it at
   8.57 to 9.50 ms.
+- From CodeRabbit's review of #1063, three changes:
+  - The gate's `performance` and `old_new` cells, and the calibration helpers, now
+    match each side's runs by their `pair` (`paired`, `paired_by` in
+    `crates/xtask/src/sound_parity.rs`). They had zipped each side's values by
+    position, so a run with no value shifted every pair after it onto another's runs.
+    A run with no latency became likelier once an unheard marker gave one.
+    `a_run_without_a_value_leaves_its_pair_out_of_both_sides` holds it.
+  - `skipped` counts the markers the probe said it played (`markers_played`), not
+    always six, so an older probe's one-marker timing keeps its window.
+  - The ADR and the README state the onset window as the code takes it: 50 ms before
+    the step up to, not including, 0.45 s after.
 
 Book: none, the change is the sound gate's probe, capture and budget, which no
 game-facing chapter names; `tools/sound-parity/README.md`'s latency paragraph says it.

@@ -428,15 +428,15 @@ def everything_plays(onset: int) -> range:
     return range(begin, begin + int(2.5 * RATE))
 
 
-def last_marker(pcm: Path) -> int:
-    """Where a timing's last marker starts, from its recording alone (ticket 4227): the
-    `MARKERS`th sound, each the first past the one before and its sound, as
+def last_marker(pcm: Path, markers: int = MARKERS) -> int:
+    """Where a timing's last marker starts, from its recording (ticket 4227): the
+    `markers`th sound, each the first past the one before and its sound, as
     `marker_onsets` finds them; the last one found if fewer are there, 0 in a silent
     recording."""
     samples = array.array("h")
     samples.frombytes(pcm.read_bytes()[: pcm.stat().st_size // 4 * 4])
     last, frame = 0, 0
-    for _ in range(MARKERS):
+    for _ in range(max(markers, 1)):
         onset = first_loud(samples, frame)
         if onset is None:
             break
@@ -444,9 +444,19 @@ def last_marker(pcm: Path) -> int:
     return last
 
 
-def skipped(pcm: Path, cycle: int = MAC_CYCLE) -> list[tuple[int, int]]:
+def markers_played(lines: list[str]) -> int:
+    """How many markers a timing's probe played: its steps (ticket 4227), six from this
+    revision's, one from an older one's."""
+    played = 0
+    for line in lines:
+        with contextlib.suppress(ValueError):
+            played += json.loads(line).get("event") == "step"
+    return played
+
+
+def skipped(pcm: Path, cycle: int = MAC_CYCLE, markers: int = MARKERS) -> list[tuple[int, int]]:
     """Where a timing's recording has exact zeros while everything plays, past its last
-    marker (`last_marker`: the markers' silences between them are their own), that
+    of `markers` markers (`last_marker`: their silences between them are their own), that
     begin or end on the playing process's cycle, counted from its onset (its first
     callback's sound, the first marker's: a later marker's onset falls on a cycle only
     if its backend starts each sound on one, which nothing checks for quad-snd), as
@@ -457,7 +467,7 @@ def skipped(pcm: Path, cycle: int = MAC_CYCLE) -> list[tuple[int, int]]:
     calibration 49738004272, and quad-snd's in run 48854251082 (ticket 3363). What a
     timing plays never sounds exact zeros on both channels that long."""
     runs, onset = zeros_amid_sound(pcm)
-    window = everything_plays(last_marker(pcm))
+    window = everything_plays(last_marker(pcm, markers))
     found = []
     for start, length in runs:
         end = start + length
@@ -1026,7 +1036,7 @@ class Mac(Metered):
             raise LostFrames(f"the system played nothing for whole cycles ({where})")
         # A timing's nothing from a cycle's edge, which its continuous sound never has:
         # the system ran the playing process's I/O late (ticket 3363).
-        if order.startswith("perf ") and not owned and (gaps := skipped(record)):
+        if order.startswith("perf ") and not owned and (gaps := skipped(record, markers=markers_played(lines))):
             where = ", ".join(f"{frames} frames at frame {at}" for at, frames in gaps[:5])
             raise LostFrames(f"the system played nothing from a cycle's edge ({where})")
         return lines

@@ -298,7 +298,9 @@ with an old full load, and a timed sleep isn't mixer throughput, so offline
 rendering needs its own budget when it arrives.
 
 The verdict on each metric is the median of the paired ratios and their
-interquartile range. Over the budget's `max_spread` it is `inconclusive`,
+interquartile range, each run set against the other side's run of its own `pair`: a
+run with no value of the metric, a timing whose marker went unheard, leaves its pair
+out of both sides (ticket 4227). Over the budget's `max_spread` it is `inconclusive`,
 which fails like anything else not passed; over `max_ratio` it is `failed`.
 CI's job measures an `inconclusive` platform again, up to twice, keeping every
 attempt's samples: a noisy machine says nothing either way. One rule holds for
@@ -338,7 +340,8 @@ each run (`marker_moments` in the probe). The stretches begin six blocks apart, 
 six moments cover quad-snd's block evenly, whose wait follows it to 1.7 ms. `capture.py` finds each onset past the marker
 before it, and a run's `latency_ms` is the mean of the six: the mean a game hears, not
 one moment's luck, so a change to when the stream starts no longer moves it. A marker
-unheard, or an onset before its own step or past the next marker's, is an underrun.
+unheard, or an onset outside its marker's window, from 50 ms before its step up to, not
+including, 0.45 s after it (`MARKER_EARLY`, `MARKER_APART`), is an underrun.
 The in-house probe natively says each play's wait (`taken_ms` on its step), and
 `capture.py` writes the run's mean latency less their mean wait as `path_ms`, which a
 play's moment moves by 1.8 ms at most, never a period; `own.<platform>.path_ms` holds

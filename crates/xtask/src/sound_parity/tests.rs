@@ -90,13 +90,8 @@ fn latency_calibration(jobs: &[PathBuf]) {
         let (mut medians, mut distance, mut widest) = (Vec::new(), 0.0f64, 0.0f64);
         for job in jobs {
             let rows = job_rows(job, platform, "perf.jsonl");
-            let side = |name: &str| -> Vec<f64> {
-                own_runs(&rows, name, LATENCY)
-                    .iter()
-                    .map(|(_, v)| *v)
-                    .collect()
-            };
-            let same = ratios(&side("a"), &side("b"));
+            let (before, after) = paired(&rows, "a", "b", LATENCY);
+            let same = ratios(&before, &after);
             if same.pairs > 0 {
                 medians.push(format!("{:.3}", same.median));
                 distance = distance.max((same.median - 1.0).abs());
@@ -119,13 +114,8 @@ fn latency_calibration(jobs: &[PathBuf]) {
         let (mut medians, mut widest) = (Vec::new(), 0.0f64);
         for job in jobs {
             let rows = job_rows(job, platform, "old-new.jsonl");
-            let side = |name: &str| -> Vec<f64> {
-                own_runs(&rows, name, LATENCY)
-                    .iter()
-                    .map(|(_, v)| *v)
-                    .collect()
-            };
-            let against = ratios(&side("old"), &side("new"));
+            let (before, after) = paired(&rows, "old", "new", LATENCY);
+            let against = ratios(&before, &after);
             if against.pairs > 0 {
                 medians.push(against.median);
                 widest = widest.max(against.spread);
@@ -155,27 +145,20 @@ fn old_new_cpu_calibration(jobs: &[PathBuf], platform: &str) {
     let (mut medians, mut window, mut widest) = (Vec::new(), Vec::new(), 0.0f64);
     for job in jobs {
         let rows = job_rows(job, platform, "old-new.jsonl");
-        // Each run's `cpu_ms`, or with `window` what its window alone ran.
-        let side = |name: &str, window: bool| -> Vec<f64> {
-            rows.iter()
-                .filter(|row| row["side"] == name)
-                .filter_map(|row| {
-                    let held = row["metrics"]["cpu_ms"].as_f64();
-                    if window {
-                        row["window_cpu_ms"].as_f64().or(held)
-                    } else {
-                        held
-                    }
-                })
-                .collect()
-        };
-        let against = ratios(&side("old", false), &side("new", false));
+        let (old, new) = paired(&rows, "old", "new", "cpu_ms");
+        let against = ratios(&old, &new);
         if against.pairs == 0 {
             continue;
         }
         medians.push(against.median);
         widest = widest.max(against.spread);
-        window.push(ratios(&side("old", true), &side("new", true)).median);
+        // What each run's window alone ran, before quad-snd was charged its music.
+        let (old, new) = paired_by(&rows, "old", "new", |row| {
+            row["window_cpu_ms"]
+                .as_f64()
+                .or_else(|| row["metrics"]["cpu_ms"].as_f64())
+        });
+        window.push(ratios(&old, &new).median);
     }
     if medians.is_empty() {
         return;
@@ -268,13 +251,8 @@ fn browser_memory_calibration(jobs: &[PathBuf]) {
         let (mut distance, mut widest) = (0.0f64, 0.0f64);
         for job in jobs {
             let rows = job_rows(job, platform, "perf.jsonl");
-            let side = |name: &str| -> Vec<f64> {
-                own_runs(&rows, name, "peak_kib")
-                    .iter()
-                    .map(|(_, v)| *v)
-                    .collect()
-            };
-            let same = ratios(&side("a"), &side("b"));
+            let (before, after) = paired(&rows, "a", "b", "peak_kib");
+            let same = ratios(&before, &after);
             if same.pairs > 0 {
                 distance = distance.max((same.median - 1.0).abs());
                 widest = widest.max(same.spread);
@@ -290,13 +268,8 @@ fn browser_memory_calibration(jobs: &[PathBuf]) {
     let (mut medians, mut widest) = (Vec::new(), 0.0f64);
     for job in jobs {
         let rows = job_rows(job, "browser-in-house", "old-new.jsonl");
-        let side = |name: &str| -> Vec<f64> {
-            own_runs(&rows, name, "peak_kib")
-                .iter()
-                .map(|(_, v)| *v)
-                .collect()
-        };
-        let against = ratios(&side("old"), &side("new"));
+        let (before, after) = paired(&rows, "old", "new", "peak_kib");
+        let against = ratios(&before, &after);
         if against.pairs > 0 {
             medians.push(against.median);
             widest = widest.max(against.spread);
@@ -1897,6 +1870,58 @@ fn a_new_backend_is_held_to_the_old_ones_speed_and_to_no_gaps() {
     let gaps = old_new_rows("gaps", 10.0, 12.0, 1.0);
     let cells = old_new_cells("new", &gaps, &budget);
     assert_eq!(status_of(&cells, "old-new:underruns"), "failed");
+}
+
+/// A run with no value of a metric, such as a timing whose marker went unheard
+/// (ticket 4227), leaves its pair out of both sides: every other pair still sets each
+/// run against the other side's run of its own pair, never the next one's.
+#[test]
+fn a_run_without_a_value_leaves_its_pair_out_of_both_sides() {
+    let budget = new_backend_budget();
+    let dir = empty_folder("unpaired");
+    let mut text = String::new();
+    for pair in 0..10u32 {
+        // Each pair a little slower than the last, new always 1.1 of old.
+        let old = 10.0 + 2.0 * f64::from(pair);
+        let rows = [
+            (
+                "old",
+                if pair == 0 {
+                    json!({"underruns": 0.0})
+                } else {
+                    json!({"cpu_ms": old, "underruns": 0.0})
+                },
+            ),
+            ("new", json!({"cpu_ms": old * 1.1, "underruns": 0.0})),
+        ];
+        for (side, metrics) in rows {
+            text.push_str(&json!({"side": side, "pair": pair, "metrics": metrics}).to_string());
+            text.push('\n');
+        }
+    }
+    fs::write(dir.join("old-new.jsonl"), text).unwrap_or_else(|e| panic!("{e}"));
+    let rows: Vec<Value> = fs::read_to_string(dir.join("old-new.jsonl"))
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|line| serde_json::from_str(line).ok())
+        .collect();
+    let (old, new) = paired(&rows, "old", "new", "cpu_ms");
+    assert_eq!(old.len(), 9);
+    let against = ratios(&old, &new);
+    assert!(
+        (against.median - 1.1).abs() < 1e-9 && against.spread < 1e-9,
+        "{against:?}"
+    );
+    let cells = old_new_cells("new", &dir, &budget);
+    let detail = cells
+        .iter()
+        .find(|cell| cell["check"] == "old-new:cpu_ms")
+        .and_then(|cell| cell["detail"].as_str())
+        .unwrap_or_default();
+    assert!(
+        detail.contains("median ratio 1.100, spread 0.000, 9 pairs"),
+        "{detail}"
+    );
 }
 
 #[test]

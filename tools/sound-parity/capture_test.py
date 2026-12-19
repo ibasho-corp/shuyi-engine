@@ -621,7 +621,14 @@ class MacPlayer(unittest.TestCase):
         emptied = list(empty or [])
         self.enterContext(mock.patch("capture.dropped", lambda _pcm: emptied.pop(0) if emptied else []))
         cuts = list(cut or [])
-        self.enterContext(mock.patch("capture.skipped", lambda _pcm: cuts.pop(0) if cuts else []))
+        # The markers each timing's `skipped` was told the probe played (ticket 4227).
+        self.markers: list[int] = []
+
+        def cut_at(_pcm: Path, markers: int = capture.MARKERS) -> list[tuple[int, int]]:
+            self.markers.append(markers)
+            return cuts.pop(0) if cuts else []
+
+        self.enterContext(mock.patch("capture.skipped", cut_at))
 
         class Recording:
             def __init__(self, outcome: object) -> None:
@@ -725,10 +732,13 @@ class MacPlayer(unittest.TestCase):
         start, the rest of that cycle sound, then 740 from the next. The output's device
         ran late, its callbacks a hundredth of their period: the system's, and nothing
         the recorder saw."""
-        mac, started = self.player([None, None], [(0.0, 0.0)] * 4, [self.said(), self.said()], cut=[[(128796, 228), (129308, 740)], []])
+        steps = [f'{PREFIX}{{"event":"step","at":{n * 557.3},"wall":{n}.5}}\n' for n in range(6)]
+        said = [*steps, *self.said()]
+        mac, started = self.player([None, None], [(0.0, 0.0)] * 4, [said, said], cut=[[(128796, 228), (129308, 740)], []])
         with contextlib.redirect_stderr(io.StringIO()) as warned:
             mac.play("perf 0\n", Path("perf-new.pcm"), {})
         self.assertEqual(len(started), 2)
+        self.assertEqual(self.markers, [6, 6], "the markers the probe said, each try")
         self.assertIn("played nothing from a cycle's edge (228 frames at frame 128796, 740 frames at frame 129308): recording it again", warned.getvalue())
         mac, started = self.player([None], [(0.0, 0.0)] * 2, [self.said(xruns=0)], cut=[[(9000, 300)]])
         mac.play("scenario loop\n", Path("loop.pcm"), {})
@@ -1173,6 +1183,19 @@ class Skipped(unittest.TestCase):
         played = self.timing()
         self.zero(played, 2 * self.APART + 1024, 228)
         self.assertEqual(skipped(self.pcm(played)), [], "a gap in a marker, before everything plays")
+
+    def test_a_probe_that_plays_one_marker_has_its_window_from_that_one(self):
+        # An older probe's timing: one marker, then everything; a gap early in what plays
+        # is found when `skipped` counts the markers the probe said, not six.
+        random = Random(4227)
+        frames = 4 * 44100
+        played = [0] * (2 * self.LEAD) + [random.choice((-1, 1)) * random.randint(200, 9000) for _ in range(2 * (frames - self.LEAD))]
+        self.zero(played, 85 * 512, 228)
+        self.assertEqual(skipped(self.pcm(played), markers=1), [(self.ONSET + 85 * 512, 228)])
+        self.assertEqual(skipped(self.pcm(played)), [], "six counted in continuous sound: the window is later")
+        lines = ['{"event":"step","at":0,"wall":1.0}', '{"event":"perf","metric":"cpu_ms","value":4.0}']
+        self.assertEqual(capture.markers_played(lines), 1)
+        self.assertEqual(capture.markers_played(lines * 6 + ["not json"]), 6)
 
     def test_the_cycles_count_from_the_first_sound_wherever_later_markers_start(self):
         # Later markers off the cycles, as a backend that starts a sound mid-cycle would
