@@ -436,6 +436,18 @@ const NOT_MODULES: [&str; 2] = ["shuyi", "xtask"];"##,
             find: "web-render, web-tutorial, sound-parity, sound-give-up, templates,",
             with: "web-render, web-tutorial, templates,",
         ),
+        // Ticket 4202: the macOS test leg yields to `sound-parity-macos` on a
+        // pull request that runs the sound gates.
+        Replace(
+            file: ".github/workflows/ci.yml",
+            find: "  # (`macos`) and the sound gates, whose `sound-parity-macos` is then the\n  # pull request's macOS job, don't run. A macOS-only break a pull request\n",
+            with: "  # (`macos`). A macOS-only break a pull request\n",
+        ),
+        Replace(
+            file: ".github/workflows/ci.yml",
+            find: " && needs.changes.outputs.sound != 'true')",
+            with: ")",
+        ),
         // Ticket 3990: CodeQL leaves the held quad-alsa-sys crate out.
         Replace(
             file: ".github/workflows/codeql.yml",
