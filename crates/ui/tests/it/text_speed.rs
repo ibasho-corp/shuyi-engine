@@ -116,7 +116,7 @@ fn an_outlined_paragraph_adds_in() {
     for (outlined, called) in [(false, "eight passes"), (true, "an outline page")] {
         let (fonts, id) = fonts(outlined).unwrap();
         let face = fonts.get(id).unwrap();
-        assert!(face.font.page_problems(0, 32, 8).is_empty());
+        assert_eq!(face.font.page_problems(0, 32, 8), Vec::<String>::new());
         // `--nocapture` shows it; the test asserts nothing more.
         writeln!(
             std::io::stdout(),

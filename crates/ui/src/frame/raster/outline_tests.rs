@@ -156,7 +156,7 @@ const ALL: PxRect = Rect::new(0, 0, 40, 32);
 #[test]
 fn a_one_pixel_glyph_outlines_the_same() {
     let dot = (1, vec![vec![true]]);
-    same_pixels(&[dot.clone()], &run("a", (5, 5), ALL));
+    same_pixels(core::slice::from_ref(&dot), &run("a", (5, 5), ALL));
     // At the buffer's corner, its outline half off it.
     same_pixels(&[dot], &run("aa", (0, 0), ALL));
 }
@@ -173,7 +173,7 @@ fn a_clip_through_the_outline_cuts_it_the_same() {
     let full = (3, vec![vec![true; 3]; 4]);
     // The clip's left edge on the outline's left column, its top through
     // the glyph.
-    same_pixels(&[full.clone()], &run("a", (5, 5), Rect::new(4, 7, 20, 20)));
+    same_pixels(core::slice::from_ref(&full), &run("a", (5, 5), Rect::new(4, 7, 20, 20)));
     // A clip of one pixel of the outline.
     same_pixels(&[full], &run("a", (5, 5), Rect::new(4, 4, 1, 1)));
 }

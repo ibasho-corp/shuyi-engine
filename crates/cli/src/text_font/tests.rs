@@ -228,7 +228,7 @@ fn smooth_keeps_the_coverage_and_says_so() {
     // the corner, as before.
     assert!(!out.join("fixture_0_outline.png").exists());
     let font: ProportionalFont = parse_ron("fixture.ron", &ron).unwrap();
-    assert!(font.outline_pages.is_empty());
+    assert_eq!(font.outline_pages, Vec::<String>::new());
     assert!(!ron.contains("outline_pages"));
     assert_eq!(font.glyphs[&','].rect.x, 0);
     fs::remove_dir_all(&dir).unwrap();

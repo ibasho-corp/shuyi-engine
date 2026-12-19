@@ -157,8 +157,8 @@ fn outlined(gap: u32) -> ProportionalFont {
 
 #[test]
 fn an_old_font_file_without_outline_pages_loads_with_none() {
-    assert!(tiny().outline_pages.is_empty());
-    assert!(ProportionalFont::new(8).outline_pages.is_empty());
+    assert_eq!(tiny().outline_pages, Vec::<String>::new());
+    assert_eq!(ProportionalFont::new(8).outline_pages, Vec::<String>::new());
 }
 
 #[test]
