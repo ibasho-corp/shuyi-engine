@@ -674,6 +674,7 @@ tickets above and the amendments to open tickets its PR lists:
 | 3915 | The ECS research harness builds with `--locked`, and only when what it builds changed |
 | 3363 (done) | The macOS in-house sound's unowned gap is found, fixed and guarded |
 | 4228 | The macOS recording job ends in bounded time on a runner whose machine keeps stopping, and is recorded again elsewhere |
+| 4234 | A CI job that gives up its own runner is re-run on a fresh one without a ledger entry |
 | 3385 (done) | The in-house sound's Linux latency drift is explained, and its old-new cell holds at its rule |
 | 3364 (done) | A sound gate limit rises only with two sightings and a ticket, checked on every PR |
 | 3376 (done) | The in-house sound on Windows costs at most twice quad-snd's CPU |
