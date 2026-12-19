@@ -2460,6 +2460,7 @@ dependencies = [
  "shuyi-procgen",
  "shuyi-script",
  "shuyi-ui",
+ "socket2",
  "tungstenite",
 ]
 
@@ -2495,6 +2496,7 @@ dependencies = [
  "shuyi-sound",
  "shuyi-sound-out",
  "shuyi-ui",
+ "socket2",
  "sys-locale",
  "tempfile",
  "tungstenite",
@@ -2567,6 +2569,7 @@ dependencies = [
  "shuyi-platform",
  "shuyi-ui",
  "skrifa",
+ "socket2",
  "toml_edit",
  "tungstenite",
  "write-fonts",

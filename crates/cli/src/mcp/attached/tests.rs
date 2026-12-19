@@ -3,7 +3,6 @@
 //! `attach`'s codes.
 
 use std::fs;
-use std::net::{Ipv4Addr, TcpListener};
 use std::path::PathBuf;
 
 use serde_json::json;
@@ -12,6 +11,7 @@ use super::*;
 use crate::contract::fake::Fake;
 use crate::mcp::host::InProcess;
 use crate::mcp::server::Server;
+use crate::test_port::Refused;
 use crate::toy::link::{GAME, LinkHost, TOKEN, other_version};
 
 /// A fresh folder holding a project whose game is the fake one.
@@ -168,10 +168,11 @@ fn start_with_a_link_says_why_it_cant_attach_with_the_codes_of_attach() {
     };
     let wrong = "fedcba9876543210fedcba9876543210";
     assert_eq!(code(&mut server, &link(&host.address(), wrong)), "SH0004");
-    let free = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
-    let nowhere = free.local_addr().unwrap().to_string();
-    drop(free);
-    assert_eq!(code(&mut server, &link(&nowhere, TOKEN)), "SH1005");
+    let nowhere = Refused::new();
+    assert_eq!(
+        code(&mut server, &link(&nowhere.address(), TOKEN)),
+        "SH1005"
+    );
     let (other, thread) = other_version();
     assert_eq!(code(&mut server, &link(&other, TOKEN)), "SH1006");
     thread.join().unwrap();

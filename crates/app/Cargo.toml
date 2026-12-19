@@ -216,6 +216,9 @@ tempfile = "3"
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring"] }
+# A port held that refuses a connection (`tests/net.rs`, through the CLI's
+# `test_port`, ticket 4237). MIT OR Apache-2.0; in the lock through tokio.
+socket2 = { version = "0.6", default-features = false }
 
 [[example]]
 # The parity gates' probe (ticket 2573): the shared player on this backend,

@@ -15,7 +15,7 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 /// The folders whose Rust files are read, from the repository's root.
-const ROOTS: &[&str] = &["crates", "examples", "templates", "fuzz"];
+pub(crate) const ROOTS: &[&str] = &["crates", "examples", "templates", "fuzz"];
 
 /// The files left out: the helper, and this guard, whose tests hold the
 /// lines it finds.
@@ -109,7 +109,7 @@ fn tidy(path: &Path) -> PathBuf {
 /// The files and folders of the modules the file `path` declares under
 /// `#[cfg(test)]`: `name.rs` and `name/` where its modules live, or the
 /// file a `#[path]` names.
-fn test_modules(path: &Path, text: &str) -> Vec<PathBuf> {
+pub(crate) fn test_modules(path: &Path, text: &str) -> Vec<PathBuf> {
     let dir = path.parent().unwrap_or_else(|| Path::new(""));
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
     let children = if matches!(name, "lib.rs" | "main.rs" | "mod.rs") {
@@ -158,7 +158,11 @@ fn test_modules(path: &Path, text: &str) -> Vec<PathBuf> {
 /// The lines of `text` that are test code, numbered from 1: all of a test
 /// file (`is_test_file`), or what follows another file's first
 /// `#[cfg(test)]`.
-fn test_lines<'a>(path: &Path, text: &'a str, modules: &[PathBuf]) -> Vec<(usize, &'a str)> {
+pub(crate) fn test_lines<'a>(
+    path: &Path,
+    text: &'a str,
+    modules: &[PathBuf],
+) -> Vec<(usize, &'a str)> {
     let mut testing = is_test_file(path, modules);
     let mut lines = Vec::new();
     for (index, line) in text.lines().enumerate() {
@@ -173,7 +177,7 @@ fn test_lines<'a>(path: &Path, text: &'a str, modules: &[PathBuf]) -> Vec<(usize
 /// Every `.rs` file under `dir`, but in a build's output or a hidden
 /// folder. A folder or an entry it can't read fails the guard: a file
 /// left unread would pass it.
-fn rust_files(dir: &Path, files: &mut Vec<PathBuf>) {
+pub(crate) fn rust_files(dir: &Path, files: &mut Vec<PathBuf>) {
     let entries = fs::read_dir(dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display()));
     for entry in entries {
         let entry = entry.unwrap_or_else(|e| panic!("{}: {e}", dir.display()));
