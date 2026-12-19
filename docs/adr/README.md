@@ -267,7 +267,8 @@ newer ADR's forward line.
 | [0237](0237-a-games-action-set-written-by-a-macro.md) | A game's action set written by `shuyi::action_set!`, the hand-written impl kept as the long form, and the Key bindings screen's rows built from the set | Accepted |
 | [0238](0238-the-published-minimum-rust-trails-the-pin.md) | The published minimum Rust trails the pin, checked by CI's `msrv` job | Accepted |
 | [0239](0239-one-macos-runner-per-pull-request.md) | A pull request starts at most one macOS runner, and `check-workflows` counts them | Accepted |
-| [0240](0240-a-latency-cell-reads-one-plays-moment-the-outputs-path-is-held-apart.md) | A latency cell measured from one play reads that play's moment in the output's period, so the in-house output's own path is held apart | Accepted |
+| [0240](0240-a-latency-cell-reads-one-plays-moment-the-outputs-path-is-held-apart.md) | A latency cell measured from one play reads that play's moment in the output's period, so the in-house output's own path is held apart | Accepted; extended by ADR-0241 §2 (`taken_ms` and `path_ms` are the mean of a run's markers); §3 (Windows' and macOS's `own` rows hold `path_ms` too); amended by ADR-0241 §4 (the latency cells read a mean over the output's period, not one play's moment) |
+| [0241](0241-a-latency-cell-reads-the-mean-over-the-outputs-period.md) | A latency cell reads the mean over the output's period, six plays a run at moments drawn across it | Accepted |
 
 <!-- /adr-index -->
 
