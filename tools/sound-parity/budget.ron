@@ -14,7 +14,7 @@
 // (a ceiling up, a floor such as `min_slowdown` or `marker_correlation` down, or a
 // limit gone) fails unless `version` rose and `raises` has its entry, below.
 (
-    version: 15,
+    version: 16,
     // Each limit that loosened: its path (`section.platform.metric.field`, as the
     // check names it), its value before and after (`None` for a limit removed), at
     // least two CI runs that saw it past the old value (`"<run id>"`, or
@@ -124,6 +124,14 @@
     // went over too (1.333, 1.500),
     // but from a cause, not noise: each read ended at a frame, so a pair's ratio was
     // 0.67, 1 or 1.5. The probe now times 16 reads of each file, and their limits stay.
+    //
+    // Ticket 4227 made a run's latency the mean of six markers over the output's period
+    // (ADR-0241), where it had been one play, at about one moment of the period in every
+    // run of a job, so each latency row held a whole period of the wait. Every latency
+    // limit of `performance`, `old_new` and `own` is its rule again over the 19 jobs of
+    // calibration run 50490312851 (`035e5e1a`) that recorded (job 8 stopped before it, at a flaky
+    // test of 4223's), every latency cell of which passed. A limit the rule would loosen,
+    // which no job went past, stays.
     performance: {
         "linux-native": {
             // Medians 0.959 to 1.057 (one failed at 1.05, job 13 of CI run
@@ -138,9 +146,12 @@
             // Medians 0.965 to 1.057 over 2068's 100 jobs (two failed at 1.05, jobs 3
             // and 14 of CI run 43131815627).
             "peak_kib": (max_ratio: 1.12, max_spread: 0.22, slows: false),
-            // Samples sit near 26.5, 30.5 and 37.5 ms, a tick of the probe's loop and
-            // the mixer's period apart, so a run's ratios straddle them: ranges up to
-            // 0.227 (18 of 77 over 0.09), medians 0.925 to 1.099.
+            // The mean of six markers over quad-snd's block of 93 ms (ticket 4227):
+            // medians 0.913 to 1.185, ranges up to 0.455 over calibration run 50490312851,
+            // inside the limits, which stay, as the rule would loosen them (1.38, 0.91).
+            // quad-snd's wait follows its block to 1.7 ms, and the six moments cover it
+            // a sixth each, but the one that falls where the wait wraps lands at either
+            // end, which moves a run's mean by about 7 ms.
             "latency_ms": (max_ratio: 1.20, max_spread: 0.46, slows: false),
         },
         "browser-chromium": {
@@ -161,9 +172,10 @@
             // readings every 20 ms: over the 20 runs of calibration run 49484649929,
             // medians at most 0.003 from 1, ranges at most 0.007, so the floors stay.
             "peak_kib": (max_ratio: 1.05, max_spread: 0.05, slows: false),
-            // Medians 0.866 to 1.180 (two failed at 1.14), ranges up to 0.400 under
-            // the 0.53 that stays: around 29 ms, a few ms of jitter is a big ratio.
-            "latency_ms": (max_ratio: 1.36, max_spread: 0.53, slows: false),
+            // The mean of six markers (ticket 4227): medians 0.948 to 1.052, ranges up
+            // to 0.181 over calibration run 50490312851. One play a run read 0.866 to 1.180,
+            // ranges up to 0.400 (2042 to 2068).
+            "latency_ms": (max_ratio: 1.11, max_spread: 0.37, slows: false),
         },
         // Windows' limits came from three runs (ticket 3031), and one job in ten failed
         // on them with no sound change. These are the same rule over every
@@ -186,8 +198,10 @@
             "cpu_ms": (max_ratio: 1.30, max_spread: 0.69, slows: true),
             // Medians 0.970 to 1.025, ranges up to 0.106: 6 over 0.05.
             "peak_kib": (max_ratio: 1.05, max_spread: 0.22, slows: false),
-            // Medians 0.917 to 1.062, ranges up to 0.177: 1 over 0.15.
-            "latency_ms": (max_ratio: 1.08, max_spread: 0.36, slows: false),
+            // The mean of six markers (ticket 4227): medians 0.977 to 1.021, ranges up
+            // to 0.057 over calibration run 50490312851. One play a run read 0.917 to 1.062,
+            // ranges up to 0.177.
+            "latency_ms": (max_ratio: 1.05, max_spread: 0.12, slows: false),
         },
         // A new backend against itself, as its platform's old one is: at first the same
         // limits as that one's, which three runs held (ticket 3031), then the same rule
@@ -207,13 +221,11 @@
             // ranges up to 0.265. The injected slowdown's least was 25.8.
             "cpu_ms": (max_ratio: 1.40, max_spread: 0.38, slows: true),
             "peak_kib": (max_ratio: 1.05, max_spread: 0.05, slows: false),
-            // Samples fall anywhere from 6 to 24 ms, a period of the endpoint's buffer,
-            // so a ratio of two is noise: medians 0.758 to 1.216, ranges up to 1.139 (5
-            // over 0.50). Then (2068) medians 0.809 to 1.328 (one failed at 1.25, run 15
-            // of CI run 45338103265), ranges up to 1.361, around a median of 18.6 ms: a
-            // buffer of 13 ms more is over the limit, and `old_new`'s 0.35 of quad-snd's
-            // latency holds it near 30 ms.
-            "latency_ms": (max_ratio: 1.66, max_spread: 2.28, slows: false),
+            // The mean of six markers over the endpoint's period (ticket 4227): medians
+            // 0.966 to 1.072, ranges up to 0.261 over calibration run 50490312851. One play a
+            // run fell anywhere in it, so a ratio of two was noise (2068: medians 0.809
+            // to 1.328, ranges up to 1.361).
+            "latency_ms": (max_ratio: 1.15, max_spread: 0.53, slows: false),
         },
         // Linux's new backend against itself (ticket 3032), by the rule above over the
         // 20 runs of calibration run 45215695721 (commit 4d565918), whose every
@@ -228,7 +240,9 @@
             "decode_ogg_ms": (max_ratio: 1.05, max_spread: 0.05, slows: true),
             "cpu_ms": (max_ratio: 1.09, max_spread: 0.20, slows: true),
             "peak_kib": (max_ratio: 1.05, max_spread: 0.05, slows: false),
-            "latency_ms": (max_ratio: 1.28, max_spread: 0.50, slows: false),
+            // The mean of six markers (ticket 4227): medians 0.909 to 1.136, ranges up
+            // to 0.228 over calibration run 50490312851; 3032's latency above was one play.
+            "latency_ms": (max_ratio: 1.28, max_spread: 0.46, slows: false),
         },
         // Its own noise, over the 20 runs of CI run 41595469804, stays inside the
         // limits `browser-chromium` had before ticket 2042 (latency medians 0.906 to
@@ -241,7 +255,9 @@
             // Set again as `browser-chromium`'s (ticket 3942): medians at most 0.003 from
             // 1, ranges at most 0.006 over calibration run 49484649929; the floors stay.
             "peak_kib": (max_ratio: 1.05, max_spread: 0.05, slows: false),
-            "latency_ms": (max_ratio: 1.14, max_spread: 0.53, slows: false),
+            // The mean of six markers (ticket 4227): medians 0.963 to 1.036, ranges up
+            // to 0.087 over calibration run 50490312851; the latency above was one play.
+            "latency_ms": (max_ratio: 1.08, max_spread: 0.18, slows: false),
         },
         // macOS (ticket 3360), by the rule above over the 20 runs of calibration run
         // 47066589433 (commit 6c552d0d), every attempt of each: 59 of quad-snd's, 60 of
@@ -269,7 +285,9 @@
             "decode_ogg_ms": (max_ratio: 1.29, max_spread: 0.70, slows: true),
             "cpu_ms": (max_ratio: 1.24, max_spread: 0.94, slows: true),
             "peak_kib": (max_ratio: 1.33, max_spread: 0.89, slows: false),
-            "latency_ms": (max_ratio: 1.25, max_spread: 0.40, slows: false),
+            // The mean of six markers (ticket 4227): medians 0.957 to 1.084, ranges up
+            // to 0.159 over calibration run 50490312851; the latency above was one play.
+            "latency_ms": (max_ratio: 1.17, max_spread: 0.32, slows: false),
         },
         // Medians: WAV 0.878 to 1.127, Ogg 0.916 to 1.100, CPU 0.878 to 1.163, memory
         // 0.894 to 1.129, latency 0.663 to 1.733 (samples near 12 ms, a cycle of 512
@@ -282,7 +300,10 @@
             "decode_ogg_ms": (max_ratio: 1.20, max_spread: 0.75, slows: true),
             "cpu_ms": (max_ratio: 1.33, max_spread: 0.67, slows: true),
             "peak_kib": (max_ratio: 1.26, max_spread: 0.72, slows: false),
-            "latency_ms": (max_ratio: 2.47, max_spread: 2.76, slows: false),
+            // The mean of six markers over the cycle of 512 frames (ticket 4227): medians
+            // 0.881 to 1.226, ranges up to 0.407 over calibration run 50490312851; one play a
+            // run, above, fell either side of the cycle.
+            "latency_ms": (max_ratio: 1.46, max_spread: 0.82, slows: false),
         },
     },
     // The adapters against the old path (ticket 2210), from CI run 41366247884 and
@@ -402,31 +423,31 @@
         // was 0.14 to 0.26 of quad-snd's until the stream kept a buffer of 32 ms (ticket
         // 3999, decision D-2026-12-16.7): then 0.229 to 0.381 over the 97 Windows jobs of
         // four calibrations (runs 49859477896, 49887536267, 49903014039 and 49910719419),
-        // spread at most 0.100, so the limit is a quarter past the worst and the spread
-        // stays.
+        // spread at most 0.100. As the mean of six markers on each side (ticket 4227),
+        // 0.262 to 0.352 over calibration run 50490312851 (21 to 31 ms against 78 to 88: two
+        // kinds of runner, as `own`'s `path_ms` says), spread at most 0.036, and the
+        // limits are `old_new`'s rule over it.
         "windows-in-house": {
             "cpu_ms": (max_ratio: 1.84, max_spread: 0.42, slows: false),
             "peak_kib": (max_ratio: 0.85, max_spread: 0.05, slows: false),
-            "latency_ms": (max_ratio: 0.48, max_spread: 0.10, slows: false),
+            "latency_ms": (max_ratio: 0.44, max_spread: 0.08, slows: false),
         },
         // On Linux (ticket 3032), over the same 20 runs as its row above: CPU 0.487 to
         // 0.636 of quad-snd's (spread at most 0.053), memory 0.556 to 0.577 (0.024). CPU
         // with quad-snd charged its music's decoding (ticket 3377, calibration run
         // 49975671417): 0.438 to 0.546 (0.494 to 0.609 of the window alone), spread at
-        // most 0.047. Latency 0.499 to 0.646 of quad-snd's over the 20 jobs of calibration
-        // run 50252358943 (19 to 22 ms against 32 to 41; spread at most 0.261, so it
-        // stays), a quarter past which is the limit (ticket 3385). The marker's play waits
-        // for the output's callback, anywhere in its period of 13.3 ms as the play's
-        // moment falls, then takes 9.4 ms through the output, or 11.2 ms when the
-        // callback takes it at once (`own`'s `path_ms`).
-        // Ticket 3370 started the stream a few milliseconds later after the open, so the
-        // probe's marker, played a fixed time after it, waits nearly a period where it
-        // waited about half one: at 3032 the latency was 12 to 19 ms, a ratio of 0.420 to
-        // 0.509, the path the same.
+        // most 0.047. Latency, the mean of six markers on each side over the output's
+        // period (ticket 4227): 0.336 to 0.472 of quad-snd's over calibration run 50490312851
+        // (14 to 16 ms against 33 to 46), spread at most 0.214, under the 0.29 that
+        // stays; a quarter past the worst is the limit. A play waits for the output's
+        // callback, anywhere in its period of 13.3 ms, then takes about 9 ms through
+        // the output (`own`'s `path_ms`). One play a run read where in the period it
+        // fell: 0.420 to 0.509 at 3032, and 0.499 to 0.646 once 3370 moved that moment
+        // (ticket 3385), the sound the same.
         "linux-in-house": {
             "cpu_ms": (max_ratio: 0.69, max_spread: 0.10, slows: false),
             "peak_kib": (max_ratio: 0.73, max_spread: 0.05, slows: false),
-            "latency_ms": (max_ratio: 0.81, max_spread: 0.29, slows: false),
+            "latency_ms": (max_ratio: 0.59, max_spread: 0.29, slows: false),
         },
         "browser-in-house": {
             // Both pages have the browser decode each track whole before the window, so
@@ -440,19 +461,24 @@
             // 0.007, twice which is the spread. A quarter past the worst would be 1.27:
             // the 1.05 that every job keeps under stays, as nothing measured asks more.
             "peak_kib": (max_ratio: 1.05, max_spread: 0.02, slows: false),
-            "latency_ms": (max_ratio: 2.46, max_spread: 0.95, slows: false),
+            // The mean of six markers on each side (ticket 4227): 1.684 to 1.888 of
+            // quad-snd's page over calibration run 50490312851 (51 to 54 ms against 28 to 30),
+            // spread at most 0.213. Set from one run, 1.80, then one play a run.
+            "latency_ms": (max_ratio: 2.37, max_spread: 0.43, slows: false),
         },
         // On macOS (ticket 3360), over the 20 runs of calibration run 47066589433: CPU
         // 1.289 to 1.970 of quad-snd's (spread at most 0.439), memory 0.374 to 0.517
-        // (0.159), latency 0.070 to 0.141 (0.068): 12 to 21 ms against quad-snd's 150 to
-        // 174, whose AudioQueue holds two buffers of 4,096 frames. CPU with quad-snd
+        // (0.159), latency then 0.070 to 0.141 (0.068). As the mean of six markers on each
+        // side (ticket 4227, calibration run 50490312851): 0.093 to 0.122, spread at most
+        // 0.024, 15 to 17 ms against quad-snd's 140 to 156, whose AudioQueue holds two
+        // buffers of 4,096 frames, and the latency's limits are the rule's. CPU with quad-snd
         // charged its music's decoding (ticket 3377, calibration run 49975671417): 1.059 to
         // 1.589 (1.382 to 1.960 of the window alone), spread at most 0.511, under the 0.88
         // that stays, as twice it would be a raise nothing measured asks for.
         "macos-in-house": {
             "cpu_ms": (max_ratio: 1.99, max_spread: 0.88, slows: false),
             "peak_kib": (max_ratio: 0.65, max_spread: 0.32, slows: false),
-            "latency_ms": (max_ratio: 0.18, max_spread: 0.14, slows: false),
+            "latency_ms": (max_ratio: 0.16, max_spread: 0.05, slows: false),
         },
     },
     // A new backend's limits of its own (ticket 3942), what holds its speed with or
@@ -475,7 +501,13 @@
         // over the 97 Windows jobs of four calibrations of one commit (runs 49859477896,
         // 49887536267, 49903014039 and 49910719419), once the stream kept a buffer of
         // 32 ms rather than the system's least, about 22 (decision D-2026-12-16.7):
-        // medians 18.96 to 31.53 ms, spreads at most 0.446, so the spread stays. Its CPU
+        // medians 18.96 to 31.53 ms, spreads at most 0.446. As the mean of six markers
+        // over the period (ticket 4227), by the rule over calibration run 50490312851:
+        // medians 20.16 to 30.12 ms, spreads at most 0.145. The output's path, that less
+        // the markers' waits for their callbacks (`path_ms`, ADR-0240), by the rule over
+        // the same jobs: medians 15.52 to 24.76 ms, spreads at most 0.201, as two kinds
+        // of runner give it (15.4 to 16.5 ms in five jobs, 23.9 to 24.7 in the rest),
+        // which the play's moment never moves. Its CPU
         // again by the rule (ticket 3377) once 3376 took the device watch's cycles away,
         // over the 20 jobs of calibration run 49975671417: 0.250 to 0.399 of the
         // reference's (spread at most 0.087); across the jobs the ratio moved 0.513 and the
@@ -484,16 +516,18 @@
         "windows-in-house": {
             "cpu_ms": (max_ratio: 0.50, max_spread: 0.18),
             "peak_kib": (max: 23205, max_spread: 0.04),
-            "latency_ms": (max: 40, max_spread: 1.52),
+            "latency_ms": (max: 38, max_spread: 0.30),
+            "path_ms": (max: 31, max_spread: 0.41),
         },
         // CPU 0.390 to 0.517 of the reference's (spread at most 0.080): across the jobs
         // the ratio moved 0.256 and the absolute median 0.645 (34.9 to 67.2 ms, the
         // reference 77 to 173 ms as the runner differed), interquartile 0.187 and 0.040
-        // (most jobs on one kind of runner). Memory 15,480 to 15,636 KiB (0.009). Latency
-        // 19.4 to 22.0 ms over the 20 jobs of calibration run 50252358943 (ticket 3385),
-        // within its limit; its spread at most 0.507, in a job whose marker fell on both
-        // sides of the output's callback, so some runs waited nearly a period and some
-        // none, twice which is the spread. The output's path, the latency less the
+        // (most jobs on one kind of runner). Memory 15,480 to 15,636 KiB (0.009). Latency,
+        // the mean of six markers over the period (ticket 4227): medians 14.93 to 16.75 ms
+        // over calibration run 50490312851, spreads at most 0.199, and the limits are the
+        // rule's. One play a run read 19.4 to 22.0 ms, spread up to 0.507 in a job whose
+        // marker fell on both sides of the output's callback (ticket 3385). The output's
+        // path, the latency less the
         // marker's wait for its callback (`path_ms`, ADR-0240), which the play's moment
         // moves by 1.8 ms at most, never a period: 9.4 ms, or 10.9 to 11.3 ms when the
         // callback takes the play within 3 ms (all 91 such runs of 1,035, in this
@@ -504,27 +538,32 @@
         "linux-in-house": {
             "cpu_ms": (max_ratio: 0.65, max_spread: 0.16),
             "peak_kib": (max: 19545, max_spread: 0.02),
-            "latency_ms": (max: 28, max_spread: 1.02),
+            "latency_ms": (max: 21, max_spread: 0.40),
             "path_ms": (max: 14, max_spread: 0.37),
         },
         // CPU 1.163 to 1.203 of the reference's (spread at most 0.040), the browser's
         // own frames in both: across the jobs the ratio moved 0.034 and the absolute
         // median 0.273 (1,370 to 1,760 ms), interquartile 0.013 and 0.175. Memory, now
-        // the largest of readings every 20 ms, 1,283,100 to 1,299,576 KiB (0.003);
-        // latency 51.4 to 54.4 ms (0.109).
+        // the largest of readings every 20 ms, 1,283,100 to 1,299,576 KiB (0.003).
+        // Latency, the mean of six markers (ticket 4227), 50.82 to 52.61 ms over
+        // calibration run 50490312851 (0.050); one play a run read 51.4 to 54.4 (0.109).
         "browser-in-house": {
             "cpu_ms": (max_ratio: 1.51, max_spread: 0.09),
             "peak_kib": (max: 1624470, max_spread: 0.01),
-            "latency_ms": (max: 68, max_spread: 0.22),
+            "latency_ms": (max: 66, max_spread: 0.10),
         },
         // CPU 0.339 to 0.452 of the reference's (spread at most 0.334, a virtual machine
         // shared with others): across the jobs the ratio moved 0.282 and the absolute
         // median 0.320 (67.9 to 94.4 ms), interquartile 0.142 and 0.244. Memory 7,761 to
-        // 8,065 KiB (0.140); latency 10.7 to 20.8 ms (0.909, a cycle of 512 frames).
+        // 8,065 KiB (0.140). Latency, the mean of six markers over the period (ticket
+        // 4227), 13.70 to 16.62 ms over calibration run 50490312851 (0.274), where one
+        // play a run read 10.7 to 20.8 (0.909, a cycle of 512 frames); the output's path
+        // (`path_ms`, ADR-0240) 9.76 to 11.18 ms (0.091), by the rule.
         "macos-in-house": {
             "cpu_ms": (max_ratio: 0.57, max_spread: 0.67),
             "peak_kib": (max: 10082, max_spread: 0.28),
-            "latency_ms": (max: 27, max_spread: 1.82),
+            "latency_ms": (max: 21, max_spread: 0.55),
+            "path_ms": (max: 14, max_spread: 0.19),
         },
     },
     // How long a new backend may take to be heard again after the device it played on

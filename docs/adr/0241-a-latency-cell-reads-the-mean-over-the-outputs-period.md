@@ -53,21 +53,32 @@ at about one moment of the period, and each latency cell read that moment's wait
 3. **The gate's cells are unchanged in code.** `performance`, `own` and `old_new` read
    each run's `latency_ms` as before; a job's median of means is the mean a game hears.
 4. **Every latency limit is set again by its rule** over a 20-run calibration of this
-   change (`calibrate_own`'s report, `latency_calibration`, in xtask's tests), with a
-   `raises` entry for each that loosens. Windows' and macOS's `own` rows gain `path_ms`
-   by ADR-0229's rule, as Linux's has.
+   change (`calibrate_own`'s report, `latency_calibration`, in xtask's tests): calibration
+   run 50490312851, whose 19 jobs that recorded passed every latency cell. A limit the
+   rule would loosen that no job went past stays, as `budget.ron`'s rule says; a
+   loosened one would need its `raises` entry. Windows' and macOS's `own` rows gain
+   `path_ms` by ADR-0229's rule, as Linux's has.
 
 ## Consequences
 
 - A latency cell reads the sound, not where in the period the probe's play landed: a
   change to when the stream starts no longer moves it, and a run's spread holds the
-  runner's noise rather than a period, so the limits can be tighter.
-- A drift of the path shows on every in-house platform, not Linux alone.
-- Each perf run plays about 2.75 s longer (five more markers), on every platform and
+  runner's noise rather than a period, so the limits are tighter. Over calibration run
+  50490312851 the in-house `own` spreads were at most 0.20 (Linux), 0.15 (Windows) and
+  0.27 (macOS), against the 1.02, 1.52 and 1.82 one play a run needed, and `own`'s
+  latency ceilings fell from 28, 40 and 27 ms to 21, 38 and 21.
+- A drift of the path shows on every in-house platform, not Linux alone. Windows' has
+  two values by its runner (about 15.5 ms and 24.4 ms), which its limit holds both of.
+- Each perf run plays about 2.8 s longer (five more markers), on every platform and
   both sides of `old_new`: a few minutes a sound-parity job.
-- The mean is of six samples of a sawtooth: its error is at most a few hundredths of a
-  period on the in-house backends, and a few milliseconds on quad-snd's 93 ms blocks,
-  which a job's median over its runs narrows further.
+- The mean is of six samples of a sawtooth. On the in-house backends, whose periods
+  (10 to 13 ms) the stretch holds several times over, a run's mean moved by 1.7 to 2.1
+  ms from one run to the next (4.0 on Windows, across its two kinds of runner). On quad-snd natively the stretch is its one block, and
+  the stretch that holds the point where its wait wraps puts its marker at either end
+  of it: a run's mean moved by 7.1 ms on Linux (9.6 before the stretches lay whole
+  blocks apart), so `linux-native`'s `performance` latency limits, which every job kept
+  within, stay as they were. More markers would narrow it; quad-snd's rows leave with
+  ticket 3079.
 - `capture.py` and the probe change together: a probe of an older revision says one
   step, read as a run of one marker.
 
