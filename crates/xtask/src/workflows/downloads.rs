@@ -23,10 +23,27 @@
 //! - a `cargo deny … check` without `--offline`. The repository's
 //!   `.github/actions/cargo-deny` fetches what the check reads, retrying
 //!   for seven minutes, and the check then fetches nothing.
+//! - a step that `uses:` [`INSTALL_ACTION`] (ticket 4233): at v2.90.14 it
+//!   tries a download 11 times, 1 to 10 seconds apart, with `curl --retry
+//!   10` and no `--retry-all-errors`, about 55 seconds against a connection
+//!   that fails at once. `scripts/install-tool.sh` installs CI's tools
+//!   instead, pinned and checked by SHA-256, with [`CURL_RETRY`].
+//!
+//! It reads the scripts a `run:` runs by path the same way (ticket 4233,
+//! [`check_scripts`]): `bash scripts/x.sh`, `sh`, `source` or `.` before
+//! the path, or the path as the command, relative or under
+//! `$GITHUB_WORKSPACE`, resolved against the folder that holds the
+//! workflow's `.github`, and the scripts those scripts run in turn. A path
+//! in any other variable, a script that isn't there (a template stage's
+//! workflow runs the base's), or one of [`NOT_CIS`], isn't read.
 //!
 //! A command is read as the shell would split it, roughly: quotes kept
 //! together, `\` joining lines, a comment dropped, and a command ending at
 //! a newline, `;`, `|`, `&`, a parenthesis or a backtick.
+
+use std::collections::HashSet;
+use std::fs;
+use std::path::Path;
 
 use serde_norway::{Mapping, Value};
 
@@ -41,6 +58,14 @@ pub const MIN_WAIT_SECONDS: u64 = 360;
 
 /// The action whose fetch of the advisory database isn't retried.
 pub const DENY_ACTION: &str = "EmbarkStudios/cargo-deny-action";
+
+/// The scripts CI runs that aren't CI's own: the players' installer, which
+/// `binaries.yml` runs to test it, retries as a player's machine needs
+/// (ticket 4233 leaves it out).
+pub const NOT_CIS: [&str; 1] = ["site/static/install.sh"];
+
+/// The action whose downloads give up after about 55 seconds.
+pub const INSTALL_ACTION: &str = "taiki-e/install-action";
 
 /// The longest wait curl's doubling reaches, in seconds.
 const CURL_MAX_BACKOFF: u64 = 600;
@@ -85,16 +110,23 @@ fn check_steps(display: &str, owner: &str, steps: &[Value]) -> Vec<String> {
             .and_then(text_of)
             .unwrap_or_else(|| format!("step {}", index + 1));
         let at = format!("{display}: {owner}, step `{name}`");
-        if let Some(uses) = step.get("uses").and_then(Value::as_str)
-            && uses
-                .split('@')
-                .next()
-                .is_some_and(|action| action.trim() == DENY_ACTION)
-        {
+        let action = step
+            .get("uses")
+            .and_then(Value::as_str)
+            .and_then(|uses| uses.split('@').next())
+            .map(str::trim);
+        if action == Some(DENY_ACTION) {
             errors.push(format!(
                 "{at}: `{DENY_ACTION}` fetches the advisory database once, with no \
                  retry: use `./.github/actions/cargo-deny`, then `cargo deny --offline \
                  … check` (ticket 4232)"
+            ));
+        }
+        if action == Some(INSTALL_ACTION) {
+            errors.push(format!(
+                "{at}: `{INSTALL_ACTION}` gives up on a connection that fails after \
+                 about 55 seconds: install with `bash scripts/install-tool.sh \
+                 <tool>@<version>` (ticket 4233)"
             ));
         }
         if let Some(script) = step.get("run").and_then(Value::as_str) {
@@ -106,6 +138,134 @@ fn check_steps(display: &str, owner: &str, steps: &[Value]) -> Vec<String> {
         }
     }
     errors
+}
+
+/// Rule 9 over the scripts that the workflows and actions in `runners`
+/// (each its path from `root` and its text) run by path.
+pub fn check_scripts(root: &Path, runners: &[(String, String)]) -> Vec<String> {
+    let mut errors = Vec::new();
+    for script in scripts_run(root, runners) {
+        if NOT_CIS.contains(&script.path.as_str()) {
+            continue;
+        }
+        let text = match fs::read_to_string(root.join(&script.path)) {
+            Ok(text) => text,
+            Err(e) => {
+                errors.push(format!("{}: {e}", script.path));
+                continue;
+            }
+        };
+        for command in commands(&text) {
+            if let Some(why) = check_command(&command) {
+                errors.push(format!(
+                    "{}, run by {}: {why} (ticket 4233)",
+                    script.path, script.by
+                ));
+            }
+        }
+    }
+    errors
+}
+
+/// A script that CI runs by path.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Script {
+    /// Its path from the root.
+    pub path: String,
+    /// The workflow, action or script that runs it first.
+    pub by: String,
+}
+
+/// Every script that is there and that the workflows and actions in
+/// `runners` run by path, or that those scripts run in turn, in the order
+/// they are found.
+pub fn scripts_run(root: &Path, runners: &[(String, String)]) -> Vec<Script> {
+    let mut found: Vec<Script> = Vec::new();
+    let mut seen = HashSet::new();
+    // (the folder that holds `.github`, who runs it, the shell it runs)
+    let mut queue: Vec<(String, String, String)> = runners
+        .iter()
+        .map(|(display, text)| {
+            let base = display
+                .find(".github/")
+                .map_or("", |at| &display[..at])
+                .to_string();
+            (base, display.clone(), runs_of(text).join("\n"))
+        })
+        .collect();
+    let mut next = 0;
+    while let Some((base, by, shell)) = queue.get(next).cloned() {
+        next += 1;
+        for command in commands(&shell) {
+            let Some(relative) = script_path(&command) else {
+                continue;
+            };
+            let path = format!("{base}{relative}");
+            if !seen.insert(path.clone()) {
+                continue;
+            }
+            let Ok(text) = fs::read_to_string(root.join(&path)) else {
+                continue;
+            };
+            queue.push((base.clone(), path.clone(), text));
+            found.push(Script {
+                path,
+                by: by.clone(),
+            });
+        }
+    }
+    found
+}
+
+/// The shell of every `run:` in a workflow's or an action's YAML (none if
+/// it doesn't parse: [`check`] says so).
+fn runs_of(text: &str) -> Vec<String> {
+    fn walk(value: &Value, runs: &mut Vec<String>) {
+        match value {
+            Value::Mapping(map) => {
+                for (key, value) in map {
+                    match (key.as_str(), value.as_str()) {
+                        (Some("run"), Some(shell)) => runs.push(shell.to_string()),
+                        _ => walk(value, runs),
+                    }
+                }
+            }
+            Value::Sequence(items) => items.iter().for_each(|item| walk(item, runs)),
+            _ => {}
+        }
+    }
+    let mut runs = Vec::new();
+    if let Ok(yaml) = serde_norway::from_str::<Value>(text) {
+        walk(&yaml, &mut runs);
+    }
+    runs
+}
+
+/// The script one command runs by path, relative to the folder that holds
+/// `.github`, if any.
+fn script_path(words: &[String]) -> Option<String> {
+    let start = words
+        .iter()
+        .position(|word| !PREFIXES.contains(&word.as_str()) && !is_assignment(word))?;
+    let program = words[start].as_str();
+    let path = if matches!(program, "bash" | "sh" | "source" | ".") {
+        words[start + 1..]
+            .iter()
+            .find(|word| !word.starts_with('-'))?
+            .as_str()
+    } else {
+        program
+    };
+    let path = ["$GITHUB_WORKSPACE/", "${GITHUB_WORKSPACE}/"]
+        .iter()
+        .find_map(|workspace| path.strip_prefix(workspace))
+        .unwrap_or(path);
+    let path = path.strip_prefix("./").unwrap_or(path);
+    let plain = !path.contains('$') && !path.starts_with('/') && !path.contains("..");
+    let shell = Path::new(path)
+        .extension()
+        .is_some_and(|extension| extension == "sh");
+    (plain && shell).then(|| path.to_string())
 }
 
 /// What is wrong with one command, if anything.
@@ -142,10 +302,11 @@ fn is_assignment(word: &str) -> bool {
 }
 
 /// Whether a `curl` or a `wget` downloads: any URL not the runner's own,
-/// or no URL written out (one in a variable).
+/// or no URL written out (one in a variable). A bare word with no
+/// arguments is a name, as in `needed+=(curl)`.
 fn downloads(args: &[String]) -> bool {
     let urls: Vec<&String> = args.iter().filter(|arg| arg.contains("://")).collect();
-    urls.is_empty() || urls.iter().any(|url| !is_local(url))
+    !args.is_empty() && (urls.is_empty() || urls.iter().any(|url| !is_local(url)))
 }
 
 /// Whether a URL is the runner's own.
@@ -389,6 +550,149 @@ mod tests {
         assert_eq!(offline, Vec::<String>::new());
         let other = run("cargo test --workspace -- check");
         assert_eq!(other, Vec::<String>::new());
+    }
+
+    #[test]
+    fn install_action_fails() {
+        let found = errors(&format!(
+            "- uses: {INSTALL_ACTION}@b5eb9569 # v2.90.14\n        with:\n          tool: typos"
+        ));
+        assert_eq!(found.len(), 1, "{found:#?}");
+        assert!(
+            found[0].contains("`bash scripts/install-tool.sh <tool>@<version>`"),
+            "{found:#?}"
+        );
+    }
+
+    /// A folder of `files` (path, text) under the system's temporary
+    /// folder, made afresh.
+    fn tree(name: &str, files: &[(&str, &str)]) -> std::path::PathBuf {
+        let root =
+            std::env::temp_dir().join(format!("xtask-downloads-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        for (path, text) in files {
+            let path = root.join(path);
+            fs::create_dir_all(path.parent().expect("a folder")).expect("folder");
+            fs::write(path, text).expect("write");
+        }
+        root
+    }
+
+    fn workflow_running(shell: &str) -> String {
+        let indented = shell.replace('\n', "\n          ");
+        format!(
+            "on: push\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          {indented}\n"
+        )
+    }
+
+    #[test]
+    fn a_script_a_workflow_runs_is_read_with_the_scripts_it_runs() {
+        let workflow = workflow_running(
+            "bash scripts/a.sh\nsh -e ./scripts/b.sh x\nsource \"$GITHUB_WORKSPACE/scripts/c.sh\"\nbash \"$guard/step.sh\"\nbash scripts/gone.sh",
+        );
+        let root = tree(
+            "follow",
+            &[
+                (".github/workflows/ci.yml", &workflow),
+                (
+                    "scripts/a.sh",
+                    "set -e\ncurl -fsSL -o z.tgz https://x.org/z.tgz\n",
+                ),
+                ("scripts/b.sh", "bash scripts/d.sh\nneeded+=(curl)\n"),
+                ("scripts/c.sh", "curl -fsS http://localhost:8080/ping\n"),
+                ("scripts/d.sh", "wget -q https://x.org/a\n"),
+            ],
+        );
+        let runners = vec![(".github/workflows/ci.yml".to_string(), workflow.clone())];
+        let paths: Vec<String> = scripts_run(&root, &runners)
+            .into_iter()
+            .map(|script| format!("{} by {}", script.path, script.by))
+            .collect();
+        assert_eq!(
+            paths,
+            [
+                "scripts/a.sh by .github/workflows/ci.yml",
+                "scripts/b.sh by .github/workflows/ci.yml",
+                "scripts/c.sh by .github/workflows/ci.yml",
+                "scripts/d.sh by scripts/b.sh",
+            ]
+        );
+        let found = check_scripts(&root, &runners);
+        assert_eq!(found.len(), 2, "{found:#?}");
+        assert!(
+            found[0].starts_with(
+                "scripts/a.sh, run by .github/workflows/ci.yml: `curl` downloads without \
+                 `--retry-all-errors`"
+            ),
+            "{found:#?}"
+        );
+        assert!(found[0].ends_with("(ticket 4233)"), "{found:#?}");
+        assert!(
+            found[1].starts_with("scripts/d.sh, run by scripts/b.sh: `wget` downloads"),
+            "{found:#?}"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_script_is_found_against_the_folder_that_holds_its_github() {
+        let workflow = workflow_running("bash scripts/setup.sh");
+        let fixed = format!("curl -fsSL {CURL_RETRY} -o a https://x.org/a\n");
+        let root = tree(
+            "base",
+            &[
+                ("t/base/.github/workflows/ci.yml", &workflow),
+                ("t/base/scripts/setup.sh", "curl -o a https://x.org/a\n"),
+                ("scripts/setup.sh", &fixed),
+            ],
+        );
+        let runners = vec![(
+            "t/base/.github/workflows/ci.yml".to_string(),
+            workflow.clone(),
+        )];
+        let found = check_scripts(&root, &runners);
+        assert_eq!(found.len(), 1, "{found:#?}");
+        assert!(
+            found[0].starts_with("t/base/scripts/setup.sh, run by"),
+            "{found:#?}"
+        );
+        fs::write(root.join("t/base/scripts/setup.sh"), &fixed).expect("write");
+        assert_eq!(check_scripts(&root, &runners), Vec::<String>::new());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn the_scripts_ci_downloads_with_are_read() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(Path::parent)
+            .expect("xtask is at <repo>/crates/xtask");
+        let mut runners = Vec::new();
+        for path in [
+            ".github/workflows/ci.yml",
+            ".github/workflows/pages.yml",
+            ".github/actions/setup-zola/action.yml",
+            "templates/shuyi-default/base/.github/workflows/ci.yml",
+        ] {
+            let text = fs::read_to_string(root.join(path)).expect("read");
+            runners.push((path.to_string(), text));
+        }
+        let paths: Vec<String> = scripts_run(root, &runners)
+            .into_iter()
+            .map(|script| script.path)
+            .collect();
+        for downloading in [
+            "scripts/install-tool.sh",
+            "scripts/setup-linux.sh",
+            "scripts/setup-zola.sh",
+            "site/fetch-changes.sh",
+            "templates/shuyi-default/base/scripts/setup-linux.sh",
+        ] {
+            assert!(
+                paths.iter().any(|path| path == downloading),
+                "{downloading} not among {paths:#?}"
+            );
+        }
     }
 
     #[test]

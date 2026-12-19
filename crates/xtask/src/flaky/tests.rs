@@ -824,17 +824,21 @@ fn the_jobs_left_out_of_the_sightings_are_the_ones_that_read_the_pr() {
     );
 }
 
-/// Every `cargo-nextest` a workflow's `tool:` line names without
-/// `@<NEXTEST>`, as `file:line: why`.
+/// The script that installs CI's tools, each named with its version.
+const INSTALL_TOOL: &str = "scripts/install-tool.sh";
+
+/// Every `cargo-nextest` a workflow's `scripts/install-tool.sh` line names
+/// without `@<NEXTEST>`, as `file:line: why`.
 fn unpinned_nextest(file: &str, text: &str) -> Vec<String> {
     text.lines()
         .enumerate()
-        .filter(|(_, line)| line.trim_start().starts_with("tool:"))
-        .flat_map(|(n, line)| {
-            let tools = line.trim_start()["tool:".len()..].trim();
+        .filter_map(|(n, line)| {
+            let at = line.find(INSTALL_TOOL)?;
+            Some((n, &line[at + INSTALL_TOOL.len()..]))
+        })
+        .flat_map(|(n, tools)| {
             tools
-                .split(',')
-                .map(str::trim)
+                .split_whitespace()
                 .filter(|tool| tool.split('@').next() == Some("cargo-nextest"))
                 .filter(|tool| *tool != format!("cargo-nextest@{NEXTEST}"))
                 .map(|tool| {
@@ -870,11 +874,11 @@ fn every_workflow_installs_the_nextest_the_ledgers_parser_reads() {
     // the mutation run of its adapters.)
     let ci = std::fs::read_to_string(root.join("ci.yml")).unwrap();
     assert!(
-        ci.contains(&format!("tool: cargo-nextest@{NEXTEST}")),
+        ci.contains(&format!("{INSTALL_TOOL} cargo-nextest@{NEXTEST}")),
         "ci.yml's `test` job installs nextest pinned"
     );
 
-    let fixture = "      - uses: taiki-e/install-action@abc # v2\n        with:\n          tool: cargo-nextest\n          tool: cargo-mutants,cargo-nextest@0.9.153\n          tool: cargo-mutants\n";
+    let fixture = "      - run: echo\n      - run: echo\n      - run: bash scripts/install-tool.sh cargo-nextest\n      - run: bash scripts/install-tool.sh cargo-mutants@27.1.0 cargo-nextest@0.9.153\n      - run: bash scripts/install-tool.sh cargo-mutants@27.1.0\n";
     let errors = unpinned_nextest("x.yml", fixture);
     assert_eq!(errors.len(), 2, "{errors:?}");
     assert!(
