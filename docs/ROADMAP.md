@@ -811,7 +811,7 @@ Nick ran a sweep of the engine through Lauren Tan's four "delusional" prompts. T
 | 4016 | Clips and GIF/APNG encode in time proportional to what changed: no SipHash per pixel, changed-rectangle frames by default, fast deflate |
 | 4017 | The frame painter is built once per game, and tool-time PNG files encode at a fast level |
 | 4018 | A session's step costs what is new, not the session's history; a scene builds its schema only when asked |
-| 4118 | fill_rect cuts sprites in place: no new item list per fill and no Vec per edge sprite |
+| 4118 (done) | fill_rect cuts sprites in place: no new item list per fill and no Vec per edge sprite |
 | 4119 (done) | A debug or bench frame stops deep-cloning the whole frame: GlyphBuffer::clone_from reuses memory |
 | 4120 | Out-of-order keyed sprites are sorted once per frame, not inserted with a memmove each |
 | 4121 (done) | An outlined text run looks each glyph up once, not once a pass |
