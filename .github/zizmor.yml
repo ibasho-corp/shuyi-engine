@@ -26,4 +26,4 @@ rules:
       # in the image its caller names: the one `export --plan` gives, pinned
       # by its digest (`shuyi_cli::export::SNIPER`, which a test holds to
       # `@sha256:`), or the engine's CI matrix's, the same.
-      - export.yml:69
+      - export.yml:74

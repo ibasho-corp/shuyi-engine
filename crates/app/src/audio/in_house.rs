@@ -1256,6 +1256,19 @@ impl InHouse {
         self.stop_playing(playing);
         Some(waited * 1000.0)
     }
+
+    /// How long the command sent first after `started` waited for the callback that
+    /// took it, in milliseconds, waiting a second at the most: the part of a play's
+    /// latency that its moment within the output's period decides. The rest is the
+    /// output's own path. For the probe's `perf` order, which splits the marker's
+    /// latency in the two.
+    #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+    #[must_use]
+    pub fn taken_ms_since(&self, started: std::time::Instant) -> Option<f64> {
+        let engine = self.engine.as_ref()?;
+        let waited = engine.reached.wait_after(started)?;
+        Some(waited * 1000.0)
+    }
 }
 
 impl Backend for InHouse {

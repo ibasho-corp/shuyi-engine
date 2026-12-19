@@ -31,6 +31,7 @@ from capture import (
     heard_after,
     heard_ms,
     mac_usage,
+    output_path,
     pulse_latency_row,
     read_probe,
     recorder_losses,
@@ -1304,6 +1305,21 @@ class ScreamMode(unittest.TestCase):
         self.assertLess(option, install, "the option is read as the driver loads, at its install")
         self.assertLess(install, check)
         self.assertIn("$options = 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Scream\\Options'", code)
+
+
+class OutputPath(unittest.TestCase):
+    """The marker's latency less its wait for the callback (ticket 3385)."""
+
+    def test_the_path_is_the_latency_less_the_wait_for_the_callback(self):
+        # CI calibration run 50244476122: a play that waited 12.63 ms, and one that
+        # waited 0.05 ms, each about 9.4 ms through the output after it.
+        self.assertAlmostEqual(output_path({"latency_ms": 22.12, "taken_ms": 12.63})["path_ms"], 9.49)
+        self.assertAlmostEqual(output_path({"latency_ms": 9.47, "taken_ms": 0.05})["path_ms"], 9.42)
+
+    def test_no_path_without_both(self):
+        # quad-snd's probe and the browser's say no wait, and a silent run no latency.
+        self.assertEqual(output_path({"latency_ms": 33.2}), {})
+        self.assertEqual(output_path({"taken_ms": 4.0, "underruns": 1.0}), {})
 
 
 if __name__ == "__main__":

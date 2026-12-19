@@ -427,7 +427,9 @@ cargo xtask check-workflows
     step, each actions/cache/save step's if, and a key that names each
     matrix value its workspaces name (ADR-0207); and that a job needing a
     job whose if calls always(), cancelled() or failure() calls one too,
-    so it isn't skipped silently.
+    so it isn't skipped silently; and that a workflow running cargo or
+    rustup sets CARGO_NET_RETRY and RUSTUP_MAX_RETRIES at its top env, at
+    least 40 and 10.
 
 == check-toolchain | you
 cargo xtask check-toolchain
