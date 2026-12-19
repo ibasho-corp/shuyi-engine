@@ -673,7 +673,7 @@ tickets above and the amendments to open tickets its PR lists:
 | 3910 | A corrupt `.profraw` or a SonarCloud outage no longer fails coverage |
 | 3915 | The ECS research harness builds with `--locked`, and only when what it builds changed |
 | 3363 | The macOS in-house sound's unowned gap is found, fixed and guarded |
-| 3385 | The in-house sound's Linux latency drift is explained, and its old-new cell holds at its rule |
+| 3385 (done) | The in-house sound's Linux latency drift is explained, and its old-new cell holds at its rule |
 | 3364 (done) | A sound gate limit rises only with two sightings and a ticket, checked on every PR |
 | 3376 (done) | The in-house sound on Windows costs at most twice quad-snd's CPU |
 | 3370 (done) | The in-house sound's output opens without holding the game's thread while its device wakes |
@@ -815,7 +815,7 @@ Nick ran a sweep of the engine through Lauren Tan's four "delusional" prompts. T
 | 4121 | An outlined text run draws 3 sprites a glyph, not 10, and looks each glyph up once |
 | 4122 | Shrink Item from 160 bytes by moving rare fields out of line |
 | 4201 | CI runs only the code jobs a diff's crates can reach (reverse-dependency closure), starting with xtask-only PRs |
-| 4202 | At most one macOS job per PR run: the macOS queue is the tail of slow PR runs |
+| 4202 (done) | At most one macOS job per PR run: the macOS queue is the tail of slow PR runs |
 | 4203 | `gates --fast` builds no engine: the engine lint and rust_lines move to a light shuyi-lint crate run by the light xtask |
 | 4204 | `cargo xtask api` lists and semver-checks only the API crates in the diff's closure, and caches the base's listings |
 | 4205 | The golden-table helper moves to a leaf crate, and sound-out drops an unused dev-dependency on shuyi-assets |

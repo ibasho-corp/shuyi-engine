@@ -56,7 +56,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup show
+      - run: bash scripts/install-rust.sh
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
       # The plan reads shuyi.ron's `targets`: each exporter's runner, image

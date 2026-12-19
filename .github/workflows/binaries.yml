@@ -149,8 +149,8 @@ jobs:
           fi
       - name: Set up Rust
         run: |
-          rustup show
-          rustup target add "$TARGET"
+          bash scripts/install-rust.sh
+          bash scripts/install-rust.sh target add "$TARGET"
       - name: Build shuyi
         run: cargo build -p shuyi-cli --bin shuyi --release --locked --target "$TARGET"
       - name: Package it
@@ -402,6 +402,9 @@ jobs:
         if: runner.os == 'Linux' && env.DRAFT != 'true'
         with:
           tool: cargo-binstall
+      - name: Install the pinned Rust
+        if: runner.os == 'Linux' && env.DRAFT != 'true'
+        run: bash scripts/install-rust.sh
       - name: cargo binstall finds the archive
         if: runner.os == 'Linux' && env.DRAFT != 'true'
         run: |

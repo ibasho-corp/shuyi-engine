@@ -87,9 +87,9 @@ jobs:
         with:
           persist-credentials: false
       # The stable pin, for rustfmt and for installing cargo-fuzz.
-      - run: rustup show
+      - run: bash scripts/install-rust.sh
       - name: Install the fuzz nightly
-        run: rustup toolchain install "$FUZZ_TOOLCHAIN" --profile minimal
+        run: bash scripts/install-rust.sh toolchain install "$FUZZ_TOOLCHAIN" --profile minimal
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}

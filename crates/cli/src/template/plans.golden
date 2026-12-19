@@ -6,10 +6,10 @@
 [blank] base
 9a3dc5d0b6d5de0f .cargo/config.toml
 6fb8a5f8aaaea98a .devcontainer/devcontainer.json
-5a9e0fe1a0e74fdd .github/workflows/ci.yml
-ac174c15a4ae593e .github/workflows/engine-changes.yml
-6e50f5d6d7bd4649 .github/workflows/export.yml
-4c43d0cfdb860f01 .github/workflows/release.yml
+7d40805dfb9953ed .github/workflows/ci.yml
+7115f048bd5fb434 .github/workflows/engine-changes.yml
+e988cace6362efb3 .github/workflows/export.yml
+a2b9a7702e699e4b .github/workflows/release.yml
 7798fc67608aa8a1 .gitignore
 17296a7984738725 AGENTS.md
 affd7179f0813dc2 CLAUDE.md
@@ -41,17 +41,18 @@ cbfc5a9a20bdd5cb crates/game/tests/it/main.rs
 a75efbaa67fe12de rust-toolchain.toml
 2ed9545729103b37 rustfmt.toml
 80f5f765cdace3d9 scripts/git-hooks/post-checkout
-8e16bd7b4e55ced3 scripts/setup-linux.sh
+6c5f640413b994ee scripts/install-rust.sh
+327b2a18a4f82c41 scripts/setup-linux.sh
 3e6ef653d960af9c shuyi.ron
 
 [grid] base, stage-top-down-grid
 9a3dc5d0b6d5de0f .cargo/config.toml
 6fb8a5f8aaaea98a .devcontainer/devcontainer.json
-5a9e0fe1a0e74fdd .github/workflows/ci.yml
-ac174c15a4ae593e .github/workflows/engine-changes.yml
-6e50f5d6d7bd4649 .github/workflows/export.yml
+7d40805dfb9953ed .github/workflows/ci.yml
+7115f048bd5fb434 .github/workflows/engine-changes.yml
+e988cace6362efb3 .github/workflows/export.yml
 690ba812fb5da2d7 .github/workflows/playtest.yml
-4c43d0cfdb860f01 .github/workflows/release.yml
+a2b9a7702e699e4b .github/workflows/release.yml
 7798fc67608aa8a1 .gitignore
 17296a7984738725 AGENTS.md
 affd7179f0813dc2 CLAUDE.md
@@ -94,17 +95,18 @@ e6f00e342678c8ee play.ron
 a75efbaa67fe12de rust-toolchain.toml
 2ed9545729103b37 rustfmt.toml
 80f5f765cdace3d9 scripts/git-hooks/post-checkout
-8e16bd7b4e55ced3 scripts/setup-linux.sh
+6c5f640413b994ee scripts/install-rust.sh
+327b2a18a4f82c41 scripts/setup-linux.sh
 9b8d50fda130b6aa shuyi.ron
 
 [blank+private] base, private-files
 9a3dc5d0b6d5de0f .cargo/config.toml
 6fb8a5f8aaaea98a .devcontainer/devcontainer.json
 6a137a90924bd60c .github/actions/private-files/action.yml
-5a9e0fe1a0e74fdd .github/workflows/ci.yml
-ac174c15a4ae593e .github/workflows/engine-changes.yml
-6e50f5d6d7bd4649 .github/workflows/export.yml
-4c43d0cfdb860f01 .github/workflows/release.yml
+7d40805dfb9953ed .github/workflows/ci.yml
+7115f048bd5fb434 .github/workflows/engine-changes.yml
+e988cace6362efb3 .github/workflows/export.yml
+a2b9a7702e699e4b .github/workflows/release.yml
 49ee40e211c25cec .gitignore
 31eebe7518f45ae1 AGENTS.md
 affd7179f0813dc2 CLAUDE.md
@@ -137,5 +139,6 @@ cbf29ce484222325 private.rev
 a75efbaa67fe12de rust-toolchain.toml
 2ed9545729103b37 rustfmt.toml
 80f5f765cdace3d9 scripts/git-hooks/post-checkout
-8e16bd7b4e55ced3 scripts/setup-linux.sh
+6c5f640413b994ee scripts/install-rust.sh
+327b2a18a4f82c41 scripts/setup-linux.sh
 0682948a464dbbc9 shuyi.ron

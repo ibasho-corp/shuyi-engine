@@ -98,13 +98,74 @@ fn first_use(jobs: &Mapping) -> Option<String> {
 /// its comment lines aside. A word is split at spaces and the shell's
 /// operators and quotes, and read by its last path component
 /// (`~/.cargo/bin/cargo`).
-fn runs_a_command(script: &str) -> bool {
+pub(super) fn runs_a_command(script: &str) -> bool {
     script
         .lines()
-        .filter(|line| !line.trim_start().starts_with('#'))
-        .flat_map(|line| line.split(|c: char| c.is_whitespace() || ";&|()`$\"'{}<>=".contains(c)))
-        .map(|word| word.rsplit(['/', '\\']).next().unwrap_or(word))
-        .any(|word| COMMANDS.contains(&word))
+        .flat_map(command_words)
+        .any(|word| COMMANDS.contains(&word.as_str()))
+}
+
+/// A script line's words, read by their last path component: none on a
+/// comment's line. Quoted text is left out but a `$(…)` inside double
+/// quotes (`echo "run cargo"` runs no cargo, `v="$(rustup show)"` runs
+/// rustup), and a word is split at spaces and the shell's operators.
+pub(super) fn command_words(line: &str) -> Vec<String> {
+    if line.trim_start().starts_with('#') {
+        return Vec::new();
+    }
+    unquoted(line)
+        .split(|c: char| c.is_whitespace() || ";&|()`${}<>=".contains(c))
+        .filter(|word| !word.is_empty())
+        .map(|word| word.rsplit(['/', '\\']).next().unwrap_or(word).to_string())
+        .collect()
+}
+
+/// `line` with its quoted text blanked, but the `$(…)` inside double
+/// quotes, and a backslash's escaped character dropped.
+fn unquoted(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut chars = line.chars().peekable();
+    // Inside single quotes, inside double quotes, and how deep in `$(`
+    // inside double quotes.
+    let (mut single, mut double, mut depth) = (false, false, 0_usize);
+    while let Some(c) = chars.next() {
+        if single {
+            single = c != '\'';
+            out.push(' ');
+            continue;
+        }
+        let kept = !double || depth > 0;
+        match c {
+            '\\' => {
+                chars.next();
+                out.push(' ');
+            }
+            '\'' if kept => {
+                single = true;
+                out.push(' ');
+            }
+            '"' if depth == 0 => {
+                double = !double;
+                out.push(' ');
+            }
+            '$' if double && chars.peek() == Some(&'(') => {
+                chars.next();
+                depth += 1;
+                out.push_str(" (");
+            }
+            '(' if depth > 0 => {
+                depth += 1;
+                out.push(c);
+            }
+            ')' if depth > 0 => {
+                depth -= 1;
+                out.push(c);
+            }
+            _ if kept => out.push(c),
+            _ => out.push(' '),
+        }
+    }
+    out
 }
 
 /// Whether a `uses:` names an action whose repository's name has `cargo` or
@@ -201,6 +262,12 @@ mod tests {
         assert!(!runs_a_command("ls ~/.cargo/registry"));
         assert!(!runs_a_command("cargo-deny check"));
         assert!(!runs_a_command("  # cargo test"));
+        assert!(!runs_a_command(
+            "echo \"::error::run `cargo generate-lockfile`\""
+        ));
+        assert!(!runs_a_command("grep -q 'rust, cargo, rustup' listed.txt"));
+        assert!(runs_a_command("version=\"$(rustup --version)\""));
+        assert!(runs_a_command("echo \"it's\" && cargo test"));
     }
 
     #[test]

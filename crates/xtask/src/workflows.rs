@@ -37,7 +37,11 @@
 //!    `CARGO_NET_RETRY` and `RUSTUP_MAX_RETRIES` to at least their floors,
 //!    so a download outlasts a runner's network blip (ticket 4226,
 //!    `workflows/retries.rs`).
-//! 8. a `curl` that downloads without retries that wait six minutes after
+//! 8. a job whose first step that runs `cargo` or `rustup` comes before
+//!    `bash scripts/install-rust.sh`, which installs the pinned Rust and
+//!    tries again through a network blip, and a `rustup` download run
+//!    outside it (ticket 4231, `workflows/install.rs`).
+//! 9. a `curl` that downloads without retries that wait six minutes after
 //!    any error, a `wget` that downloads, `EmbarkStudios/cargo-deny-action`,
 //!    or a `cargo deny … check` without `--offline`, so a download and
 //!    cargo-deny's fetch of the advisory database outlast a runner's
@@ -57,6 +61,7 @@ use crate::pins::{all_files, is_workflow};
 
 mod downloads;
 mod expr;
+mod install;
 mod macos;
 mod retries;
 mod reuse;
@@ -116,6 +121,7 @@ pub fn check(display: &str, text: &str) -> Vec<String> {
     errors.extend(check_needs(display, jobs));
     errors.extend(reuse::check(display, &yaml, jobs));
     errors.extend(retries::check(display, &yaml, jobs));
+    errors.extend(install::check(display, jobs));
     errors.extend(downloads::check(display, jobs));
     for (job_id, job) in jobs {
         let job_id = text_of(job_id).unwrap_or_default();
