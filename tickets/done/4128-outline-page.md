@@ -202,7 +202,7 @@ Deviations:
   `raster/outline_tests.rs` (one fixture for both), not in
   `glyph_buffer/text_tests.rs`.
 
-Where it would split cleanly (1,121 counted lines, past 1,000): the
+Where it would split cleanly (1,159 counted lines, past 1,000): the
 engine side (the font's field and checks, `Face::outlines`,
 `add_text_in` and the pixel guard) in one PR, `text-font` writing the
 outline page in a second.
