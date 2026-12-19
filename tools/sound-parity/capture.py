@@ -54,7 +54,7 @@ import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TypeVar
+from typing import TextIO, TypeVar
 
 T = TypeVar("T")
 
@@ -1290,6 +1290,31 @@ def one_reference(player: Native | Metered | Browser, base: Path, pair: int) -> 
     return {"side": "reference", "pair": pair, "metrics": metrics}
 
 
+# The files `--perf-only` writes again, each through `timings` (ticket 4229).
+TIMINGS = ("perf.jsonl", "old-new.jsonl", "decoders.jsonl", "mixer.jsonl")
+
+
+@contextlib.contextmanager
+def timings(base: Path, name: str) -> Iterator[TextIO]:
+    """`base/name` for writing, kept whole and beside every earlier attempt (ticket
+    4229). The rows go to `<stem>-partial.jsonl` first, line by line, so a run that
+    dies leaves what it measured; once whole, the earlier file, if any, moves aside as
+    `<stem>-attempt-N.jsonl`, N the first number free, and the new one takes its
+    name. The gate reads only `name`, never an attempt's or a partial file."""
+    if name not in TIMINGS:
+        raise ValueError(f"{name} is not one of the timing files {TIMINGS}")
+    final = base / name
+    partial = final.with_name(f"{final.stem}-partial{final.suffix}")
+    with partial.open("w", encoding="utf-8", newline="\n") as out:
+        yield out
+    if final.exists():
+        number = 1
+        while (aside := final.with_name(f"{final.stem}-attempt-{number}{final.suffix}")).exists():
+            number += 1
+        final.rename(aside)
+    partial.replace(final)
+
+
 def write_perf(player: Native | Metered | Browser, base: Path, reference: bool = False) -> None:
     """Warm up, then pairs in turn, a, b, b, a: drift falls on neither, and neither
     side lines up with every other run. The slowed runs come after, so they can't.
@@ -1300,7 +1325,7 @@ def write_perf(player: Native | Metered | Browser, base: Path, reference: bool =
         one_perf(player, base, "warmup", -1, 0)
     if reference:
         one_reference(player, base, -1)
-    with (base / "perf.jsonl").open("w", encoding="utf-8", newline="\n") as out:
+    with timings(base, "perf.jsonl") as out:
         for pair in range(PAIRS):
             first, second = ("a", "b") if pair % 2 == 0 else ("b", "a")
             out.write(json.dumps(one_perf(player, base, first, pair, 0)) + "\n")
@@ -1320,7 +1345,7 @@ def write_old_new(old: Native | Metered | Browser, new: Native | Metered | Brows
     for _ in range(WARMUP):
         one_perf(new, base, "warmup", -1, 0)
     rows: list[dict[str, object]] = []
-    with (base / "old-new.jsonl").open("w", encoding="utf-8", newline="\n") as out:
+    with timings(base, "old-new.jsonl") as out:
         for pair in range(PAIRS):
             sides = (("old", old), ("new", new))
             for side, player in sides if pair % 2 == 0 else reversed(sides):
@@ -1339,7 +1364,7 @@ def write_decoders(player: Native | Metered | Browser, base: Path) -> None:
     record = base / "decoders.pcm"
     for pair in range(WARMUP):
         player.play(f"decoders {pair}\n", record)
-    with (base / "decoders.jsonl").open("w", encoding="utf-8", newline="\n") as out:
+    with timings(base, "decoders.jsonl") as out:
         for pair in range(PAIRS):
             for line in player.play(f"decoders {pair}\n", record):
                 event = json.loads(line)
@@ -1357,7 +1382,7 @@ def write_mixer(player: Native | Metered | Browser, base: Path) -> None:
     record = base / "mixer.pcm"
     for pair in range(WARMUP):
         player.play(f"mixer {pair}\n", record)
-    with (base / "mixer.jsonl").open("w", encoding="utf-8", newline="\n") as out:
+    with timings(base, "mixer.jsonl") as out:
         for pair in range(PAIRS):
             for line in player.play(f"mixer {pair}\n", record):
                 event = json.loads(line)

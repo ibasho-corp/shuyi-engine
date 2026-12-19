@@ -162,7 +162,10 @@ jobs:
           path: target/sound-parity
       # A noisy machine's timings say nothing either way, so they are measured
       # again, up to twice; a failed cell stands, as a slowdown shows in the median
-      # however often it is measured. Every attempt's samples stay in the artifact.
+      # however often it is measured. Every attempt's samples stay in the artifact:
+      # `capture.py --perf-only` writes each timing file (`perf.jsonl`, and
+      # `old-new.jsonl` or `decoders.jsonl` and `mixer.jsonl`) whole, then moves the
+      # earlier one aside as `<name>-attempt-N.jsonl` (ticket 4229).
       # Only this job's platforms are measured here (`retry.py`): Windows' and macOS's
       # timings were measured again in their own jobs, so an inconclusive cell of
       # theirs stands, and its samples stay where they are.
@@ -181,7 +184,6 @@ jobs:
             platforms=$(python3 tools/sound-parity/retry.py "$dir/matrix.json") || exit 1
             for platform in $platforms; do
               echo "::notice::$platform's timings were inconclusive: measuring again"
-              mv "$dir/$platform/perf.jsonl" "$dir/$platform/perf-attempt-$attempt.jsonl"
               case "$platform" in
                 linux-native|linux-in-house) "$RUNNER_TEMP/capture/bin/python" tools/sound-parity/capture.py native --dir "$dir" \
                   --probe target/sound-parity-bin/probe-old --new-probe target/sound-parity-bin/probe-new \
@@ -310,7 +312,6 @@ jobs:
               echo "$out" | grep -q ': failed:' && break
               echo "$out" | grep -q inconclusive || break
               echo "::notice::$platform's timings were inconclusive: measuring again"
-              mv "$dir/$platform/perf.jsonl" "$dir/$platform/perf-attempt-$attempt.jsonl"
               python tools/sound-parity/capture.py windows --dir "$dir" --probe "$dir/probe-old.exe" \
                 --new-probe "$dir/probe-new.exe" --revision "$REVISION" --perf-only --only "$platform"
             done
@@ -388,7 +389,6 @@ jobs:
               echo "$out" | grep -q ': failed:' && break
               echo "$out" | grep -q inconclusive || break
               echo "::notice::$platform's timings were inconclusive: measuring again"
-              mv "$dir/$platform/perf.jsonl" "$dir/$platform/perf-attempt-$attempt.jsonl"
               python3 tools/sound-parity/capture.py macos --dir "$dir" --recorder "$dir/mac-record" --probe "$dir/probe-old" \
                 --new-probe "$dir/probe-new" --revision "$REVISION" --perf-only --only "$platform"
             done

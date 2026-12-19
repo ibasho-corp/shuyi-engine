@@ -297,8 +297,15 @@ The verdict on each metric is the median of the paired ratios and their
 interquartile range. Over the budget's `max_spread` it is `inconclusive`,
 which fails like anything else not passed; over `max_ratio` it is `failed`.
 CI's job measures an `inconclusive` platform again, up to twice, keeping every
-attempt's samples as `perf-attempt-N.jsonl`: a noisy machine says nothing either
-way. The Windows and macOS jobs do this for their platforms before they upload
+attempt's samples: a noisy machine says nothing either way. One rule holds for
+each file `--perf-only` writes again (`perf.jsonl`, and `old-new.jsonl`, or
+`decoders.jsonl` and `mixer.jsonl` where there is no old probe; `capture.py`'s
+`TIMINGS`, ticket 4229): its rows go to `<name>-partial.jsonl` line by line, and
+only once that is whole does the earlier file move aside as
+`<name>-attempt-N.jsonl`, N the first number free, and the new one take its name.
+So the gate judges the last attempt, the artifact holds every attempt before it,
+and a run stopped part way truncates nothing: its rows stay apart in the partial
+file, which the gate never reads. The Windows and macOS jobs do this for their platforms before they upload
 them, so the gate never measures those again: an `inconclusive` cell of theirs stands
 there, and their samples stay (`retry.py`). A `failed` cell is never measured again, and a slowdown shows in the median
 however often it is. The injected slowdown doubles each phase, and `slowdown:<metric>`

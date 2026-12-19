@@ -8,6 +8,7 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import sys
 import tempfile
 import threading
@@ -1199,6 +1200,108 @@ class OutputPath(unittest.TestCase):
         # quad-snd's probe and the browser's say no wait, and a silent run no latency.
         self.assertEqual(output_path({"latency_ms": 33.2}), {})
         self.assertEqual(output_path({"taken_ms": 4.0, "underruns": 1.0}), {})
+
+
+class KeptAttempts(unittest.TestCase):
+    """A timing measured again keeps every earlier attempt's file whole beside it
+    (ticket 4229): CI's retry once truncated the first `old-new.jsonl`."""
+
+    def setUp(self):
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(contextlib.redirect_stderr(io.StringIO()))
+        self.attempt = 0
+        self.dies_after: int | None = None
+        self.rows = 0
+
+        def one_perf(player: object, base: Path, side: str, pair: int, burn: int) -> dict[str, object]:
+            self.rows += 1
+            if self.dies_after is not None and self.rows > self.dies_after:
+                raise SystemExit("the runner stopped")
+            return {"side": side, "pair": pair, "metrics": {"cpu_ms": float(self.attempt)}, "threads": capture.NO_THREADS}
+
+        def one_reference(player: object, base: Path, pair: int) -> dict[str, object]:
+            return {"side": "reference", "pair": pair, "metrics": {"cpu_ms": float(self.attempt)}}
+
+        self.enterContext(mock.patch.object(capture, "one_perf", one_perf))
+        self.enterContext(mock.patch.object(capture, "one_reference", one_reference))
+
+    def player(self) -> SimpleNamespace:
+        """Plays a decode and a mix whose numbers say the attempt."""
+        def play(command: str, record: Path) -> list[str]:
+            record.write_bytes(b"")
+            return [json.dumps({"event": "decode", "attempt": self.attempt}), json.dumps({"event": "mix", "attempt": self.attempt})]
+        return SimpleNamespace(play=play)
+
+    def snapshot(self) -> dict[str, str]:
+        return {
+            str(path.relative_to(self.folder)): path.read_text(encoding="utf-8")
+            for path in sorted(self.folder.rglob("*"))
+            if path.is_file()
+        }
+
+    def perf_only(self, old: bool) -> None:
+        self.attempt += 1
+        probe = self.folder / "probe"
+        probe.write_bytes(b"1")
+        args = SimpleNamespace(dir=self.folder, only=None, perf_only=True, probe=probe, new_probe=probe, revision="abc", build_seconds=1.0)
+        capture.write_backends(args, self.player() if old else None, self.player(), ("old-row", "new-row"))
+
+    def test_each_writer_keeps_the_earlier_attempts_beside_the_last(self):
+        old, new = self.player(), self.player()
+        writers = {
+            "perf.jsonl": lambda: capture.write_perf(new, self.folder, reference=True),
+            "old-new.jsonl": lambda: capture.write_old_new(old, new, self.folder),
+            "decoders.jsonl": lambda: capture.write_decoders(new, self.folder),
+            "mixer.jsonl": lambda: capture.write_mixer(new, self.folder),
+        }
+        self.assertEqual(sorted(writers), sorted(capture.TIMINGS), "a test for every timing file")
+        for name, write in writers.items():
+            with self.subTest(name):
+                stem = name.removesuffix(".jsonl")
+                texts = []
+                for self.attempt in (1, 2, 3):
+                    write()
+                    texts.append((self.folder / name).read_text(encoding="utf-8"))
+                self.assertEqual(len(set(texts)), 3, "each attempt wrote its own rows")
+                self.assertEqual((self.folder / f"{stem}-attempt-1.jsonl").read_text(encoding="utf-8"), texts[0])
+                self.assertEqual((self.folder / f"{stem}-attempt-2.jsonl").read_text(encoding="utf-8"), texts[1])
+                self.assertEqual((self.folder / name).read_text(encoding="utf-8"), texts[2], "the gate reads the last")
+                self.assertFalse((self.folder / f"{stem}-partial.jsonl").exists())
+
+    def test_an_attempt_that_dies_part_way_leaves_the_earlier_one_whole(self):
+        old, new = self.player(), self.player()
+        self.attempt = 1
+        capture.write_old_new(old, new, self.folder)
+        first = (self.folder / "old-new.jsonl").read_text(encoding="utf-8")
+        self.attempt, self.rows, self.dies_after = 2, 0, capture.WARMUP + 3
+        with self.assertRaises(SystemExit):
+            capture.write_old_new(old, new, self.folder)
+        self.assertEqual((self.folder / "old-new.jsonl").read_text(encoding="utf-8"), first, "never truncated")
+        self.assertFalse((self.folder / "old-new-attempt-1.jsonl").exists(), "nothing moved aside for a dead attempt")
+        partial = (self.folder / "old-new-partial.jsonl").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(len(partial), 3, "what the dead attempt measured stays, apart")
+        self.assertEqual({json.loads(line)["metrics"]["cpu_ms"] for line in partial}, {2.0})
+
+    def test_a_perf_only_run_loses_no_file_an_earlier_one_wrote(self):
+        # Every file of every attempt is still in the folder after the next, whichever
+        # writer wrote it: a new timing file opened with "w" fails here.
+        for old in (True, False):
+            with self.subTest(old_probe=old):
+                for path in self.folder.iterdir():
+                    shutil.rmtree(path) if path.is_dir() else path.unlink()
+                kept: list[str] = []
+                for _ in range(3):
+                    self.perf_only(old)
+                    files = self.snapshot()
+                    for text in kept:
+                        self.assertIn(text, files.values(), "an earlier attempt's file was lost")
+                    kept = list(files.values())
+                names = set(self.snapshot())
+                for row in ("old-row", "new-row") if old else ("new-row",):
+                    written = {Path(name).name for name in names if Path(name).parts[0] == row}
+                    for timing in written & set(capture.TIMINGS):
+                        stem = timing.removesuffix(".jsonl")
+                        self.assertTrue({f"{stem}-attempt-1.jsonl", f"{stem}-attempt-2.jsonl"} <= written, f"{row}/{timing}")
 
 
 if __name__ == "__main__":
