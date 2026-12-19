@@ -361,6 +361,18 @@ impl Scratch {
         must(&main, &["init", "-q", "--initial-branch=main"]);
         fs::create_dir_all(main.join("scripts/git-hooks")).unwrap();
         fs::write(main.join("scripts/setup-linux.sh"), script).unwrap();
+        // setup-linux.sh installs Rust through the script beside it (engine
+        // ticket 4231), as a game made from the template has it.
+        let install = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .ancestors()
+            .nth(2)
+            .unwrap()
+            .join("scripts/install-rust.sh");
+        fs::write(
+            main.join("scripts/install-rust.sh"),
+            fs::read(install).unwrap(),
+        )
+        .unwrap();
         fs::write(main.join("scripts/git-hooks/README"), "the game's hooks\n").unwrap();
         if case.pre_push {
             fs::write(

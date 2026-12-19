@@ -360,7 +360,7 @@ fn the_workflows_install_the_api_jobs_tools_and_run_api_text() {
     let ci = include_str!("../../../../.github/workflows/ci.yml");
     for pinned in [
         format!(
-            "rustup toolchain install {} --profile minimal",
+            "bash scripts/install-rust.sh toolchain install {} --profile minimal",
             api::NIGHTLY
         ),
         format!(

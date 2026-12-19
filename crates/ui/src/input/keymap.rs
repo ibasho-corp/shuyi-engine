@@ -9,7 +9,7 @@ use shuyi_assets::keymap::{
     ActionSet, Button, ButtonChord, Chord, ChordDef, Key, Layout, RepeatDef, UiAction,
 };
 
-use super::pad::{self, PadKind};
+use super::pad::{self, ButtonSet, PadKind};
 use super::state::Device;
 
 /// Lookup from chord, and from controller button or
@@ -31,6 +31,8 @@ pub struct Keymap<A: ActionSet> {
     buttons: BTreeMap<A, Vec<ButtonChord>>,
     repeat: RepeatDef,
     chord: ChordDef,
+    /// The layer buttons: see [`chord_wait`](Self::chord_wait).
+    layer_buttons: ButtonSet,
 }
 
 /// How long a controller button that is in a [button chord](ButtonChord)
@@ -46,7 +48,7 @@ pub enum ChordWait {
     /// partner may come just after it.
     Window,
     /// Until it is let go: a partner that acts on press may come any time
-    /// while it is held.
+    /// while it is held. A layer button always waits so.
     Release,
 }
 
@@ -80,6 +82,7 @@ impl<A: ActionSet> Keymap<A> {
             buttons: BTreeMap::new(),
             repeat,
             chord: ChordDef::default(),
+            layer_buttons: ButtonSet::EMPTY,
         }
     }
 
@@ -109,14 +112,37 @@ impl<A: ActionSet> Keymap<A> {
         self
     }
 
+    /// This keymap with `buttons` as its *layer buttons*, replacing any it
+    /// had: each, held, gives the buttons it is in a chord with a second
+    /// meaning for as long as it is held ([`chord_wait`](Self::chord_wait)).
+    #[must_use]
+    pub fn with_layer_buttons(mut self, buttons: impl IntoIterator<Item = Button>) -> Self {
+        self.layer_buttons = buttons.into_iter().collect();
+        self
+    }
+
+    /// Whether `button` is a layer button
+    /// ([`with_layer_buttons`](Self::with_layer_buttons)).
+    pub fn is_layer_button(&self, button: Button) -> bool {
+        self.layer_buttons.contains(button)
+    }
+
     /// This keymap with the default controller buttons from a validated
-    /// keymap definition (the same in every layout and the layout picker)
-    /// and its chord timing.
+    /// keymap definition (the same in every layout and the layout picker),
+    /// its chord timing and its layer buttons.
     #[must_use]
     pub fn with_default_pad(self, def: &KeymapDef<A>) -> Self {
         let pad = def.pad.iter();
         self.with_pad(pad.flat_map(|(&a, buttons)| buttons.iter().map(move |&b| (b, a))))
-            .with_chord(def.chord)
+            .with_def_chords(def)
+    }
+
+    /// This keymap with a validated keymap definition's chord timing and
+    /// layer buttons.
+    #[must_use]
+    pub fn with_def_chords(self, def: &KeymapDef<A>) -> Self {
+        self.with_chord(def.chord)
+            .with_layer_buttons(def.layer_buttons.iter().copied())
     }
 
     /// `layout`'s default bindings from a validated keymap definition (no
@@ -190,21 +216,48 @@ impl<A: ActionSet> Keymap<A> {
     /// a [button chord](ButtonChord) with it can fire instead.
     /// A button in no chord, or whose own action
     /// [repeats](ActionSet::is_repeatable) (the D-pad on the cursor), acts
-    /// on press. Otherwise it waits until it is let go if a partner of its
-    /// acts on press (`B` in `B+←`: hold it as long as you like before `←`)
-    /// or it has no action of its own; else for the chord window or its
-    /// release, whichever is first (`A` in `A+B`). A pad with no chords
-    /// acts on press throughout, exactly as before chords.
+    /// on press. A [layer button](Self::with_layer_buttons) in a chord
+    /// waits until it is let go, and a button whose every partner is a
+    /// layer button acts on press: the layer button is held first, as
+    /// long as you like (`RightTrigger` held, then `West`). Otherwise it
+    /// waits until it is let go if a partner of its acts on press (`B` in
+    /// `B+←`: hold it as long as you like before `←`) or it has no action
+    /// of its own; else for the chord window or its release, whichever is
+    /// first (`A` in `A+B`). A pad with no chords acts on press
+    /// throughout, exactly as before chords.
     pub fn chord_wait(&self, button: Button) -> ChordWait {
         let repeats = |b| self.pad_actions(b).iter().any(|a| a.is_repeatable());
         let mut partners = self.pad.keys().filter_map(|c| c.partner(button)).peekable();
-        if partners.peek().is_none() || repeats(button) {
+        if partners.peek().is_none() {
             ChordWait::None
-        } else if self.pad_actions(button).is_empty() || partners.any(repeats) {
+        } else if self.is_layer_button(button) {
+            ChordWait::Release
+        } else if repeats(button) || partners.all(|b| self.is_layer_button(b)) {
+            ChordWait::None
+        } else if self.pad_actions(button).is_empty() || self.partners(button).any(repeats) {
             ChordWait::Release
         } else {
             ChordWait::Window
         }
+    }
+
+    /// The buttons `button` is in a bound [chord](ButtonChord) with.
+    fn partners(&self, button: Button) -> impl Iterator<Item = Button> + '_ {
+        self.pad.keys().filter_map(move |c| c.partner(button))
+    }
+
+    /// Each bound [chord](ButtonChord) `button` is in, as its other button
+    /// and the chord's actions, in [`Button::ALL`] order of the other
+    /// button: what a guide shown while a [layer
+    /// button](Self::with_layer_buttons) is held lists.
+    pub fn chords_with(&self, button: Button) -> Vec<(Button, &[A])> {
+        let mut chords: Vec<(Button, &[A])> = self
+            .pad
+            .iter()
+            .filter_map(|(c, actions)| Some((c.partner(button)?, actions.as_slice())))
+            .collect();
+        chords.sort_by_key(|&(partner, _)| partner);
+        chords
     }
 
     /// Every chord bound to `action` (its key slots), in the order they

@@ -107,19 +107,20 @@ fi
 
 # The Rust rust-toolchain.toml pins, with its components: rustup 1.28 and
 # later install it with `rustup toolchain install`, older ones on
-# `rustup show`.
+# `rustup show`. scripts/install-rust.sh tries again through a network
+# blip (ticket 4231).
 before=$(rustup toolchain list)
 version=$(rustup --version 2> /dev/null)
 version=${version#rustup }
 version=${version%% *}
 if [ "$(printf '%s\n' 1.28.0 "$version" | sort -V | head -n 1)" = 1.28.0 ]; then
-  rustup toolchain install --no-self-update
+  bash scripts/install-rust.sh toolchain install --no-self-update
 else
   rustup show
 fi
 [ "$before" = "$(rustup toolchain list)" ] || did+=("installed the Rust rust-toolchain.toml pins")
 if ! rustup target list --installed | grep -qx wasm32-unknown-unknown; then
-  rustup target add wasm32-unknown-unknown
+  bash scripts/install-rust.sh target add wasm32-unknown-unknown
   did+=("added the web target, wasm32-unknown-unknown")
 fi
 

@@ -20,6 +20,18 @@
 //! - `B` tapped (or held) alone gives Cancel when it is let go; `A` alone
 //!   gives Confirm after the window, or on release if that is sooner.
 //!
+//! A *layer button* ([`Keymap::with_layer_buttons`]) is held first, for
+//! as long as you like: it waits until it is let go, and its partners act
+//! on press. With `RightTrigger` a layer button, `RightTrigger` bound to
+//! Zoom and `RightTrigger+West` to Next tool:
+//!
+//! - `RightTrigger` held, `West` gives Next tool, as often as `West` is
+//!   pressed while it is held; letting go of it then gives nothing.
+//! - `RightTrigger` tapped, or held and let go with nothing pressed, gives
+//!   Zoom when it is let go; `West` alone gives its own action on press.
+//! - While it is held, [`InputState::held_layer`] says so and for how
+//!   long, for a guide to its chords ([`Keymap::chords_with`]).
+//!
 //! Buttons in no chord, keys, and every pad whose bindings have no chords
 //! act on press exactly as before.
 
@@ -136,6 +148,26 @@ struct Waiting<A> {
     until: Until,
     /// A chord fired with it while it was held: it gives nothing.
     used: bool,
+    /// How long it has been held, in microseconds, counted from the first
+    /// update after the press.
+    held_us: u64,
+    /// Whether `held_us` counts yet (from the first update after the
+    /// press).
+    counting: bool,
+}
+
+/// A [layer button](Keymap::with_layer_buttons) that is down, from
+/// [`InputState::held_layer`].
+///
+/// A view the input state fills in (ADR-0039): a field may be added.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct HeldLayer {
+    /// The button.
+    pub button: Button,
+    /// How long it has been held, counted from the first
+    /// [`update`](InputState::update) after its press.
+    pub held: Duration,
 }
 
 /// Turns key and controller-button events and elapsed time into actions.
@@ -306,6 +338,8 @@ impl<A: ActionSet> InputState<A> {
             actions,
             until,
             used: false,
+            held_us: 0,
+            counting: false,
         });
     }
 
@@ -435,6 +469,23 @@ impl<A: ActionSet> InputState<A> {
         self.held.iter().map(|h| (h.input, h.action)).collect()
     }
 
+    /// The [layer button](Keymap::with_layer_buttons) held now, and for
+    /// how long, if one is: the most recently pressed, if several. It
+    /// stays held after a chord with it fired, until it is let go. A game
+    /// shows a guide to its chords ([`Keymap::chords_with`]) once it has
+    /// been held a moment.
+    pub fn held_layer(&self) -> Option<HeldLayer> {
+        let w = self
+            .waiting
+            .iter()
+            .rev()
+            .find(|w| self.keymap.is_layer_button(w.button))?;
+        Some(HeldLayer {
+            button: w.button,
+            held: Duration::from_micros(w.held_us),
+        })
+    }
+
     /// Whether any held key or button is bound to `action` (e.g. hold to
     /// fast-forward). A chord button holding back its action doesn't hold
     /// it yet.
@@ -506,6 +557,10 @@ impl<A: ActionSet> InputState<A> {
         let window_us = u64::from(self.keymap.chord().window_ms) * 1000;
         let mut passed = Vec::new();
         self.waiting.retain_mut(|w| {
+            if w.counting {
+                w.held_us = w.held_us.saturating_add(dt_us);
+            }
+            w.counting = true;
             let Until::Window {
                 waited_us,
                 counting,

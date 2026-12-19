@@ -54,7 +54,7 @@ import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TypeVar
+from typing import TextIO, TypeVar
 
 T = TypeVar("T")
 
@@ -383,15 +383,16 @@ def replayed(pcm: Path, period: int = MAC_PERIOD) -> list[tuple[int, int]]:
     return found
 
 
-def dropped(pcm: Path, cycle: int = MAC_CYCLE) -> list[tuple[int, int]]:
-    """Where a recording has whole cycles of exact zeros amid sound, as (first frame,
-    frames): sound within `REPLAY_FRAMES` frames before and after, and up to
-    `DROPPED_CYCLES` cycles. A backend's silence is longer, and its stops don't fall on
-    the device's cycles."""
+def zeros_amid_sound(pcm: Path) -> tuple[list[tuple[int, int]], int]:
+    """A recording's runs of exact zeros amid sound, as (first frame, frames), each with
+    sound past `LOUD` within `REPLAY_FRAMES` frames before and after, and its onset: its
+    first frame past `LOUD`, as `sound_facts` finds it (0 in a silent recording, which
+    has no such run)."""
     samples = array.array("h")
     samples.frombytes(pcm.read_bytes()[: pcm.stat().st_size // 4 * 4])
     frames = len(samples) // 2
     edge = REPLAY_FRAMES
+    onset = next((i // 2 for i, v in enumerate(samples) if abs(v) > LOUD), 0)
 
     def loud(first: int, last: int) -> bool:
         return max((abs(v) for v in samples[2 * first : 2 * last]), default=0) > LOUD
@@ -405,22 +406,69 @@ def dropped(pcm: Path, cycle: int = MAC_CYCLE) -> list[tuple[int, int]]:
         start = at
         while at < frames and not samples[2 * at] and not samples[2 * at + 1]:
             at += 1
-        length = at - start
-        whole_cycles = length % cycle == 0 and cycle <= length <= DROPPED_CYCLES * cycle
-        if whole_cycles and start >= edge and at + edge <= frames and loud(start - edge, start) and loud(at, at + edge):
+        if start >= edge and at + edge <= frames and loud(start - edge, start) and loud(at, at + edge):
+            found.append((start, at - start))
+    return found, onset
+
+
+def dropped(pcm: Path, cycle: int = MAC_CYCLE) -> list[tuple[int, int]]:
+    """Where a recording has whole cycles of exact zeros amid sound, as (first frame,
+    frames), up to `DROPPED_CYCLES` cycles. A backend's silence is longer, and its
+    stops don't fall on the device's cycles."""
+    runs, _ = zeros_amid_sound(pcm)
+    return [(start, length) for start, length in runs if length % cycle == 0 and cycle <= length <= DROPPED_CYCLES * cycle]
+
+
+def everything_plays(onset: int) -> range:
+    """The frames of a timing's recording whose gaps it counts: from after the marker
+    and its gap, while everything plays."""
+    begin = onset + int(0.6 * RATE)
+    return range(begin, begin + int(2.5 * RATE))
+
+
+def skipped(pcm: Path, cycle: int = MAC_CYCLE) -> list[tuple[int, int]]:
+    """Where a timing's recording has exact zeros while everything plays that begin or
+    end on the playing process's cycle, counted from its onset (its first callback's
+    sound), as (first frame, frames): `REPLAY_FRAMES` to `DROPPED_CYCLES` cycles of
+    them, whole cycles or not. Core Audio ran that process's I/O late and wrote nothing
+    from the cycle it missed to where it took the process up again, mid-cycle, with no
+    loss the recorder saw: the in-house backend's timings in run 47208743491 and
+    calibration 49738004272, and quad-snd's in run 48854251082 (ticket 3363). What a
+    timing plays never sounds exact zeros on both channels that long."""
+    runs, onset = zeros_amid_sound(pcm)
+    window = everything_plays(onset)
+    found = []
+    for start, length in runs:
+        end = start + length
+        on_cycle = (start - onset) % cycle == 0 or (end - onset) % cycle == 0
+        if on_cycle and start < window.stop and end > window.start and REPLAY_FRAMES <= length <= DROPPED_CYCLES * cycle:
             found.append((start, length))
     return found
 
 
-def output_dry(lines: list[str]) -> bool:
-    """Whether the in-house output said its buffer ran dry (its `output` line's
-    `dry_callbacks`): then zeros in what it played are its own."""
+def output_owns(lines: list[str]) -> str:
+    """Why zeros in what the in-house backend played are its own, as it said them, or
+    nothing: its buffer ran dry (`dry_callbacks`, ticket 3089), a callback was silent
+    for the mix's lock (`silent_callbacks`), one ran its whole period (`took_most_ms`:
+    it, not the system, made the device late), or a stream stalled (ticket 3320). Such
+    a gap is counted and named, never recorded again (ticket 3363). quad-snd says
+    none of them."""
+    said = []
     for line in lines:
         with contextlib.suppress(ValueError):
             event = json.loads(line)
             if event.get("event") == "output":
-                return bool(event.get("dry_callbacks"))
-    return False
+                if dry := event.get("dry_callbacks"):
+                    said.append(f"its buffer ran dry {dry} times")
+                if silent := event.get("silent_callbacks"):
+                    said.append(f"{silent} callbacks were silent")
+                if calls := event.get("callbacks"):
+                    period = event.get("frames", 0) / calls / RATE * 1000
+                    if (took := event.get("took_most_ms") or 0.0) >= period:
+                        said.append(f"a callback ran {took:.2f} ms of its {period:.2f} ms period")
+            if event.get("event") == "streams" and (stalled := stalls_said(event.get("tracks"))):
+                said.append(stalled)
+    return "; ".join(said)
 
 
 def output_xruns(lines: list[str]) -> int:
@@ -948,12 +996,18 @@ class Mac(Metered):
         if order.startswith(("scenario ", "perf ")) and (copies := replayed(record)):
             where = ", ".join(f"{frames} frames at frame {at}" for at, frames in copies[:5])
             raise LostFrames(f"the system played a cycle again a period late ({where})")
-        # Whole cycles of nothing amid sound that the output didn't say it left empty:
+        # Whole cycles of nothing amid sound that the output didn't say were its own:
         # the system's, as the in-house output showed in calibration run 47066589433,
-        # and quad-snd can say neither.
-        if order.startswith(("scenario ", "perf ")) and not output_dry(lines) and (gaps := dropped(record)):
+        # and quad-snd can say none.
+        owned = output_owns(lines)
+        if order.startswith(("scenario ", "perf ")) and not owned and (gaps := dropped(record)):
             where = ", ".join(f"{frames} frames at frame {at}" for at, frames in gaps[:5])
             raise LostFrames(f"the system played nothing for whole cycles ({where})")
+        # A timing's nothing from a cycle's edge, which its continuous sound never has:
+        # the system ran the playing process's I/O late (ticket 3363).
+        if order.startswith("perf ") and not owned and (gaps := skipped(record)):
+            where = ", ".join(f"{frames} frames at frame {at}" for at, frames in gaps[:5])
+            raise LostFrames(f"the system played nothing from a cycle's edge ({where})")
         return lines
 
     def usage(self, process: subprocess.Popen) -> tuple[float, float]:
@@ -1189,7 +1243,7 @@ def sound_facts(pcm: Path, start: float, walls: list[float]) -> tuple[dict[str, 
     end = begin + int(2.5 * RATE)
     gaps = 0
     quiet = 0
-    for frame in range(begin, min(end, len(samples) // 2)):
+    for frame in range(window.start, min(window.stop, len(samples) // 2)):
         if abs(samples[frame * 2]) <= QUIET and abs(samples[frame * 2 + 1]) <= QUIET:
             quiet += 1
             gaps += quiet == GAP_FRAMES
@@ -1228,6 +1282,10 @@ def one_perf(player: Native | Metered | Browser, base: Path, side: str, pair: in
     if metrics["underruns"] or stalled:
         dry = metrics.get("dry_callbacks")
         whose = "" if dry is None else f"; the output's buffer ran dry {dry:.0f} times"
+        # What else it said, to tell the system's lateness from its own (ticket 3363).
+        whose += f"; {metrics['silent_callbacks']:.0f} callbacks silent" if metrics.get("silent_callbacks") else ""
+        whose += f"; its device ran late {metrics['xruns']:.0f} times" if metrics.get("xruns") else ""
+        whose += f"; its slowest callback ran {metrics['took_most_ms']:.2f} ms" if "took_most_ms" in metrics else ""
         whose += f"; {stalled}" if stalled else ""
         print(f"{record.name} (pair {pair}): {metrics['underruns']:.0f} gaps{whose}", file=sys.stderr, flush=True)
     # One with a gap stays too, to find whose it is (ticket 3360).
@@ -1310,7 +1368,9 @@ def read_probe(lines: list[str]) -> tuple[dict[str, float], list[dict[str, float
     its wait, `taken_ms` is their mean, as the run's latency is. Beside a gap,
     the output's dry callbacks (ticket 3089) and the tracks' stalled frames (ticket
     3320) say whose it is: `stalled_frames` is their sum, and `lowest_margin` the
-    fewest frames any ring held when the worker came round. A failed run is a
+    fewest frames any ring held when the worker came round. So do the output's
+    callbacks silent for the lock, its device's overloads and its slowest callback
+    (`silent_callbacks`, `xruns`, `took_most_ms`, ticket 3363). A failed run is a
     `ValueError`."""
     metrics: dict[str, float] = {}
     steps: list[dict[str, float]] = []
@@ -1358,6 +1418,31 @@ def one_reference(player: Native | Metered | Browser, base: Path, pair: int) -> 
     return {"side": "reference", "pair": pair, "metrics": metrics}
 
 
+# The files `--perf-only` writes again, each through `timings` (ticket 4229).
+TIMINGS = ("perf.jsonl", "old-new.jsonl", "decoders.jsonl", "mixer.jsonl")
+
+
+@contextlib.contextmanager
+def timings(base: Path, name: str) -> Iterator[TextIO]:
+    """`base/name` for writing, kept whole and beside every earlier attempt (ticket
+    4229). The rows go to `<stem>-partial.jsonl` first, line by line, so a run that
+    dies leaves what it measured; once whole, the earlier file, if any, moves aside as
+    `<stem>-attempt-N.jsonl`, N the first number free, and the new one takes its
+    name. The gate reads only `name`, never an attempt's or a partial file."""
+    if name not in TIMINGS:
+        raise ValueError(f"{name} is not one of the timing files {TIMINGS}")
+    final = base / name
+    partial = final.with_name(f"{final.stem}-partial{final.suffix}")
+    with partial.open("w", encoding="utf-8", newline="\n") as out:
+        yield out
+    if final.exists():
+        number = 1
+        while (aside := final.with_name(f"{final.stem}-attempt-{number}{final.suffix}")).exists():
+            number += 1
+        final.rename(aside)
+    partial.replace(final)
+
+
 def write_perf(player: Native | Metered | Browser, base: Path, reference: bool = False) -> None:
     """Warm up, then pairs in turn, a, b, b, a: drift falls on neither, and neither
     side lines up with every other run. The slowed runs come after, so they can't.
@@ -1368,7 +1453,7 @@ def write_perf(player: Native | Metered | Browser, base: Path, reference: bool =
         one_perf(player, base, "warmup", -1, 0)
     if reference:
         one_reference(player, base, -1)
-    with (base / "perf.jsonl").open("w", encoding="utf-8", newline="\n") as out:
+    with timings(base, "perf.jsonl") as out:
         for pair in range(PAIRS):
             first, second = ("a", "b") if pair % 2 == 0 else ("b", "a")
             out.write(json.dumps(one_perf(player, base, first, pair, 0)) + "\n")
@@ -1388,7 +1473,7 @@ def write_old_new(old: Native | Metered | Browser, new: Native | Metered | Brows
     for _ in range(WARMUP):
         one_perf(new, base, "warmup", -1, 0)
     rows: list[dict[str, object]] = []
-    with (base / "old-new.jsonl").open("w", encoding="utf-8", newline="\n") as out:
+    with timings(base, "old-new.jsonl") as out:
         for pair in range(PAIRS):
             sides = (("old", old), ("new", new))
             for side, player in sides if pair % 2 == 0 else reversed(sides):
@@ -1407,7 +1492,7 @@ def write_decoders(player: Native | Metered | Browser, base: Path) -> None:
     record = base / "decoders.pcm"
     for pair in range(WARMUP):
         player.play(f"decoders {pair}\n", record)
-    with (base / "decoders.jsonl").open("w", encoding="utf-8", newline="\n") as out:
+    with timings(base, "decoders.jsonl") as out:
         for pair in range(PAIRS):
             for line in player.play(f"decoders {pair}\n", record):
                 event = json.loads(line)
@@ -1425,7 +1510,7 @@ def write_mixer(player: Native | Metered | Browser, base: Path) -> None:
     record = base / "mixer.pcm"
     for pair in range(WARMUP):
         player.play(f"mixer {pair}\n", record)
-    with (base / "mixer.jsonl").open("w", encoding="utf-8", newline="\n") as out:
+    with timings(base, "mixer.jsonl") as out:
         for pair in range(PAIRS):
             for line in player.play(f"mixer {pair}\n", record):
                 event = json.loads(line)

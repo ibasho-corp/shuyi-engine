@@ -1699,23 +1699,23 @@ fn status_of<'a>(cells: &'a [Value], check: &str) -> &'a str {
 #[test]
 fn a_gap_says_whether_the_outputs_buffer_ran_dry() {
     assert_eq!(
-        gaps_detail(0.0, &[], None),
+        gaps_detail(0.0, &[], &OutputSaid::default(), None),
         "0 gaps while everything played"
     );
     assert_eq!(
-        gaps_detail(1.0, &[], None),
+        gaps_detail(1.0, &[], &OutputSaid::default(), None),
         "1 gaps while everything played"
     );
     assert_eq!(
-        gaps_detail(1.0, &[0.0, 2.0, 0.0], None),
+        gaps_detail(1.0, &[0.0, 2.0, 0.0], &OutputSaid::default(), None),
         "1 gaps while everything played; the output's buffer ran dry 2 times"
     );
     assert_eq!(
-        gaps_detail(1.0, &[0.0, 0.0], None),
+        gaps_detail(1.0, &[0.0, 0.0], &OutputSaid::default(), None),
         "1 gaps while everything played; the output's buffer never ran dry, so not the output's"
     );
     assert_eq!(
-        gaps_detail(0.0, &[0.0, 0.0], None),
+        gaps_detail(0.0, &[0.0, 0.0], &OutputSaid::default(), None),
         "0 gaps while everything played; the output's buffer ran dry 0 times"
     );
 }
@@ -1732,26 +1732,76 @@ fn a_gap_or_a_stall_says_whether_the_feeder_fell_behind() {
     };
     let behind = stalls(&[("music_a.ogg", 0.0), ("music_b.ogg", 512.0)]);
     assert_eq!(
-        gaps_detail(1.0, &[0.0, 0.0], Some(&behind)),
+        gaps_detail(1.0, &[0.0, 0.0], &OutputSaid::default(), Some(&behind)),
         "1 gaps while everything played; the output's buffer never ran dry; \
          the feeder fell behind: music_b.ogg stalled 512 frames"
     );
     assert_eq!(
-        gaps_detail(0.0, &[0.0], Some(&behind)),
+        gaps_detail(0.0, &[0.0], &OutputSaid::default(), Some(&behind)),
         "0 gaps while everything played; the output's buffer ran dry 0 times; \
          the feeder fell behind: music_b.ogg stalled 512 frames",
         "a stall with no gap is the feeder's too"
     );
     let kept_up = stalls(&[("music_a.ogg", 0.0)]);
     assert_eq!(
-        gaps_detail(1.0, &[0.0, 0.0], Some(&kept_up)),
+        gaps_detail(1.0, &[0.0, 0.0], &OutputSaid::default(), Some(&kept_up)),
         "1 gaps while everything played; the output's buffer never ran dry; \
          no stream stalled, so neither the output's nor the feeder's: the loopback, or the mix"
     );
     assert_eq!(
-        gaps_detail(1.0, &[3.0], Some(&kept_up)),
+        gaps_detail(1.0, &[3.0], &OutputSaid::default(), Some(&kept_up)),
         "1 gaps while everything played; the output's buffer ran dry 3 times; no stream stalled"
     );
+}
+
+/// What else the output said is named beside a gap (ticket 3363): a callback silent
+/// for the mix's lock makes it the output's, and its overloads and its slowest callback
+/// say whether the system ran it late. With no gap they are left out.
+#[test]
+fn a_gap_names_the_outputs_silent_callbacks_overloads_and_slowest_callback() {
+    let kept_up: BTreeMap<String, f64> = [("music_a.ogg".to_owned(), 0.0)].into();
+    let late = OutputSaid {
+        silent: 0.0,
+        xruns: 2.0,
+        slowest_ms: Some(0.07),
+    };
+    assert_eq!(
+        gaps_detail(1.0, &[0.0], &late, Some(&kept_up)),
+        "1 gaps while everything played; its device ran late 2 times; \
+         its slowest callback ran 0.07 ms; the output's buffer never ran dry; \
+         no stream stalled, so neither the output's nor the feeder's: the loopback, or the mix"
+    );
+    let silent = OutputSaid {
+        silent: 3.0,
+        xruns: 0.0,
+        slowest_ms: None,
+    };
+    assert_eq!(
+        gaps_detail(1.0, &[0.0], &silent, Some(&kept_up)),
+        "1 gaps while everything played; 3 callbacks were silent for the mix's lock, \
+         so the output's; the output's buffer ran dry 0 times; no stream stalled"
+    );
+    assert_eq!(
+        gaps_detail(0.0, &[0.0], &late, None),
+        "0 gaps while everything played; the output's buffer ran dry 0 times"
+    );
+}
+
+/// A timing's rows give what the output said: summed counts, the slowest callback.
+#[test]
+fn what_the_output_said_is_read_from_the_rows() {
+    let rows = [
+        serde_json::json!({"side": "new", "metrics": {"xruns": 1.0, "silent_callbacks": 0.0, "took_most_ms": 0.5}}),
+        serde_json::json!({"side": "new", "metrics": {"xruns": 2.0, "silent_callbacks": 1.0, "took_most_ms": 1.25}}),
+        serde_json::json!({"side": "new", "metrics": {"underruns": 0.0}}),
+    ];
+    let said = OutputSaid::of(&rows);
+    assert_eq!(
+        (said.silent, said.xruns, said.slowest_ms),
+        (1.0, 3.0, Some(1.25))
+    );
+    let none = OutputSaid::of(&rows[2..]);
+    assert_eq!((none.silent, none.xruns, none.slowest_ms), (0.0, 0.0, None));
 }
 
 /// `perf.jsonl` in a new folder: nine pairs of both sides, with no gap, and the

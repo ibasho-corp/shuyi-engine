@@ -51,7 +51,7 @@ jobs:
       # What the evidence names: the commit checked out.
       - name: The revision
         run: echo "REVISION=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
-      - run: rustup show
+      - run: bash scripts/install-rust.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
@@ -70,7 +70,7 @@ jobs:
         run: node tools/sound-parity/ring_test.js
       - name: The sound core, without std and for the web
         run: |
-          rustup target add thumbv7em-none-eabihf
+          bash scripts/install-rust.sh target add thumbv7em-none-eabihf
           cargo test -p shuyi-sound --all-features --locked
           cargo test -p shuyi-sound --no-default-features --locked
           cargo build -p shuyi-sound --target thumbv7em-none-eabihf --locked
@@ -162,7 +162,10 @@ jobs:
           path: target/sound-parity
       # A noisy machine's timings say nothing either way, so they are measured
       # again, up to twice; a failed cell stands, as a slowdown shows in the median
-      # however often it is measured. Every attempt's samples stay in the artifact.
+      # however often it is measured. Every attempt's samples stay in the artifact:
+      # `capture.py --perf-only` writes each timing file (`perf.jsonl`, and
+      # `old-new.jsonl` or `decoders.jsonl` and `mixer.jsonl`) whole, then moves the
+      # earlier one aside as `<name>-attempt-N.jsonl` (ticket 4229).
       # Only this job's platforms are measured here (`retry.py`): Windows' and macOS's
       # timings were measured again in their own jobs, so an inconclusive cell of
       # theirs stands, and its samples stay where they are.
@@ -181,7 +184,6 @@ jobs:
             platforms=$(python3 tools/sound-parity/retry.py "$dir/matrix.json") || exit 1
             for platform in $platforms; do
               echo "::notice::$platform's timings were inconclusive: measuring again"
-              mv "$dir/$platform/perf.jsonl" "$dir/$platform/perf-attempt-$attempt.jsonl"
               case "$platform" in
                 linux-native|linux-in-house) "$RUNNER_TEMP/capture/bin/python" tools/sound-parity/capture.py native --dir "$dir" \
                   --probe target/sound-parity-bin/probe-old --new-probe target/sound-parity-bin/probe-new \
@@ -255,7 +257,7 @@ jobs:
       # What the evidence names: the commit checked out.
       - name: The revision
         run: echo "REVISION=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
-      - run: rustup show
+      - run: bash scripts/install-rust.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
@@ -310,7 +312,6 @@ jobs:
               echo "$out" | grep -q ': failed:' && break
               echo "$out" | grep -q inconclusive || break
               echo "::notice::$platform's timings were inconclusive: measuring again"
-              mv "$dir/$platform/perf.jsonl" "$dir/$platform/perf-attempt-$attempt.jsonl"
               python tools/sound-parity/capture.py windows --dir "$dir" --probe "$dir/probe-old.exe" \
                 --new-probe "$dir/probe-new.exe" --revision "$REVISION" --perf-only --only "$platform"
             done
@@ -344,7 +345,7 @@ jobs:
       # What the evidence names: the commit checked out.
       - name: The revision
         run: echo "REVISION=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
-      - run: rustup show
+      - run: bash scripts/install-rust.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
@@ -388,7 +389,6 @@ jobs:
               echo "$out" | grep -q ': failed:' && break
               echo "$out" | grep -q inconclusive || break
               echo "::notice::$platform's timings were inconclusive: measuring again"
-              mv "$dir/$platform/perf.jsonl" "$dir/$platform/perf-attempt-$attempt.jsonl"
               python3 tools/sound-parity/capture.py macos --dir "$dir" --recorder "$dir/mac-record" --probe "$dir/probe-old" \
                 --new-probe "$dir/probe-new" --revision "$REVISION" --perf-only --only "$platform"
             done
@@ -449,7 +449,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup show
+      - run: bash scripts/install-rust.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
@@ -459,7 +459,7 @@ jobs:
           cargo test -p shuyi-app --features in-house-sound --locked in_house
       - name: Build the probe for Apple silicon
         run: |
-          rustup target add aarch64-apple-darwin
+          bash scripts/install-rust.sh target add aarch64-apple-darwin
           cargo build -p shuyi-app --example sound_probe --features sound-probe,in-house-sound --release --locked --target aarch64-apple-darwin
           lipo -archs target/aarch64-apple-darwin/release/examples/sound_probe
       - name: The oldest macOS it starts on

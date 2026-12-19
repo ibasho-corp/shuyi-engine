@@ -555,3 +555,130 @@ fn an_ended_chord_never_touches_a_later_press() {
         assert_eq!(s.update(ms(300)), [CursorLeft], "b_first {b_first}");
     }
 }
+
+/// A pad whose right trigger is a layer button: tapped it ends the turn,
+/// held it makes `West` pick the next unit and `North` the previous one.
+/// `South` confirms and `West` cancels on their own.
+fn layered_keymap() -> Keymap {
+    use Button::RightTrigger;
+    Keymap::new([], REPEAT)
+        .with_pad([
+            (South.into(), Confirm),
+            (West.into(), Cancel),
+            (RightTrigger.into(), EndTurn),
+            (pair(RightTrigger, West), NextUnit),
+            (pair(RightTrigger, North), PrevUnit),
+        ])
+        .with_chord(ChordDef::new(WINDOW_MS))
+        .with_layer_buttons([RightTrigger])
+}
+
+fn layered() -> InputState {
+    InputState::new(layered_keymap())
+}
+
+#[test]
+fn a_layer_button_waits_for_its_release_and_its_partners_act_on_press() {
+    let km = layered_keymap();
+    assert!(km.is_layer_button(Button::RightTrigger));
+    assert!(!km.is_layer_button(West));
+    assert_eq!(km.chord_wait(Button::RightTrigger), ChordWait::Release);
+    assert_eq!(km.chord_wait(West), ChordWait::None);
+    assert_eq!(km.chord_wait(North), ChordWait::None);
+    assert_eq!(km.chord_wait(South), ChordWait::None);
+    // Without the layer, the same chords wait the window, as before.
+    let plain = layered_keymap().with_layer_buttons([]);
+    assert_eq!(plain.chord_wait(Button::RightTrigger), ChordWait::Window);
+    assert_eq!(plain.chord_wait(West), ChordWait::Window);
+}
+
+#[test]
+fn a_layer_held_past_the_window_then_a_partner_fires_the_chord() {
+    let mut s = layered();
+    assert_eq!(frame(&mut s, &[(Button::RightTrigger, true)], 16), []);
+    // Long past the chord window: still nothing of its own.
+    assert_eq!(idle(&mut s, 30, 16), []);
+    assert_eq!(frame(&mut s, &[(West, true)], 16), [NextUnit]);
+    assert_eq!(frame(&mut s, &[(West, false)], 16), []);
+    // Pressed again in the same hold: again.
+    assert_eq!(frame(&mut s, &[(West, true)], 16), [NextUnit]);
+    assert_eq!(frame(&mut s, &[(West, false)], 16), []);
+    assert_eq!(frame(&mut s, &[(North, true)], 16), [PrevUnit]);
+    // Let go after a chord used it: nothing of its own.
+    let out = frame(&mut s, &[(North, false), (Button::RightTrigger, false)], 16);
+    assert_eq!(out, []);
+    assert_eq!(idle(&mut s, 10, 16), []);
+}
+
+#[test]
+fn a_layer_tapped_or_held_alone_gives_its_own_action_on_release() {
+    let mut s = layered();
+    frame(&mut s, &[(Button::RightTrigger, true)], 16);
+    assert_eq!(
+        frame(&mut s, &[(Button::RightTrigger, false)], 16),
+        [EndTurn]
+    );
+    assert_eq!(s.released(), [EndTurn]);
+    frame(&mut s, &[(Button::RightTrigger, true)], 16);
+    assert_eq!(idle(&mut s, 60, 16), []);
+    assert_eq!(
+        frame(&mut s, &[(Button::RightTrigger, false)], 16),
+        [EndTurn]
+    );
+}
+
+#[test]
+fn a_layer_partner_alone_acts_on_press() {
+    let mut s = layered();
+    assert_eq!(frame(&mut s, &[(West, true)], 16), [Cancel]);
+    assert_eq!(frame(&mut s, &[(West, false)], 16), []);
+    assert_eq!(frame(&mut s, &[(South, true)], 16), [Confirm]);
+}
+
+#[test]
+fn held_layer_counts_the_hold_until_the_release() {
+    let mut s = layered();
+    assert_eq!(s.held_layer(), None);
+    frame(&mut s, &[(Button::RightTrigger, true)], 16);
+    // Counted from the first update after the press.
+    let first = s.held_layer().map(|h| (h.button, h.held));
+    assert_eq!(first, Some((Button::RightTrigger, Duration::ZERO)));
+    idle(&mut s, 10, 20);
+    assert_eq!(
+        s.held_layer().map(|h| h.held),
+        Some(Duration::from_millis(200))
+    );
+    // A chord keeps it held.
+    frame(&mut s, &[(West, true)], 20);
+    assert_eq!(
+        s.held_layer().map(|h| h.held),
+        Some(Duration::from_millis(220))
+    );
+    frame(&mut s, &[(West, false), (Button::RightTrigger, false)], 20);
+    assert_eq!(s.held_layer(), None);
+    // A button that waits but is no layer is never one.
+    let mut p = playdate();
+    frame(&mut p, &[(West, true)], 16);
+    assert_eq!(p.held_layer(), None);
+}
+
+#[test]
+fn chords_with_lists_a_buttons_chords_by_partner() {
+    let km = layered_keymap();
+    let chords = km.chords_with(Button::RightTrigger);
+    assert_eq!(chords, [(West, &[NextUnit][..]), (North, &[PrevUnit][..])]);
+    assert_eq!(
+        km.chords_with(West),
+        [(Button::RightTrigger, &[NextUnit][..])]
+    );
+    assert_eq!(km.chords_with(South), []);
+}
+
+#[test]
+fn letting_go_of_everything_forgets_a_held_layer() {
+    let mut s = layered();
+    frame(&mut s, &[(Button::RightTrigger, true)], 16);
+    s.release_all();
+    assert_eq!(s.held_layer(), None);
+    assert_eq!(frame(&mut s, &[(Button::RightTrigger, false)], 16), []);
+}

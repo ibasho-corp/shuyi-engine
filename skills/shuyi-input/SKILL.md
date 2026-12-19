@@ -69,6 +69,13 @@ the player's keymap.
    repeat: (delay_ms: 300, interval_ms: 70),
    ```
 
+   Two buttons pressed together are a chord (`"RightTrigger+West"`). A
+   button listed in `layer_buttons: ["RightTrigger"]` is a layer button:
+   held first as long as you like, it gives its chords' other buttons a
+   second meaning, and tapped alone it gives its own action on release.
+   A guide while it is held reads `InputState::held_layer` and
+   `Keymap::chords_with`.
+
    Plain `Escape` and `Delete` may not appear: the rebinding screen keeps
    them (Escape backs out of a capture, Delete empties a slot). `cargo
    shuyi check` reads the file, and names a wrong one by its line.

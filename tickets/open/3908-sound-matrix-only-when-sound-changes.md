@@ -165,7 +165,7 @@ None.
 - Timeouts, caches and the weekly budget: 3508.
 - The weekly and slow jobs: 3553.
 - The Intel leg of `sound-macos`: 3359 (done) took it out.
-- The macOS `underruns` flake: 3363.
+- The macOS `underruns` flake: 3363 (done) fixed it.
 - Fewer cells or a looser limit in the gates (`AGENTS.md`, rule 6).
 - Running the matrix less often on `main` pushes: a push still runs it
   when its diff matches, as now.
