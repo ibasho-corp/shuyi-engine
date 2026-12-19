@@ -4,8 +4,8 @@
 //! A test used to find "a port nothing listens on" by binding a listener
 //! to port 0, reading its port and dropping it. Between the drop and the
 //! test's connect, another test running in parallel could bind the same
-//! port, and the connect found it (ticket 4237: a link host answered
-//! with another token, `SH0004`, where no build, `SH1005`, was meant).
+//! port, and the connect found it (a link host answered with another
+//! token, `SH0004`, where no build, `SH1005`, was meant).
 //! `Refused` binds a socket to a port and keeps it, but never listens on
 //! it: a connect to it is refused (Linux and macOS answer it with a
 //! reset, Windows too after its retries), and no other socket can take
