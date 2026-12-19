@@ -133,7 +133,7 @@ impl Glyph {
     /// side. `None` if it fits, or if the glyph has no pixels.
     fn outline_outside(&self, c: char, width: u32, height: u32) -> Option<String> {
         let r = self.rect;
-        if r.w == 0 || r.h == 0 {
+        if !self.has_pixels() {
             return None;
         }
         let fits = self.outline_rect().is_some_and(|o| {
@@ -170,7 +170,7 @@ impl Glyph {
     /// ```
     pub fn outline_rect(&self) -> Option<ImageRect> {
         let r = self.rect;
-        if r.w == 0 || r.h == 0 {
+        if !self.has_pixels() {
             return None;
         }
         Some(ImageRect {
@@ -179,6 +179,11 @@ impl Glyph {
             w: r.w.checked_add(2)?,
             h: r.h.checked_add(2)?,
         })
+    }
+
+    /// Whether its rectangle holds any pixel: not a space's `0 × 0`.
+    const fn has_pixels(&self) -> bool {
+        self.rect.w > 0 && self.rect.h > 0
     }
 
     /// The glyph at `rect` on page `page`, drawn at the pen and the line's
@@ -313,20 +318,23 @@ impl ProportionalFont {
         out.extend(
             on_page().filter_map(|(&c, g)| g.outline_outside(c, width, height).map(|m| (c, m))),
         );
-        // Each outline's rectangle, in pixels that may start at -1, by its
-        // left edge: two meet only if the later starts before the earlier
-        // ends.
-        let mut grown: Vec<(char, Glyph, [i64; 4])> = on_page()
-            .filter(|(_, g)| g.rect.w > 0 && g.rect.h > 0)
+        // Each outline's rectangle, moved a pixel right and down so it
+        // starts at the glyph's corner (which changes no meeting), sorted by
+        // its left edge: two meet only if the later starts before the
+        // earlier ends.
+        let mut grown: Vec<(char, Glyph, [u64; 4])> = on_page()
+            .filter(|(_, g)| g.has_pixels())
             .map(|(&c, &g)| {
                 let r = g.rect;
-                let (x, y) = (i64::from(r.x) - 1, i64::from(r.y) - 1);
-                (c, g, [x, y, x + i64::from(r.w) + 2, y + i64::from(r.h) + 2])
+                let (x, y) = (u64::from(r.x), u64::from(r.y));
+                (c, g, [x, y, x + u64::from(r.w) + 2, y + u64::from(r.h) + 2])
             })
             .collect();
         grown.sort_by_key(|&(c, _, [x, y, ..])| (x, y, c));
-        for (i, &(c, glyph, [_, top, right, bottom])) in grown.iter().enumerate() {
-            for &(other, theirs, [x, y, _, below]) in &grown[i + 1..] {
+        let mut rest = grown.as_slice();
+        while let Some((&(c, glyph, [_, top, right, bottom]), later)) = rest.split_first() {
+            rest = later;
+            for &(other, theirs, [x, y, _, below]) in later {
                 if x >= right {
                     break;
                 }

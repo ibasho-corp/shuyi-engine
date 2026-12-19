@@ -1,5 +1,7 @@
 //! A proportional font's tests: its checks, one case each, and how layout
 //! reads it (`glyph`, `get`, `kerning`), on the tiny fixture.
+use proptest::prelude::*;
+
 use super::*;
 use crate::format::builtin_tests::{TINY_RON, bundle, tiny_font_files};
 
@@ -298,4 +300,72 @@ fn outline_pages_are_read_beside_the_font_file_at_their_pages_size() {
              lay glyphs with an outline page two pixels apart (o_0.png)"
         ]
     );
+}
+
+#[test]
+fn a_glyph_of_no_width_or_no_height_has_no_outline() {
+    let mut font = outlined(2);
+    for (c, w, h) in [('a', 0, 4), ('b', 3, 0)] {
+        let rect = ImageRect { x: 1, y: 1, w, h };
+        let glyph = Glyph::new(0, rect, 1);
+        assert_eq!(glyph.outline_rect(), None, "{c}");
+        font.glyphs.insert(c, glyph);
+    }
+    // Neither leaves the page nor meets `A`, though each lies on it.
+    assert_eq!(font.page_problems(0, 10, 6), Vec::<String>::new());
+    // An outline leaving the page's bottom is named: both glyphs'.
+    assert_eq!(font.page_problems(0, 10, 5).len(), 2);
+}
+
+/// A glyph on a page of up to 14 × 14 pixels: its rectangle, `0 × 0`
+/// sometimes.
+fn small_rect() -> impl Strategy<Value = ImageRect> {
+    (0u32..10, 0u32..10, 0u32..5, 0u32..5).prop_map(|(x, y, w, h)| ImageRect { x, y, w, h })
+}
+
+proptest! {
+    #[test]
+    fn the_outline_checks_are_what_the_grown_rectangles_pixels_say(
+        rects in proptest::collection::vec(small_rect(), 1..6),
+        width in 1u32..15,
+        height in 1u32..15,
+    ) {
+        let mut font = ProportionalFont::new(8);
+        font.pages = vec!["o_0.png".into()];
+        font.outline_pages = vec!["o_0_outline.png".into()];
+        for (c, &rect) in ('a'..).zip(&rects) {
+            font.glyphs.insert(c, Glyph::new(0, rect, 1));
+        }
+        // Each glyph's outline, in pixels from -1, if it has pixels.
+        let grown: Vec<Option<[i64; 4]>> = rects
+            .iter()
+            .map(|r| {
+                let (x, y) = (i64::from(r.x) - 1, i64::from(r.y) - 1);
+                (r.w > 0 && r.h > 0).then(|| [x, y, x + i64::from(r.w) + 2, y + i64::from(r.h) + 2])
+            })
+            .collect();
+        let leaving = grown
+            .iter()
+            .flatten()
+            .filter(|[x, y, right, bottom]| {
+                *x < 0 || *y < 0 || *right > i64::from(width) || *bottom > i64::from(height)
+            })
+            .count();
+        // Every pair of different rectangles sharing a pixel of outline.
+        let pixel = |g: &[i64; 4], px: i64, py: i64| (g[0]..g[2]).contains(&px) && (g[1]..g[3]).contains(&py);
+        let mut meeting = 0;
+        for (i, a) in grown.iter().enumerate() {
+            for (j, b) in grown.iter().enumerate().skip(i + 1) {
+                let (Some(a), Some(b)) = (a, b) else { continue };
+                let shares = (-1..16).any(|py| (-1..16).any(|px| pixel(a, px, py) && pixel(b, px, py)));
+                if rects[i] != rects[j] && shares {
+                    meeting += 1;
+                }
+            }
+        }
+        let problems = font.page_problems(0, width, height);
+        let named = |words: &str| problems.iter().filter(|p| p.contains(words)).count();
+        prop_assert_eq!(named("its outline,"), leaving, "{:?}", problems);
+        prop_assert_eq!(named("outline meets"), meeting, "{:?}", problems);
+    }
 }
