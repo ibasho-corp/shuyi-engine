@@ -147,7 +147,8 @@ Deviations:
   Nick's machine for it): CI's jobs on this PR run it on Linux and
   Windows; the macOS row runs when a PR starts the macOS `test` leg.
 
-Follow-ups: 4235
+Follow-ups: 4235, 4237 (a race in two `shuyi-cli` link tests that CI's
+`coverage` job hit on this PR, not caused by it)
 
 Guard: `cargo xtask check-workflows` rule 9 (`workflows::downloads`)
 reads every script a workflow or composite action runs by path, and the
