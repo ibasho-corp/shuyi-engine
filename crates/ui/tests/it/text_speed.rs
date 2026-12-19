@@ -1,0 +1,112 @@
+//! How long an outlined paragraph takes to add (ticket 4121), timed on
+//! the library as it ships: a unit test's build checks each sprite's
+//! place over every item, which would swamp the time.
+
+use std::io::Write;
+use std::time::{Duration, Instant};
+
+use shuyi_assets::font::{Face, FontId, FontTable, Glyph, ProportionalFont};
+use shuyi_assets::image::{ImageInfo, ImageRect, ImageTable};
+use shuyi_ui::frame::text::{Shadow, TextStyle};
+use shuyi_ui::frame::{Cell, GlyphBuffer, Rgb};
+
+/// How many times [`median_add`] adds the paragraph.
+const RUNS: usize = 100;
+
+/// A font of `A`, `V`, `B`, `j`, `?` and a space on one 24 × 8 page,
+/// lines 8 pixels apart; `None` if the table refuses it.
+fn fonts() -> Option<(FontTable, FontId)> {
+    let mut font = ProportionalFont::new(8);
+    font.baseline = 6;
+    font.pages = vec!["speed_0.png".into()];
+    for (c, x) in [('A', 0), ('V', 4), ('B', 8), ('j', 12), ('?', 16)] {
+        font.glyphs.insert(
+            c,
+            Glyph::new(
+                0,
+                ImageRect {
+                    x,
+                    y: 0,
+                    w: 4,
+                    h: 6,
+                },
+                5,
+            ),
+        );
+    }
+    font.glyphs.insert(
+        ' ',
+        Glyph::new(
+            0,
+            ImageRect {
+                x: 0,
+                y: 0,
+                w: 0,
+                h: 0,
+            },
+            2,
+        ),
+    );
+    let images = ImageTable::new([("fonts/speed_0.png", ImageInfo::new(24, 8))].into());
+    let mut fonts = FontTable::new();
+    let id = fonts.insert("fonts/speed", font, &images).ok()?;
+    Some((fonts, id))
+}
+
+/// A paragraph of 434 characters in the font's glyphs.
+fn paragraph() -> String {
+    let words = ["AV", "Bj", "VAB", "jj?", "BAVA", "?"];
+    let mut text = String::new();
+    for word in words.iter().cycle() {
+        if !text.is_empty() {
+            text.push(' ');
+        }
+        text.push_str(word);
+        if text.len() >= 434 {
+            break;
+        }
+    }
+    text.truncate(434);
+    text
+}
+
+/// The median of [`RUNS`] times `add_text` takes to add [`paragraph`] in
+/// `face`, outlined and shadowed and wrapped at 200 pixels, to a blank
+/// buffer.
+fn median_add(face: &Face, id: FontId) -> Duration {
+    let text = paragraph();
+    let black = Rgb::new(0, 0, 0);
+    let mut style = TextStyle::new(id);
+    style.color = Some(Rgb::new(250, 210, 90));
+    style.outline = Some(black);
+    style.shadow = Some(Shadow::new(black, 1, 1));
+    style.max_width = Some(200);
+    let mut times = Vec::with_capacity(RUNS);
+    for _ in 0..RUNS {
+        let mut buf = GlyphBuffer::new(30, 20, Cell::new(' ', black, black));
+        let start = Instant::now();
+        let run = buf.add_text(face, &text, (4, 4), &style);
+        times.push(start.elapsed());
+        assert!(run.is_some());
+    }
+    times.sort_unstable();
+    times[RUNS / 2]
+}
+
+/// The measure the ticket's notes give: run it by hand, built for
+/// release, `cargo test -p shuyi-ui --release --test it text_speed --
+/// --ignored --nocapture`.
+#[test]
+#[ignore = "a measure, not a check: run it by hand, built for release"]
+fn an_outlined_paragraph_adds_in() {
+    assert_eq!(paragraph().chars().count(), 434);
+    let (fonts, id) = fonts().unwrap();
+    let face = fonts.get(id).unwrap();
+    // `--nocapture` shows it; the test asserts nothing more.
+    writeln!(
+        std::io::stdout(),
+        "add_text, 434 characters outlined: {:?}, the median of {RUNS}",
+        median_add(face, id)
+    )
+    .unwrap();
+}

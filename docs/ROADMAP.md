@@ -672,7 +672,7 @@ tickets above and the amendments to open tickets its PR lists:
 | 3909 | Coverage runs beside web-render again: the SonarCloud scan is a short job of its own |
 | 3910 | A corrupt `.profraw` or a SonarCloud outage no longer fails coverage |
 | 3915 | The ECS research harness builds with `--locked`, and only when what it builds changed |
-| 3363 | The macOS in-house sound's unowned gap is found, fixed and guarded |
+| 3363 (done) | The macOS in-house sound's unowned gap is found, fixed and guarded |
 | 4228 | The macOS recording job ends in bounded time on a runner whose machine keeps stopping, and is recorded again elsewhere |
 | 4234 | A CI job that gives up its own runner is re-run on a fresh one without a ledger entry |
 | 3385 (done) | The in-house sound's Linux latency drift is explained, and its old-new cell holds at its rule |
@@ -814,7 +814,8 @@ Nick ran a sweep of the engine through Lauren Tan's four "delusional" prompts. T
 | 4118 | fill_rect cuts sprites in place: no new item list per fill and no Vec per edge sprite |
 | 4119 | A debug or bench frame stops deep-cloning the whole frame: GlyphBuffer::clone_from reuses memory |
 | 4120 | Out-of-order keyed sprites are sorted once per frame, not inserted with a memmove each |
-| 4121 | An outlined text run draws 3 sprites a glyph, not 10, and looks each glyph up once |
+| 4121 (done) | An outlined text run looks each glyph up once, not once a pass |
+| 4128 | An outlined text run on a font with an outline page draws 3 sprites a glyph, not 10 |
 | 4122 | Shrink Item from 160 bytes by moving rare fields out of line |
 | 4201 | CI runs only the code jobs a diff's crates can reach (reverse-dependency closure), starting with xtask-only PRs |
 | 4202 (done) | At most one macOS job per PR run: the macOS queue is the tail of slow PR runs |

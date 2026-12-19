@@ -270,7 +270,7 @@ jobs:
           BUTLER_SHA256: 5db7b053fc9b578b86ffaf3520a12b952eb95c9225171cc5720dfbc9fe4574b3
         run: |
           set -euo pipefail
-          curl -fsSL -o "$RUNNER_TEMP/butler.zip" "https://github.com/itchio/butler/releases/download/v$BUTLER_VERSION/butler-linux-amd64.zip"
+          curl -fsSL --retry 40 --retry-delay 10 --retry-all-errors -o "$RUNNER_TEMP/butler.zip" "https://github.com/itchio/butler/releases/download/v$BUTLER_VERSION/butler-linux-amd64.zip"
           echo "$BUTLER_SHA256  $RUNNER_TEMP/butler.zip" | sha256sum -c -
           unzip -q "$RUNNER_TEMP/butler.zip" -d "$RUNNER_TEMP/butler"
           chmod +x "$RUNNER_TEMP/butler/butler"
