@@ -46,7 +46,10 @@
 //!    or a `cargo deny … check` without `--offline`, so a download and
 //!    cargo-deny's fetch of the advisory database outlast a runner's
 //!    network blip (ticket 4232, `workflows/downloads.rs`). It reads the
-//!    composite actions' steps too (`.github/actions/<name>/action.yml`).
+//!    composite actions' steps too (`.github/actions/<name>/action.yml`),
+//!    and the scripts a `run:` runs by path (ticket 4233), and fails
+//!    `taiki-e/install-action`, whose downloads give up after about 55
+//!    seconds (`scripts/install-tool.sh` installs CI's tools instead).
 //!
 //! A file that doesn't parse fails too. Each failure names the file, the
 //! job and the step (rule 4: the job and its need).
@@ -90,6 +93,7 @@ pub fn run(root: &Path) -> Vec<String> {
         errors.push(format!("{}: {e}", root.display()));
     }
     files.sort();
+    let mut runners = Vec::new();
     for file in files {
         let display = display_path(root, &file);
         let check: fn(&str, &str) -> Vec<String> = if is_workflow(&display) {
@@ -100,10 +104,14 @@ pub fn run(root: &Path) -> Vec<String> {
             continue;
         };
         match fs::read_to_string(&file) {
-            Ok(text) => errors.extend(check(&display, &text)),
+            Ok(text) => {
+                errors.extend(check(&display, &text));
+                runners.push((display, text));
+            }
             Err(e) => errors.push(format!("{display}: {e}")),
         }
     }
+    errors.extend(downloads::check_scripts(root, &runners));
     errors.extend(macos::check(root));
     errors
 }

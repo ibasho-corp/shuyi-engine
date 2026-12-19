@@ -28,7 +28,7 @@ touches a crate:
   semver-checks each against the base, built in `BASE_TARGET_DIR`
   (`:338`), every run;
 - the job runs `cargo install --locked cargo-public-api@0.52.0` each time
-  (its comment says `taiki-e/install-action` doesn't carry the tool).
+  (cargo builds it, retrying under `CARGO_NET_RETRY`).
 
 An xtask-only PR (about a quarter of code PRs) can't change a public API,
 and a one-crate PR changes at most the crates that depend on it.
