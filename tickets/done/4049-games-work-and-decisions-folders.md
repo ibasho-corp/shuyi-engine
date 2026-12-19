@@ -6,10 +6,10 @@ milestone: "Engine: studio"
 tier: 2
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: ["crew#3709"]
 nick_input: none
-completed:
+completed: 2026-12-19
 ---
 
 # 4049 — A new game's work and decisions folders
@@ -92,15 +92,15 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `shuyi new` in a temporary folder writes `work/README.md` and
+- [x] `shuyi new` in a temporary folder writes `work/README.md` and
       `decisions/README.md`, and no `W-` or `D-` file.
-- [ ] Each README names every field of its format, as crew#3709's page
+- [x] Each README names every field of its format, as crew#3709's page
       does, and names neither Shuyi Crew nor Shuyi Studio
       (`cargo xtask check-siblings` passes).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5): none added, two template files.
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -108,3 +108,35 @@ None.
   files lists the two READMEs.
 
 ## Completion notes
+
+- `templates/shuyi-default/base/work/README.md` and
+  `decisions/README.md`: what goes there, the file name, every field
+  with its meaning from Shuyi Crew's `docs/game-items.md` (crew#3709, on
+  `main`), one example entry each (the farming game's `W-0012` and
+  `D-0004`; the platformer's jump apex as what items `assumes`), naming
+  no sibling.
+- `shuyi new` needed no code change: it embeds and writes every file of
+  `base/` already. A `shuyi new` into a temporary folder wrote both
+  READMEs and no `W-` or `D-` file.
+- The game's `AGENTS.md` gains a short *The backlog and the decisions*
+  section (within its word budget), and its `README.md`'s layout table
+  two rows.
+- Test: `the_engine_template_has_blank_and_grid_and_a_stage_for_grid`
+  checks each built-in plan has both READMEs, each naming every field of
+  its format, and no entry file; `plans.golden` blessed.
+- Deviation: the skill pack had no sentence telling a game's session to
+  keep a backlog or a decision, so `shuyi-new-game`'s step 3 gains one,
+  and a separate bullet naming the lint, opened "If Shuyi Crew is
+  installed," (in its own block: `check-siblings` reads the step's
+  "anything else" as a without-Crew branch otherwise).
+- `tools/sound-parity/footprint.ron` quotes two of `plans.golden`'s
+  `README.md` hash lines; they follow the template README's new hashes.
+- The branch is `t4049-work-and-decisions-folders`: the ticket's
+  writing PR (#1069) took `t4049-games-work-and-decisions-folders`.
+
+Book: `box-pusher/01-new.md` lists `work/` and `decisions/` among what `shuyi new` writes.
+Skills: `shuyi-new-game` step 3 names the two folders.
+No break.
+Follow-ups: none
+Nick input: none
+Coordinated: 4235, 4236, 4237 told; no overlap answered at the time of the push
