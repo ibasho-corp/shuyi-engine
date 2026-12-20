@@ -428,9 +428,11 @@ pub const GATES: &[Gate] = &[
         .steps(&["cargo xtask sound-parity give-up"]),
     // A limit of the sound gates' budget loosens only with a higher
     // `version` and a `raises` entry naming two sightings and a ticket
-    // (ticket 3364): a second's read. In `checks`, as `tutorial steps`
-    // (ticket 3963): the budget is a code path.
-    gate("sound budget", "checks", CODE)
+    // (ticket 3364): a second's read. In `xtask-tests`, which runs on every
+    // push: the ticket is looked for in tickets/, which a docs-only push
+    // changes, and it needs the engine's build, which `tickets` has none
+    // of (ticket 4239).
+    gate("sound budget", "xtask-tests", Filter::Always)
         .reference("tickets.md")
         .fast(Fast::Yes)
         .hint(
@@ -494,6 +496,8 @@ pub const GATES: &[Gate] = &[
         "cargo xtask check-devcontainers",
         "cargo xtask check-docs",
         "cargo xtask check-context",
+        "cargo xtask check-platform-facts",
+        "cargo xtask check-guides",
         "cargo xtask check-paths",
         "cargo xtask check-install",
         "cargo xtask check-merges",
@@ -2051,6 +2055,7 @@ mod tests {
                 "typos",
                 "ticket-lint",
                 "sound footprint",
+                "sound budget",
                 "siblings",
                 "no bpy"
             ]

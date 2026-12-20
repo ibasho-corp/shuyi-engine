@@ -20,6 +20,12 @@
 //!   run` or `cargo llvm-cov` with `-p xtask`, or with `--workspace` and no
 //!   `--exclude xtask`, in the root's workspace (no `working-directory`, no
 //!   `cd` before it, no `--manifest-path`).
+//! - **No job that skips on a reuse runs a `cargo xtask` command that reads
+//!   docs** (ticket 4239): each command such a job runs is classed in
+//!   [`COMMANDS`], by what it reads as `scripts/ci-changes.sh` classes the
+//!   paths. One classed [`Reads::Docs`] fails, but in a job
+//!   [`DOCS_ALLOWED`] names with why; one [`COMMANDS`] doesn't class fails
+//!   too, so a command a reused job gains is read before it runs there.
 
 use serde_norway::{Mapping, Value};
 
@@ -55,8 +61,226 @@ pub const XTASK_ALLOWED: [(&str, &str); 1] = [(
     "it runs xtask's tests on the tree giving up the sound chain leaves, which no other job \
      builds, and only when `sound` is set; the footprint's own test, \
      `giving_up_covers_all_the_chain_added`, reads the docs it edits in `xtask-tests` on \
-     every push",
+     every push, and `tickets` checks the docs and links giving up leaves on every push \
+     (ticket 4239)",
 )];
+
+/// What a `cargo xtask` command reads, as `scripts/ci-changes.sh` classes
+/// the paths, with the paths.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reads {
+    /// Only paths classed `code`: a push that changes one runs the job again.
+    Code(&'static str),
+    /// A path classed `docs` or `site`, which a docs-only push changes while
+    /// the job's result is reused.
+    Docs(&'static str),
+}
+
+/// Each `cargo xtask` command a job that skips on a reuse runs, and those
+/// split off them, by its leading words: the longest that match an
+/// invocation class it (`check-context --game` before `check-context`).
+pub const COMMANDS: &[(&str, Reads)] = &[
+    (
+        "check-context",
+        Reads::Docs("the capped files: AGENTS.md, tickets/README.md, docs/README.md, skills"),
+    ),
+    (
+        "check-context --game",
+        Reads::Code("tools/context-budget.ron, templates/ and skills/, through `shuyi new`'s plan"),
+    ),
+    (
+        "check-doc-examples",
+        Reads::Code("tools/doc-entry-points.ron and the files it names, under crates/"),
+    ),
+    (
+        "check-docs",
+        Reads::Docs("docs/README.md, the ADRs, docs/decisions.md and docs/ROADMAP.md"),
+    ),
+    (
+        "check-guides",
+        Reads::Docs("the guides' links into docs/ and the names in tickets/"),
+    ),
+    (
+        "check-imports",
+        Reads::Code("templates/, examples/, site/snippets/, skills/ and the book's pages"),
+    ),
+    (
+        "check-layers",
+        Reads::Code("tools/layers.ron, cargo metadata and each engine crate's lib.rs"),
+    ),
+    (
+        "check-links",
+        Reads::Docs("every Markdown file of the repository"),
+    ),
+    (
+        "check-modules",
+        Reads::Code("docs/modules.ron, docs/modules.md and cargo metadata"),
+    ),
+    (
+        "check-no-std",
+        Reads::Code("the sources of the no-std crates"),
+    ),
+    (
+        "check-platform-facts",
+        Reads::Docs("the names in tickets/open/ and tickets/done/, for its sign-offs"),
+    ),
+    (
+        "check-publish",
+        Reads::Code("the manifests, and crates.io's index with --index"),
+    ),
+    ("check-targets", Reads::Code("cargo metadata")),
+    (
+        "compile-messages",
+        Reads::Code("crates/xtask/compile-messages/ and the lock"),
+    ),
+    (
+        "docs-rs",
+        Reads::Code("the crates, documented in a copy of the tracked tree; rustdoc reads no docs"),
+    ),
+    (
+        "eval-reference",
+        Reads::Docs(
+            "the names in tickets/done/, for warnings only, beside evals/ and the references",
+        ),
+    ),
+    (
+        "exercises",
+        Reads::Code("site/tutorial/, site/exercises/ and the book's box-pusher pages"),
+    ),
+    ("lint-copy", Reads::Code("the workspace's manifests")),
+    (
+        "skill-examples",
+        Reads::Code("skills/ and the games `shuyi new` makes"),
+    ),
+    (
+        "template-lines",
+        Reads::Code("tools/line-budget.ron, templates/ and examples/"),
+    ),
+    ("tools-reuse", Reads::Code("the game folder it is given")),
+    (
+        "tutorial-steps",
+        Reads::Code("site/tutorial/ and site/tutorial-steps/"),
+    ),
+    (
+        "tutorial-tries",
+        Reads::Code("site/tutorial/, site/static/tutorial-tries/ and the book's pages"),
+    ),
+    // The sound replacement's: giving it up takes these out.
+    (
+        "sound-parity budget",
+        Reads::Docs("the names in tickets/, for a raise's ticket"),
+    ),
+    (
+        "sound-parity give-up",
+        Reads::Docs("tools/sound-parity/footprint.ron and every file it edits, docs among them"),
+    ),
+];
+
+/// The jobs that skip on a reuse and run a command [`COMMANDS`] classes
+/// [`Reads::Docs`], each with the command and why a reused result of it
+/// answers for no docs a push changed.
+pub const DOCS_ALLOWED: &[(&str, &str, &str)] = &[
+    (
+        "eval",
+        "eval-reference",
+        "the done tickets only make warnings, which never change its result",
+    ),
+    // The sound replacement's: giving it up takes it out.
+    (
+        "sound-give-up",
+        "sound-parity give-up",
+        "giving up is what the job checks, on a tree no other job builds; `tickets` runs the \
+         same edits without `--apply` on every push, so a docs push that breaks one fails there",
+    ),
+];
+
+/// The `cargo xtask` commands a step's script runs, each as its words up to
+/// the first that ends it (`;`, `|`, `&`, `)`, a redirect).
+pub fn xtask_commands(run: &str) -> Vec<String> {
+    let joined = run.replace("\\\r\n", " ").replace("\\\n", " ");
+    let mut found = Vec::new();
+    for line in joined.lines() {
+        let words: Vec<&str> = line.split_whitespace().collect();
+        for (at, pair) in words.windows(2).enumerate() {
+            // `cargo` opening a word, or after `$(`, `<(` or a backquote.
+            let cargo = pair[0] == "cargo"
+                || ["(cargo", "`cargo"]
+                    .iter()
+                    .any(|end| pair[0].ends_with(end));
+            if !cargo || !matches!(pair[1], "xtask" | "xtask-process") {
+                continue;
+            }
+            let mut command = Vec::new();
+            for word in &words[at + 2..] {
+                let ends =
+                    word.starts_with(['>', '<', '|', '&', ';', ')']) || word.starts_with("2>");
+                if ends {
+                    break;
+                }
+                let trimmed = word.trim_end_matches([';', ')']);
+                command.push(trimmed);
+                if trimmed.len() != word.len() {
+                    break;
+                }
+            }
+            found.push(command.join(" "));
+        }
+    }
+    found
+}
+
+/// What [`COMMANDS`] says `command` reads, by the longest leading words that
+/// match, with those words; `None` when no entry matches.
+pub fn reads(command: &str) -> Option<(&'static str, Reads)> {
+    let words: Vec<&str> = command.split_whitespace().collect();
+    COMMANDS
+        .iter()
+        .filter(|(name, _)| {
+            let name: Vec<&str> = name.split_whitespace().collect();
+            words.len() >= name.len() && words[..name.len()] == name[..]
+        })
+        .max_by_key(|(name, _)| name.split_whitespace().count())
+        .map(|(name, reads)| (*name, *reads))
+}
+
+/// Rule 5's errors for a job `need` that skips on a reuse: each `cargo
+/// xtask` command it runs that reads docs, or that [`COMMANDS`] doesn't
+/// class.
+fn xtask_command_errors(display: &str, need: &str, job: &Value) -> Vec<String> {
+    let Some(steps) = job.get("steps").and_then(Value::as_sequence) else {
+        return Vec::new();
+    };
+    let mut errors = Vec::new();
+    for command in steps
+        .iter()
+        .filter_map(|step| step.get("run").and_then(Value::as_str))
+        .flat_map(xtask_commands)
+    {
+        match reads(&command) {
+            None => errors.push(format!(
+                "{display}: job `{need}` skips on a reuse and runs `cargo xtask {command}`, \
+                 which `COMMANDS` in crates/xtask/src/workflows/reuse.rs doesn't class: say \
+                 whether it reads a docs, tickets or site path, and what (ticket 4239)"
+            )),
+            Some((name, Reads::Docs(what))) => {
+                let allowed = DOCS_ALLOWED
+                    .iter()
+                    .any(|(job, allowed, _)| *job == need && *allowed == name);
+                if !allowed {
+                    errors.push(format!(
+                        "{display}: job `{need}` skips on a reuse and runs `cargo xtask \
+                         {command}`, which reads {what}: a docs push would take its result \
+                         from the reused run. Run it in a job that runs on every push \
+                         (`tickets`, `site` or `xtask-tests`), or make it read only code \
+                         (ticket 4239)"
+                    ));
+                }
+            }
+            Some((_, Reads::Code(_))) => {}
+        }
+    }
+    errors
+}
 
 /// Rule 5 over a workflow (`yaml`), `display` its path.
 pub fn check(display: &str, yaml: &Value, jobs: &Mapping) -> Vec<String> {
@@ -108,6 +332,9 @@ pub fn check(display: &str, yaml: &Value, jobs: &Mapping) -> Vec<String> {
         let skips = skips_on_reuse(job);
         let is_listed = listed.contains(&name);
         seen.push(name.clone());
+        if skips {
+            errors.extend(xtask_command_errors(display, &need, job));
+        }
         if skips
             && runs_xtask_tests(job)
             && !XTASK_ALLOWED.iter().any(|(allowed, _)| *allowed == need)
@@ -353,6 +580,137 @@ mod tests {
             "|\n          cargo test --workspace \\\n            --exclude xtask --locked",
         ] {
             assert_eq!(rule_5(&testing(run)), Vec::<String>::new(), "{run}");
+        }
+    }
+
+    /// A workflow whose one reused job, `id`, runs `run`.
+    fn job_running(id: &str, run: &str) -> String {
+        format!(
+            "on: pull_request\n{CONCURRENCY}jobs:\n\
+             \x20 changes:\n    uses: ./.github/workflows/changes.yml\n\
+             \x20 {id}:\n    needs: changes\n    if: {CODE_IF}\n    runs-on: x\n    steps:\n      - run: {run}\n\
+             \x20 reuse:\n    needs: changes\n    runs-on: x\n    steps:\n      \
+             - run: bash scripts/ci-reuse.sh wait\n        env:\n          JOBS: {id}\n\
+             \x20 ci-result:\n    if: always()\n    needs: [changes, {id}, reuse]\n    runs-on: x\n    steps: []\n"
+        )
+    }
+
+    #[test]
+    fn a_reused_job_that_runs_a_command_reading_docs_fails() {
+        for run in [
+            "cargo xtask check-context",
+            "cargo xtask-process check-links",
+            "|\n          cargo xtask check-layers\n          cargo xtask check-platform-facts",
+            "cargo xtask check-docs > /dev/null",
+        ] {
+            let found = rule_5(&job_running("checks", run));
+            // `check-layers` reads code; `check-platform-facts`, beside it, fails.
+            assert_eq!(found.len(), 1, "{run}: {found:?}");
+            assert!(
+                found[0].contains("job `checks` skips on a reuse and runs `cargo xtask"),
+                "{found:?}"
+            );
+            assert!(found[0].contains("which reads"), "{found:?}");
+        }
+    }
+
+    #[test]
+    fn a_reused_job_that_runs_commands_reading_code_passes() {
+        for run in [
+            "cargo xtask check-context --game",
+            "cargo xtask check-layers",
+            "|\n          sed -i x Cargo.toml\n          mapfile -t c < <(cargo xtask check-publish --order)",
+            "cargo xtask template-lines --check --summary \"$GITHUB_STEP_SUMMARY\"",
+            "cargo test -p shuyi-core",
+        ] {
+            assert_eq!(
+                rule_5(&job_running("checks", run)),
+                Vec::<String>::new(),
+                "{run}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_reused_job_that_runs_an_unclassed_command_fails() {
+        let found = rule_5(&job_running("checks", "cargo xtask brand-new --flag"));
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(
+            found[0].contains("runs `cargo xtask brand-new --flag`, which `COMMANDS`"),
+            "{found:?}"
+        );
+    }
+
+    #[test]
+    fn a_job_listed_with_why_may_run_its_command_reading_docs_and_no_other() {
+        let eval = "cargo xtask eval-reference --all --out eval-results";
+        assert_eq!(rule_5(&job_running("eval", eval)), Vec::<String>::new());
+        let found = rule_5(&job_running("eval", "cargo xtask check-links"));
+        assert_eq!(found.len(), 1, "{found:?}");
+        let found = rule_5(&job_running("checks", eval));
+        assert_eq!(found.len(), 1, "{found:?}");
+    }
+
+    #[test]
+    fn a_command_is_its_words_up_to_the_shell() {
+        assert_eq!(
+            super::xtask_commands(
+                "cargo xtask a --b \"$C\" > out\nx=$(cargo xtask-process d e) && cargo xtask f; g"
+            ),
+            ["a --b \"$C\"", "d e", "f"]
+        );
+        assert_eq!(super::xtask_commands("cargo xtask g \\\n  --h"), ["g --h"]);
+        assert!(super::xtask_commands("cargo test -p xtask").is_empty());
+    }
+
+    #[test]
+    fn the_longest_leading_words_class_a_command() {
+        let class = |command: &str| super::reads(command).map(|(name, _)| name);
+        assert_eq!(class("check-context --game"), Some("check-context --game"));
+        assert_eq!(class("check-context --write"), Some("check-context"));
+        assert_eq!(class("check-context"), Some("check-context"));
+        assert_eq!(class("check"), None);
+        assert_eq!(class("check-contexts"), None);
+    }
+
+    /// The list is held to the commands: each is one this build runs, once,
+    /// and each the allowed jobs run reads docs. That each command a reused
+    /// job of ci.yml runs is classed, the test of ci.yml holds.
+    #[test]
+    fn the_classes_name_real_commands_and_the_split_readers() {
+        use super::{COMMANDS, DOCS_ALLOWED, Reads};
+        let mut names: Vec<&str> = COMMANDS.iter().map(|(name, _)| *name).collect();
+        let count = names.len();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), count, "a command classed twice");
+        for (name, _) in COMMANDS {
+            let command = name.split_whitespace().next().unwrap_or_default();
+            assert!(crate::runs(command), "`{name}` is no command of xtask's");
+        }
+        for (job, command, why) in DOCS_ALLOWED {
+            assert!(
+                matches!(super::reads(command), Some((_, Reads::Docs(_)))),
+                "{job}: {command}"
+            );
+            assert!(!why.is_empty());
+        }
+        // The readers of tickets and docs split off the reused jobs' commands
+        // (ticket 4239): what is left of each reads only code.
+        for (command, docs) in [
+            ("check-layers", false),
+            ("check-platform-facts", true),
+            ("check-modules", false),
+            ("check-guides", true),
+            ("check-context --game", false),
+            ("check-context", true),
+        ] {
+            let reads = super::reads(command).map(|(_, reads)| reads);
+            assert_eq!(
+                matches!(reads, Some(Reads::Docs(_))),
+                docs,
+                "{command}: {reads:?}"
+            );
         }
     }
 

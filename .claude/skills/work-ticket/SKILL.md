@@ -405,7 +405,7 @@ overlap shows while both can still change course, not at the merge
   (ADR-0202). Where the library leaves a behavior open, the system's pages
   decide. Write each fact in `tools/platform-facts.ron` with its pages and
   its guard: a test, a CI cell, or the vendor's own test as a sign-off.
-  `cargo xtask check-layers` fails a device crate that moved from the
+  `cargo xtask check-platform-facts` fails a device crate moved from the
   version read. Why: the Windows sound was built from CPAL's documentation
   alone, and went silent at a replug that Microsoft's page tests (3365).
 - **Adding a dependency or asset:** check its license against ADR-0002

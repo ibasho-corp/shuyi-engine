@@ -174,7 +174,7 @@ cargo xtask check-docs
     (`roadmap --untouched`).
 
 == check-context | you
-cargo xtask check-context [--write]
+cargo xtask check-context [--write | --game]
     CI's tickets job runs this, and the full `gates`.
     Check the text an agent reads whole before code against its byte
     budget, tools/context-budget.ron: each file's cap, the total, and a new
@@ -182,7 +182,9 @@ cargo xtask check-context [--write]
     cap more than 5 % above its file fails where this branch changed the
     file or the cap, and warns elsewhere. Also checks that the run-gates
     skill's table of gates is what crates/xtask/src/gates.rs writes;
-    --write writes it first. Prints every row's bytes and cap. ADR-0220.
+    --write writes it first. --game checks the new game's rows alone,
+    which read only code paths, for CI's checks job. Prints every row's
+    bytes and cap. ADR-0220.
 
 == adrs | ci
 cargo xtask adrs [--write | --check | --untouched <base-ref>]
@@ -329,6 +331,15 @@ cargo xtask check-layers
     engine crate depends on which, the outside crates of the pure ones,
     no device crate below them and the float ban in the simulations.
 
+== check-platform-facts | you
+cargo xtask check-platform-facts
+    CI's tickets job runs this, and the full `gates`.
+    Check tools/platform-facts.ron (ADR-0202): every device crate of
+    tools/layers.ron in Cargo.lock has an entry, read at the version
+    locked, each fact names its vendor pages and a guard that is there (a
+    test, a CI cell, or a sign-off's ticket), and what waits names an
+    open ticket. Apart from check-layers, as it reads the tickets.
+
 == check-imports | you | engine
 cargo xtask check-imports
     Check that the template, the examples, the book's snippets and the
@@ -408,11 +419,16 @@ cargo xtask check-modules
     Check the modules against docs/modules.md and docs/modules.ron (ADR-0009):
     no default crate depends on one, each has a README, its metadata and a
     row, answers the concerns list, alternatives name each other, and each
-    feature of the shuyi crate names a row. And the guides, docs/guides/:
-    each answer of perspective, kind and world-drawing (but
-    flat) has one, each answer they name is in docs/modules.ron, their
-    links and tickets exist, a planned one names an open ticket, and the
-    README lists each.
+    feature of the shuyi crate names a row.
+
+== check-guides | you
+cargo xtask check-guides
+    CI's tickets job runs this, and the full `gates`.
+    Check the guides, docs/guides/, against docs/modules.ron: each answer
+    of perspective, kind and world-drawing (but flat) has one, each answer
+    they name is in docs/modules.ron, their links and tickets exist, a
+    planned one names an open ticket, and the README lists each. Apart
+    from check-modules, as it reads the tickets.
 
 == check-pins | you
 cargo xtask check-pins

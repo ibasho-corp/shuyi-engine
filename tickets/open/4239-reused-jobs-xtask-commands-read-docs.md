@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.5 / gpt-6.2-sol
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -52,6 +52,40 @@ this ticket's.
 ## Nick input
 
 None.
+
+## Open questions
+
+- Q1 [fact] Which `cargo xtask` commands of the reused jobs read a docs,
+  tickets or site path? | default: `checks`' `check-layers` and
+  `check-context`, and `sound-give-up`'s | settled by doc: a read-only
+  survey of each command. Beside those, `check-modules` (its guides check
+  lists `tickets/` and the guides' links into `docs/`,
+  `crates/xtask/src/guides.rs:392`), `sound-parity budget` (a raise's
+  ticket in `tickets/`, `crates/xtask/src/sound_parity/budget.rs:100`) and
+  `eval-reference` (the names in `tickets/done/`, for warnings only,
+  `crates/xtask/src/eval/reference.rs:282`). The others read only code
+  paths; `docs-rs` copies the tracked tree, and rustdoc reads none of its
+  docs.
+- Q2 [technical] (needs Q1) Move each, or make it read only code? |
+  default: whichever is smaller | settled by agent: §Scope. Split
+  `check-layers`' platform facts and `check-modules`' guides into
+  `check-platform-facts` and `check-guides`, light commands `tickets`
+  runs; `checks` runs `check-context --game`, a new game's rows alone;
+  `sound-parity budget` moves to `xtask-tests`, as it needs the engine's
+  build, which `tickets` has none of.
+- Q3 [technical] (needs Q1) Where do `sound-give-up`'s checks of the docs
+  run? | default: listed with why | settled by agent: §Scope. `tickets`'
+  last step gives up in its checkout and runs `check-docs`, `check-links`,
+  `check-platform-facts`, the skill loaders' check and the grep for what
+  is left, all of them cheap and reading the light build's binary as
+  built. `give-up --apply` itself, and xtask's tests on that tree, stay,
+  listed with why.
+- Q4 [technical] How does a test hold the list to the commands' readers?
+  | default: a test per reader | settled by agent: rule 5 classes every
+  `cargo xtask` command a reused job runs, code or docs, and fails one it
+  doesn't class, so a command a reused job gains is read before it runs
+  there; a test holds each entry to a command xtask runs, and the
+  readers split off to `Docs`.
 
 ## Scope
 

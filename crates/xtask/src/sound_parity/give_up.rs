@@ -41,7 +41,7 @@ const HISTORY: [&str; 7] = [
 /// the API check chooses it, so its name is held (ADR-0068 §8, ticket 2091),
 /// and docs.rs's list is the API check's (ticket 2872). The API check's
 /// lists of `shuyi-app`'s features are one name a line, so the kept line is
-/// the name alone. CI's `sound-give-up` job allows the same lines.
+/// the name alone. CI's `tickets` job allows the same lines, on what giving up leaves.
 pub(crate) const KEPT: [(&str, &str); 7] = [
     ("crates/app/Cargo.toml", "in-house-sound = []"),
     ("crates/shuyi/Cargo.toml", "in-house-sound = []"),

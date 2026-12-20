@@ -25,6 +25,7 @@
 //! - `cargo xtask fix (key <gate> [--from <file>] | claim <key>... --why <text> | who <key>... | wontfix <key>... --why <text> | release <key> (--landed <sha> | --gave-up) | wait <key>... | renew [<key>...])`
 //! - `cargo xtask check-no-std`
 //! - `cargo xtask check-layers`
+//! - `cargo xtask check-platform-facts`
 //! - `cargo xtask check-imports`
 //! - `cargo xtask lint-copy`
 //! - `cargo xtask check-siblings`
@@ -35,6 +36,7 @@
 //! - `cargo xtask check-lld`
 //! - `cargo xtask check-publish [--order | --index]`
 //! - `cargo xtask check-modules`
+//! - `cargo xtask check-guides`
 //! - `cargo xtask check-pins`
 //! - `cargo xtask check-workflows`
 //! - `cargo xtask check-toolchain`
@@ -303,6 +305,7 @@ fn check(name: &str) -> Option<Check> {
         "check-book" => book::run,
         "check-no-std" => no_std::run,
         "check-layers" => layers::run,
+        "check-platform-facts" => platform_facts::run_repo,
         "lint-copy" => lint_copy::run,
         "check-siblings" => siblings::run,
         "check-bpy" => no_bpy::run,
@@ -312,13 +315,11 @@ fn check(name: &str) -> Option<Check> {
         "check-workflows" => workflows::run,
         "check-toolchain" => toolchain::run,
         "compile-messages" => compile_messages::run,
-        // The modules, then the guides against the same concerns (ticket
-        // 2004).
-        "check-modules" => |root| {
-            let mut errors = modules::run(root);
-            errors.extend(guides::run_repo(root));
-            errors
-        },
+        "check-modules" => modules::run,
+        // The guides against the modules' concerns (ticket 2004), apart from
+        // the modules: they name tickets and link docs, so `tickets` runs
+        // them on every push (ticket 4239).
+        "check-guides" => guides::run_repo,
         "check-devcontainers" => |root| {
             let mut errors = devcontainers::run(root);
             errors.extend(devcontainers::run_features(root));
@@ -601,12 +602,19 @@ fn check_docs(root: &Path) -> ExitCode {
     report("check-docs", &errors, &warnings)
 }
 
-/// `check-context [--write]`: the text an agent reads whole, held to
-/// `tools/context-budget.ron`, and the `run-gates` skill's table of gates
-/// to `gates.rs` (ticket 3513); `--write` writes the table first.
+/// `check-context [--write | --game]`: the text an agent reads whole, held
+/// to `tools/context-budget.ron`, and the `run-gates` skill's table of gates
+/// to `gates.rs` (ticket 3513); `--write` writes the table first. `--game`
+/// checks a new game's rows alone, which read only code paths, for CI's
+/// reused `checks` job (ticket 4239).
 fn check_context(root: &Path, args: &[String]) -> ExitCode {
     match args {
         [] => {}
+        [flag] if flag == "--game" => {
+            let outcome = context::run_game(root);
+            let _ = write!(std::io::stdout().lock(), "{}", outcome.table);
+            return report("check-context", &outcome.errors, &outcome.warnings);
+        }
         [flag] if flag == "--write" => match context::write(root) {
             Ok(true) => eprintln!("wrote the table of gates in {}", context::SKILL),
             Ok(false) => {}
