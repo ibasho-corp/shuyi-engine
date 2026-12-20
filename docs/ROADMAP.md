@@ -46,8 +46,8 @@ Nick's Chapter 1 playtest (game ticket 0804):
 
 | Ticket | What | Ready |
 | --- | --- | --- |
-| 2843 | The README is a front door, and the site has how-to pages and search | ready |
 | 2847 | Agent-written code has a provenance policy, and a PR that adds license text outside a notice file fails | ready |
+| 2893 | The site can be searched, over Learn, the problem codes and the how-to pages | ready |
 <!-- End of the list. -->
 
 The engine does everything the game needs today, from this repository,
@@ -239,7 +239,7 @@ These tickets, in order:
 | 3529 (done) | Nick decides the project's legal stance: the EU Cyber Resilience Act, agent-written code, the starter code's license, the community files now, a trademark and the DCO |
 | 2847 | Agent-written code has a provenance policy, and a PR that adds license text outside a notice file fails |
 | 2842 (done) | Every entry-point type has a tested example, and docs.rs shows every public feature |
-| 2843 | The README is a front door, and the site has how-to pages and search |
+| 2843 (done) | The README is a front door, and the site has how-to pages and search |
 | 2786 | A cookbook of about 25 small tested examples, one task each, and shuyi-audio and shuyi-save skills in the pack |
 | 3551 (done) | A release can't be tagged until Visions of Shuyi, pinned to that exact commit, has reported green and this repository's own CI passed on it: cargo xtask game-green reads both |
 | 3556 (done) | Before the first release, the constructor check reads `Result<Self>`, `Option<Self>` and private-field types, no item ships deprecated, and the errors and the contract's answers are under ADR-0039 (the other `open` types: 3901–3904) |
