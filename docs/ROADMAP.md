@@ -42,12 +42,11 @@ Nick's Chapter 1 playtest (game ticket 0804):
 ## Phase 2: the MVP, parity with the game
 
 <!-- Left before the release: written on main by the adr-index bot (cargo xtask roadmap) from tickets/; no PR edits it. -->
-*2 tickets are left before the first release (2005).*
+*1 ticket is left before the first release (2005).*
 
 | Ticket | What | Ready |
 | --- | --- | --- |
 | 2847 | Agent-written code has a provenance policy, and a PR that adds license text outside a notice file fails | ready |
-| 2893 | The site can be searched, over Learn, the problem codes and the how-to pages | ready |
 <!-- End of the list. -->
 
 The engine does everything the game needs today, from this repository,
@@ -1336,7 +1335,7 @@ the engine's words. None changes what Visions of Shuyi gets.
 | 2430 | The cursor stays shown on a screen the pointer plays, and turns to a hand over what can be clicked |
 | 2431 | A held pointer press repeats, a double click is reported, and the sideways wheel is read |
 | 2432 | A game may be played with the pointer alone: it says so, its actions need no key, and `check --target` asks the target for a pointer |
-| 2894 | A game played on panels, with no stage or map, gets a direction: a `kind` answer and a guide |
+| 2894 (done) | A game played on panels, with no stage or map, gets a direction: a `kind` answer and a guide |
 | 3386 | A running game is told the wall time it did not step: a suspend, and a frame too late to catch up |
 | 3387 | Web saves that last: the page asks to keep its storage, reports its use, and moves to IndexedDB past `localStorage` |
 | 3612 | `RandomSource` draws binomial and multinomial counts, in integers, with a frozen bound on its draws |
