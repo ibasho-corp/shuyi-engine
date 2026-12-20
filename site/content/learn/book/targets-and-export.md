@@ -79,6 +79,11 @@ machine, with a screen you couldn't test:
   shows another tier when `SHUYI_GRAPHICS` names one (`SHUYI_GRAPHICS=reduced`), to see a lesser
   target's stills without the device.
 
+  A look's data names its tier and stills as a `Motion` (`shuyi::assets::target`):
+  `motion: (lowest: Reduced, stills: { Minimal: (show: FirstFrame) })`. A skin draws what
+  `motion.drawn(tier)` says, and a content test hands every moving look to `target::check`,
+  which reports a tier with no still.
+
 A dropped file reaches the game's system hook (`Start::on_system`, or `BasicGame::on_system`
 on the short path) as
 `SystemEvent::FilesDropped`, each file with its `name()`, never the folders it came from, and its
