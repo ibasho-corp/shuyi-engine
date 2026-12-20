@@ -113,6 +113,7 @@
                 (id: "dungeon-crawler", name: "dungeon crawler", by: "shuyi-crawl", status: parked, tickets: ["2741"]),
                 (id: "party-rpg", name: "party RPG", by: "shuyi-rpg", status: parked, tickets: ["2745"]),
                 (id: "action-rpg", name: "action RPG", by: "shuyi-action", status: parked, tickets: ["2756"]),
+                (id: "idle", name: "idle or management, played on panels", by: "default", status: planned, tickets: ["3614", "2794"]),
             ],
         ),
         (

@@ -1,0 +1,97 @@
+# Idle or management, played on panels
+
+- **Covers:** `kind/idle`
+- **Status:** planned
+- **Tickets:** 3614, 2794
+
+A game that is all menus, panels and numbers, with no board, no map and
+no stage: an idle or incremental game, a management sim, a trading game,
+a deck builder's collection screens. The player reads pages of cards and
+lists and presses buttons, often with the pointer alone, and the numbers
+grow between presses. A kit in the default engine will hold a large
+number in integers and hand the time the game was closed to the rules as
+one command (ticket 2794). A template part will make `cargo shuyi new
+--kind idle` write such a game: a frame with a side menu and a header, a
+page of cards, a number that grows each step, and the gains of the time
+away (ticket 3614). That ticket writes this guide in full.
+
+Such a game has no perspective, so it picks none. Its kind can share a
+game with another: a tactics game can keep its workshop on panels.
+
+## Until then
+
+**What starts it.** The engine's template with no perspective, its
+`blank` short name: one screen, the title, ready for the rest.
+
+```bash
+cargo shuyi new ../my-game --template blank --name "My Game"
+```
+
+`--kind idle` fails until its part is built, naming these tickets.
+
+**The rules.** `blank` writes no rules crate. Add one of the game's own,
+over [`shuyi-core`](../../crates/core/), and keep every number in it:
+
+- Implement `TurnRules`, the turn path. One step of the game's time is
+  one command, and so is a press: buy, upgrade, reset. The same seed and
+  the same commands then play the same game, so a save, a replay and a
+  bot work as in any turn game.
+- Hand the time away to the rules as one command too, with the seconds
+  the screen measured, and let the rules cap it. Don't read a clock in
+  the rules, and don't loop one step a second for a week away: work the
+  gains out from the count.
+- Keep the numbers integers. Past what `i64` holds, the kit's number
+  type is ticket 2794's; until it lands, a game keeps a mantissa and an
+  exponent of its own, both integers.
+- Don't keep a count in the screen: what the player owns is the rules',
+  so a save holds it.
+
+**The panels.** The engine's widgets today are `Menu`, `ListCursor`,
+`Ask`, `NameEntry` and the wrapping and column helpers (the
+`shuyi-screen` skill, *The engine's own screens and widgets*). The rest
+of what a panel game needs is ticketed. Until a ticket lands, the screen
+paints that piece itself, as a view its skin draws, and its painter
+records a `Hit` for each area the pointer can press:
+
+| What | Ticket |
+| ---- | ------ |
+| Rows and columns that place every widget | 2329 |
+| Grids of tracks, and nodes anchored to a corner | 3266 |
+| Toggle, slider, choice, scroll panel, tab bar, tooltip | 3234 |
+| Button and pressable card | 4130 |
+| A slot grid for a long list | 4131 |
+| Pages that swap inside a frame whose side menu and header stay | 4132 |
+| A pop-up menu beside a hit | 4133 |
+| A scroll bar | 4135 |
+| Toasts | 4102 |
+| Floating text that rises and fades | 3277 |
+| Numbers and durations in messages: grouped digits, compact suffixes, hours and minutes | 4129 |
+| A game played with the pointer alone, and the engine's screens too | 2432, 4134 |
+
+A game that paints one of these now keeps it behind a view of its own,
+so the engine's widget replaces the painter and not the screen.
+
+Every press is still an action (the `shuyi-input` skill): the screen
+turns a click on a hit into the action a key would give, so the rules
+never learn which it was.
+
+## What not to use
+
+- **The grid stage** (`--template grid`, `--perspective
+  top-down-grid`): its kit is a map of tiles, a cursor and pieces. A
+  page of cards is not a board, and laying panels out as tiles fights
+  the kit.
+- **`TickSim`'s real-time stages**: fixed ticks are for a world that
+  moves many times a second while the player steers. An idle game's
+  numbers move in steps the rules count, and most of its time passes
+  while it is closed.
+- **`shuyi-rpg`**, parked: its stats, levels and inventory are a
+  party's. A game's upgrades and generators are its own rules.
+
+## Which example to read
+
+None yet: ticket 2794 adds an incremental example with a prestige
+reset. Meanwhile [`examples/hello-grid`](../../examples/hello-grid/)
+shows a rules crate over `TurnRules`, and the [top-down grid](top-down-grid.md) guide's *What it
+uses* names the parts of `shuyi-core` a panel game shares: `TurnRules`,
+the seeded `SimRng`, and the timers in turns.

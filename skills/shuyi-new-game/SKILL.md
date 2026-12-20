@@ -102,7 +102,10 @@ game one part at a time.
    template starts it, which kits and modules it uses, which look related
    but aren't for it, and which example to read. Only the top-down grid
    with turns is built; a guide marked planned says what not to use
-   meanwhile. Then pick a template by its short name. `blank` is one
+   meanwhile. A game with no stage, all menus, panels and numbers (an
+   idle or management game), reads the guide *Idle or management,
+   played on panels* (`idle.md`): it starts from `blank` and adds a
+   rules crate of its own. Then pick a template by its short name. `blank` is one
    screen, the title. `grid` adds a turn-based grid stage, with its
    rules in a crate of their own, a bot and records. `--engine-rev
    <commit>` pins the engine to a commit:
