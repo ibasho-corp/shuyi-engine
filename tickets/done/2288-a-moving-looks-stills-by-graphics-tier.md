@@ -136,4 +136,7 @@ ibasho-corp/visions-of-shuyi GraphicsTier` finds the game's own
 `motion.rs`, which imports `GraphicsTier` by name, so the new names
 collide with nothing.
 Game: game#1407
+Coordinated: told 4236, 3529, 3761, 2843, 3512, 3591 and 3289 of the
+files once the change was written (late: the build waited on memory);
+no overlap was answered before the push.
 Follow-ups: none
