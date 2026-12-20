@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -51,6 +51,9 @@ None.
 - Q3 [technical] How does the hit count reach `shuyi-app` within the layers? | default: the frame output `App` returns | settled by agent: Scope, *Settled by the cold read*
 - Q4 [technical] Does a `Hit::AREA` hit count? | default: for `keep_shown` yes, for `Hand` no | settled by agent: Scope, *Settled by the cold read*
 - Q5 [technical] What is the override's shape? | default: `Ctx::set_cursor`, cleared each frame | settled by agent: Scope, *Settled by the cold read*
+- Q6 [fact] Are the frame's hits the top screen's alone? | default: yes | settled by doc: `crates/ui/src/screen.rs:539` (the stack's `draw` clears the hits before the top screen draws)
+- Q7 [fact] Does miniquad 0.4.11 have a grabbing cursor, and is it a device crate with facts to write? | default: no grab; no facts | settled by doc: `tools/platform-facts.ron:201` (`"miniquad": Retiring("3333")`; its `CursorIcon` has `Move` and no grab)
+- Q8 [technical] Where is the shape chosen, and in which frame is the hit looked up? | default: in `shuyi-ui`, in the frame just drawn | settled by agent: Scope, *Settled while working*
 
 ## Scope
 
@@ -79,6 +82,11 @@ None.
   - The top screen's hit count reaches `shuyi-app` through the frame output `App` already hands the backend, beside the frame's items.
   - A `Hit::AREA` hit (a whole-frame catcher, as 4133's pop-up records) counts for `keep_shown` but never makes the shape `Hand`.
   - The override is `Ctx::set_cursor(CursorShape)`, cleared at the start of every frame.
+
+- **Settled while working:**
+  - The shape is chosen in `shuyi-ui` (`Game::cursor`), from the pointer's place and the hit under it in the frame just drawn, which is what the player sees under the cursor; `shuyi-app` only maps it and sets it. So the Harness reads the same shape a window shows.
+  - The hit count needs no field of its own: a game frame already hands the backend its `GlyphBuffer`, whose `hits()` are the top screen's alone. The shape is the one new field, `Frame::cursor` (and `FrameOutput::cursor`).
+  - A held frame (the debug pause) keeps the last update's ask, as it keeps `typing`.
 
 **Out (do not do):**
 - Cursors drawn as sprites by the game.
@@ -119,6 +127,10 @@ None.
   fullscreen; the shape choice.
 - Integration: a Harness test of `Hand` over a hit and of the override.
 - Manual: the web build's cursor over a button.
+
+## Progress
+
+- Steps 1–5 done: `CursorShape`, `Ctx::set_cursor`, `Game::cursor`, `Frame::cursor`, `Harness::cursor_shape`, `Pointed` and `CursorLook` in `shuyi-app`, the tests, the book, `docs/platform-backends.md`, the input skill. Clippy and the tests of `shuyi-ui`, `shuyi-platform` and `shuyi-app` pass. Next: the fast gates, the web check after merging `main`, then the archive.
 
 ## Completion notes
 

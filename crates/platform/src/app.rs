@@ -1876,6 +1876,7 @@ fn present_game<G: GameData>(
     frame.reload_errors = ctx.reload_errors();
     frame.scale = <G::Settings as GameSettings>::DEFAULT_SCALE;
     frame.typing = ctx.is_taking_text();
+    frame.cursor = game.cursor();
     platform.present(&frame);
 }
 

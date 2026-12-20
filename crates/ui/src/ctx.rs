@@ -39,6 +39,7 @@ use crate::frame_cap::{CapRequest, CapStatus, FrameCap, Pacing};
 use crate::input::bindings::{LayoutBindings, PadBindings, PlayerKeys};
 use crate::input::help_keys::HelpKeys;
 use crate::input::keymap::Keymap;
+use crate::input::pointer::CursorShape;
 use crate::input::state::Device;
 use crate::log::{LOG_LINES, LogCategory, LogLevel, LogLine, LogRing};
 use crate::module;
@@ -569,6 +570,9 @@ pub struct Ctx<G: GameData> {
     /// Whether a text box takes typed text this frame
     /// ([`takes_text`](Self::takes_text)).
     taking_text: bool,
+    /// The cursor shape a screen asked for this frame
+    /// ([`set_cursor`](Self::set_cursor)).
+    cursor: Option<CursorShape>,
     /// The language screen text is shown in: the one the player picked
     /// ([`Settings::language`]), else the game's pick at start
     /// ([`GameData::first_language`]: by default the game's language that
@@ -660,6 +664,7 @@ impl<G: GameData> Ctx<G> {
             system_keyboard: SystemKeyboard::default(),
             font_chars: None,
             taking_text: false,
+            cursor: None,
             lang,
             modules: module::States::default(),
             reload_errors: module::ReloadErrors::default(),
@@ -759,6 +764,30 @@ impl<G: GameData> Ctx<G> {
     /// screens update.
     pub(crate) fn clear_taking_text(&mut self) {
         self.taking_text = false;
+    }
+
+    /// Asks for the system's cursor to take `shape` this frame, in place
+    /// of the hand over a hit area and the arrow elsewhere
+    /// ([`CursorShape`]): a text field the pointer is over asks for
+    /// [`CursorShape::Text`], a drag for [`CursorShape::Grab`]. A screen
+    /// calls it each frame it wants the shape, in its update; the
+    /// [`Game`](crate::Game) clears it before the screens update, so the
+    /// next frame is the hand and the arrow again. Of two asks in a frame,
+    /// the last one counts. A target with no cursor ignores it.
+    pub fn set_cursor(&mut self, shape: CursorShape) {
+        self.cursor = Some(shape);
+    }
+
+    /// The cursor shape a screen asked for this frame
+    /// ([`set_cursor`](Self::set_cursor)), if one did.
+    pub fn cursor_asked(&self) -> Option<CursorShape> {
+        self.cursor
+    }
+
+    /// Clears the [`set_cursor`](Self::set_cursor) ask, before the screens
+    /// update.
+    pub(crate) fn clear_cursor(&mut self) {
+        self.cursor = None;
     }
 
     /// The look the engine's box of `kind` is drawn in, from the `look`

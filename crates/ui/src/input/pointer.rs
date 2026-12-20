@@ -12,11 +12,61 @@
 //! Shift-like action held (ADR-0213). The other mouse buttons are keys
 //! ([`Key::MouseRight`](shuyi_assets::keymap::Key::MouseRight)), bound to
 //! actions in the keymap.
+//!
+//! The system's cursor takes a [`CursorShape`] each frame: a hand over a
+//! hit area the pointer can click, an arrow elsewhere, or what a screen
+//! asked for ([`Ctx::set_cursor`](crate::Ctx::set_cursor)).
 
 use shuyi_assets::keymap::ActionSet;
 
 use crate::frame::hit::Hit;
 use crate::game::RawInputEvent;
+
+/// The shape of the system's cursor over the game, where the target has
+/// one (a desktop window, a web page): chosen each frame, a
+/// [`Hand`](Self::Hand) over a hit area that can be clicked and an
+/// [`Arrow`](Self::Arrow) elsewhere, unless a screen asks for one
+/// ([`Ctx::set_cursor`](crate::Ctx::set_cursor)). A backend shows the
+/// nearest shape its system has.
+///
+/// Kind 2 of ADR-0039: a shape may be added.
+///
+/// # Example
+///
+/// ```
+/// use shuyi_ui::input::CursorShape;
+///
+/// // The system's arrow until a frame says otherwise.
+/// assert_eq!(CursorShape::default(), CursorShape::Arrow);
+/// ```
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum CursorShape {
+    /// The system's arrow.
+    #[default]
+    Arrow,
+    /// A pointing hand: what is under it can be clicked.
+    Hand,
+    /// An I-beam: text can be typed or picked there.
+    Text,
+    /// The game is busy, and takes no click.
+    Busy,
+    /// Something is held and dragged.
+    Grab,
+}
+
+impl CursorShape {
+    /// The shape over `over`, the hit area under the pointer if any: a
+    /// [`Hand`](Self::Hand) over an item, and an [`Arrow`](Self::Arrow)
+    /// over nothing or over a widget's whole box ([`Hit::AREA`]), where a
+    /// click chooses nothing.
+    pub fn over(over: Option<Hit>) -> Self {
+        match over.and_then(|hit| hit.item()) {
+            Some(_) => Self::Hand,
+            None => Self::Arrow,
+        }
+    }
+}
 
 /// A set of a game's actions, a bit each by its place in
 /// [`ActionSet::ALL`]: plain data a type that isn't generic over the
@@ -201,6 +251,13 @@ impl Pointer {
             .or(self.press)
             .map_or(ActionBits::EMPTY, |p| p.held);
         Some(input)
+    }
+
+    /// Where the pointer is, in console pixels of the frame last shown:
+    /// `None` outside the frame, before it ever came, and once a finger
+    /// lifted.
+    pub fn place(&self) -> Option<(i32, i32)> {
+        self.at
     }
 
     /// Forgets the press held (its release is then no click) and the
@@ -393,6 +450,25 @@ mod tests {
         assert!(one.contains(UiAction::Cancel), "twice is still in");
         let others = UiAction::ALL.iter().filter(|&&a| a != UiAction::Cancel);
         assert!(others.copied().all(|a| !one.contains(a)));
+    }
+
+    #[test]
+    fn the_cursor_is_a_hand_over_an_item_and_an_arrow_elsewhere() {
+        let item = Hit::new(Rect::new(0, 0, 80, 16), WidgetKey(0), 3);
+        let area = Hit::new(Rect::new(0, 0, 80, 16), WidgetKey(0), Hit::AREA);
+        assert_eq!(CursorShape::over(Some(item)), CursorShape::Hand);
+        assert_eq!(CursorShape::over(Some(area)), CursorShape::Arrow);
+        assert_eq!(CursorShape::over(None), CursorShape::Arrow);
+    }
+
+    #[test]
+    fn the_pointers_place_is_where_it_last_moved_until_it_leaves() {
+        let mut p = Pointer::default();
+        assert_eq!(p.place(), None);
+        p.frame(&[moved(5, 20)], rows);
+        assert_eq!(p.place(), Some((5, 20)));
+        p.frame(&[PointerLeft], rows);
+        assert_eq!(p.place(), None);
     }
 
     #[test]
