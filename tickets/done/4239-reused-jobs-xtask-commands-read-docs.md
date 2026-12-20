@@ -186,3 +186,4 @@ Skills: none, no schema, template, format or problem code changed
 Sound parity: none, the gates are unchanged: `give_up.rs` only names the job that now allows `KEPT`'s lines, and the budget's check moved job, not rule
 Behaviour: none, CI's jobs and xtask's own commands only
 No break.
+Coordinated: told 3761, 2843, 3512, 3591, 3289 and 4240 the files (ci.yml, gates.rs, reuse.rs, the run-gates skill); none answered with an overlap before the push
