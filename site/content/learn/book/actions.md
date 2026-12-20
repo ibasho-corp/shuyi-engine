@@ -191,6 +191,13 @@ How soon and how near is the target's to say (`input.double_click_ms` and
 is the wheel's notches sideways, positive to the right, from a tilted wheel or a
 trackpad's swipe: scroll a wide panel by it.
 
+The system's cursor follows the screen. While a screen has something to click (a hit area
+in its last frame, as every engine menu records), the cursor stays shown however long the
+mouse rests; on a screen with none it hides after two seconds of rest and in fullscreen. It
+is a hand over what a click would choose and an arrow elsewhere, with no code of yours. A
+screen asks for another shape for one frame in its update, each frame it wants it:
+`ctx.set_cursor(CursorShape::Text)` over a text field, `Grab` for a drag, `Busy`.
+
 ### The other buttons, and a shift-click
 
 The right, middle, back and forward buttons are keys: a keymap binds `MouseRight`,
@@ -294,7 +301,8 @@ the player bound to an action. A test of rebinding rebinds in the test, then pre
 new key. `h.click_text("Play")` clicks a menu row by its words, and `h.point(x, y)` and
 `h.click(x, y)` move and click the pointer in console pixels. `h.double_click(x, y)`
 clicks twice, `h.hold_at(x, y, seconds)` holds a press so it repeats, and `h.wheel(notches)`
-and `h.wheel_x(notches)` turn the wheel.
+and `h.wheel_x(notches)` turn the wheel. `h.cursor_shape()` is the cursor's shape in the
+last frame.
 
 ## When it goes wrong
 

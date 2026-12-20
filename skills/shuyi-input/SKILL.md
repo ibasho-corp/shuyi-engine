@@ -152,6 +152,10 @@ the player's keymap.
    click, on its second press (the target's `input.double_click_ms` and
    `input.double_click_px`), and
    `wheel_x` is the wheel sideways, positive to the right.
+   The cursor
+   stays shown on a screen that records a hit area and is a hand over
+   one a click chooses, with no code; a screen asks for another shape
+   for a frame with `ctx.set_cursor(CursorShape::Text)` in its update.
 10. **The other mouse buttons and the modifiers are keys.** A keymap
     binds `MouseRight`, `MouseMiddle`, `MouseBack`, `MouseForward`,
     `Shift`, `Ctrl` and `Alt` like any key, never shifted
@@ -257,8 +261,9 @@ folds actions onto fewer buttons to make a game fit.
   `h.pad("South")` presses buttons by place. `h.act(action)` presses an
   action's own key. `h.click_text("Play")` clicks a menu row by its
   words; `h.point(x, y)` and `h.click(x, y)` take console pixels, as
-  `h.double_click(x, y)` and `h.hold_at(x, y, seconds)` do, and
-  `h.wheel(notches)` and `h.wheel_x(notches)` turn the wheel.
+  `h.double_click(x, y)` and `h.hold_at(x, y, seconds)` do,
+  `h.wheel(notches)` and `h.wheel_x(notches)` turn the wheel, and
+  `h.cursor_shape()` is the cursor's shape in the last frame.
 - A test of rebinding rebinds in the test, then presses the new key.
 
 ## Before you push input work

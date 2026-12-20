@@ -28,7 +28,10 @@ Budget(
         // click and the sideways wheel are fields of the pointer the section
         // *The mouse and taps* hands a screen, and their Harness helpers sit
         // beside `click` in *Tests*.
-        (page: "actions.md", words: 2750),
+        // Raised from 2,600 (ticket 2430): the cursor's rule and its shapes
+        // are what the pointer does on a screen, told beside the mouse and
+        // taps, where a reader looks for `ctx.set_cursor`.
+        (page: "actions.md", words: 2850),
         (page: "assets-and-formats.md", words: 4400),
         (page: "box-pusher/01-new.md", words: 2500),
         (page: "box-pusher/02-board.md", words: 1900),

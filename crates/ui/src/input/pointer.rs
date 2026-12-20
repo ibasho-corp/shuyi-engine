@@ -21,6 +21,10 @@
 //! ([`PointerInput::double_clicked`], [`DoubleClick`]). Both count the
 //! time each frame brings ([`Pointer::frame_after`]), in whole
 //! microseconds, as the keys' repeat does: the same at any frame rate.
+//!
+//! The system's cursor takes a [`CursorShape`] each frame: a hand over a
+//! hit area the pointer can click, an arrow elsewhere, or what a screen
+//! asked for ([`Ctx::set_cursor`](crate::Ctx::set_cursor)).
 
 use shuyi_assets::keymap::{ActionSet, RepeatDef};
 use shuyi_assets::target::Input;
@@ -28,6 +32,52 @@ use shuyi_assets::target::Input;
 use super::state::MAX_REPEATS_PER_UPDATE;
 use crate::frame::hit::Hit;
 use crate::game::RawInputEvent;
+
+/// The shape of the system's cursor over the game, where the target has
+/// one (a desktop window, a web page): chosen each frame, a
+/// [`Hand`](Self::Hand) over a hit area that can be clicked and an
+/// [`Arrow`](Self::Arrow) elsewhere, unless a screen asks for one
+/// ([`Ctx::set_cursor`](crate::Ctx::set_cursor)). A backend shows the
+/// nearest shape its system has.
+///
+/// Kind 2 of ADR-0039: a shape may be added.
+///
+/// # Example
+///
+/// ```
+/// use shuyi_ui::input::CursorShape;
+///
+/// // The system's arrow until a frame says otherwise.
+/// assert_eq!(CursorShape::default(), CursorShape::Arrow);
+/// ```
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum CursorShape {
+    /// The system's arrow.
+    #[default]
+    Arrow,
+    /// A pointing hand: what is under it can be clicked.
+    Hand,
+    /// An I-beam: text can be typed or picked there.
+    Text,
+    /// The game is busy, and takes no click.
+    Busy,
+    /// Something is held and dragged.
+    Grab,
+}
+
+impl CursorShape {
+    /// The shape over `over`, the hit area under the pointer if any: a
+    /// [`Hand`](Self::Hand) over an item, and an [`Arrow`](Self::Arrow)
+    /// over nothing or over a widget's whole box ([`Hit::AREA`]), where a
+    /// click chooses nothing.
+    pub fn over(over: Option<Hit>) -> Self {
+        match over.and_then(|hit| hit.item()) {
+            Some(_) => Self::Hand,
+            None => Self::Arrow,
+        }
+    }
+}
 
 /// A set of a game's actions, a bit each by its place in
 /// [`ActionSet::ALL`]: plain data a type that isn't generic over the
@@ -462,6 +512,13 @@ impl Pointer {
         u8::try_from(new.min(MAX_REPEATS_PER_UPDATE)).unwrap_or(u8::MAX)
     }
 
+    /// Where the pointer is, in console pixels of the frame last shown:
+    /// `None` outside the frame, before it ever came, and once a finger
+    /// lifted.
+    pub fn place(&self) -> Option<(i32, i32)> {
+        self.at
+    }
+
     /// Forgets the press held (its release is then no click), the press a
     /// double click waits on and the pointer's place: until it moves again
     /// there is no pointer. For a window that lost the focus, which hears
@@ -877,6 +934,25 @@ mod tests {
             after(&mut p, 100, &[moved(6, 2), PointerDown, PointerUp]).double_clicked,
             None
         );
+    }
+
+    #[test]
+    fn the_cursor_is_a_hand_over_an_item_and_an_arrow_elsewhere() {
+        let item = Hit::new(Rect::new(0, 0, 80, 16), WidgetKey(0), 3);
+        let area = Hit::new(Rect::new(0, 0, 80, 16), WidgetKey(0), Hit::AREA);
+        assert_eq!(CursorShape::over(Some(item)), CursorShape::Hand);
+        assert_eq!(CursorShape::over(Some(area)), CursorShape::Arrow);
+        assert_eq!(CursorShape::over(None), CursorShape::Arrow);
+    }
+
+    #[test]
+    fn the_pointers_place_is_where_it_last_moved_until_it_leaves() {
+        let mut p = Pointer::default();
+        assert_eq!(p.place(), None);
+        p.frame(&[moved(5, 20)], rows);
+        assert_eq!(p.place(), Some((5, 20)));
+        p.frame(&[PointerLeft], rows);
+        assert_eq!(p.place(), None);
     }
 
     #[test]

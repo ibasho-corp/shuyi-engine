@@ -141,6 +141,10 @@ None.
   line pass, depth-tested unless `on_top`. If it isn't, 2320 does this.
 
 **Out (do not do):**
+- follow-ups written on 2026-12-20 for what the lines below leave out
+  (`docs/ROADMAP.md`, *A game-vocabulary list*): 3124 (the 3D painter on
+  wgpu: float targets, a vertex stage, compute), 3136 (grading from a
+  lookup picture);
 - other backends' painters (the DS's is ADR-0012's);
 - more than one shadow-casting light, spot lights, cascades, a sky and
   more fog: 3117;

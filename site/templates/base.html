@@ -24,6 +24,7 @@
 {%- if source is starting_with("learn/") %}
 <link rel="alternate" type="text/markdown" href="index.md">
 {%- endif %}
+<script src="{{ get_url(path='search.js', cachebust=true) }}" defer></script>
 {%- block head %}{% endblock head %}
 </head>
 <body>
@@ -39,6 +40,32 @@
       {{ macros::nav_item(label="Community", path="@/community.md", prefix="/community/", current=current) }}
       {{ macros::nav_item(label="Sponsor", path="@/sponsor.md", prefix="/sponsor/", current=current) }}
     </ul>
+    {#- The site's search (ticket 2893): hidden until `static/search.js`
+        shows it, so with no JavaScript there is no box. Zola writes the
+        index and its engine into the build's root; the script loads both
+        when the box is first focused, and shows the texts here. `%s` is
+        what was typed. #}
+    <form class="site-search" id="site-search" role="search" hidden
+      data-base="{{ get_url(path='/') }}"
+      data-engine="{{ get_url(path='elasticlunr.min.js', trailing_slash=false) }}"
+      data-index="{{ get_url(path='search_index.en.js', trailing_slash=false) }}"
+      data-api="{{ get_url(path='api/shuyi/') }}"
+      data-api-text="Search the API docs for “%s”"
+      data-kind-book="Book"
+      data-kind-errors="Problem code"
+      data-kind-how-to="How-to"
+      data-kind-news="News"
+      data-kind-site="Site"
+      data-loading="Loading the search…"
+      data-failed="The search didn't load."
+      data-none="No page of the site has all of these words.">
+      <input type="search" id="site-search-box" placeholder="Search" aria-label="Search the site" autocomplete="off" spellcheck="false"
+        role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="site-search-list">
+      <div class="search-panel" hidden>
+        <p class="search-status" role="status" hidden></p>
+        <div id="site-search-list" role="listbox" aria-label="Results"></div>
+      </div>
+    </form>
   </nav>
 </header>
 <main class="wrap{% block main_class %}{% endblock main_class %}">

@@ -8,7 +8,7 @@ description: Run the quality gates before pushing — locally `cargo xtask gates
 ## Before a push: the fast gates and the crates you touched
 
 On Nick's machine a full `cargo xtask gates` takes about two hours; CI
-runs the same gates as parallel jobs on every PR. So before a
+runs the same gates as parallel jobs on each PR. So before a
 push, run only (ticket 3544,
 [ADR-0166](../../../docs/adr/0166-fast-gates-locally-the-full-gates-in-ci.md)):
 
@@ -64,7 +64,7 @@ and `cargo xtask check-context --write` writes this table.
 | tutorial steps | checks | fast | tutorial.md |
 | lint copy | checks | fast | code.md |
 | sound footprint | tickets | fast | tickets.md |
-| sound budget | checks | fast | tickets.md |
+| sound budget | xtask-tests | fast | tickets.md |
 | siblings | tickets | fast | tickets.md |
 | no bpy | tickets | fast | tickets.md |
 | lld | tickets | fast | tickets.md |

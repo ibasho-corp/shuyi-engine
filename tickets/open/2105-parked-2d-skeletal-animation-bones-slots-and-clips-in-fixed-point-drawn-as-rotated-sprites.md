@@ -113,6 +113,9 @@ None.
 - **Fixtures:** a three-bone arm and a small walk clip (ours, CC0).
 
 **Out (do not do):**
+- follow-ups written on 2026-12-20 for what the lines below leave out
+  (`docs/ROADMAP.md`, *A game-vocabulary list*): 4301 (IK constraints),
+  4302 (root motion), 4303 (physics on bones);
 - bone scale and shear (a follow-up if a rig needs them; 2216 reports
   them as errors);
 - mesh attachments and deformation (2160, parked), IK constraints,

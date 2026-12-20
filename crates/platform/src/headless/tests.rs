@@ -5,7 +5,7 @@
 use shuyi_ui::audio::groups::{MASTER, MUSIC, SFX, UI, VOICE};
 use shuyi_ui::audio::{Gains, GroupGains, SoundGroups};
 use shuyi_ui::frame::glyph_buffer::Cell;
-use shuyi_ui::input::{Chord, Key};
+use shuyi_ui::input::{Chord, CursorShape, Key};
 
 use super::*;
 use crate::audio::CopyId;
@@ -309,6 +309,7 @@ fn the_platform_keeps_the_last_frame_it_was_shown() {
     frame.fullscreen = true;
     frame.scale = ScaleMode::Fit;
     frame.typing = true;
+    frame.cursor = CursorShape::Hand;
     p.present(&frame);
     let kept = Presented::Game {
         buffer: b,
@@ -316,6 +317,7 @@ fn the_platform_keeps_the_last_frame_it_was_shown() {
         fullscreen: true,
         scale: ScaleMode::Fit,
         typing: true,
+        cursor: CursorShape::Hand,
     };
     assert_eq!(p.last_frame(), Some(&kept));
     p.present(&Frame::new(Show::Errors("no font")));
@@ -589,6 +591,7 @@ fn the_game_constructor_builds_what_a_literal_built() {
         fullscreen: true,
         scale: ScaleMode::Integer,
         typing: false,
+        cursor: CursorShape::Arrow,
     };
     assert_eq!(Presented::game(glyphs, Rgb::new(1, 2, 3), true), literal);
 }

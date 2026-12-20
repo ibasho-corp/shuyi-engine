@@ -64,6 +64,10 @@ None.
 - Fixtures: a small glTF of our own with two clips and one morph target.
 
 **Out (do not do):**
+- follow-ups written on 2026-12-20 for what the lines below leave out
+  (`docs/ROADMAP.md`, *A game-vocabulary list*): 3157 (states, additive
+  layers and blend spaces for 3D), 3158 (inverse kinematics), 3159 (root
+  motion), 3160 (retargeting);
 - animation state machines for 3D (a follow-up if a game asks, built
   like 2104's 2D ones);
 - inverse kinematics.

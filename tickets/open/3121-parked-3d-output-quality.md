@@ -51,6 +51,11 @@ None.
 - An ADR amending ADR-0011 §7 (the `write-adr` skill).
 
 **Out (do not do):**
+- follow-ups written on 2026-12-20 for what the lines below leave out
+  (`docs/ROADMAP.md`, *A game-vocabulary list*): 3128 (the ambient
+  occlusion method), 3135 (the reflections method), 3136 (auto
+  exposure), 3137 (lens effects), 3140 (temporal anti-aliasing, motion
+  blur per object), 3141 (dynamic resolution, upscaling);
 - 2D anti-aliasing (3236's research, question 8);
 - auto exposure from the picture (exposure is data);
 - depth of field and bloom (already in ADR-0011 §7).
