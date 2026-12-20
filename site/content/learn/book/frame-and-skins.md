@@ -127,23 +127,16 @@ blue it has, from `00` to `ff`.
 
 ### What is drawn in front
 
-Inside its layer, a sprite, a rectangle or a painted picture is drawn by its **sort key**
-(`SortKey`): its `z`, a band, then its `y`, the row of its foot, then an `order`. Lower is
-behind; equal keys keep the order added, and every key starts at `SortKey::DEFAULT`, so a
-skin that sets none draws in the order it adds.
+Inside its layer, a sprite, rectangle or painted picture is drawn by its **sort key**
+(`SortKey`): `z`, a band, then `y`, its foot's row, then `order`. Lower is behind; equal
+keys keep the order added. The bands are `SortKey::GROUND` (0, the default), `UNITS`
+(100), `EFFECTS` (200) and `UI` (300), with room for yours between (`SortKey::band(150)`).
 
-The bands are named: `SortKey::GROUND` (0, the default), `SortKey::UNITS` (100),
-`SortKey::EFFECTS` (200) and `SortKey::UI` (300). They are 100 apart, so a band of your
-own fits between two (`SortKey::band(150)`).
-
-For "lower on screen in front", key each unit by its foot and add them in any order:
-`sprite.with_sort(SortKey::UNITS).sorted_by_foot()` sets `y` to the bottom row of its
-`base`, else of its `dest`. A sprite of an atlas (`atlas::sprite`, a painted picture)
-takes the same two calls, its foot the bottom row of its `dest`. Keys stay inside a
-layer: an `Over` bar beside `Over` units goes in `SortKey::EFFECTS`, or `SortKey::UI`. The
-engine's own marks over the map (the cursor's corners, the threat tints, the key caps'
-arrows) are in `SortKey::UI`, so your units stay under them. The debug view's shapes stay
-on top, and a snapshot shows a key that isn't the default as ` sort=z,y,order`.
+Key each unit `sprite.with_sort(SortKey::UNITS).sorted_by_foot()` (an `atlas::sprite` too)
+and add them in any order: the lower on screen is in front. An `Over` bar beside units goes
+in `EFFECTS`; the engine's cursor, threat tints and key caps' arrows are in `UI`. Debug
+shapes stay on top, and on a one-bit screen a rectangle that flips pixels is drawn after
+every `Over` item. A snapshot shows a key that isn't the default as ` sort=z,y,order`.
 
 The game sorts the frame once, after your screens draw. A buffer you draw yourself calls
 `buf.seal()` before `buf.items()`.
