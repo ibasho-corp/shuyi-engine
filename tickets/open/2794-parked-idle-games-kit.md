@@ -58,7 +58,7 @@ None.
 - cloud saves and checks against clock cheating (a save's clock is the
   player's own);
 - notifications while the game is closed;
-- an idle template part.
+- an idle template part: 3614, which waits for this ticket.
 
 **Estimated size:** about 1,200 lines (code 550, tests 450, docs 200).
 

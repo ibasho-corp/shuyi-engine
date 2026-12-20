@@ -18,7 +18,7 @@ completed:
 
 1. **The request:** a request from the game Wurmvor Idle
    (https://github.com/ibasho-corp/wurmvor-idle), an idle game played
-   with a mouse and a keyboard, on the desktop and the web, with long
+   with the pointer alone, on the desktop and the web, with long
    lists and "+1 / −1" amount buttons. The request is this engine
    ticket.
 2. **The job:** holding the mouse on a "+1" button keeps adding, a
@@ -73,6 +73,12 @@ None.
 - **Either order with 2416:** if 2416 is done, its double tap reports
   through the same `double_clicked` field and threshold; if not,
   nothing to do (2416 reuses this field and threshold when it lands).
+- **Either order with 4136:** if 4136 is done, a double click on its
+  text field selects the word under the pointer; if not, nothing to do
+  (4136 adds the word selection when it lands).
+- **Either order with 4135:** if 4135 is done, a held press on its
+  scroll bar's arrows or track repeats its step by this repeat; if not,
+  nothing to do (4135 uses the repeat when it lands).
 
 - **Settled by the cold read:**
   - The pointer reader gets `RepeatDef` from the loaded keymap, as the key reader does; the milliseconds become whole steps by rounding up (`ceil(ms × STEPS_PER_SECOND / 1000)`), and the test writes that arithmetic.

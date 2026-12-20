@@ -75,6 +75,12 @@ None.
   the same error list; if not, write the pass inside `table` so 2516
   can lift it, and 2516 moves `RowRef` onto its pass when it lands.
 
+- **Either order with 3853:** if 3853 is done, `Table<T>` reads its
+  RON rows through `Ron::templated`, so a row written once over a list
+  makes its copies, and a duplicate id made by two copies is reported
+  on the template's line with both entries; if not, nothing to do (3853
+  makes `Table<T>`'s RON rows take templates when it lands).
+
 - **Settled by the cold read:**
   - References are collected in a scoped context during decode (`table::collecting`, shaped like 2516's `refs::collecting`) and resolved by a `TableSet` once every table of the set is read; a short-path game loads its set from its data load.
   - `RowId` serializes by name inside a scoped `TableSet` context (`table::with_names(&set, …)`); outside one, serializing a `RowId` is an error that names the fix.

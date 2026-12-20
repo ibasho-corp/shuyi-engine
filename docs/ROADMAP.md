@@ -1338,16 +1338,20 @@ the engine's words. None changes what Visions of Shuyi gets.
 | 2429 | A game may take no controller, and `action_set!` marks an action optional |
 | 2430 | The cursor stays shown on a screen the pointer plays, and turns to a hand over what can be clicked |
 | 2431 | A held pointer press repeats, a double click is reported, and the sideways wheel is read |
+| 2432 | A game may be played with the pointer alone: it says so, its actions need no key, and `check --target` asks the target for a pointer |
+| 2894 | A game played on panels, with no stage or map, gets a direction: a `kind` answer and a guide |
 | 3386 | A running game is told the wall time it did not step: a suspend, and a frame too late to catch up |
 | 3387 | Web saves that last: the page asks to keep its storage, reports its use, and moves to IndexedDB past `localStorage` |
 | 3612 | `RandomSource` draws binomial and multinomial counts, in integers, with a frozen bound on its draws |
 | 3613 | A turn game's `History` is bounded by a checkpoint, and `TimedTurns` drives time as one advance command a frame |
+| 3614 | `shuyi new --kind idle` writes a game played on panels: a frame with a side menu, a page of cards, a growing big number and time away |
 | 3847 | Decimal text in a game's data reads exactly into a scaled integer, `Dec` |
 | 3848 | Tables of rows keyed by id: a row names a row of another table, checked with file and line, and the rules get dense ids |
 | 3849 | A game on the short path bakes its own data kinds into its pack, measured first |
 | 3850 | A sheet of equal cells is cut into named pictures by a `sheet.ron` beside it |
 | 3851 | A picture's smaller sizes are made with an integer box filter, and drawing picks the closest |
 | 3852 | A game reads one sheet of a spreadsheet workbook (XLSX or ODS) as its table, behind a feature |
+| 3853 | A RON data file writes a row once over a list, its strings filled per entry, with problems on the template's line |
 | 4050 | A playtest reports a measure's p10, p50 and p90 and checks a quantile, and a try may keep no commands |
 | 4051 | A play guide says which ship-bar parts its game has none of, with a reason |
 | 4052 | `check-leaks` searches private language packs and tables, and fails a public file byte-equal to a private one |
@@ -1356,11 +1360,15 @@ the engine's words. None changes what Visions of Shuyi gets.
 | 4055 | A new game's first push carries its `Cargo.lock`, so its first CI run passes |
 | 4056 | A new game's `engine-changes` workflow takes the engine's `notify-dependents` dispatch |
 | 4057 | A new game gets the supply-chain checks and one `ci-result` check to require |
+| 4058 | The ship bar passes a game played with the pointer alone: no Key bindings screen, with a reason, and clicks in its menus |
 | 4129 | Messages format numbers and durations by the language pack |
 | 4130 | A button widget, a pressable card widget, and a menu item that shows a picture |
 | 4131 | A slot grid widget for long lists of one-cell entries |
 | 4132 | `PageHost`: pages swap inside a screen whose side menu and header stay |
 | 4133 | A pop-up menu opens beside a hit or the pointer |
+| 4134 | Every engine screen can be used and left with the pointer alone |
+| 4135 | A scroll bar widget: a track, a thumb to drag, arrows that step and a click on the track that pages |
+| 4136 | A text field takes the pointer: a click focuses it and places the caret, a drag selects |
 | 4241 | `game-green` reads a list of games: those whose green holds a release, and those only reported |
 
 ### Requests from the game

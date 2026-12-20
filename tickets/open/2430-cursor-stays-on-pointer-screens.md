@@ -18,8 +18,8 @@ completed:
 
 1. **The request:** a request from the game Wurmvor Idle
    (https://github.com/ibasho-corp/wurmvor-idle), an idle game played
-   with a mouse and a keyboard, on the desktop and the web. The request
-   is this engine ticket.
+   with the pointer alone, on the desktop and the web. The request is
+   this engine ticket.
 2. **The job:** a player who stops moving the mouse to read a panel
    still sees the cursor, and sees that the thing under it can be
    clicked.

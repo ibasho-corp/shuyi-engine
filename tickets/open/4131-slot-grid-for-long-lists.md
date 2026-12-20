@@ -67,6 +67,12 @@ None.
   focus with 2354's grid cursor; if not, it keeps a row-and-column
   cursor of its own, and 2354 moves it onto the grid cursor with the
   name grid and the key bindings screen.
+- **Either order with 3614:** if 3614 is done, its idle part's second
+  page lists its upgrades in a `SlotGrid`; if not, nothing to do (3614
+  uses the grid when it lands).
+- **Either order with 4135:** if 4135 is done, `SlotGrid` gains
+  `with_bar()`, which draws 4135's `ScrollBar` in its right column; if
+  not, nothing to do (4135 adds `with_bar()` when it lands).
 
 - **Settled by the cold read:**
   - The grid takes the slot count and a `fn(index) -> SlotView` called for the rows in view only, and a screen-given key per slot (`Eq`), which the filter and the sort keep the focus on.

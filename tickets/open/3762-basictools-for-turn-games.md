@@ -64,7 +64,11 @@ What those files do that the builder can't do yet:
    has no hook for that. A short-path game's `own` function can't do it
    either: it runs while the files load, so its errors stop the game
    from starting, and it can't return a warning with its value
-   (`Own<T>`, `crates/ui/src/basic.rs:65`).
+   (`Own<T>`, `crates/ui/src/basic.rs:65`). A second game asks for the
+   same (Wurmvor Idle, https://github.com/ibasho-corp/wurmvor-idle, an
+   idle game on the short path): it keeps the warnings its own part
+   finds in that part, and `with_check` is how they reach `shuyi check`
+   (a function that returns them, marked `as_warning`).
 3. **Its own kinds for `import`** (`tools.rs:290-304`): that is
    2558's `with_importers`, so this ticket waits for it.
 

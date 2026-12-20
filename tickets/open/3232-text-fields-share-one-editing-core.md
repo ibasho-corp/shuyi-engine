@@ -170,7 +170,11 @@ None.
    - The volume box (`NumberBox`) and the go-to-line box hold an
      `end_only` `TextField` with a digits check and their limits (3 and
      6). Their pad stepping stays. Their views (`ValueView::NumberBox`
-     and the preview's) don't change.
+     and the preview's) don't change. **Either order with 4134:** if
+     4134 is done, the volume box's pointer hits (`◄`, `►`, Done,
+     Cancel) and its click outside stay on the box this ticket gives the
+     volume row; if not, nothing to do (4134 builds them on that box
+     when it lands).
 7. **Either order with 2356:** if 2356 is done, its console's input
    line becomes a `TextField` (printable ASCII, at most 120 characters,
    not `end_only`), and its own `push` and `pop` go; if not, nothing to
@@ -215,8 +219,8 @@ engine's `name_entry` (`crates/ui/src/widgets/mod.rs`). So:
 - Multi-line fields (a sign's text, chat history): 3268.
 - The IME's composing text drawn in the field: miniquad 0.4.11 has
   none, and it comes with the winit backend's IME work.
-- The pointer placing the caret or dragging a selection: keys answer a
-  text box, as 2409's Out says of the name box.
+- The pointer placing the caret or dragging a selection: 4136, which
+  waits for this ticket.
 - Grapheme clusters: the caret moves by `char`. 2346's letters are
   single precomposed characters.
 - Help text for the new keys: the box's help line keeps naming `Enter`,

@@ -18,9 +18,9 @@ completed:
 
 1. **The request:** a request from the game Wurmvor Idle
    (https://github.com/ibasho-corp/wurmvor-idle), an idle game made with
-   `shuyi new --template blank`, played with a mouse and a keyboard, on
-   the desktop and the web, on the turn path. It has no game ticket of
-   its own for this yet: the request is this engine ticket.
+   `shuyi new --template blank`, played with the pointer alone, on the
+   desktop and the web, on the turn path. It has no game ticket of its
+   own for this yet: the request is this engine ticket.
 2. **The job:** a game played only with a mouse and keys ships without
    every action needing a controller button, and its Key bindings
    screen lets the player leave with keys only.
@@ -79,6 +79,12 @@ None.
 - The ADR, the `shuyi-input` skill and the book's input chapter.
 - Every new public type follows ADR-0039: the statement's type, if one
   is added, is `#[non_exhaustive]`.
+- **Either order with 2432:** if 2432 is done, `CONTROLLER` reads as
+  false under its `POINTER_ONLY` (read through a provided
+  `GameData::takes_controller()`, `CONTROLLER && !POINTER_ONLY`, at each
+  place this ticket reads the statement), and this ticket's ADR amends
+  2432's; if not, nothing to do (2432 adds `takes_controller()` when it
+  lands).
 
 - **Settled by the cold read:**
   - The statement is a `GameData` constant, `const CONTROLLER: bool = true` by default: explicit, and `check --target` reads it without parsing the keymap. The ADR records why the absent pad table was not chosen.
@@ -89,7 +95,8 @@ None.
 **Out (do not do):**
 - Removing pad support from any engine screen for games that take a
   controller.
-- Games with no keyboard (a pad-only game already works).
+- Games with no keyboard: a pad-only game already works, and a game
+  played with the pointer alone is 2432's.
 - Making a keymap consistent and complete (2427): this ticket changes
   only which actions are required, not how a keymap is repaired.
 

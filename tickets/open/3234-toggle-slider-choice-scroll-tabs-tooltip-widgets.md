@@ -123,6 +123,15 @@ None.
   and build the scroll panel's bar drag (if it draws a bar) on
   `PointerInput::drag`; if not, nothing to do (3233 puts the drag on the
   `Slider`, and on the scroll panel's bar if it draws one).
+- **Either order with 4135:** if 4135 is done, `ScrollPanel` gains
+  `with_bar()`, which draws 4135's `ScrollBar` in its right column
+  beside the child; if not, nothing to do (4135 adds `with_bar()` when it
+  lands).
+- **Either order with 4134:** if 4134 is done, the options screen's
+  volume row opens its box, holding the volume with its pointer hits,
+  from the `Slider`'s click as 4134 does from `OptionsScreen::point`;
+  if not, nothing to do (4134 builds that on the `Slider` when it
+  lands).
 - **Either order with 3235:** if 3235 is done, the toggle, slider and
   choice nodes take a `value` binding from `UiValues` (`Flag` for a
   toggle, `Number` for a slider and a choice, declared in the doc's
@@ -155,8 +164,7 @@ None.
   unparked.
 - A drop-down list that opens over the screen: a `Choice` steps in place.
   Write a ticket when a game asks.
-- A scroll bar that the pointer drags, before 3233 is done: 3233 (the
-  clause above).
+- A scroll bar to click and drag: 4135 (the clause above).
 
 **Estimated size:** about 2,200 lines (code 1,100, tests 800, docs 300).
 

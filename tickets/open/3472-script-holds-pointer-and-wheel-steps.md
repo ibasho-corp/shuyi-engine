@@ -97,6 +97,11 @@ None.
 - **Either order with 4031:** if 4031 is done, add this ticket's steps
   to its `Step` strategy (its exhaustive `match` fails to compile until
   you do); if not, nothing to do (4031 generates them when it lands).
+- **Either order with 4058:** if 4058 is done, the ship bar's `menus`,
+  `pause` and `restart` (`crates/cli/src/contract/verify/ship.rs`) take
+  this ticket's `ClickText` and `Click` steps as well as actions, and a
+  `play` route holding a click needs no `act("Confirm")`; if not,
+  nothing to do (4058 adds those arms when it lands).
 
 **Out (do not do):**
 - Touch gestures beyond one pointer (swipes, pinches: 2407, parked).

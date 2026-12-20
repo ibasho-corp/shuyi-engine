@@ -58,6 +58,10 @@ None.
   page in `crates/cli/errors/`.
 - `verify --guide` prints each waived part with its reason.
 - `docs/contract.md`, and the `shuyi-test` and `shuyi-ship` skills.
+- **Either order with 4058:** if 4058 is done, `not_ours` is there with
+  its `rebinding` name, its `waived` list and its code: add the four
+  names here to the same map and reuse the code; if not, build them
+  here, and 4058 adds `rebinding` to this map and code when it lands.
 
 - **Settled by the cold read:**
   - The new code is `SH2214`, the first free after `SH2213`, in `crates/cli/src/contract/codes.rs`, with `crates/cli/errors/SH2214.md`.
@@ -67,7 +71,9 @@ None.
 
 **Out (do not do):**
 - Waiving `title`, `menus`, `pause`, `settings`, `hud`, `audio`,
-  `credits`, `placeholder` or `web`: every game has these.
+  `credits`, `placeholder` or `web`: every game has these. (The Key
+  bindings half of `settings`, for a game played with the pointer
+  alone, is 4058's `rebinding`.)
 
 **Estimated size:** about 500 lines (code 200, tests 200, docs 100).
 
