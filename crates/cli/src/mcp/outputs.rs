@@ -1,4 +1,4 @@
-//! The paths a tool writes stay inside its folder (ticket 3761): every
+//! The paths a tool writes stay inside its folder: every
 //! text field of every tool's input is classed by [`path_fields`], and
 //! the server refuses a call whose output path ([`PathRole::Writes`])
 //! is absolute or has a `..` part ([`refused`]) before it runs anything.
