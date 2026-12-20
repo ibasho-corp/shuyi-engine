@@ -222,3 +222,4 @@ Skills: none, no schema, template, format or problem code changed
 Behaviour: none, CI's jobs only
 No break.
 Coordinated: no overlap with 4235, 4237 or 4049 (told; 4049 answered with its own files, none of these)
+Coordinated: 2843 (#1079 shares ci.yml, gates.rs and the run-gates skill; it adds no gate row, only a step in `tickets` and the `tickets' checks` gate; whichever lands second merges main and runs `cargo xtask check-context --write`)
