@@ -57,6 +57,8 @@ change.
   its test bakes its files with `BasicTools` (`shuyi-cli` as a
   dev-dependency) without an error.
 
+- **Either order with 3849:** if 3849 is done, register each module's `Packed<K>` so its `BasicGame::bakes` hook bakes them too; if not, nothing to do (3849 bakes the formats this ticket registers when it lands).
+
 **Out (do not do):**
 - `shuyi add` writing the call into a game: 2526.
 - **Either order with 2571:** if 2571 is done, its check reads the

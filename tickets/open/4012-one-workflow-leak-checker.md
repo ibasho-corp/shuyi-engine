@@ -58,6 +58,8 @@ None.
   read it, and one that uploads sealed files after the seal step (a
   `Behaviour:` line in the completion notes).
 
+- **Either order with 4052:** if 4052 is done, carry its rules (language packs, `private_assets.leaks.text`, the byte-equal check) into the one checker and its template test; if not, nothing to do (4052 adds them to the one checker when it lands).
+
 **Out (do not do):**
 - The log text of check-leaks: 3784.
 - `check_workflow`'s signature: it stays, so no `Breaking:` line.

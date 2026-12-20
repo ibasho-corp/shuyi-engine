@@ -122,6 +122,8 @@ None. Our game doesn't use these unless a later ticket says so.
 
 - **Either order with 3472** (The script holds and lets go of keys, buttons and actions, and moves, clicks and scrolls the pointer, in run, scene, frame-png, MCP and the live link; written 2026-11-28 from the analysis of other engines): 3472 builds beside this ticket and its scope says what it takes from here. If 3472 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3472 does its part when it lands).
 
+- **Either order with 2430:** if 2430 is done, `keep_shown` is already set while the top screen recorded hits: join this ticket's rule (an action bound to a mouse button) to it with an `or`, with a test for each; if not, set `keep_shown` from this ticket's rule alone, and 2430 joins its own rule to it when it lands.
+
 **Out (do not do):** pinch and other two-finger gestures (2416); swipes and
 on-screen touch controls (2407, parked); the pointer in menus and on
 grid maps (2405); more than one screen. Devices per player, and which

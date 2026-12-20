@@ -53,7 +53,9 @@ A no to 1 ends this ticket: it becomes the picker over packs the person has alre
 
 **Out (do not do):**
 - Scraping any website, or a hosted catalog.
-- Bought, non-commercial or share-alike packs (rule 7).
+- Bought, non-commercial or share-alike packs (rule 7). A person's own
+  bought packs copied into a game's private files are 4053's, which waits
+  for this ticket.
 - Any pack's files in this repository.
 - Writing a game's loading code (the skill shows it).
 

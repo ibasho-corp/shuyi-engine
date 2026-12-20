@@ -1,0 +1,129 @@
+---
+id: "4129"
+title: "Messages format numbers and durations by the language pack: grouped digits, compact suffixes, fixed decimals and h/m/s"
+type: feature
+milestone: After MVP
+tier: 2
+model: opus-5.5 / gpt-6.2-sol
+effort: high
+status: todo
+blocked_by: []
+nick_input: none
+completed:
+---
+
+# 4129 — Messages format numbers and durations by the language pack
+
+## Context
+
+1. **The request:** a request from the game Wurmvor Idle
+   (https://github.com/ibasho-corp/wurmvor-idle), an idle game whose
+   every screen shows counts, rates and timers (1,234,567; 1.2M; 12.50;
+   1h 05m), in text that must stay translatable. The request is this
+   engine ticket.
+2. **The job:** a translator writes `{gold, number, ::compact-short}` or
+   `{left, duration}` in a message, and each language shows the number
+   its own way.
+3. *(No friction review: a missing feature.)*
+4. **The generic shape:** 2348 (done) gave messages a subset of ICU
+   MessageFormat (ADR-0127): plural, selectordinal and select.
+   `{n, number}` is reserved and writes plain digits "for now"
+   (`crates/assets/src/message.rs`, line 7 of its module doc), and 2348
+   says a follow-up formats numbers by language when a game asks. A game
+   asks now. `Arg` and `ArgRef` (lines 64 and 98) are
+   `#[non_exhaustive]` sets that may grow. 2350 (done) keeps the
+   characters a text uses in the font atlas and fails `shuyi check` on
+   text it can't draw, which a separator glyph must pass too.
+5. **An example from another genre:** a tycoon's money; a racing game's
+   lap times; an RPG's damage numbers in a language that groups digits
+   with a space.
+
+## Nick input
+
+None.
+
+## Open questions
+
+- Q1 [look] Does `::compact-short` round or cut, where does it switch, and how does scientific notation look? | default: cut toward zero, switch at 1000×, `1.23e45` | open
+- Q2 [look] Which units does `{t, duration}` show, and what is padded? | default: the two largest nonzero units, minutes padded after hours (`1h 05m`) | open
+- Q3 [technical] What is the `numbers.ron` schema? | default: separators, group size, suffixes, duration units | settled by agent: Scope, *Settled by the cold read*
+- Q4 [technical] `::.00` against a `Scaled` of other digits? | default: pad or cut toward zero | settled by agent: Scope, *Settled by the cold read*
+- Q5 [fact] (needs Q3) How does 2350's check see the new glyphs? | default: the pack walk includes them | settled by agent: Scope, *Settled by the cold read*
+
+## Scope
+
+**In:**
+- In ICU MessageFormat's style, in the parser and the writer:
+  - `{n, number, integer}`: digits grouped with the pack's separator;
+  - `{n, number, ::compact-short}`: the pack's suffixes (thousand,
+    million, …) with one decimal where the pack says, switching to
+    scientific notation past the last suffix;
+  - `{n, number, ::.00}`: a scaled integer argument written with that
+    many decimals: a new `ArgRef::Scaled { raw, digits }` (and `Arg`'s);
+  - `{t, duration}`: whole seconds written with the pack's unit words
+    and pattern (ICU4J's legacy `duration` type), with tenths when the
+    argument is scaled by one digit.
+- Separators, suffixes, unit words and patterns come from pack data,
+  `lang/<tag>/numbers.ron` (a new section of the language pack's
+  format, following ADR-0007's rules for a format change: its golden row
+  and its fuzz entry), with English in the engine's own pack and one
+  other language in a fixture.
+- `shuyi check` fails a message whose style the pack can't serve (no
+  suffix table for a compact style), and a separator or suffix glyph the
+  font lacks; the pack may write an ASCII fallback.
+- No floats anywhere (the formatter works on `i64` and scaled `i64`).
+- **Either order with 2794:** if 2794 is done, `BigNum` passes through
+  `::compact-short` and scientific notation as an `Arg` of its own; if
+  not, nothing to do (2794 adds its `BigNum` argument to this path when
+  it lands).
+
+- **Settled by the cold read:**
+  - The `numbers.ron` section holds the grouping separator and group size, the decimal mark, the suffix table, and the duration's units and pattern.
+  - A `::.00` style with a `Scaled` argument of other digits pads with zeros or cuts toward zero to the style's decimals.
+  - 2350's glyph check walks the pack's strings: the new section's separators, suffixes and unit words join that walk.
+
+**Out (do not do):**
+- Currencies, dates, spelled-out numbers, other digit systems,
+  right-to-left digits.
+- Plural rules (2348's).
+
+**Estimated size:** about 1,400 lines (code 600, tests 550, docs 250).
+
+**Split:** past 1,000 lines, split off `{t, duration}` (its parser arm,
+pack data and tests) into a new ticket.
+
+## Implementation steps
+
+1. Read `crates/assets/src/message.rs`, its `plural` module, ADR-0127,
+   2348's notes and 2350's check.
+2. Write the pack's `numbers.ron` section and its reader.
+3. Extend the parser for the four styles.
+4. Write the formatter in integers, with `ArgRef::Scaled`.
+5. Add English and a fixture language, the `shuyi check` errors, and a
+   section in the book's text chapter.
+
+## Acceptance criteria
+
+- [ ] `1234567` with `integer` writes `1,234,567` in English.
+- [ ] `1234567` with `::compact-short` writes `1.2M` in English.
+- [ ] A scaled `(1250, 2)` with `::.00` writes `12.50`.
+- [ ] `{t, duration}` of 3900 writes `1h 05m` in English.
+- [ ] The fixture language's separator and suffix are used in it.
+- [ ] A pack without a suffix table fails `shuyi check` on a message with a compact style, naming the file and line.
+- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+
+## Tests required
+
+- Unit: each style at its edges (0, negatives, `i64::MAX`, the switch to
+  scientific).
+- Property: removing the grouping separators gives back the digits.
+- Golden: a message per style per language.
+
+## Completion notes
+
+*(Filled in by the session that completes the ticket: what was done,
+deviations, notes for Nick, and always a `Follow-ups:` line naming the
+tickets it leaves or saying `Follow-ups: none`.)*

@@ -1,0 +1,121 @@
+---
+id: "4131"
+title: "A slot grid widget shows a long list of one-cell entries, painting only the rows in view, with a filter and a sort the screen gives"
+type: feature
+milestone: After MVP
+tier: 2
+model: sonnet-5.5 / gpt-6.1-terra
+effort: high
+status: todo
+blocked_by: []
+nick_input: none
+completed:
+---
+
+# 4131 — A slot grid widget for long lists of one-cell entries
+
+## Context
+
+1. **The request:** a request from the game Wurmvor Idle
+   (https://github.com/ibasho-corp/wurmvor-idle), an idle game whose
+   storage page holds hundreds to thousands of entries, each a picture
+   and a count in one cell. The request is this engine ticket.
+2. **The job:** a screen hands a grid a long list of slots, and the
+   player scrolls, filters and sorts it with the wheel, the keys or a
+   pad, at a steady frame time however long the list is.
+3. *(No friction review: a missing feature.)*
+4. **The generic shape:** no widget lays out a long list of one-cell
+   entries in columns. `ListCursor` (`crates/ui/src/widgets/list.rs:38`)
+   is one column; 2354 plans a two-dimensional cursor; 2759 (parked
+   behind 2746 and 2142) is about items that take several cells in a
+   fixed bag. `grid_item(row, col)` (`crates/ui/src/frame/hit.rs:87`)
+   names a grid's hits already. The scroll marks are painted by
+   `paint_scroll_marks` (`crates/ui/src/screens.rs:73`), which is
+   `pub(crate)`.
+5. **An example from another genre:** a survival game's chest; an RPG's
+   bank; a collection screen of a card game.
+
+## Nick input
+
+None.
+
+## Open questions
+
+- Q1 [technical] Does the grid own its slots? | default: no; a view function for rows in view | settled by agent: Scope, *Settled by the cold read*
+- Q2 [technical] (needs Q1) What keeps the focus on a slot? | default: a screen-given key | settled by agent: Scope, *Settled by the cold read*
+- Q3 [technical] What paging do keys and pads get? | default: none; one slot with repeat | settled by agent: Scope, *Settled by the cold read*
+- Q4 [fact] What are the sprite count and the bench format? | default: the Harness's frame; a bench scenario | settled by agent: Scope, *Settled by the cold read*
+- Q5 [look] Where do the count, the badge and the tint go? | default: count bottom right, badge top right, selected as a border, disabled dimmed | open
+
+## Scope
+
+**In:**
+- `SlotGrid`: its columns come from its width and a cell size; only the
+  rows in view are painted and hit. It scrolls with the wheel
+  (`PointerInput::wheel`, one row a notch), and keeps the focus in view
+  when the keys or a pad move it.
+- `SlotView`, a slot's plain data: a `Picture`, a count text, a corner
+  badge text, a tint role, `selected` and `enabled`.
+- Hits through `grid_item`, a click choosing a slot, and a
+  modifier-click reported with its modifier.
+- A filter predicate and a sort key the screen gives; the widget knows
+  nothing of what a slot stands for. A change of either keeps the focus
+  on the slot that had it, if it is still shown.
+- `paint_scroll_marks` becomes public, with its doc.
+- New public types follow ADR-0039.
+- **Either order with 2354:** if 2354 is done, `SlotGrid` moves its
+  focus with 2354's grid cursor; if not, it keeps a row-and-column
+  cursor of its own, and 2354 moves it onto the grid cursor with the
+  name grid and the key bindings screen.
+
+- **Settled by the cold read:**
+  - The grid takes the slot count and a `fn(index) -> SlotView` called for the rows in view only, and a screen-given key per slot (`Eq`), which the filter and the sort keep the focus on.
+  - The keys and a pad move by one slot, with the keymap's repeat; there is no page key.
+  - The bench is a `shuyi bench` scenario over the Harness's frame, which counts the frame's sprites.
+
+**Out (do not do):**
+- Items of several cells, stashes and placing (2759).
+- Dragging (3233).
+- A scroll panel of arbitrary children (3234).
+
+**Estimated size:** about 1,300 lines (code 550, tests 550, docs 200).
+
+**Split:** past 1,000 lines, split off the filter and the sort (step 3)
+into a new ticket.
+
+## Implementation steps
+
+1. Read `ListCursor`, 2354's plan, `grid_item`, `paint_scroll_marks`
+   and the menu's painter.
+2. Write `SlotGrid`, `SlotView` and the glyph painter, painting the rows
+   in view only.
+3. Add the filter and the sort with the focus kept.
+4. Add the wheel, keys and pad, the Harness tests, the snapshots and a
+   bench of 2,000 slots (`shuyi bench`), and a section in the book's UI
+   chapter.
+
+## Acceptance criteria
+
+- [ ] A grid of 2,000 slots paints only the rows in view (the frame's sprite count equals the slots shown).
+- [ ] The wheel and the arrow keys keep the focused slot in view.
+- [ ] A filter or a sort that keeps the focused slot shown keeps the focus on it.
+- [ ] A click on a slot yields it once; a Shift-click is reported with its modifier.
+- [ ] The bench's frame time for 2,000 slots is within 10% of 100 slots, on the bench runner.
+- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+
+## Tests required
+
+- Unit: the columns from widths; the rows in view at each scroll.
+- Property: any sequence of moves keeps the focus in view.
+- Integration: Harness wheel, keys and clicks.
+- Snapshot: a grid scrolled to its middle with marks.
+- Bench: 100 and 2,000 slots.
+
+## Completion notes
+
+*(Filled in by the session that completes the ticket: what was done,
+deviations, notes for Nick, and always a `Follow-ups:` line naming the
+tickets it leaves or saying `Follow-ups: none`.)*
