@@ -1834,6 +1834,13 @@ pub(crate) fn behaviour_lines(body: &str) -> Vec<&str> {
     notes_lines(body, "Behaviour:")
 }
 
+/// The `Security:` lines of a ticket (ticket 3512, ADR-0244 §6), read as
+/// [`breaking_lines`] reads the `Breaking:` lines: a hole the ticket fixed,
+/// with its crates and its advisory's id.
+pub(crate) fn security_lines(body: &str) -> Vec<&str> {
+    notes_lines(body, "Security:")
+}
+
 /// Each line under `## Completion notes` that starts with `mark`, after an
 /// optional `- ` list marker, returned from `mark` on. The marks of the
 /// docs' rules are read with it (`crate::docs_rules::waived`, ticket 3534).
@@ -2912,6 +2919,31 @@ README.md
         assert_eq!(
             breaking_lines(body),
             vec!["Breaking: shuyi-core: `Grid::new`: pass the size."]
+        );
+    }
+
+    #[test]
+    fn security_lines_read_the_completion_notes_only() {
+        let body = "# 3600 — A\r\n\r\n## Scope\r\n\r\nSecurity: shuyi-ui: not here\r\n\r\n\
+                    ## Completion notes\r\n\r\n\
+                    Breaking: shuyi-core: `Grid::new`: pass the size.\r\n\
+                    Behaviour: shuyi-assets: a short pack is refused.\r\n\
+                    Security: shuyi-assets: a pack index no longer reads past its end (GHSA-aaaa-bbbb-cccc)\r\n\
+                    - Security: shuyi-script, shuyi: a script no longer opens a file (GHSA-dddd-eeee-ffff)\r\n\
+                    Not Security: this one.\r\n\r\n\
+                    ## Later\r\n\r\nSecurity: shuyi-net: nor here\r\n";
+        assert_eq!(
+            security_lines(body),
+            vec![
+                "Security: shuyi-assets: a pack index no longer reads past its end (GHSA-aaaa-bbbb-cccc)",
+                "Security: shuyi-script, shuyi: a script no longer opens a file (GHSA-dddd-eeee-ffff)",
+            ]
+        );
+        assert_eq!(behaviour_lines(body).len(), 1);
+        assert_eq!(breaking_lines(body).len(), 1);
+        assert_eq!(
+            security_lines("## Scope\n\nSecurity: shuyi-core: `f`.\n"),
+            Vec::<&str>::new()
         );
     }
 

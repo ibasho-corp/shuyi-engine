@@ -42,13 +42,12 @@ Nick's Chapter 1 playtest (game ticket 0804):
 ## Phase 2: the MVP, parity with the game
 
 <!-- Left before the release: written on main by the adr-index bot (cargo xtask roadmap) from tickets/; no PR edits it. -->
-*3 tickets are left before the first release (2005).*
+*2 tickets are left before the first release (2005).*
 
 | Ticket | What | Ready |
 | --- | --- | --- |
 | 2843 | The README is a front door, and the site has how-to pages and search | ready |
 | 2847 | Agent-written code has a provenance policy, and a PR that adds license text outside a notice file fails | ready |
-| 3512 | Security releases, advisories and yanks follow a written runbook | ready |
 <!-- End of the list. -->
 
 The engine does everything the game needs today, from this repository,
@@ -232,7 +231,7 @@ These tickets, in order:
 | 3442 (done) | One spelling of identifiers: the US names beside deprecated UK ones, and a spelling check in api-text (3556 removed the aliases before the release) |
 | 3459 (done) | Before every release, a fresh agent makes the box pusher from llms.txt and the MCP server alone, and each miss it hits becomes a ticket |
 | 3511 (done) | The published minimum Rust trails the pinned toolchain, and CI's msrv job builds on it |
-| 3512 | Security releases, advisories and yanks follow a written runbook |
+| 3512 (done) | Security releases, advisories and yanks follow a written runbook |
 | 3518 (done) | A throwaway module built outside the workspace uses the extension API before it freezes, and an ADR decides how the extension traits are versioned |
 | 3520 (done) | The grid kit, dialogue, cinematics and bots sit behind default-on features |
 | 2020 (done) | Fuzzing in CI: cargo-fuzz over every registered format, the pack and the script sandbox, crash inputs kept as regression tests, and a threat model for untrusted files |
@@ -816,7 +815,7 @@ Nick ran a sweep of the engine through Lauren Tan's four "delusional" prompts. T
 | 4201 | CI runs only the code jobs a diff's crates can reach (reverse-dependency closure), starting with xtask-only PRs |
 | 4236 (done) | A docs-only push runs again the tests that read the docs it changed, instead of reusing their result |
 | 4239 | A reused CI job runs no `cargo xtask` command whose result a docs push can change |
-| 4240 | SonarCloud measures xtask's coverage again, from the job that runs its tests |
+| 4240 (done) | SonarCloud measures xtask's coverage again, from the job that runs its tests |
 | 4202 (done) | At most one macOS job per PR run: the macOS queue is the tail of slow PR runs |
 | 4203 | `gates --fast` builds no engine: the engine lint and rust_lines move to a light shuyi-lint crate run by the light xtask |
 | 4204 | `cargo xtask api` lists and semver-checks only the API crates in the diff's closure, and caches the base's listings |

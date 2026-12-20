@@ -143,5 +143,10 @@ new version and the rest are not.
 5. **Never yank to undo a release that worked.** A yank doesn't remove a
    version from games that already locked it. It only keeps new
    resolves off it, and a release that went out whole has nothing to
-   undo. A bad release is fixed by the next one. Security releases and
-   their yanks are 3512's.
+   undo. A bad release is fixed by the next one. A security release and
+   its yank follow the `security-release` skill
+   ([`.claude/skills/security-release/`](../.claude/skills/security-release/SKILL.md),
+   [ADR-0244](adr/0244-security-releases.md)): the fix in a draft
+   advisory's private fork, the next patch of every crate, a GitHub
+   advisory with a CVE, and a yank of every crate of each affected
+   version.

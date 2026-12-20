@@ -4,6 +4,13 @@ Not a local gate. CI's `coverage` job runs `cargo llvm-cov` without
 `shuyi-app` and the SonarCloud scan (ADR-0017). Findings come back as
 `sonar` GitHub issues (the `sonar-fix` skill), not as a failing check.
 
+xtask's tests run in `xtask-tests` on every push, never in `coverage`'s
+run (ADR-0243), so that job's Linux leg measures them itself, with `cargo
+llvm-cov nextest -p xtask`, and uploads `xtask.lcov`; the scan reads it
+beside `lcov.info` (ticket 4240). A failed or missing leg leaves the scan
+without xtask's coverage, as a failed `web-render` leaves it without the
+JS's.
+
 The web shell's own JS (`crates/cli/web/*.js`) is measured too (ticket
 3598): the `web-render` job runs its tests in headless Chromium,
 `check.py js-tests crates/cli/web`, and boots the examples with
