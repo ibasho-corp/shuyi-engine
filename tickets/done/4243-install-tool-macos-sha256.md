@@ -89,7 +89,8 @@ None.
 ## Acceptance criteria
 
 - [x] The PR's own `test (macos-latest)` job passes its
-      `install-tool.sh` step and its tests.
+      `install-tool.sh` step.
+- [ ] ~~The PR's own `test (macos-latest)` job passes its tests.~~ (not done: moved to 4245)
 - [x] `cargo xtask check-workflows` fails `sha256sum --check --strict`
       in a `run:` and in a script a workflow runs or sources, and passes
       on the repository.
@@ -127,10 +128,17 @@ None.
   starts the sound gates gives its one macOS runner to them, so this PR
   would not have run the macOS `test` leg it fixes. 4244 writes the
   header.
+- The macOS leg's `install-tool.sh` step passed on this PR (run
+  50664367868, at `e1aa76c5a`), and the leg then ran its tests for the
+  first time since 4233: three network tests fail there, a refused
+  connect read as timed out, from 4237's `Refused` port (keys
+  `test-26682bbcb72c`, `test-5d1f7bde6628`, `test-7fdd186b20f8`). They
+  are another failure, hidden behind this one, and 4245 fixes them: the
+  macOS leg stays red until it lands.
 - No game search: nothing a game builds or ships changed (CI's scripts
   and xtask only).
 
-Follow-ups: 4244
+Follow-ups: 4244, 4245
 
 Guard: `cargo xtask check-workflows` rule 10 fails a long option given to `sha256sum` or its kin in any workflow, composite action or script they run; `the_scripts_the_macos_leg_runs_are_macos_paths` fails a script the macOS `test` leg runs that isn't a `macos` path of the classifier; `crates/xtask/tests/sha256.rs` runs `check_sha256` under the runner's own `bash`.
 
