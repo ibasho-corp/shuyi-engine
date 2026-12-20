@@ -50,7 +50,7 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A run's SonarCloud analysis shows coverage for `crates/xtask` (not done: SonarCloud reads it from the merge's run on `main`, after this PR)
+- [ ] A run's SonarCloud analysis shows coverage for `crates/xtask` (not done: dropped, a PR can't show it: SonarCloud reads xtask's report from the merge's run on `main`)
 - [x] `coverage` waits for `xtask-tests` only as it waits for
       `web-render`, and still runs when it failed.
 - [x] `gates --fast` passes locally.
