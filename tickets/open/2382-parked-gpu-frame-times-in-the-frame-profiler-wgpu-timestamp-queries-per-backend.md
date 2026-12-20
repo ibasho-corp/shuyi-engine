@@ -205,6 +205,9 @@ None.
     could run, such as Metal).
 
 **Out (do not do):**
+- follow-ups written on 2026-12-20 for what the lines below leave out
+  (`docs/ROADMAP.md`, *A game-vocabulary list*): 4143 (a GPU time per
+  pass);
 - GPU time per render pass, as named spans in the ring and the trace:
   a ticket if a developer asks;
 - lining the GPU's clock up with the CPU's in the trace: the counter

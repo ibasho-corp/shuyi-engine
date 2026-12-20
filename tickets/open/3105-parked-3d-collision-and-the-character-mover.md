@@ -91,6 +91,9 @@ None.
 - **A text dump** of a `World3` and of a `MoveResult`, one line each.
 
 **Out (do not do):**
+- follow-ups written on 2026-12-20 for what the lines below leave out
+  (`docs/ROADMAP.md`, *A game-vocabulary list*): 3161 (rigid bodies over
+  rapier3d);
 - static collision from a glTF scene's named nodes (3115). **Either
   order with 3115:** if 3115 is done, build static meshes from its
   collision nodes; if not, nothing to do (3115 builds them through this

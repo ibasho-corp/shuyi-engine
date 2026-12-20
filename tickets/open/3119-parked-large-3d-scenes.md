@@ -54,6 +54,11 @@ None.
   (3017), counted in `limits` and `shuyi perf`.
 
 **Out (do not do):**
+- follow-ups written on 2026-12-20 for what the lines below leave out
+  (`docs/ROADMAP.md`, *A game-vocabulary list*): 3148 (occlusion
+  culling), 3149 (levels of detail made by `shuyi bake`, impostors),
+  3150 (texture streaming), 3155 (terrain), 2930 (meshlets and
+  GPU-driven drawing, research);
 - occlusion culling and meshlets (until a measured scene needs them);
 - 2D culling and level streaming (3343, parked);
 - terrain generation.

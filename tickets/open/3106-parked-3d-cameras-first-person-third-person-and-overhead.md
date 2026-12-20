@@ -103,6 +103,9 @@ None.
 - **A text dump** of each rig's state, one line.
 
 **Out (do not do):**
+- follow-ups written on 2026-12-20 for what the lines below leave out
+  (`docs/ROADMAP.md`, *A game-vocabulary list*): 3139 (camera shake in
+  3D), 3138 (a physical camera);
 - a free-fly debug camera (3122, parked);
 - camera shake and cinematic paths in 3D;
 - head bob and weapon sway (a game's job);

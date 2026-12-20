@@ -50,6 +50,11 @@ None.
   its toon path (3025).
 
 **Out (do not do):**
+- follow-ups written on 2026-12-20 for what the lines below leave out
+  (`docs/ROADMAP.md`, *A game-vocabulary list*): 3142 (clear coat,
+  anisotropy, sheen, iridescence, transmission), 3143 (parallax and
+  detail maps), 3144 (layered materials), 3145 (subsurface, foliage,
+  skin, eyes);
 - clearcoat, anisotropy, transmission and other `KHR_materials_*`
   extensions (listed in `limits`);
 - parallax mapping;

@@ -60,6 +60,11 @@ None.
   an effect a target can't run.
 
 **Out (do not do):**
+- follow-ups written on 2026-12-20 for what the lines below leave out
+  (`docs/ROADMAP.md`, *A game-vocabulary list*): 3126 (area lights, IES
+  profiles, light functions), 3127 (soft shadows, contact shadows,
+  bias), 3129 (clustered shading), 3130 (a physical sky), 3151
+  (volumetric fog and clouds);
 - area lights, soft shadows (PCSS) and contact shadows;
 - clustered shading for hundreds of lights (a follow-up when a measured
   scene needs it);
