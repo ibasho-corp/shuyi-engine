@@ -32,8 +32,9 @@ inside it, the engine included. Two dates matter:
 
 Free open-source software that is not monetised is largely outside the
 CRA, and an "open-source software steward" (Article 24) has lighter
-duties. So the engine's own position is a product question for Nick
-(decision ticket 3529). A game's maker has the duties whatever the
+duties. **From 3529 (done):** Nick decided the engine is a
+non-commercial open-source project, free and never charging money,
+sponsors or not (`D-2026-12-19.1`). A game's maker has the duties whatever the
 engine's position is. An engine that hands them an SBOM and a clear page
 saves every game that work.
 
@@ -90,8 +91,8 @@ finding 94.
 
 ## Nick input
 
-None. The engine's own CRA position (non-commercial project or steward)
-is Nick's, asked in 3529; this ticket works with either answer.
+None. The engine's own CRA position is Nick's answer to 3529
+(`D-2026-12-19.1`): a non-commercial open-source project.
 
 ## Scope
 
@@ -129,21 +130,21 @@ is Nick's, asked in 3529; this ticket works with either answer.
   vulnerabilities links
   [ADR-0244](../../docs/adr/0244-security-releases.md) on security
   releases.
-- **Either order with 3529:** if 3529 is done, the CRA docs page states
-  the engine's own position (its section *The engine's own position*) as
-  Nick answered question 1 in `docs/decisions.md`; if not, the page says
-  the engine's own position is not decided yet, and 3529 adds that
-  paragraph when it lands.
+- **From 3529 (done):** the page's section *The engine's own position*
+  says the engine is a non-commercial open-source project under the
+  CRA (`D-2026-12-19.1`): free and open source, never charging money,
+  sponsors or not, so it takes on no duties of its own, and it still
+  gives a game's maker the SBOM and this page. Not legal advice.
 - Behaviour: every export writes one more file beside its package.
 
 **Out (do not do):**
-- `SECURITY.md` itself, the community files and the issue forms: 2005
-  and 2849.
+- `SECURITY.md` itself: 2005; the community files and the issue forms:
+  1132 (parked).
 - How a security fix is released, advised and yanked: 3512 (done,
   ADR-0244).
-- Deciding the engine's CRA position, or whether the game's own CRA
-  duties are tracked on the game's side: 3529 asks Nick. This ticket
-  takes no position.
+- The engine's CRA position: Nick decided it in 3529
+  (`D-2026-12-19.1`). The game's own CRA duties: the game's ticket
+  `game#0938` (`D-2026-12-19.2`).
 - The game's third-party asset files (art, sound, fonts) as SBOM
   components. `NOTICES.txt` and 2223 list those; an SBOM here covers
   software components only.
@@ -244,7 +245,7 @@ into a new ticket.
       ENISA's single reporting platform, your conformity assessment and
       technical documentation, and an SBOM of anything you add outside
       Cargo.
-    - *The engine's own position* (the 3529 clause).
+    - *The engine's own position* (the 3529 line above).
 11. Docs: a row for the page in `docs/README.md`'s first table; the SBOM
     file in `docs/targets/desktop.md`, `docs/targets/playdate.md`,
     `docs/contract.md`'s export section, `skills/shuyi-ship/SKILL.md` and

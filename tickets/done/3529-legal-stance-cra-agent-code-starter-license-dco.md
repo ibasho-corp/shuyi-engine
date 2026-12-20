@@ -5,10 +5,10 @@ type: decision
 milestone: MVP
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
-nick_input: decision
-completed:
+nick_input: none
+completed: 2026-12-19
 ---
 
 # 3529 — Nick decides the project's legal stance
@@ -233,6 +233,27 @@ what it costs and what it lets start.
      to collect signatures.
    - **D. Not now.** Decide when 1132 is unparked.
 
+## Open questions
+
+- Q1 [product] How does the engine describe itself under the CRA? |
+  default: a non-commercial open-source project | settled by nick: 2026-12-19: the legal stance: the EU's Cyber Resilience Act, agent-written code, the starter code's license, the community files, the name and outside code
+- Q2 [product] Does Visions of Shuyi get a game ticket for its own CRA
+  duties? | default: yes | settled by nick: 2026-12-19: the legal stance: the EU's Cyber Resilience Act, agent-written code, the starter code's license, the community files, the name and outside code
+- Q3 [product] A written policy on agent-written code, and the copyright
+  line? | default: a short policy, the line stays | settled by nick: 2026-12-19: the legal stance: the EU's Cyber Resilience Act, agent-written code, the starter code's license, the community files, the name and outside code
+- Q4 [product] The starter code's license? | default: MIT-0 OR MIT OR
+  Apache-2.0 | settled by nick: 2026-12-19: the legal stance: the EU's Cyber Resilience Act, agent-written code, the starter code's license, the community files, the name and outside code
+- Q5 [product] The community files before the first release? | default:
+  all three now | settled by nick: 2026-12-19: the legal stance: the EU's Cyber Resilience Act, agent-written code, the starter code's license, the community files, the name and outside code
+- Q6 [product] Who receives code-of-conduct reports? | default: GitHub's
+  private reporting | settled by nick: 2026-12-19: the legal stance: the EU's Cyber Resilience Act, agent-written code, the starter code's license, the community files, the name and outside code
+- Q7 [product] The repository's topics? | default: rust, game-engine,
+  gamedev, 2d | settled by nick: 2026-12-19: the legal stance: the EU's Cyber Resilience Act, agent-written code, the starter code's license, the community files, the name and outside code
+- Q8 [product] The name: registration, or a written policy? | default: no
+  registration, a short written policy | settled by nick: 2026-12-19: the legal stance: the EU's Cyber Resilience Act, agent-written code, the starter code's license, the community files, the name and outside code
+- Q9 [product] Outside code once pull requests open: a DCO, a
+  relicensing promise? | default: both | settled by nick: 2026-12-19: the legal stance: the EU's Cyber Resilience Act, agent-written code, the starter code's license, the community files, the name and outside code
+
 ## Scope
 
 **In:**
@@ -291,16 +312,16 @@ what it costs and what it lets start.
 
 ## Acceptance criteria
 
-- [ ] `docs/decisions.md` has the six answers in Nick's words, and the
+- [x] `docs/decisions.md` has the six answers in Nick's words, and the
       rules each leads to.
-- [ ] Each answer that needs work names its ticket, and that ticket's
+- [x] Each answer that needs work names its ticket, and that ticket's
       Scope matches the answer.
-- [ ] *Still open* no longer lists who may contribute, unless question 6
+- [x] *Still open* no longer lists who may contribute, unless question 6
       was answered D.
-- [ ] 1132 and 2005 say the same as the answers to questions 4 and 6.
-- [ ] The book's chapter is updated (2802), or the completion notes have
+- [x] 1132 and 2005 say the same as the answers to questions 4 and 6.
+- [x] The book's chapter is updated (2802), or the completion notes have
       a `Book:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -308,5 +329,52 @@ what it costs and what it lets start.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+Nick answered the six questions on 2026-12-19, recorded in
+`docs/decisions.md`, *2026-12-19: the legal stance* (`D-2026-12-19.1` to
+`.10`):
+
+1. **The CRA:** the engine is a non-commercial open-source project,
+   sponsors or not. 2846's page says so (its clause rewritten). The game
+   gets `game#0938`: the minimal steps, no lawyer, and not selling in
+   the EU if it proves more than minimal.
+2. **Agent-written code:** a one-page policy (2847's ADR) and the
+   license-text check; `LICENSE-MIT`'s line stays. 2847's Scope says
+   so.
+3. **The starter code:** `MIT-0 OR MIT OR Apache-2.0`, and `shuyi new`
+   asks whether to include the engine notice and whether to show the
+   made-with card, both defaulting to yes. 2848 grew to ask both
+   (estimate 600 → 750 lines); 3279's line that `shuyi new` asks nothing
+   now says 2848 asks.
+4. **The community files:** as decided on 2026-11-01: only `SECURITY.md`,
+   with the release (2005). 2849 no longer writes `SECURITY.md`, a code
+   of conduct, issue forms or `TRADEMARKS.md`; the code of conduct and
+   forms stay with parked 1132. The topics: yes, Nick's click (in 2849's
+   setup), `3d` later.
+5. **The name:** unregistered; a few lines in the README's *The name* on
+   outside modules (2849, rewritten small).
+6. **Outside code:** decided when pull requests are wanted. *Still open*
+   keeps "who may contribute"; 1132 asks it.
+
+Deviations:
+- The ticket asked one question at a time; Nick's first answers asked
+  for plainer questions and no lawyer, so the lawyer options were
+  dropped from questions 2 and 5, and questions 5 and 6 were asked
+  together.
+- Question 2's last answer chose no option; the default (page and
+  check) is recorded and Nick may veto it. Question 4's answer asked to
+  stop overcomplicating, recorded as keeping the 2026-11-01 decision.
+- Question 3 brought a new wish (the made-with card asked in `shuyi
+  new`), folded into 2848 rather than a new ticket: same command, same
+  question flow.
+- Tickets that named 2849's old scope were updated: 1132, 2005, 2526,
+  2843, 2846, 2847, 2869, 2874 and 3512. 3336 and 3507 named 3529 for
+  branch protection, which is 2060's; they now name 2060. 2861 and 2889
+  now state the answer.
+- Acceptance: *Still open* still lists who may contribute, as question 6
+  was answered "decide then" (the D of the ticket's options).
+
+Follow-ups: none (2846, 2847, 2848, 2849 and `game#0938` carry the
+work)
+Game: game#0938 (the game's CRA steps; nothing to adopt from the engine
+until 2846)
+Book: none, a decision: no public API or behaviour changes.

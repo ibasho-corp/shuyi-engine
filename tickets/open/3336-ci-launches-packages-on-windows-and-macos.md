@@ -170,7 +170,7 @@ runs the plan is a smoke run and a picture check at once.
   (`crates/cli/src/contract/new/tests.rs` checks it), and a game's
   release has no plan to run.
 - Making the new cells required checks on `main`: branch protection is
-  Nick's (decision ticket 3529).
+  Nick's (decision ticket 2060).
 - A lint that every CI job has a timeout, and CI's cost ledger: 3508.
   This ticket sets its own jobs' timeouts only.
 - What a target's support tier promises: 3338.
