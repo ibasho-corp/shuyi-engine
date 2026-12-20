@@ -187,10 +187,11 @@ What was done:
   game, and fails a target with no keyboard, the answer carrying the new
   code `SH3027` (`crates/cli/errors/SH3027.md`). `BasicTools::controls`
   passes the game's answer.
-- ADR-0246. The `shuyi-input` skill, the book's chapter 4 (a new
-  section, *A game that takes no controller*, and `: optional` in the
-  macro's snippet) and chapter 9, and `docs/contract.md`'s
-  `check --target`.
+- ADR-0246. The `shuyi-input` skill (a new section, *A game that takes
+  no controller*), the book's chapter 4 (a paragraph and the snippet
+  `no_controller` under *Rebinding*, and `: optional` in the macro's
+  snippet) and chapter 9 (a line on the check, linking `SH3027`'s page),
+  and `docs/contract.md`'s `check --target`.
 - Tests: `crates/shuyi/tests/action_set.rs` (each flag form),
   `crates/shuyi/tests/no_controller.rs` (a short-path game whose player
   leaves the Key bindings screen with keys only, and the same game
@@ -231,6 +232,10 @@ Deviations:
   contract at version 62; `check.rs`'s `targets` gave its reading of the
   controls to a helper, `controls_of`, to stay under clippy's hundred
   lines.
+- The book says it in few words: chapters 4 and 9 were at their caps
+  in `tools/book-budget.ron` (`cargo xtask check-book`), so the whole of
+  it is in the `shuyi-input` skill, the website's how-to, and in
+  `SH3027`'s page.
 - The PR is past the ticket's split point (1,000 lines): the
   `check --target` refusal was written and tested before the count
   passed it, so it lands here (`work-ticket` §3, a split keeps finished
@@ -249,7 +254,9 @@ takes a controller as before, and writes its `Action` by hand (searched
 its repository for `action_set!`, `GameControls`, `FitRule`,
 `takes_controller` and `no_controller`).
 
-Coordinated: 2430, 2431, 2893, 2894 and 4239 were told the files
-(`[shuyi-intent]`); none answered with an overlap.
+Coordinated: 2430 (both write `crates/ui/src/ctx.rs`, `crates/ui/src/game.rs`, the `shuyi-input` skill and the book's `actions.md`, in different lines; the second to land merges `main`)
+Coordinated: 2431 (both write `crates/ui/src/game.rs`, the `shuyi-input` skill and the book's `actions.md`; 2431 lands first and this ticket merges `main` after it. Its `Game::step` is at clippy's line limit, so the device rule here is a helper, `Game::help_device`)
+Coordinated: 2893 (its search test needs the word "rebinding" in the input how-to, written from the `shuyi-input` skill: the skill keeps it)
+Coordinated: 2894 and 4239 were told the files (`[shuyi-intent]`); no file overlaps.
 
 Follow-ups: none

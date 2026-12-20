@@ -147,8 +147,8 @@ checks, for each target the game lists, that:
   ([chapter 4](@/learn/book/actions.md)). A target with no keyboard (a Steam Deck) plays with the
   buttons of the keymap file's table named after it, `targets: { "steam-deck": { … } }`; when the
   actions don't fit, the screen changes, since the engine never folds actions onto fewer buttons.
-  A game that [takes no controller](@/learn/book/actions.md#a-game-that-takes-no-controller) has
-  no buttons to check, and fails on a target with no keyboard;
+  A game that takes no controller has no buttons to check, and fails on a target with no
+  keyboard ([`SH3027`](@/learn/errors/sh3027.md));
 - on a one-bit target, every palette role has a pattern;
 - the `app` part keeps its rules, its icon is a square PNG of 512 pixels or more, and the files
   `app-info` writes are up to date. An id under `com.example.` is a warning: two games with it share
@@ -747,17 +747,6 @@ check --target playdate: 2 error(s), 1 warning(s) (targets/playdate.ron)
 
 The second error there is the other common one: a target with no keyboard needs its own table of
 buttons in the keymap file.
-
-**A game that takes no controller, on a target with no keyboard.** The game said
-`no_controller`, and `shuyi.ron` lists the Playdate:
-
-```text
-check --target playdate: 1 error(s), 0 warning(s) (targets/playdate.ron)
-  error: playdate: targets."playdate": the game takes no controller, and playdate has no keyboard: nothing there plays it
-check: error[SH3027]: The game takes no controller, and the target has no keyboard
-  help: take the target out of shuyi.ron's `targets`, or let the game take a controller (drop its `no_controller`) and give the target a table of buttons in the keymap file
-  see: shuyi explain SH3027
-```
 
 **A target the game doesn't list.**
 
