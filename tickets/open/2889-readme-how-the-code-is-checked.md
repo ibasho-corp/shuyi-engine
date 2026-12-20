@@ -44,7 +44,9 @@ The facts the section states, each from its source:
   (D-2026-12-16.1), and the checks stand in for it.
 - What hasn't been done, each item with its ticket or decision: the
   weekly full mutation run has not finished (3553); and the legal
-  stance on agent-written code (3529).
+  stance on agent-written code: Nick chose a one-page policy and a
+  check against pasted license text (`D-2026-12-19.4`), which 2847
+  writes.
 
 ## Nick input
 
@@ -71,9 +73,11 @@ None. Nick settled the product question on 2026-12-16 (D-2026-12-16.1).
 - **Either order with 3553:** if 3553 is done, the mutation line says
   the full run finishes weekly and links it; if not, the line says it
   has not finished yet and names 3553 (3553 changes it when it lands).
-- **Either order with 3529:** if 3529 is done, the legal line states
-  Nick's answer and links it; if not, it says no stance is decided yet
-  and names 3529.
+- **From 3529 (done):** the legal line says the engine is free and open
+  source, that agent-written code has a one-page policy and a check
+  against pasted license text (2847), and links Nick's answer
+  (`docs/decisions.md`, *2026-12-19: the legal stance*,
+  `D-2026-12-19.4`).
 
 **Out (do not do):**
 - 2861's page, and launch posts (2859, 2865).
@@ -91,8 +95,8 @@ None. Nick settled the product question on 2026-12-16 (D-2026-12-16.1).
    row of `docs/README.md`).
 4. Add the sentence to `crates/shuyi/src/lib.rs`, and run `cargo doc -p
    shuyi --no-deps` with `RUSTDOCFLAGS=-D warnings`.
-5. Add the reverse clause to 3553 and 3529 if they are still open ("the
-   PR that closes this changes the README section's line").
+5. Add the reverse clause to 3553 if it is still open ("the PR that
+   closes this changes the README section's line").
 
 ## Acceptance criteria
 
@@ -108,7 +112,7 @@ None. Nick settled the product question on 2026-12-16 (D-2026-12-16.1).
 - [ ] It holds no count of lines, commits or coverage.
 - [ ] `crates/shuyi/src/lib.rs`'s crate doc links the section, and
       `cargo doc -p shuyi --no-deps` passes with `-D warnings`.
-- [ ] 3553 and 3529, if open, name this section in their Scope.
+- [ ] 3553, if open, names this section in its Scope.
 - [ ] The book's chapter is updated (2802), or the completion notes have
       a `Book:` line saying why not.
 - [ ] The completion notes have a `Skills:` line saying why the skill

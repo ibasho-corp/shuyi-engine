@@ -329,10 +329,11 @@ crate" paragraph to the README's *The name* section.
     writes the section in `docs/writing-a-module.md` itself).
   - The `add` row of `docs/contract.md`.
   - The README's "Naming your crate" paragraph (Nick input, above).
-  - **Either order with 2849:** if 2849 is done, `TRADEMARKS.md`
-    exists; replace its line saying the `shuyi-*` naming rule is open
-    with Nick's rule, and link the README paragraph; if not, nothing to
-    do (2849 writes the rule from `docs/decisions.md`).
+  - **Either order with 2849:** if 2849 is done, the README's *The
+    name* has its lines on outside `shuyi-*` modules (no `TRADEMARKS.md`,
+    `D-2026-12-19.9`); add Nick's naming rule there and link the
+    "Naming your crate" paragraph; if not, nothing to do (2849 writes
+    the rule from `docs/decisions.md`).
   - 2809, which waits for this ticket, adds the line `shuyi add
     <crate>@<version>` and a link to `docs/writing-a-module.md` to its
     Assets page's Modules group.

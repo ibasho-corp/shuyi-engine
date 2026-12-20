@@ -60,14 +60,14 @@ writer and snapshot (`crates/cli/src/notices.rs`,
 `crates/cli/src/notices/`, `crates/cli/src/web.rs`). So a scan of the
 diff starts clean.
 
-The policy is Nick's: decision 3529 asks him whether he wants a policy
-on agent-written code, how the copyright line should read, and whether
-he wants a one-off lawyer's opinion before the first release. This ticket
-writes down his answer and builds the scan, which is technical.
+**From 3529 (done):** Nick wants the engine loose on purpose, and chose
+a one-page policy and the scan, with `LICENSE-MIT`'s line as it is and
+no lawyer (`D-2026-12-19.3`, `D-2026-12-19.4`). The ADR below is that
+page, written for anyone adopting the engine. The scan is technical.
 
 Related: 1132 (parked) writes `CONTRIBUTING.md`, which "covers how
-AI-assisted work is judged" for outside contributors. 2849 writes the
-other community files. 2846 writes the SBOM. Research 2915 sorted
+AI-assisted work is judged" for outside contributors, and the other
+community files; 2005 writes `SECURITY.md`. 2846 writes the SBOM. Research 2915 sorted
 AI-use *signals* for previews (C2PA and so on). That is about media a
 game shows, not about this repository's code.
 
@@ -75,8 +75,7 @@ game shows, not about this repository's code.
 
 ## Nick input
 
-`None.` here: the question is decision 3529, which this ticket waits
-for. Its answer in `docs/decisions.md` is what step 1 writes up.
+`None.` Nick answered in 3529 (`D-2026-12-19.4`); step 1 writes it up.
 
 ## Scope
 
@@ -92,12 +91,11 @@ for. Its answer in `docs/decisions.md` is what step 1 writes up.
   - what ADR-0021's clean room does and does not cover, and the added
     rule: **GPL, LGPL, AGPL or MPL source is never pasted into, or kept
     open in, a session that edits this repository**;
-  - the copyright line as Nick decided in 3529 (for example "Nick Wentz
-    and the Shuyi Engine contributors"), or that it stays;
+  - that the copyright line stays `Copyright (c) 2026 Nick Wentz`
+    (`D-2026-12-19.4`): code with no human author is at worst public
+    domain, looser than the license, so the line costs a user nothing;
   - what the scan below catches and what it cannot (a memorised snippet
     with its notice stripped).
-- `LICENSE-MIT`'s copyright line (`LICENSE-APACHE` has no appendix or
-  copyright line), changed only if 3529's answer says so.
 - One line in `AGENTS.md` rule 7 (*Licenses*) pointing to the ADR.
 - `cargo xtask check-license-text --base <rev>`: a new module
   `crates/xtask/src/license_text.rs`. It reads the lines the branch adds
@@ -135,13 +133,13 @@ for. Its answer in `docs/decisions.md` is what step 1 writes up.
 **Out (do not do):**
 - `CONTRIBUTING.md` and how outside contributors' AI-assisted PRs are
   judged: 1132 (parked) writes it, and links this ADR.
-- `SECURITY.md`, the code of conduct, the issue forms and the trademark
-  policy: 2849.
+- `SECURITY.md`: 2005; the code of conduct and the issue forms: 1132
+  (parked); the name's lines in the README: 2849.
 - Snippet matching against a database of open-source code (SCANOSS,
   ScanCode's matching): it sends code to an outside service or needs a
-  large index. The ADR says why it was left out. A ticket only if Nick's
-  3529 answer asks for one.
-- A lawyer's opinion: Nick's call in 3529, outside the repository.
+  large index. The ADR says why it was left out.
+- A lawyer's opinion: none, by Nick's answer to 3529 (`D-2026-12-19.3`).
+- `LICENSE-MIT`'s copyright line: it stays (`D-2026-12-19.4`).
 - The game's own policy: the game repository's business.
 - Rewriting history or commit trailers.
 
@@ -151,11 +149,7 @@ for. Its answer in `docs/decisions.md` is what step 1 writes up.
 
 1. Read Nick's answer to 3529 in `docs/decisions.md`. Write the ADR as
    *Scope* says, quoting the decision and linking ADR-0002 §8, ADR-0021
-   §2 and ADR-0092. Add it to `docs/adr/README.md`. If the answer
-   changes the copyright line, change `LICENSE-MIT` and every place
-   that copies it
-   (`git grep -n "Copyright (c) 2026 Nick Wentz"`: today
-   `crates/cli/src/web.rs` and NOTICES.txt's snapshot).
+   §2 and ADR-0092. Add it to `docs/adr/README.md`.
 2. Add the line to `AGENTS.md` rule 7.
 3. Write `crates/xtask/src/license_text.rs`:
    - `pub fn added_lines(repo_root, base) -> Result<Vec<Added>, String>`
@@ -184,8 +178,7 @@ for. Its answer in `docs/decisions.md` is what step 1 writes up.
 
 - [ ] The ADR exists, is listed in `docs/adr/README.md`, quotes Nick's
       3529 answer, and states the GPL-in-a-session rule.
-- [ ] `LICENSE-MIT`'s copyright line matches Nick's answer (changed, or
-      the ADR says it stays).
+- [ ] The ADR says `LICENSE-MIT`'s copyright line stays, and why.
 - [ ] `AGENTS.md` rule 7 links the ADR.
 - [ ] A branch adding `// GNU General Public License` to a file under
       `crates/` fails `cargo xtask check-license-text` with its path and

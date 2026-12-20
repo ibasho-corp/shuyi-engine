@@ -131,7 +131,7 @@ and stars.
 - A backup crates.io owner, a successor, and a promised response time:
   2016, parked.
 - The community files, the issue forms and the rest of `SECURITY.md`:
-  2005, 2849 and 1132 (parked).
+  2005 and 1132 (parked).
 - The threat model for untrusted files, and fuzzing: 2020.
 - Advisories in our dependencies: ADR-0037 and the `dependency-upkeep`
   skill, unchanged. The runbook says when one becomes ours: only when
