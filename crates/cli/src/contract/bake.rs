@@ -45,6 +45,7 @@ use shuyi_assets::format::{AssetKind, Formats};
 use shuyi_assets::image::PNG_SIGNATURE;
 use shuyi_assets::pack::{Bake, Baked, Index, Pack};
 
+use super::paths::inside;
 use super::{Answer, Op, Problem, codes, target};
 use crate::export::CONTENT;
 use crate::export::playdate;
@@ -311,15 +312,17 @@ fn out_file(input: &BakeInput) -> String {
 /// The absolute path of `content`, a folder of the project at `root` written
 /// from it with `/`; or why it isn't one.
 pub fn content_folder(root: &Path, content: &str) -> Result<PathBuf, String> {
-    let outside = content.starts_with('/')
-        || content.contains([':', '\\'])
-        || content
-            .split('/')
-            .any(|part| matches!(part, "" | "." | ".."));
-    if outside {
+    // Inside the project as an output path is ([`inside`]), and written
+    // with `/` alone: the game's tool program is built with it.
+    let refused = if content.contains('\\') {
+        Some("it has a `\\`".to_owned())
+    } else {
+        inside(content).err().map(|why| why.to_string())
+    };
+    if let Some(why) = refused {
         return Err(format!(
             "the content root `{content}`: write it from the project's root, with `/`, and no \
-             empty part, `.` or `..`"
+             empty part, `.` or `..` ({why})"
         ));
     }
     let folder = root.join(content);

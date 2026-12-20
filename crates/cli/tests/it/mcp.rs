@@ -547,13 +547,21 @@ fn read_perf_as_a_stream(client: &mut Client) {
     let limits = reset["structuredContent"]["limits"].to_string();
     assert!(limits.contains("read from 0"), "{limits}");
 
-    // `run --perf --perf-out`: a summary, and a line per kept frame.
-    let dir = crate::scratch("mcp-perf");
-    let file = dir.join("perf.jsonl");
+    // `run --perf --perf-out`: a summary, and a line per kept frame,
+    // written from the project's folder (an absolute path is refused).
+    let outside = crate::scratch("mcp-perf").join("perf.jsonl");
+    let refused = client.call(
+        "run",
+        &json!({ "project": "examples/hello-grid",
+                "perf_out": outside.display().to_string() }),
+    );
+    assert_eq!(refused["structuredContent"]["code"], "SH0001", "{refused}");
+    assert!(!outside.exists());
+    let relative = format!("target/mcp-perf-{}/perf.jsonl", std::process::id());
+    let file = root().join("examples/hello-grid").join(&relative);
     let ran = client.call(
         "run",
-        &json!({ "project": "examples/hello-grid", "frames": 120,
-                "perf_out": file.display().to_string() }),
+        &json!({ "project": "examples/hello-grid", "frames": 120, "perf_out": relative }),
     );
     assert_eq!(ran["isError"], false, "{ran}");
     let answer = &ran["structuredContent"];
@@ -592,7 +600,10 @@ fn read_perf_as_a_stream(client: &mut Client) {
     });
     assert!(loaded, "{tags:?}");
     assert_eq!(summary["heap_growth"]["to"], 120, "{summary}");
-    let _ = std::fs::remove_dir_all(&dir);
+    if let Some(dir) = file.parent() {
+        let _ = std::fs::remove_dir_all(dir);
+    }
+    let _ = std::fs::remove_dir_all(outside.parent().unwrap_or(&outside));
     take_heap_snapshots_and_a_diff(client);
 }
 
@@ -886,4 +897,98 @@ fn a_server_cut_to_groups_lists_only_theirs_and_refuses_the_others_naming_the_gr
     client.stdin = None;
     let status = client.server.wait().unwrap();
     assert!(status.success(), "{status}");
+}
+
+/// The names in `dir`, sorted.
+fn names_in(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(dir)
+        .unwrap_or_else(|e| panic!("{}: {e}", dir.display()))
+        .map(|entry| {
+            let entry = entry.unwrap_or_else(|e| panic!("{}: {e}", dir.display()));
+            entry.file_name().to_string_lossy().into_owned()
+        })
+        .collect();
+    names.sort_unstable();
+    names
+}
+
+#[test]
+fn an_output_path_leaving_the_folder_is_refused_and_nothing_written() {
+    // The server runs in `game`; `watched` holds it, and `x` beside it.
+    let watched = crate::scratch("mcp-outputs");
+    let game = watched.join("game");
+    std::fs::create_dir_all(watched.join("x")).unwrap();
+    std::fs::write(watched.join("x/kept.ogg"), "kept").unwrap();
+    std::fs::create_dir_all(&game).unwrap();
+    let mut client = Client::start(&game);
+    client.request(
+        "initialize",
+        &json!({ "protocolVersion": "2025-06-18", "capabilities": {},
+                "clientInfo": { "name": "the test", "version": "1" } }),
+    );
+    client.send(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }));
+    let tools = client.request("tools/list", &json!({}));
+    for name in ["clip", "compare", "bake", "sfx", "attach"] {
+        let tool = tools["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|tool| tool["name"] == name)
+            .unwrap();
+        assert_eq!(tool["annotations"]["destructiveHint"], true, "{name}");
+    }
+    let calls = [
+        ("clip", "out", json!({ "out": "../x.gif" })),
+        ("clip", "out", json!({ "out": "/tmp/x.gif" })),
+        ("clip", "out", json!({ "out": "C:/x.gif" })),
+        ("clip", "out", json!({ "out": "\\\\host\\x.gif" })),
+        (
+            "compare",
+            "clip.out",
+            json!({ "file": "a.ron", "field": "a", "a": "1", "b": "2",
+                                        "clip": { "out": "../x.gif" } }),
+        ),
+        ("bake", "out", json!({ "out": "../x.pack" })),
+        ("bake", "sheet", json!({ "sheet": "../x.txt" })),
+        ("bake", "audio", json!({ "audio": "../x" })),
+        (
+            "sfx",
+            "out",
+            json!({ "source": "coin", "out": "../x.sfx.ron" }),
+        ),
+        ("sfx", "wav", json!({ "source": "coin", "wav": "../x.wav" })),
+        ("attach", "screenshot", json!({ "screenshot": "../x.png" })),
+        (
+            "attach",
+            "perf_follow",
+            json!({ "perf_follow": "../x.jsonl" }),
+        ),
+        ("export", "out", json!({ "out": "../x" })),
+        ("playtest", "history", json!({ "history": "../x" })),
+        ("run", "perf_out", json!({ "perf_out": "../x.jsonl" })),
+        ("blender", "out", json!({ "script": "a.py", "out": "../x" })),
+        ("patch", "file", json!({ "file": "../x.ron" })),
+    ];
+    for (name, field, arguments) in calls {
+        let result = client.call(name, &arguments);
+        assert_eq!(result["isError"], true, "{name}: {result}");
+        let answer = &result["structuredContent"];
+        assert_eq!(answer["code"], "SH0001", "{name}: {answer}");
+        let error = answer["error"].as_str().unwrap();
+        assert!(error.starts_with(&format!("{field}: `")), "{name}: {error}");
+        assert_eq!(names_in(&watched), ["game", "x"], "{name}");
+        assert_eq!(names_in(&watched.join("x")), ["kept.ogg"], "{name}");
+        assert_eq!(names_in(&game), Vec::<String>::new(), "{name}");
+    }
+    // A path inside, with `/` or `\\`, is written inside.
+    for out in ["sounds/a.sfx.ron", "sounds\\b.sfx.ron"] {
+        let result = client.call("sfx", &json!({ "source": "coin", "out": out }));
+        assert_eq!(result["isError"], false, "{out}: {result}");
+        assert!(game.join(out).is_file(), "{out}");
+    }
+    assert_eq!(names_in(&watched), ["game", "x"]);
+    client.stdin = None;
+    let status = client.server.wait().unwrap();
+    assert!(status.success(), "{status}");
+    let _ = std::fs::remove_dir_all(&watched);
 }

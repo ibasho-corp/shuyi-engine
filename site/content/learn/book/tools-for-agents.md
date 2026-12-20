@@ -281,8 +281,10 @@ The tool list costs the agent too: its client reads every tool's description and
 first call. So each tool says what it does to the world, in MCP's
 `annotations`: `readOnlyHint` for the tools that only read (`docs`, `check`, `scene`, ...),
 `destructiveHint` for those that may lose something (`export` replaces its folder, `start`, `reset`
-and `stop` end the running game, `autobalance` writes over a stage), and a `title`; a client uses
-them to know which calls to ask you about. The answers' schemas leave out each field's words: `cargo shuyi schema session.step.output` prints them. A test holds the list
+and `stop` end the running game, `autobalance` writes over a stage, `clip`, `bake` and `sfx` write
+over a file of the same name), and a `title`; a client uses them to know which calls to ask you
+about. A path a tool writes stays inside its folder: through the server, `out: "../x.gif"` or an
+absolute path is refused, and nothing is written. The answers' schemas leave out each field's words: `cargo shuyi schema session.step.output` prints them. A test holds the list
 under a budget that only falls. And when an agent needs only some tools, list only
 those groups:
 

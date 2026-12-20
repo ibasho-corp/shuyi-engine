@@ -444,6 +444,12 @@ fn a_content_root_is_a_folder_of_the_project_and_needs_the_tool_program() {
         "demo\\files",
         "c:/demo",
         "demo//files",
+        // Refused by `inside`, as an output path through MCP is.
+        "",
+        "..",
+        "demo/./files",
+        "demo:files",
+        "\\\\host\\demo",
     ] {
         let refused = content_folder(&dir, wrong).unwrap_err();
         assert!(

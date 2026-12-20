@@ -300,7 +300,14 @@ fn every_tool_says_its_access_with_all_four_hints_and_a_title() {
     for loses in ["reset", "export", "start", "autobalance", "stop", "patch"] {
         assert!(hint(loses, "destructiveHint"), "{loses}");
     }
-    for writes in ["new", "add", "bake", "attach", "step"] {
+    // Each writes over a file of the same name, or empties one (ticket 3761).
+    for replaces in ["clip", "compare", "bake", "sfx", "attach"] {
+        assert!(
+            hint(replaces, "destructiveHint") && !hint(replaces, "readOnlyHint"),
+            "{replaces}"
+        );
+    }
+    for writes in ["new", "add", "step", "playtest", "blender"] {
         assert!(
             !hint(writes, "readOnlyHint") && !hint(writes, "destructiveHint"),
             "{writes}"
