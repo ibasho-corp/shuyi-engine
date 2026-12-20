@@ -60,6 +60,7 @@ pub mod forward;
 pub mod host;
 pub mod install;
 mod news;
+mod outputs;
 pub mod resources;
 pub mod server;
 mod tasks;
@@ -845,7 +846,8 @@ pub(crate) enum Effect {
     Reads,
     /// What it makes (files, a game played on), losing nothing.
     Writes,
-    /// What may be lost: files replaced, a running game ended.
+    /// What may be lost: files replaced or emptied, a folder emptied, a
+    /// running game ended.
     Loses,
 }
 
@@ -907,9 +909,11 @@ pub(crate) fn access(op: Op, session: bool) -> Access {
         (Op::Scene, false) => Access::reads("Read a one-off run's scene"),
         (Op::Scene, true) => Access::reads("Read the session's scene"),
         (Op::Replay, _) => Access::reads("Replay a record"),
-        // The same replay gives the same bytes.
-        (Op::Clip, _) => Access::writes("Make a GIF of the game's play", true),
-        (Op::Compare, _) => Access::writes("Compare two values side by side", true),
+        // It writes its GIF over a file of the same name. The same replay
+        // gives the same bytes.
+        (Op::Clip, _) => Access::loses("Make a GIF of the game's play", true),
+        // It writes its GIF over a file of the same name.
+        (Op::Compare, _) => Access::loses("Compare two values side by side", true),
         (Op::Crash, _) => Access::reads("Read a crash report"),
         (Op::Verify, _) => Access::reads("Play and judge the game's scenarios"),
         // Each run is kept in the history, unless `no_history`.
@@ -920,13 +924,16 @@ pub(crate) fn access(op: Op, session: bool) -> Access {
         // It writes over a data file. It answers the ops that undo it, but a
         // kind of the game's formats may refuse them, so a client asks first.
         (Op::Patch, _) => Access::loses("Edit a data file", false),
-        (Op::Bake, _) => Access::writes("Bake the game's pack", true),
+        // It writes the pack and its sheet over files of the same names,
+        // and empties its `audio` folder before writing into it.
+        (Op::Bake, _) => Access::loses("Bake the game's pack", true),
         // It replaces its `out` folder.
         (Op::Export, _) => Access::loses("Build and package the game", false),
         (Op::Doctor, _) => Access::reads("Check the toolchain"),
         // The same script gives the same files; it runs an outside program.
         (Op::Blender, _) => Access::writes("Run a Blender script", true),
-        (Op::Sfx, _) => Access::writes("Make a sound effect", true),
+        // With `out` or `wav`, it writes over a file of the same name.
+        (Op::Sfx, _) => Access::loses("Make a sound effect", true),
         // It replaces clips made again, and removes the clips it made that
         // the game no longer wants, inside the game's voice folder.
         (Op::Voice, _) => Access::loses("Make the game's voice clips", false),
@@ -937,8 +944,9 @@ pub(crate) fn access(op: Op, session: bool) -> Access {
             open_world: true,
             ..Access::reads("Read what changed in the engine")
         },
-        // It presses a player's keys in a running build.
-        (Op::Attach, _) => Access::writes("Play a running build over the link", false),
+        // It presses a player's keys in a running build, and with
+        // `screenshot` or `perf_follow` writes over (or empties) that file.
+        (Op::Attach, _) => Access::loses("Play a running build over the link", false),
         // The running game is lost.
         (Op::Start, _) => Access::loses("Start the session's game", false),
         (Op::Step, _) => Access::writes("Play the session's game on", false),

@@ -511,6 +511,19 @@ fn schema(name: &str) -> serde_json::Value {
 }
 
 #[test]
+fn the_cli_writes_an_output_path_as_given_even_out_of_its_folder() {
+    // A person's shell is theirs, and CI bakes `--out ../../target/…`: only
+    // the MCP server keeps an output path inside its folder (ticket 3761).
+    let dir = scratch("cli-out");
+    let inner = dir.join("game");
+    fs::create_dir_all(&inner).unwrap();
+    let output = shuyi(&inner, &["sfx", "coin", "--out", "../x.sfx.ron", "--json"]);
+    assert_eq!(output.status.code(), Some(0), "{}", stdout(&output));
+    assert!(dir.join("x.sfx.ron").is_file());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn sfx_writes_a_preset_and_its_sound_as_its_schema_says_with_no_project() {
     let dir = scratch("sfx");
     let output = shuyi(

@@ -636,14 +636,14 @@ impl Item {
         }
     }
 
-    /// Where it is drawn among the items of its layer: a rectangle's or a
-    /// sprite's [`SortKey`], the default one for a painted picture, or
-    /// `None` for a gizmo, drawn over every item of its layer.
+    /// Where it is drawn among the items of its layer: a rectangle's, a
+    /// sprite's or a painted picture's [`SortKey`], or `None` for a gizmo,
+    /// drawn over every item of its layer.
     pub const fn sort(&self) -> Option<SortKey> {
         match self {
             Item::Rect(o) => Some(o.sort),
             Item::Sprite(s) => Some(s.sort),
-            Item::Painted(_) => Some(SortKey::DEFAULT),
+            Item::Painted(p) => Some(p.sort),
             Item::Gizmo(_) => None,
         }
     }

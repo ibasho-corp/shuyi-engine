@@ -90,7 +90,23 @@ pub fn insert(
 }
 
 /// Sprite `name` of `atlas` drawn in all of `dest`, from its page's
-/// picture, if the atlas has it.
+/// picture, if the atlas has it, with the
+/// [default](crate::frame::SortKey::DEFAULT) sort key. A unit is keyed as a
+/// [`Sprite`](crate::frame::Sprite) is, by its foot in its band (ADR-0196):
+///
+/// ```
+/// # use shuyi_assets::atlas::AtlasBuilder;
+/// # use shuyi_assets::image::Image;
+/// use shuyi_ui::frame::atlas;
+/// use shuyi_ui::frame::{Layer, PxRect, SortKey};
+/// # let mut builder = AtlasBuilder::new("units", 32);
+/// # builder.add("knight", &Image::filled(8, 16, [200, 200, 200, 255]))?;
+/// # let units = builder.build()?;
+/// let knight = atlas::sprite(&units, "knight", PxRect::new(40, 24, 8, 16), Layer::Over)
+///     .map(|knight| knight.with_sort(SortKey::UNITS).sorted_by_foot());
+/// assert_eq!(knight.map(|k| k.sort), Some(SortKey::UNITS.with_y(39)));
+/// # Ok::<(), shuyi_assets::atlas::AtlasError>(())
+/// ```
 pub fn sprite(atlas: &Atlas, name: &str, dest: PxRect, layer: Layer) -> Option<PaintedSprite> {
     let placed = atlas.get(name)?;
     let page = atlas.pages().get(placed.page)?;

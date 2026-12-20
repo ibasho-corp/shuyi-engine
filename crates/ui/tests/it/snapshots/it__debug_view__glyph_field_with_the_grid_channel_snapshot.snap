@@ -54,14 +54,14 @@ g = fg:text bg:background
 --- overlays ---
 over  113,158 14x2  piece
 over  129,174 14x2  piece
-over  111,144 3x1  cursor
-over  111,144 1x3  cursor
-over  125,144 3x1  cursor
-over  127,144 1x3  cursor
-over  111,157 3x1  cursor
-over  111,155 1x3  cursor
-over  125,157 3x1  cursor
-over  127,155 1x3  cursor
+over  111,144 3x1  cursor sort=300,0,0
+over  111,144 1x3  cursor sort=300,0,0
+over  125,144 3x1  cursor sort=300,0,0
+over  127,144 1x3  cursor sort=300,0,0
+over  111,157 3x1  cursor sort=300,0,0
+over  111,155 1x3  cursor sort=300,0,0
+over  125,157 3x1  cursor sort=300,0,0
+over  127,155 1x3  cursor sort=300,0,0
 over  gizmo grid bounds line 0,0 0,319
 over  gizmo grid bounds line 16,0 16,319
 over  gizmo grid bounds line 32,0 32,319

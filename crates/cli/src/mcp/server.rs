@@ -1126,6 +1126,8 @@ impl<'a> Server<'a> {
             || !tasked(op)
             || (session && op != Op::Start)
             || !arguments["link"].is_null()
+            // Refused as `tools/call` refuses it, with nothing run.
+            || super::outputs::refused(op, session, &arguments).is_some()
         {
             return None;
         }
@@ -1496,6 +1498,10 @@ impl<'a> Server<'a> {
         if !self.groups.has(group(op, session)) {
             let why = not_listed(name, group(op, session), self.groups);
             return error(id, INVALID_PARAMS, &why);
+        }
+        // An output path leaving its folder: nothing runs (ticket 3761).
+        if let Some(refused) = super::outputs::refused(op, session, &arguments) {
+            return response(id, &tool_result(&refused, None));
         }
         let gone = |op: Op, why: String| {
             response(

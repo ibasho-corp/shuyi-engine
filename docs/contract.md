@@ -1223,7 +1223,17 @@ installer with the working folder's `rust-toolchain.toml` toolchain,
 `rustup target add`, MSYS2 through `winget` and its `pacman`, the
 game's `scripts/setup-linux.sh` or the distribution's package manager,
 or `xcode-select --install`. `shuyi setup` lists them, and with `--yes`
-runs them in order (ticket 3582). On apt, both the script and the
+runs them in order (ticket 3582). The script is the Linux rows' command
+only when the working folder's copy is the engine's own (the template's,
+its line endings made `\n`); any other file, or one that can't be read,
+gets the package manager's line, and `shuyi setup` says it passed over
+the script. With `--yes`, setup runs the engine's copy this `shuyi`
+embeds, never the file it compared, so a script changed after the check
+never runs with `sudo` (ticket 3591). Every `pacman` that setup runs
+refreshes and upgrades with its install (`-Syu --needed --noconfirm`),
+as pacman supports no partial upgrade; on MSYS2 it runs `-Syu
+--noconfirm` twice first, the second run finishing an update of MSYS2's
+own core. On apt, both the script and the
 package manager's command go on when one apt source fails its
 `apt-get update`, and the install says what is really missing (ticket
 3952). As optional checks (`optional`)
@@ -2064,13 +2074,29 @@ model's context, so it is kept small.
   | Hint | Tools |
   | ---- | ----- |
   | `readOnlyHint: true` | `check`, `lint`, `modules`, `run`, `replay`, `crash`, `import`, `doctor`, `explain`, `docs`, `changes`, and the session's `scene`, `frame_png`, `events`, `perf` |
-  | writes, `destructiveHint: false` | `new`, `add`, `bake`, `blender` (Blender's files under `out`), `sfx`, `clip`, `compare`, `playtest` (its history), `attach` (a player's keys), `step` |
-  | `destructiveHint: true` | `autobalance` (`apply` writes the stage's files), `export` (replaces its `out`), `patch` (writes over a data file; its undo may be refused), `start`, `reset`, `stop` (the running game is lost) |
+  | writes, `destructiveHint: false` | `new`, `add`, `blender` (Blender's files under `out`), `playtest` (its history), `step` |
+  | `destructiveHint: true` | `autobalance` (`apply` writes the stage's files), `export` (replaces its `out`), `patch` (writes over a data file; its undo may be refused), `clip` and `compare` (write their GIF over one of the same name), `bake` (writes its pack and sheet over theirs, and empties its `audio` folder first), `sfx` (`out` and `wav` written over), `attach` (`screenshot` written over, `perf_follow` emptied, and a player's keys), `start`, `reset`, `stop` (the running game is lost) |
   | `idempotentHint: true` | the read-only tools but `frame_png` (with `every`, each call plays on), `add` (`changed: false` the second time), `bake`, `blender` (the same script gives the same files), `sfx`, `clip`, `compare`, `stop` |
   | `openWorldHint: true` | `changes` alone (it fetches the change feed); `new` never makes a repository through MCP |
 
   `frame_png` with `every` plays idle frames, so it isn't read-only then:
   its description says so.
+- **Output paths stay inside.** Through the MCP server, a path a tool
+  writes, empties or removes (`clip`'s `out`, `compare`'s `clip.out`,
+  `bake`'s `out`, `sheet` and `audio`, `sfx`'s `out` and `wav`,
+  `attach`'s `screenshot` and `perf_follow`, `export`'s `out`,
+  `playtest`'s `history`, `run` and `scene`'s `perf_out`, `blender`'s
+  `out`, `patch`'s `file`) is written from its folder and stays inside
+  it: an empty, absolute (`/x`, `\x`, `C:/x`, `\\host\x`) or `..`
+  path, or one with an empty, `.` or `:` part, is refused with
+  `SH0001` naming the field, and nothing runs. `/` and `\` both
+  separate its parts. An agent's input may come from a page or a file
+  it read; a person's shell is theirs, so the CLI keeps a path as
+  given (`--out ../x.pack`). Every text field of every tool's input is
+  classed as a path written, a path read, `new`'s folder (where the
+  call asks for it) or no path (`path_fields` in
+  `crates/cli/src/mcp/outputs.rs`), and a test fails on a field with
+  no class.
 - **Compact answer schemas.** A tool's `outputSchema` keeps what
   validates `structuredContent` (`type`, `properties`, `required`,
   `$defs`, `$ref`, `enum`, `const`, `items`, `anyOf`, `oneOf`,

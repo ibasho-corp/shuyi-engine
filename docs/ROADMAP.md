@@ -42,16 +42,13 @@ Nick's Chapter 1 playtest (game ticket 0804):
 ## Phase 2: the MVP, parity with the game
 
 <!-- Left before the release: written on main by the adr-index bot (cargo xtask roadmap) from tickets/; no PR edits it. -->
-*6 tickets are left before the first release (2005).*
+*3 tickets are left before the first release (2005).*
 
 | Ticket | What | Ready |
 | --- | --- | --- |
 | 2843 | The README is a front door, and the site has how-to pages and search | ready |
 | 2847 | Agent-written code has a provenance policy, and a PR that adds license text outside a notice file fails | ready |
-| 3289 | Painted pictures and atlas sprites carry a sort key, and named bands put the engine's own marks over a game's units | ready |
 | 3512 | Security releases, advisories and yanks follow a written runbook | ready |
-| 3591 | shuyi setup --yes runs a game's scripts/setup-linux.sh only when it is the engine's own, else the distribution's package manager | ready |
-| 3761 | A file an MCP tool writes stays inside the project, and a tool that replaces a file is marked destructive | ready |
 <!-- End of the list. -->
 
 The engine does everything the game needs today, from this repository,
@@ -264,7 +261,7 @@ These tickets, in order:
 | 2172 (done) | `Fx` products that round toward zero, so a speed slowed by friction stops both ways; directions that mirror; `F` at most 30 |
 | 2176 (done) | An angle's sine and cosine are `Fixed<16>`, the fraction type of ADR-0198 |
 | 3907 | The first release ships no `#[deprecated]` item, and `api-text --check` fails one |
-| 3761 | A file an MCP tool writes stays inside the project, and a tool that replaces a file is marked destructive |
+| 3761 (done) | A file an MCP tool writes stays inside the project, and a tool that replaces a file is marked destructive |
 | 2877 (done) | The skill pack, the preludes, the module list, the MCP tools and the glossary teach what 1.0 ships; an API change asks for a `Skills:` line |
 | 3905 (done) | Every push to `main` gets a CI verdict: runs on `main` are never cancelled |
 | 3906 (done) | The bot on `main` writes the roadmap's done marks and its list *Left before the release*, and a PR only warns about them |
@@ -817,7 +814,7 @@ Nick ran a sweep of the engine through Lauren Tan's four "delusional" prompts. T
 | 4128 (done) | An outlined text run on a font with an outline page draws 3 sprites a glyph, not 10 |
 | 4122 | Shrink Item from 160 bytes by moving rare fields out of line |
 | 4201 | CI runs only the code jobs a diff's crates can reach (reverse-dependency closure), starting with xtask-only PRs |
-| 4236 | A docs-only push runs again the tests that read the docs it changed, instead of reusing their result |
+| 4236 (done) | A docs-only push runs again the tests that read the docs it changed, instead of reusing their result |
 | 4239 | A reused CI job runs no `cargo xtask` command whose result a docs push can change |
 | 4240 | SonarCloud measures xtask's coverage again, from the job that runs its tests |
 | 4202 (done) | At most one macOS job per PR run: the macOS queue is the tail of slow PR runs |

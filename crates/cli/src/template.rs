@@ -841,6 +841,17 @@ fn embedded_files(table: &[(&str, &[u8])]) -> Files {
         .collect()
 }
 
+/// The bytes of the engine's own template's file at `path` under its
+/// `base/` folder (`scripts/setup-linux.sh`), as the `shuyi` binary embeds
+/// it, if there is one.
+pub(crate) fn built_in_base_file(path: &str) -> Option<&'static [u8]> {
+    let path = format!("base/{path}");
+    BUILT_IN
+        .iter()
+        .find(|(name, _)| *name == path)
+        .map(|(_, bytes)| *bytes)
+}
+
 /// The engine's own template, `templates/shuyi-default`, as the `shuyi`
 /// binary embeds it.
 pub fn built_in() -> Result<Template, LoadError> {

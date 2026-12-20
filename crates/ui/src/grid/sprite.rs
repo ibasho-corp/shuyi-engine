@@ -35,7 +35,7 @@ use super::path;
 use super::scene::{CursorStyle, MapScene};
 use super::skin::{GridSkin, Looks, UnitPainter, WalkSpeeds};
 use super::threat;
-use crate::frame::glyph_buffer::{GlyphBuffer, Layer, Overlay, PxRect, Rect, Sprite};
+use crate::frame::glyph_buffer::{GlyphBuffer, Layer, Overlay, PxRect, Rect, SortKey, Sprite};
 
 /// A grid map's ground painted from terrain tiles.
 #[derive(Debug, Clone, PartialEq)]
@@ -192,7 +192,7 @@ impl SpriteSkin {
             for (rects, color) in [(edges, edge), (arms, color)] {
                 for r in rects {
                     let r = grid.zoomed((tile.x, tile.y), r);
-                    buf.add_overlay(Overlay::new(r, color, Layer::Over));
+                    buf.add_overlay(Overlay::new(r, color, Layer::Over).with_sort(SortKey::UI));
                 }
             }
         }

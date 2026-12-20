@@ -225,7 +225,7 @@ newer ADR's forward line.
 | [0193](0193-a-linux-package-starts-through-a-launcher.md) | A Linux package starts through a launcher that names a missing library | Accepted |
 | [0194](0194-a-local-run-reads-a-ticket-branch-by-its-diff.md) | A local run with no title reads a `t<NNNN>-` branch by its diff too | Accepted |
 | [0195](0195-every-exhaustive-type-moved-or-argued-before-release.md) | Before a crate's first release, every exhaustive type is under ADR-0039 or argued, and no rename keeps an alias | Accepted; extended by ADR-0209 §1 (an argued type's `//` reason is held by `cargo xtask api`) |
-| [0196](0196-a-frame-keeps-its-items-in-draw-order-by-sort-key.md) | A frame keeps its items in draw order, by a sort key on each sprite and rectangle | Accepted; amended by ADR-0242 §2 (items are pushed and put in draw order at a seal, not inserted in it) |
+| [0196](0196-a-frame-keeps-its-items-in-draw-order-by-sort-key.md) | A frame keeps its items in draw order, by a sort key on each sprite and rectangle | Accepted; amended by ADR-0242 §2 (items are pushed and put in draw order at a seal, not inserted in it); amended by ADR-0245 §1 (a painted picture carries a key of its own; the bands have names) |
 | [0197](0197-llms-full-txt-lists-the-pages-read-by-name-and-warns-near-its-budget.md) | llms-full.txt lists the pages read by name, the problem codes, and warns within a margin of its budget | Accepted |
 | [0198](0198-one-type-per-concept-picture-rects-clip-clock-fractions.md) | One type per concept before 1.0: `ImageRect` for a picture's pixels, `PxRect` an alias of the frame's `Rect`, `Ctx::clock_ms` for a clip, and `Fixed<16>` for a fraction | Accepted |
 | [0199](0199-fx-products-and-directions-that-round-toward-zero.md) | `Fx` products that round toward zero beside the floor, directions that mirror, and `F` held at 30 or less | Accepted |
@@ -253,7 +253,7 @@ newer ADR's forward line.
 | [0223](0223-a-worktrees-mcp-server-starts-on-first-use.md) | A worktree's own MCP server starts at the first call that needs it, unless its build could differ from the running server's | Accepted |
 | [0224](0224-the-tutorials-web-builds-boot-in-a-job-of-their-own.md) | The tutorial's web builds boot in a job of their own, each leg building its steps in one folder | Accepted |
 | [0225](0225-codeql-reads-each-workspace-once-and-windows-tests-run-in-two-legs.md) | CodeQL reads each piece of the engine's Rust once, and the Windows tests run in two legs | Accepted |
-| [0226](0226-a-docs-push-reuses-the-last-runs-code-jobs.md) | A pull request's docs-only push reuses the last run's code jobs, and cancels no run it reuses | Accepted; amended by ADR-0235 §3 (a push no longer cancels the older run of its branch: every run of `ci.yml` is its own group) |
+| [0226](0226-a-docs-push-reuses-the-last-runs-code-jobs.md) | A pull request's docs-only push reuses the last run's code jobs, and cancels no run it reuses | Accepted; amended by ADR-0235 §3 (a push no longer cancels the older run of its branch: every run of `ci.yml` is its own group); amended by ADR-0243 §1 (what a docs-only push is: what `shuyi`'s build embeds and the crates' tests read is code) and §2 (xtask's tests leave the reused jobs for `xtask-tests`, which runs on every push) |
 | [0227](0227-blender-runs-outside-the-engine.md) | Blender runs outside the engine, its scripts are the game's, and no engine file imports `bpy` | Accepted |
 | [0228](0228-voices-come-from-qwen3-tts-run-as-an-outside-program.md) | Voices come from Qwen3-TTS, run as an outside program on the developer's machine, pinned, and what it makes is the game's own | Accepted |
 | [0229](0229-in-house-sound-speed-own-limits.md) | The in-house sound backend's speed is held by limits of its own, its CPU over a reference workload run in the same job | Accepted; extended by ADR-0240 §1 (an `own` row also holds `path_ms`, the marker's latency less its wait for the callback, on Linux first) |
@@ -270,6 +270,8 @@ newer ADR's forward line.
 | [0240](0240-a-latency-cell-reads-one-plays-moment-the-outputs-path-is-held-apart.md) | A latency cell measured from one play reads that play's moment in the output's period, so the in-house output's own path is held apart | Accepted; extended by ADR-0241 §2 (`taken_ms` and `path_ms` are the mean of a run's markers); §3 (Windows' and macOS's `own` rows hold `path_ms` too); amended by ADR-0241 §4 (the latency cells read a mean over the output's period, not one play's moment) |
 | [0241](0241-a-latency-cell-reads-the-mean-over-the-outputs-period.md) | A latency cell reads the mean over the output's period, six plays a run at moments drawn across it | Accepted |
 | [0242](0242-a-frame-is-sorted-once-when-sealed.md) | A frame's items are pushed as added and sorted once, when the frame is sealed | Accepted |
+| [0243](0243-a-code-jobs-inputs-include-what-its-tests-read.md) | A reused code job's inputs include what its tests read, and xtask's tests run on every push | Accepted |
+| [0245](0245-painted-pictures-are-keyed-and-bands-are-named.md) | Painted pictures carry a sort key, and the bands are named | Accepted |
 
 <!-- /adr-index -->
 

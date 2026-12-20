@@ -294,8 +294,25 @@ fn the_arrow_keys_are_the_picture_in_the_cells_it_takes() {
     assert_eq!(*buf.get(1, 1).unwrap(), Cell::new(' ', FG, BG));
     let (image, src) = arrows_image();
     let dest = Rect::new(8, 16, 24, 16);
-    assert_eq!(buf.sprites(), [Sprite::new(image, src, dest, Layer::Over)]);
+    let arrows = Sprite::new(image, src, dest, Layer::Over).with_sort(SortKey::UI);
+    assert_eq!(buf.sprites(), [arrows]);
     assert!(buf.overlays().is_empty() && buf.glyph_styles().next().is_none());
+}
+
+/// The arrows are a mark of the interface (ADR-0245): a game's unit
+/// keyed in [`SortKey::UNITS`] and added after them is drawn under them.
+#[test]
+fn a_unit_added_after_the_arrows_is_drawn_under_them() {
+    let mut buf = pictured(12);
+    buf.print_styled(1, 1, &arrows_hint(), colors);
+    let (image, src) = arrows_image();
+    let unit = Sprite::new(image, src, Rect::new(8, 16, 24, 16), Layer::Over)
+        .with_sort(SortKey::UNITS)
+        .sorted_by_foot();
+    buf.add_sprite(unit);
+    buf.seal();
+    let sorts: Vec<_> = buf.sprites().iter().map(|s| s.sort).collect();
+    assert_eq!(sorts, [unit.sort, SortKey::UI]);
 }
 
 #[test]

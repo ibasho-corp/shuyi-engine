@@ -389,6 +389,41 @@ fn the_cursor_is_dark_edged_corner_marks_inside_its_tile() {
     assert_eq!(off, painted(&kit, &s, &plains()));
 }
 
+/// The cursor's marks are a mark of the interface (ADR-0245): a game's
+/// unit keyed in [`SortKey::UNITS`] and added after them is drawn under
+/// them, as the glyph look draws them over the units' glyphs.
+#[test]
+fn a_unit_added_after_the_cursor_is_drawn_under_its_marks() {
+    let kit = Kit::new();
+    let s = skin(&kit);
+    let mut scene = plains();
+    scene.cursor = Some(CursorView {
+        pos: p(1, 1),
+        brightness: 1.0,
+        style: CursorStyle::Corners,
+    });
+    let mut buf = painted(&kit, &s, &scene);
+    let marks = buf.overlays();
+    assert_eq!(marks.len(), 16);
+    assert!(marks.iter().all(|o| o.sort == SortKey::UI));
+    let unit = Sprite::new(
+        kit.card(),
+        Rect::new(0, 0, 8, 8),
+        Rect::new(40, 48, 24, 24),
+        Layer::Over,
+    )
+    .with_sort(SortKey::UNITS)
+    .sorted_by_foot();
+    buf.add_sprite(unit);
+    buf.seal();
+    let items = buf.items();
+    let at = items.iter().position(|i| *i == Item::Sprite(unit));
+    let first_mark = items
+        .iter()
+        .position(|i| matches!(i, Item::Rect(o) if o.sort == SortKey::UI));
+    assert!(at.is_some() && at < first_mark, "{items:?}");
+}
+
 #[test]
 fn the_path_runs_under_the_pieces_and_its_arrowhead_over_them() {
     let kit = Kit::new();

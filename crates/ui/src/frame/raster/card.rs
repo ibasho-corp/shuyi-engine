@@ -20,8 +20,9 @@
 //!   and 13); the backdrop's scene has a mask of its own;
 //! - twenty sprites added in a scrambled order, each keyed by its foot
 //!   ([`Sprite::sorted_by_foot`]), so the lower on screen is
-//!   in front, some standing on a `base`, and two in a higher band over
-//!   them all;
+//!   in front, some standing on a `base`, two in a higher band over
+//!   them all, and two drawn from a sprite atlas (painted pictures keyed
+//!   as sprites are);
 //! - painted pictures (ADR-0078) of every kind, RGBA (some pixels clear
 //!   or half clear), indexed and one-bit (with a mask and without), in
 //!   both layers, at brightness 102, cut by a `clip`, part of one, and one
@@ -511,9 +512,26 @@ fn masks(buf: &mut GlyphBuffer, card: ImageId) {
 /// feet: of two that overlap, the lower on screen is drawn in front. Every
 /// third stands on a `base` 4 pixels above its bottom, so it is drawn as
 /// if that much higher; two (the sixth and the seventeenth) are in band 1,
-/// over all the rest. Every other one is `Solid`, so the order shows.
+/// over all the rest. Every other one is `Solid`, so the order shows. Two
+/// (the fifth and the eighth, its quarter at (8, 8)) are drawn from a sprite atlas
+/// ([`SORTED_ATLAS_ID`], ADR-0157) holding the test card, keyed as the
+/// others: a painted picture sorts among sprites (ADR-0245).
 fn sorted(buf: &mut GlyphBuffer, card: ImageId) {
+    use crate::frame::atlas::{show, sprite as atlas_sprite};
+    use shuyi_assets::atlas::AtlasBuilder;
     const COUNT: i32 = 20;
+    let mut builder = AtlasBuilder::new(SORTED_ATLAS_ID, 32).with_padding(1);
+    let card_pixels = Image {
+        width: test_card::SIZE,
+        height: test_card::SIZE,
+        rgba: test_card::pixels(),
+    };
+    let packed = builder.add("card/test", &card_pixels);
+    let atlas = match packed.and_then(|()| builder.build()) {
+        Ok(atlas) => atlas,
+        Err(e) => unreachable!("the test card packs: {e}"),
+    };
+    show(&atlas, buf.pictures_mut());
     let paints = [
         Paint::Solid(Rgb::new(240, 90, 200)),
         Paint::Solid(Rgb::new(90, 220, 240)),
@@ -524,7 +542,8 @@ fn sorted(buf: &mut GlyphBuffer, card: ImageId) {
         let quarter = Rect::new(i % 2 * 8, i / 2 % 2 * 8, 8, 8);
         let dest = Rect::new(4 + i * 7, 77 + i * 5 % 4, 16, 16);
         let mut sprite = Sprite::new(card, quarter, dest, Layer::Over);
-        if i % 2 == 1 {
+        let from_atlas = i == 4 || i == 7;
+        if i % 2 == 1 && !from_atlas {
             sprite = sprite.painted(paints[nth(i / 2) % paints.len()]);
         }
         if i % 3 == 0 {
@@ -533,9 +552,22 @@ fn sorted(buf: &mut GlyphBuffer, card: ImageId) {
         if i == 5 || i == 16 {
             sprite.sort = SortKey::band(1);
         }
+        if from_atlas {
+            // The same quarter of the same picture, from the atlas's page.
+            let Some(mut painted) = atlas_sprite(&atlas, "card/test", dest, Layer::Over) else {
+                unreachable!("the atlas holds the test card");
+            };
+            painted.src = Rect::new(painted.src.x + quarter.x, painted.src.y + quarter.y, 8, 8);
+            buf.add_painted(painted.with_sort(sprite.sort).sorted_by_foot());
+            continue;
+        }
         buf.add_sprite(sprite.sorted_by_foot());
     }
 }
+
+/// The atlas two of the card's sorted sprites are drawn from
+/// (between the gallery's rows): its page is the picture `card/sorted#0`.
+pub const SORTED_ATLAS_ID: &str = "card/sorted";
 
 /// An 8 × 8 RGBA picture: red across, green down, a blue checker, the
 /// top-left pixels clear and the bottom row half clear.

@@ -41,7 +41,7 @@ use core::fmt;
 use shuyi_assets::fnv::Hasher;
 
 use crate::frame::color::Rgb;
-use crate::frame::glyph_buffer::{Layer, PxRect};
+use crate::frame::glyph_buffer::{Layer, PxRect, SortKey};
 
 /// How many colours an indexed picture's palette holds.
 pub const PALETTE_LEN: usize = 256;
@@ -379,10 +379,16 @@ pub struct PaintedSprite {
     ///
     /// [`GlyphBuffer::fade`]: crate::frame::glyph_buffer::GlyphBuffer::fade
     pub brightness: u8,
+    /// Where it is drawn among the items of its layer (ADR-0196), as a
+    /// sprite's [`sort`](crate::frame::glyph_buffer::Sprite::sort): lower
+    /// on screen in front when its `y` is its [`foot`](Self::foot)
+    /// ([`sorted_by_foot`](Self::sorted_by_foot)).
+    pub sort: SortKey,
 }
 
 impl PaintedSprite {
-    /// `src` of `picture` shown in all of `dest`, as painted.
+    /// `src` of `picture` shown in all of `dest`, as painted, with the
+    /// [default](SortKey::DEFAULT) sort key.
     pub const fn new(picture: PaintedId, src: PxRect, dest: PxRect, layer: Layer) -> Self {
         Self {
             picture,
@@ -391,7 +397,38 @@ impl PaintedSprite {
             clip: dest,
             layer,
             brightness: u8::MAX,
+            sort: SortKey::DEFAULT,
         }
+    }
+
+    /// The console pixel row it stands on: the bottom row of its `dest`
+    /// (a painted picture has no `base`, unlike a
+    /// [sprite](crate::frame::glyph_buffer::Sprite::foot)).
+    ///
+    /// ```
+    /// use shuyi_ui::frame::painted::{PaintedId, PaintedSprite};
+    /// use shuyi_ui::frame::{Layer, PxRect};
+    /// let unit = PaintedSprite::new(PaintedId::new("units#0"), PxRect::new(0, 0, 16, 32), PxRect::new(48, 16, 16, 32), Layer::Over);
+    /// assert_eq!(unit.foot(), 47);
+    /// ```
+    #[must_use]
+    pub const fn foot(&self) -> i32 {
+        self.dest.y.saturating_add(self.dest.h).saturating_sub(1)
+    }
+
+    /// This picture with its sort key's `y` set to its
+    /// [`foot`](Self::foot), its `z` and `order` kept: of two in one band,
+    /// the one lower on screen is drawn in front.
+    #[must_use]
+    pub const fn sorted_by_foot(self) -> Self {
+        let sort = self.sort.with_y(self.foot());
+        Self { sort, ..self }
+    }
+
+    /// This picture drawn at `sort` among the items of its layer.
+    #[must_use]
+    pub const fn with_sort(self, sort: SortKey) -> Self {
+        Self { sort, ..self }
     }
 
     /// The part of `src` that maps to `clip`, as `[x, y, w, h]` in the

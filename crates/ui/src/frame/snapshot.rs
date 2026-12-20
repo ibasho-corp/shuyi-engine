@@ -429,6 +429,7 @@ fn painted_line(p: &PaintedSprite, pictures: &PaintedTable) -> String {
     if p.clip != p.dest {
         let _ = write!(line, " clip={}", px(p.clip));
     }
+    line.push_str(&sort_part(p.sort));
     line
 }
 

@@ -1228,7 +1228,9 @@ wasm32-unknown-unknown
         assert!(check.help.as_deref().unwrap().contains("-fuse-ld=lld"));
         assert_eq!(
             check.install.as_deref(),
-            Some(r"& C:\msys64\usr\bin\pacman.exe -Sy --noconfirm --needed mingw-w64-x86_64-lld")
+            Some(
+                r"& C:\msys64\usr\bin\pacman.exe -Syu --noconfirm; & C:\msys64\usr\bin\pacman.exe -Syu --noconfirm; & C:\msys64\usr\bin\pacman.exe -Syu --needed --noconfirm mingw-w64-x86_64-lld"
+            )
         );
         assert_eq!(output.checks[4].name, "lld");
         assert!(names(&output, false).contains(&"lld"));

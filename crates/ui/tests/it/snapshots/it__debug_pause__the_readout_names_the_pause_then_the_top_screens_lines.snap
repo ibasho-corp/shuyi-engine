@@ -54,14 +54,14 @@ g = fg:text bg:background
 --- overlays ---
 over  113,158 14x2  piece
 over  129,174 14x2  piece
-over  111,144 3x1  #ffe500
-over  111,144 1x3  #ffe500
-over  125,144 3x1  #ffe500
-over  127,144 1x3  #ffe500
-over  111,157 3x1  #ffe500
-over  111,155 1x3  #ffe500
-over  125,157 3x1  #ffe500
-over  127,155 1x3  #ffe500
+over  111,144 3x1  #ffe500 sort=300,0,0
+over  111,144 1x3  #ffe500 sort=300,0,0
+over  125,144 3x1  #ffe500 sort=300,0,0
+over  127,144 1x3  #ffe500 sort=300,0,0
+over  111,157 3x1  #ffe500 sort=300,0,0
+over  111,155 1x3  #ffe500 sort=300,0,0
+over  125,157 3x1  #ffe500 sort=300,0,0
+over  127,155 1x3  #ffe500 sort=300,0,0
 over  gizmo readout note label 0,0 "paused, step 2"
 over  gizmo readout note label 0,16 "cursor 2,3"
 over  gizmo readout note label 0,32 "piece 2,3"

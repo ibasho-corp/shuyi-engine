@@ -65,11 +65,11 @@ over  151,181 1x7  path
 over  152,182 1x5  path
 over  153,183 1x3  path
 over  154,184 1x1  path
-over  143,176 3x1  cursor
-over  143,176 1x3  cursor
-over  157,176 3x1  cursor
-over  159,176 1x3  cursor
-over  143,189 3x1  cursor
-over  143,187 1x3  cursor
-over  157,189 3x1  cursor
-over  159,187 1x3  cursor
+over  143,176 3x1  cursor sort=300,0,0
+over  143,176 1x3  cursor sort=300,0,0
+over  157,176 3x1  cursor sort=300,0,0
+over  159,176 1x3  cursor sort=300,0,0
+over  143,189 3x1  cursor sort=300,0,0
+over  143,187 1x3  cursor sort=300,0,0
+over  157,189 3x1  cursor sort=300,0,0
+over  159,187 1x3  cursor sort=300,0,0

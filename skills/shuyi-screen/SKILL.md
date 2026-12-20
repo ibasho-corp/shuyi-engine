@@ -156,17 +156,23 @@ A picture from the game's image files is a **sprite**
 (`buf.add_sprite`): art made before the game runs, as tiles, units and
 portraits are. Use sprites whenever the pixels are in a file.
 
-Inside its layer (`Under` or `Over` the glyphs) a sprite or a rectangle
-is drawn by its `SortKey`: `z` (a band: ground, units, effects), then
-`y`, then `order`; lower is behind, and equal keys keep the order
-added. For "lower on screen in front", key a unit by its foot instead of
-sorting the units yourself:
-`Sprite::new(..).with_sort(SortKey::band(1)).sorted_by_foot()` (the
-bottom row of its `base`, else of its `dest`). The game sorts the frame
-once after the screens draw; a test that draws into a buffer itself
-calls `buf.seal()` before reading `buf.items()`. An `Over` health bar
-beside keyed `Over` units needs a higher band. A unit's hit area takes
-its key too, so a click picks the unit drawn in front:
+Inside its layer (`Under` or `Over` the glyphs) a sprite, a rectangle
+or a painted picture (an atlas sprite too) is drawn by its `SortKey`:
+`z` (a band), then `y`, then `order`; lower is behind, and equal keys
+keep the order added. The bands are named: `SortKey::GROUND` (the
+default, 0), `UNITS` (100), `EFFECTS` (200) and `UI` (300), with room
+between them for the game's own (`SortKey::band(150)`). For "lower on
+screen in front", key a unit by its foot instead of sorting the units
+yourself: `Sprite::new(..).with_sort(SortKey::UNITS).sorted_by_foot()`
+(the bottom row of its `base`, else of its `dest`), or
+`atlas::sprite(..)` with the same two calls (the bottom row of its
+`dest`). The game sorts the frame once after the screens draw; a test
+that draws into a buffer itself calls `buf.seal()` before reading
+`buf.items()`. An `Over` health bar beside keyed `Over` units goes in
+`EFFECTS`, or `UI` for a mark of the interface. The engine's own `Over`
+marks (the grid's cursor marks and threat tints, the key caps' arrows)
+are in `UI`, so the units stay under them. A unit's hit area takes its
+key too, so a click picks the unit drawn in front:
 `buf.add_hit(Hit::new(rect, widget, n).drawn_as(layer, sprite.sort))`.
 
 When the skin makes the pixels while the game runs (a decoded video

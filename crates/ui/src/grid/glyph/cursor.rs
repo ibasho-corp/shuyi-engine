@@ -3,7 +3,7 @@
 
 use super::{CELL_PX, Layout, TILE_W_CELLS};
 use crate::frame::color::Rgb;
-use crate::frame::glyph_buffer::{GlyphBuffer, Layer, Overlay, Rect};
+use crate::frame::glyph_buffer::{GlyphBuffer, Layer, Overlay, Rect, SortKey};
 use crate::grid::layout::px_rect;
 use crate::grid::scene::{CursorStyle, CursorView};
 
@@ -66,7 +66,7 @@ pub fn draw_cursor(
     let view = px_rect(view);
     for r in corner_arms(x, y, arm, ink.foot_px) {
         if let Some(r) = r.intersect(&view) {
-            buf.add_overlay(Overlay::new(r, fg, Layer::Over));
+            buf.add_overlay(Overlay::new(r, fg, Layer::Over).with_sort(SortKey::UI));
         }
     }
 }

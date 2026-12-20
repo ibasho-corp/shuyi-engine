@@ -75,6 +75,7 @@ pub mod lint;
 pub mod modules;
 pub mod new;
 pub mod patch;
+pub(crate) mod paths;
 pub mod perf;
 pub mod playtest;
 pub mod replay;
