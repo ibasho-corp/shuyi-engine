@@ -361,7 +361,7 @@ WINAPI_NO_BUNDLED_LIBRARIES = "1"
     #[test]
     fn a_job_that_installs_gcc_installs_lld_and_exports_in_release() {
         let job = "env:\n  RUSTFLAGS: -D warnings\njobs:\n  export:\n    steps:\n      \
-                   - run: |\n          /c/msys64/usr/bin/pacman.exe -Sy --noconfirm --needed \
+                   - run: |\n          /c/msys64/usr/bin/pacman.exe -Syu --needed --noconfirm \
                    mingw-w64-x86_64-gcc mingw-w64-x86_64-lld\n      \
                    - run: cargo shuyi export \"$TARGET\" --release\n";
         assert_eq!(check(CONFIG, &workflow(job)), Vec::<String>::new());
