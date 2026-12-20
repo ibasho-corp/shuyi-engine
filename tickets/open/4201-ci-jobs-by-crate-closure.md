@@ -65,10 +65,15 @@ stays the gate of the sound jobs and those jobs get no `builds:` row
 closure into the module this ticket adds (`crates/xtask/src/ci_closure.rs`)
 and have `api` read it; if not, 4204 reuses this module.
 
-**Either order with 4236:** if 4236 is done, carry the paths it classed as
-`code` (the files code jobs' tests read, such as `site/content/learn/book/`)
-into each job's `paths` list, and point its guard at this ticket's table;
-if not, nothing to do (4236 puts them in the table).
+**From 4236 (done, ADR-0243):** `scripts/ci-changes.sh` classes as `code`
+what `shuyi`'s build embeds and the other crates' tests read
+(`site/content/learn/`, `site/data/how-do-i.toml`, `THIRD_PARTY_ASSETS.md`,
+`.claude/settings.json`): carry them into the `paths` list of each job that
+builds `shuyi-cli`, and point `ci_reuse.rs`'s guard
+(`the_paths_the_crates_name_are_code`) at this ticket's table. xtask's
+tests now run in their own job, `xtask-tests`, on every push; `test` and
+`coverage` pass `--exclude xtask`, so an xtask-only change already needs
+`xtask-tests` alone of the test jobs.
 
 ## Nick input
 

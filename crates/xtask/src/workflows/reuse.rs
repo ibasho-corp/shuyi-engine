@@ -13,6 +13,13 @@
 //!   result in the reused run never read; one listed that doesn't skip runs
 //!   twice over; a name listed that is no job of the result's is stale. A
 //!   wait step with no `JOBS` fails too.
+//! - **No job that skips on a reuse runs xtask's tests** (ticket 4236,
+//!   ADR-0243), but those [`XTASK_ALLOWED`] names with why. xtask's tests
+//!   read the repository's docs and tickets, so a reused result of theirs
+//!   would answer for docs the push changed: `cargo test`, `cargo nextest
+//!   run` or `cargo llvm-cov` with `-p xtask`, or with `--workspace` and no
+//!   `--exclude xtask`, in the root's workspace (no `working-directory`, no
+//!   `cd` before it, no `--manifest-path`).
 
 use serde_norway::{Mapping, Value};
 
@@ -40,6 +47,16 @@ pub const FALSE_ON_A_PR: [&str; 2] = [
 /// The jobs a result job needs that are neither checked nor listed: the
 /// classifier, and the `reuse` job itself.
 const NOT_LISTED: [&str; 2] = ["changes", "reuse"];
+
+/// The jobs that skip on a reuse and still run xtask's tests, each with
+/// why its reused result answers for no docs a push changed.
+pub const XTASK_ALLOWED: [(&str, &str); 1] = [(
+    "sound-give-up",
+    "it runs xtask's tests on the tree giving up the sound chain leaves, which no other job \
+     builds, and only when `sound` is set; the footprint's own test, \
+     `giving_up_covers_all_the_chain_added`, reads the docs it edits in `xtask-tests` on \
+     every push",
+)];
 
 /// Rule 5 over a workflow (`yaml`), `display` its path.
 pub fn check(display: &str, yaml: &Value, jobs: &Mapping) -> Vec<String> {
@@ -91,6 +108,17 @@ pub fn check(display: &str, yaml: &Value, jobs: &Mapping) -> Vec<String> {
         let skips = skips_on_reuse(job);
         let is_listed = listed.contains(&name);
         seen.push(name.clone());
+        if skips
+            && runs_xtask_tests(job)
+            && !XTASK_ALLOWED.iter().any(|(allowed, _)| *allowed == need)
+        {
+            errors.push(format!(
+                "{display}: job `{need}` skips on a reuse and runs xtask's tests, which read the \
+                 repository's docs and tickets: a docs push would take its result from the \
+                 reused run. Run them in a job that runs on every push (`xtask-tests`), with \
+                 `--exclude xtask` here (ticket 4236, ADR-0243)"
+            ));
+        }
         if skips && !is_listed {
             errors.push(format!(
                 "{display}: job `{need}` skips on a reuse, but the `reuse` job's JOBS doesn't \
@@ -138,6 +166,53 @@ fn reuse_jobs(jobs: &Mapping) -> Option<Result<Vec<String>, String>> {
                     .to_owned()
             }),
     )
+}
+
+/// Whether a job runs xtask's tests in the root's workspace: a step with no
+/// `working-directory` whose `run` has `cargo test`, `cargo nextest run` or
+/// `cargo llvm-cov` with `-p xtask`, or with `--workspace` and no
+/// `--exclude xtask`, before any `cd` and with no `--manifest-path`.
+pub fn runs_xtask_tests(job: &Value) -> bool {
+    let Some(steps) = job.get("steps").and_then(Value::as_sequence) else {
+        return false;
+    };
+    steps
+        .iter()
+        .filter(|step| step.get("working-directory").is_none())
+        .filter_map(|step| step.get("run").and_then(Value::as_str))
+        .any(run_tests_xtask)
+}
+
+/// Whether a step's script runs xtask's tests ([`runs_xtask_tests`]).
+pub fn run_tests_xtask(run: &str) -> bool {
+    if run.contains("--manifest-path") {
+        return false;
+    }
+    // One command a line: a line ending in `\` goes on in the next.
+    let joined = run.replace("\\\r\n", " ").replace("\\\n", " ");
+    for line in joined.lines().map(str::trim) {
+        if line.starts_with("cd ") || line.contains("(cd ") || line.contains("&& cd ") {
+            return false;
+        }
+        if !["cargo test", "cargo nextest run", "cargo llvm-cov"]
+            .iter()
+            .any(|command| line.contains(command))
+        {
+            continue;
+        }
+        let words: Vec<&str> = line.split_whitespace().collect();
+        let pair = |first: &[&str], second: &str| {
+            words
+                .windows(2)
+                .any(|w| first.contains(&w[0]) && w[1] == second)
+        };
+        let named = pair(&["-p", "--package"], "xtask");
+        let whole = words.contains(&"--workspace") && !pair(&["--exclude"], "xtask");
+        if named || whole {
+            return true;
+        }
+    }
+    false
 }
 
 /// A job's name as the API shows its legs' prefix: its `name:` before a
@@ -224,6 +299,61 @@ mod tests {
             super::check(".github/workflows/ci.yml", &yaml, jobs),
             Vec::<String>::new()
         );
+        // xtask's tests run, in a job no reuse skips (ticket 4236).
+        let every_push: Vec<String> = jobs
+            .iter()
+            .filter(|(_, job)| !super::skips_on_reuse(job) && super::runs_xtask_tests(job))
+            .filter_map(|(id, _)| id.as_str().map(str::to_owned))
+            .collect();
+        assert_eq!(every_push, ["xtask-tests"]);
+    }
+
+    /// Rule 5's errors alone, without the other rules' on a fixture's steps.
+    fn rule_5(text: &str) -> Vec<String> {
+        let yaml: serde_norway::Value = serde_norway::from_str(text).unwrap();
+        super::check("ci.yml", &yaml, yaml["jobs"].as_mapping().unwrap())
+    }
+
+    /// The `test` job of [`workflow`] running `run`.
+    fn testing(run: &str) -> String {
+        workflow(CONCURRENCY, CODE_IF, "test").replace(
+            "    if: needs.changes.outputs.code == 'true'\n    runs-on: x\n    steps: []\n",
+            &format!(
+                "    if: needs.changes.outputs.code == 'true'\n    runs-on: x\n    steps:\n      - run: {run}\n"
+            ),
+        )
+    }
+
+    #[test]
+    fn a_reused_job_that_runs_xtasks_tests_fails() {
+        for run in [
+            "cargo test --workspace --locked",
+            "cargo nextest run --workspace --exclude shuyi-app",
+            "cargo test -p shuyi-app -p xtask",
+            "cargo llvm-cov --package xtask",
+            "|\n          cargo test \\\n            --workspace --locked",
+        ] {
+            let found = rule_5(&testing(run));
+            assert_eq!(found.len(), 1, "{run}: {found:?}");
+            assert!(
+                found[0].contains("job `test` skips on a reuse and runs xtask's tests"),
+                "{found:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_reused_job_that_leaves_xtask_out_or_tests_elsewhere_passes() {
+        for run in [
+            "cargo test --workspace --exclude xtask --locked",
+            "cargo test -p shuyi-core",
+            "cargo test --manifest-path tools/m/Cargo.toml --workspace",
+            "cd site/tutorial/01-new && cargo test --workspace",
+            "cargo check --workspace",
+            "|\n          cargo test --workspace \\\n            --exclude xtask --locked",
+        ] {
+            assert_eq!(rule_5(&testing(run)), Vec::<String>::new(), "{run}");
+        }
     }
 
     #[test]

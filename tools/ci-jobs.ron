@@ -59,5 +59,6 @@
         "wasm": (seconds: 428),
         "web-render": (seconds: 1657),
         "web-tutorial": (seconds: 330),
+        "xtask-tests": (seconds: 600),
     },
 )

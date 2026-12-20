@@ -674,7 +674,7 @@ jobs:
         assert_eq!(runners("crates/xtask/src/main.rs"), Vec::<String>::new());
         assert_eq!(
             runners("crates/app/src/screens.rs"),
-            ["test (--exclude xtask, macos-latest, 1/1)"]
+            ["test (macos-latest, 1/1)"]
         );
         // The sound gates' macOS job, in place of the test leg.
         let sound = runners("crates/app/src/lib.rs");

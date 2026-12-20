@@ -18,7 +18,7 @@ use std::process::{Command, Output, Stdio};
 /// What a `shuyi` server's build reads, and what starting it runs, from
 /// the top of its checkout: a worktree that differs from the server's
 /// build on none of them lists the same tools and serves the same docs.
-pub const INPUTS: [&str; 18] = [
+pub const INPUTS: [&str; 19] = [
     "Cargo.toml",
     "Cargo.lock",
     "crates",
@@ -33,7 +33,8 @@ pub const INPUTS: [&str; 18] = [
     "examples",
     // What the crates' `include_str!` and `include_bytes!` read.
     "docs/modules.ron",
-    "site/data",
+    "site/data/how-do-i.toml",
+    "site/data/engine-terms.toml",
     "LICENSE-MIT",
     "LICENSE-APACHE",
     // What starting it reads: its words, cargo's settings, its compiler,

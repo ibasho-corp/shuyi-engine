@@ -79,7 +79,9 @@ name: Changes
 # cancelled (ticket 3905).
 #
 # The path rules are `scripts/ci-changes.sh`'s `ci_classify`, one copy that
-# `scripts/ci-reuse.sh` reads too.
+# `scripts/ci-reuse.sh` reads too. What `shuyi`'s build embeds and the
+# crates' tests read is code; xtask's tests read every doc, and run in
+# ci.yml's `xtask-tests` on every push (ticket 4236, ADR-0243).
 #
 # `reuse` (ticket 3991, ADR-0226): on a pull request, the id of an earlier
 # CI run of the same pull request whose head differs from this one only in

@@ -569,7 +569,12 @@ pub const GATES: &[Gate] = &[
     // (ADR-0206); here `cargo test` runs both, and a person needs no nextest.
     gate("test", "test", CODE)
         .reference("code.md")
-        .steps(&["cargo test --workspace --locked --no-fail-fast"]),
+        .steps(&["cargo test --workspace --exclude xtask --locked --no-fail-fast"]),
+    // xtask's tests read the repository's docs and tickets, so CI runs them
+    // on every push, never reused (ticket 4236, ADR-0243).
+    gate("xtask", "xtask-tests", Filter::Always)
+        .reference("code.md")
+        .steps(&["cargo test -p xtask --locked --no-fail-fast"]),
     // The host test denies its warnings through cargo's `build.warnings`,
     // not `RUSTFLAGS`: the flags are part of every unit's hash, so they
     // built each dependency again; the setting is not (ticket 2079). The
@@ -1814,7 +1819,6 @@ mod tests {
         let paths = [
             "site/README.md",
             "site/check-build.sh",
-            "site/content/learn/book/_index.md",
             "site/static/book-filter.js",
             "site/static/book-side.js",
             "site/static/style.css",
@@ -1828,7 +1832,11 @@ mod tests {
         let (outputs, _) = outputs_for(&paths);
         assert!(!outputs["code"], "{outputs:?}");
         let gates = running(&paths, false);
-        assert_runs(&gates, &["site", "tickets' checks"]);
+        // xtask's tests check the site and the tickets (ticket 4236).
+        assert_runs(&gates, &["site", "tickets' checks", "xtask"]);
+        // The book's pages are code: `shuyi`'s build embeds them.
+        let (outputs, _) = outputs_for(&["site/content/learn/book/_index.md"]);
+        assert!(outputs["code"], "{outputs:?}");
         assert_skips(
             &gates,
             &[
