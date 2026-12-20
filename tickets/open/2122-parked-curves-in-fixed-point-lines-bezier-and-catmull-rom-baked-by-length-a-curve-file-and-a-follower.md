@@ -292,6 +292,8 @@ tickets (the `write-ticket` skill, parked
 with real time) and say so in the Completion notes.
 
 **Out (do not do):**
+- follow-ups written on 2026-12-20 for what the lines below leave out
+  (`docs/ROADMAP.md`, *A game-vocabulary list*): 3156 (curves in 3D);
 - a speed per point (GameMaker's model). A game changes `speed` when it
   hears `Passed(i)`. Add it when an example needs it;
 - moving 2738's shooter onto `Curve`s when the shooter lands first:

@@ -48,6 +48,10 @@ None.
   in `limits`. Rules keep marks as state; the view builds decals.
 
 **Out (do not do):**
+- follow-ups written on 2026-12-20 for what the lines below leave out
+  (`docs/ROADMAP.md`, *A game-vocabulary list*): 3124 (the vertex stage
+  and compute), 3147 (mesh decals, normal and roughness decals), 3153
+  (water);
 - vertex shaders and compute;
 - clustered decals with normal and roughness maps.
 

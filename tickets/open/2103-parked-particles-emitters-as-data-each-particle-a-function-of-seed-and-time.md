@@ -118,6 +118,10 @@ None.
   example).
 
 **Out (do not do):**
+- follow-ups written on 2026-12-20 for what the lines below leave out
+  (`docs/ROADMAP.md`, *A game-vocabulary list*): 4308 (collision,
+  attractors, sub-emitters), 4309 (effects as module stacks), 4141
+  (particles on the GPU), 3152 (particles in 3D);
 - spawn shapes other than a point. **Either order with 2158:** if 2158
   is done, `EmitterDef` gains a `shape: SpawnShape` (point, disc, ring,
   rect, line) sampled through its `sample` module; if not, nothing to do
