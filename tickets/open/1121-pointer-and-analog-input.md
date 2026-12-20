@@ -76,10 +76,12 @@ None. Our game doesn't use these unless a later ticket says so.
 - **The OS cursor follows the pointer bindings.**
   **From 3314 (done):** while the top screen declares an action bound
   to a mouse button, `shuyi-app` sets `keep_shown` on 3314's
-  `CursorSeen` (`crates/app/src/window.rs`; `Macroquad::after_frame`
-  passes `false` today), with a test, so the cursor stays shown, and
-  otherwise 3314's `IdleCursor` hides it after 2 s still and in
-  fullscreen.
+  `CursorSeen` (`crates/app/src/window.rs`), with a test, so the cursor
+  stays shown, and otherwise 3314's `IdleCursor` hides it after 2 s
+  still and in fullscreen. **From 2430 (done):**
+  `Macroquad::after_frame` already sets `keep_shown` while the frame
+  presented has a hit area (`Pointed::played`), and the cursor's shape
+  is the frame's (`Frame::cursor`).
 - `TickInput` carries axes as `i16`, and the pointer in world pixels
   with the index of the layer it was mapped through (or none), so
   records replay exactly (1119). Each step takes the latest values:
@@ -122,7 +124,7 @@ None. Our game doesn't use these unless a later ticket says so.
 
 - **Either order with 3472** (The script holds and lets go of keys, buttons and actions, and moves, clicks and scrolls the pointer, in run, scene, frame-png, MCP and the live link; written 2026-11-28 from the analysis of other engines): 3472 builds beside this ticket and its scope says what it takes from here. If 3472 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3472 does its part when it lands).
 
-- **Either order with 2430:** if 2430 is done, `keep_shown` is already set while the top screen recorded hits: join this ticket's rule (an action bound to a mouse button) to it with an `or`, with a test for each; if not, set `keep_shown` from this ticket's rule alone, and 2430 joins its own rule to it when it lands.
+- **From 2430 (done):** `keep_shown` is already set while the top screen recorded hits (`Pointed::played`, `crates/app/src/window.rs`): join this ticket's rule (an action bound to a mouse button) to it with an `or`, with a test for each.
 
 **Out (do not do):** pinch and other two-finger gestures (2416); swipes and
 on-screen touch controls (2407, parked); the pointer in menus and on

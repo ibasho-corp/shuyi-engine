@@ -732,12 +732,30 @@ whether a mouse button was pressed, the window's mode and its focus:
   nothing. Leaving fullscreen alone doesn't show the cursor.
 - It shows while the window lacks focus, so it is never hidden over
   another program.
+- It never hides on a screen played with the pointer, windowed or
+  fullscreen (ticket 2430): one whose last frame recorded at least one hit
+  area (`GlyphBuffer::hits`), a widget's whole box (`Hit::AREA`) included,
+  whatever its key bindings. `Pointed::of` reads it from the frame
+  presented, and a card's or the errors' frame has none. A screen with no
+  hit area hides the cursor as above.
 - The backend tells the system only when the answer changes. Reading the
   mouse for this is not input: nothing of it reaches the game.
 
-The web does the same, through the canvas's CSS `cursor`. A capture run
+The cursor's shape is the frame's (`Frame::cursor`, a `CursorShape`):
+`Game::cursor` chooses a hand where the pointer is over a hit area that
+can be clicked, an arrow elsewhere and over a widget's whole box, or the
+shape a screen asked for in that frame's update (`Ctx::set_cursor`, cleared
+before each update). `shuyi-app` sets it when it changes
+(`CursorLook`), as the nearest cursor miniquad 0.4.11 has, in one table
+(`cursor_icon`): `Hand` is its `Pointer`, `Text` its `Text`, `Busy` its
+`Wait`, and `Grab` its `Move`, as it has no grabbing hand. A backend with
+no cursor ignores the field, and the Harness reads it
+(`Harness::cursor_shape`).
+
+The web does the same, through the canvas's CSS `cursor` (`none` while
+hidden, else the shape's: `pointer`, `text`, `wait`, `move`). A capture run
 never reaches it. Both times are *tunable* (`CURSOR_IDLE`, `MODE_SETTLE`).
-A new desktop backend (the winit one, 3327) keeps the same rule.
+A new desktop backend (the winit one, 3327) keeps the same rules.
 
 ## Files handed in at run time (optional)
 

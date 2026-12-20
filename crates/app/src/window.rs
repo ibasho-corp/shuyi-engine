@@ -13,9 +13,11 @@
 
 use core::time::Duration;
 
+use macroquad::miniquad::CursorIcon;
 use macroquad::window::Conf;
 use serde::{Deserialize, Serialize};
 use shuyi_platform::{Frame, Millis, Show};
+use shuyi_ui::input::CursorShape;
 
 use crate::Window;
 
@@ -298,8 +300,9 @@ pub(crate) struct CursorSeen {
     pub fullscreen: bool,
     /// Whether the window has the player's focus.
     pub focused: bool,
-    /// Whether the cursor stays shown whatever the mouse does: `false`
-    /// until a screen reads the mouse (1121).
+    /// Whether the cursor stays shown whatever the mouse does: while the
+    /// frame last presented is of a screen played with the pointer
+    /// ([`Pointed::played`]).
     pub keep_shown: bool,
 }
 
@@ -308,6 +311,14 @@ pub(crate) struct CursorSeen {
 /// window fills the screen, and shows again when the mouse moves or a
 /// button is pressed. It shows while the window lacks focus, so it is never
 /// hidden over another program. It starts as the system's: shown.
+///
+/// On a screen played with the pointer it never hides, windowed or
+/// fullscreen, however long the mouse rests: a player who stops to read a
+/// panel still sees where a click would land. The rule: a screen is
+/// played with the pointer while its last frame recorded at least one hit
+/// area, a widget's whole box included, whatever its key bindings. A
+/// screen with no hit area (a stage played with the keys, a cut scene)
+/// hides the cursor as before.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct IdleCursor {
     /// Whether it is hidden, as last reported.
@@ -353,6 +364,60 @@ impl IdleCursor {
         (hidden != self.hidden).then(|| {
             self.hidden = hidden;
             !hidden
+        })
+    }
+}
+
+/// What a frame says of the cursor over it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Pointed {
+    /// Whether its screen is played with the pointer: a game's frame with
+    /// at least one hit area.
+    pub played: bool,
+    /// The shape it asks the cursor to take.
+    pub shape: CursorShape,
+}
+
+impl Pointed {
+    /// What `frame` says: a game frame's hit areas and its
+    /// [`cursor`](Frame::cursor). A card's and the errors' frames are not
+    /// played with the pointer, and ask for the arrow.
+    pub(crate) fn of(frame: &Frame<'_>) -> Self {
+        match frame.show {
+            Show::Game { buffer, .. } => Self {
+                played: !buffer.hits().is_empty(),
+                shape: frame.cursor,
+            },
+            _ => Self::default(),
+        }
+    }
+}
+
+/// The cursor miniquad 0.4.11 has nearest `shape`: it has no grabbing
+/// hand, so a drag shows its move cursor (the four arrows), and a shape
+/// added later shows the arrow until it has a row here.
+pub(crate) fn cursor_icon(shape: CursorShape) -> CursorIcon {
+    match shape {
+        CursorShape::Hand => CursorIcon::Pointer,
+        CursorShape::Text => CursorIcon::Text,
+        CursorShape::Busy => CursorIcon::Wait,
+        CursorShape::Grab => CursorIcon::Move,
+        _ => CursorIcon::Default,
+    }
+}
+
+/// The shape the system's cursor was last given: the system's arrow at
+/// first.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct CursorLook(CursorShape);
+
+impl CursorLook {
+    /// Sees the shape a frame asks for: the cursor to set, if the shape
+    /// changed.
+    pub(crate) fn see(&mut self, shape: CursorShape) -> Option<CursorIcon> {
+        (shape != self.0).then(|| {
+            self.0 = shape;
+            cursor_icon(shape)
         })
     }
 }
@@ -729,6 +794,137 @@ mod tests {
             fullscreen_at(9100, (5, 5)),
         ];
         assert_eq!(shown_after(&frames), [true, true, true, true, false]);
+    }
+
+    /// A screen with hits: the mouse rests for ten seconds of frames at 60
+    /// a second, and the cursor is never hidden, in a window or fullscreen.
+    #[test]
+    fn on_a_screen_with_hits_a_resting_cursor_is_never_hidden() {
+        for fullscreen in [false, true] {
+            let mut cursor = IdleCursor::default();
+            for frame in 0..=600_u64 {
+                let seen = CursorSeen {
+                    fullscreen,
+                    keep_shown: true,
+                    ..cursor_at(frame * 1000 / 60, (5, 5))
+                };
+                assert_eq!(cursor.see(seen), None, "frame {frame}");
+            }
+        }
+    }
+
+    /// The screen under the mouse changes: with hits the cursor comes
+    /// back though the mouse rests, and without them it hides again.
+    #[test]
+    fn the_cursor_follows_the_screens_hits_as_the_mouse_rests() {
+        let with_hits = |seen: CursorSeen| CursorSeen {
+            keep_shown: true,
+            ..seen
+        };
+        let frames = [
+            cursor_at(0, (5, 5)),
+            cursor_at(2000, (5, 5)),
+            with_hits(cursor_at(2016, (5, 5))),
+            with_hits(cursor_at(8000, (5, 5))),
+            cursor_at(8016, (5, 5)),
+            fullscreen_at(9000, (5, 5)),
+            with_hits(fullscreen_at(9016, (5, 5))),
+        ];
+        assert_eq!(
+            shown_after(&frames),
+            [true, false, true, true, false, false, true]
+        );
+    }
+
+    /// A game frame comes from a running game alone: the toy's lobby, a
+    /// menu, and its first screen, which records no hit area.
+    #[test]
+    fn a_game_frame_with_hits_is_played_with_the_pointer() {
+        use shuyi_ui::RawInputEvent;
+
+        let pointed_in = |game, events: &[RawInputEvent]| {
+            let mut app = App::running(game);
+            let seen = Rc::new(RefCell::new(Vec::new()));
+            let kept = Rc::clone(&seen);
+            let mut platform = HeadlessPlatform::new();
+            platform.set_present_hook(Some(Box::new(move |frame: &Frame<'_>| {
+                kept.borrow_mut().push(Pointed::of(frame));
+            })));
+            let _ = app.frame_after(&mut platform, 1.0 / 60.0);
+            platform.push_input(events);
+            let _ = app.frame_after(&mut platform, 1.0 / 60.0);
+            let seen = seen.borrow().clone();
+            let hits = app.game().map(|g| g.buffer().hits().to_vec());
+            (seen, hits.unwrap_or_default())
+        };
+        let (plain, hits) = pointed_in(toy::game(), &[]);
+        assert_eq!(hits, [], "the toy's first screen records no hit");
+        assert_eq!(plain, [Pointed::default(); 2]);
+        // The lobby's rows: played with the pointer before it ever moves,
+        // and a hand once it is over a row.
+        let (_, rows) = pointed_in(toy::lobby(), &[]);
+        let row = rows.iter().find(|hit| hit.item().is_some());
+        let (x, y) = row.map_or((-1, -1), |hit| (hit.rect.x, hit.rect.y));
+        let over = RawInputEvent::PointerMoved { x, y };
+        let (lobby, _) = pointed_in(toy::lobby(), &[over]);
+        let played = |shape| Pointed {
+            played: true,
+            shape,
+        };
+        assert_eq!(
+            lobby,
+            [played(CursorShape::Arrow), played(CursorShape::Hand)]
+        );
+        // A card's and the errors' frames: no pointer, the arrow.
+        let mut errors = Frame::new(Show::Errors("broken"));
+        errors.cursor = CursorShape::Hand;
+        assert_eq!(Pointed::of(&errors), Pointed::default());
+        let card = Card::text("A toy");
+        assert_eq!(
+            Pointed::of(&Frame::new(Show::Card(&card))),
+            Pointed::default()
+        );
+    }
+
+    #[test]
+    fn each_shape_has_the_nearest_cursor_miniquad_has() {
+        let icons = [
+            (CursorShape::Arrow, CursorIcon::Default),
+            (CursorShape::Hand, CursorIcon::Pointer),
+            (CursorShape::Text, CursorIcon::Text),
+            (CursorShape::Busy, CursorIcon::Wait),
+            (CursorShape::Grab, CursorIcon::Move),
+        ];
+        for (shape, icon) in icons {
+            assert_eq!(cursor_icon(shape), icon, "{shape:?}");
+        }
+    }
+
+    #[test]
+    fn the_cursor_is_set_only_when_its_shape_changes() {
+        let mut look = CursorLook::default();
+        let set: Vec<_> = [
+            CursorShape::Arrow,
+            CursorShape::Hand,
+            CursorShape::Hand,
+            CursorShape::Text,
+            CursorShape::Arrow,
+            CursorShape::Arrow,
+        ]
+        .into_iter()
+        .map(|shape| look.see(shape))
+        .collect();
+        assert_eq!(
+            set,
+            [
+                None,
+                Some(CursorIcon::Pointer),
+                None,
+                Some(CursorIcon::Text),
+                Some(CursorIcon::Default),
+                None,
+            ]
+        );
     }
 
     #[test]

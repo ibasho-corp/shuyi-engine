@@ -23,6 +23,7 @@ use shuyi_ui::frame::Rgb;
 use shuyi_ui::frame::console::ScaleMode;
 use shuyi_ui::frame::glyph_buffer::GlyphBuffer;
 use shuyi_ui::frame_cap::FrameCap;
+use shuyi_ui::input::CursorShape;
 use shuyi_ui::perf::{
     HeapCounts, HeapSnapshot, MemoryReading, MemoryScopes, PerfClock, TagClass, TagRow,
 };
@@ -59,6 +60,9 @@ pub enum Presented {
         /// Whether a text box took typed text in it
         /// ([`Frame::typing`](crate::Frame::typing)).
         typing: bool,
+        /// The shape it asked the cursor to take
+        /// ([`Frame::cursor`](crate::Frame::cursor)).
+        cursor: CursorShape,
     },
 }
 
@@ -74,6 +78,7 @@ impl Presented {
             fullscreen,
             scale: ScaleMode::Integer,
             typing: false,
+            cursor: CursorShape::Arrow,
         }
     }
 
@@ -96,6 +101,7 @@ impl Presented {
                     fullscreen,
                     scale,
                     typing,
+                    cursor,
                 }),
                 Show::Game {
                     buffer: new,
@@ -110,6 +116,7 @@ impl Presented {
                 *fullscreen = frame.fullscreen;
                 *scale = frame.scale;
                 *typing = frame.typing;
+                *cursor = frame.cursor;
             }
             (
                 _,
@@ -123,6 +130,7 @@ impl Presented {
                     fullscreen: frame.fullscreen,
                     scale: frame.scale,
                     typing: frame.typing,
+                    cursor: frame.cursor,
                 });
             }
             (_, Show::Card(card)) => *old = Some(Self::Card(card.clone())),

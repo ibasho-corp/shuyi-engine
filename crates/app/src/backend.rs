@@ -59,7 +59,8 @@ use crate::watch::{Poller, RealDisk};
 #[cfg(windows)]
 use crate::window::Place;
 use crate::window::{
-    CursorSeen, IdleCursor, Mouse, Opened, Record, WindowMemory, wanted_fullscreen,
+    CursorLook, CursorSeen, IdleCursor, Mouse, Opened, Pointed, Record, WindowMemory,
+    wanted_fullscreen,
 };
 use crate::{AppConfig, keys, storage};
 use shuyi_platform::Millis;
@@ -108,6 +109,9 @@ pub(crate) struct Macroquad {
     stream: InputStream,
     /// Whether the cursor shows over the window.
     cursor: IdleCursor,
+    /// What the frame last presented says of the cursor, and the shape the
+    /// cursor has.
+    pointed: (Pointed, CursorLook),
     sound: Sound,
     text_input: Option<Box<dyn TextInput>>,
     /// Whether [`start`](Self::start) has run.
@@ -173,6 +177,7 @@ impl Macroquad {
             pointer: (PointerReader::default(), None),
             stream: InputStream::default(),
             cursor: IdleCursor::default(),
+            pointed: (Pointed::default(), CursorLook::default()),
             sound: Sound::new(audio::Chosen::default()),
             text_input: config.text_input.take(),
             started: false,
@@ -242,8 +247,10 @@ impl Macroquad {
 
     /// After `run_app`'s frame at `now`: the window is seen, and its record
     /// written once it has settled; the cursor is shown or hidden as the
-    /// mouse and the window's mode and focus say ([`IdleCursor`]). Reading
-    /// the mouse here is not input: nothing of it reaches the game.
+    /// mouse, the window's mode and focus and the frame's hit areas say
+    /// ([`IdleCursor`]), in the shape the frame asks for, set when it
+    /// changes: on the web the same call sets the canvas's CSS cursor.
+    /// Reading the mouse here is not input: nothing of it reaches the game.
     pub(crate) fn after_frame(&mut self, now: Millis) {
         if std::mem::take(&mut self.refresh_fullscreen) {
             set_fullscreen(true);
@@ -259,8 +266,11 @@ impl Macroquad {
             },
             fullscreen: self.fullscreen,
             focused: self.focus.is_focused(),
-            keep_shown: false,
+            keep_shown: self.pointed.0.played,
         };
+        if let Some(icon) = self.pointed.1.see(self.pointed.0.shape) {
+            miniquad::window::set_mouse_cursor(icon);
+        }
         if let Some(shown) = self.cursor.see(seen) {
             show_mouse(shown);
         }
@@ -622,6 +632,7 @@ impl Platform for Macroquad {
 
     fn present(&mut self, frame: &Frame<'_>) {
         self.frame_cap = (frame.frame_cap, frame.frame_cap_serial);
+        self.pointed.0 = Pointed::of(frame);
         if let Some(wanted) = wanted_fullscreen(frame)
             && wanted != self.fullscreen
         {
