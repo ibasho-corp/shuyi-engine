@@ -58,7 +58,7 @@ python -m http.server --directory public 1111
 
 | Path | What |
 | ---- | ---- |
-| `config.toml` | The site's settings. `base_url` is for `zola serve`; the build passes `--base-url` |
+| `config.toml` | The site's settings. `base_url` is for `zola serve`; the build passes `--base-url`. `build_search_index` has Zola write the search's index ([The search](#the-search)) |
 | `content/` | The pages: `_index.md` (the home page's text), `learn/`, `community.md`, `sponsor.md`, `news/` (one Markdown file a post) and `examples/` (one page an example, named as its folder in `examples/`) |
 | `content/changelog.md`, `content/news/generated/` | **Never committed**: `cargo xtask changelog --site site/content` writes the Changelog page and a News post for each release (`release-vX-Y-Z.md`, or `changes-YYYY-MM.md` before the first tag), and `pages.yml` runs it before `zola build`. It needs the tags and the whole history (`git clone` in full, not shallow) |
 | `content/news/` | News's posts (ticket 2805, [Posts](#posts)): one `YYYY-MM-DD-slug.md` a post, or a folder `YYYY-MM-DD-slug/` with `index.md` and its pictures; `_template.md`, the file a post is copied from, which `config.toml`'s `ignored_content` keeps from being a page; and `2026-11-27-an-example-post/`, the draft that shows every field |
@@ -85,6 +85,7 @@ python -m http.server --directory public 1111
 | `static/book-pad.js` | A step's page served from the book's Codespace following the step's builds there; nothing on the public site ([The code pad](#the-code-pad)) |
 | `templates/playground.html`, `templates/playground-macros.html`, `static/playground.js` | Hello, Grid's playground page, the playground every page shows (a step's too), and its script, which runs the exercises' checks too ([The playground](#the-playground), [Exercises](#exercises)) |
 | `static/ron-paint.js`, `tests/ron-paint.mjs` | The playground's RON colors: a tokenizer by `syntaxes/ron.sublime-syntax`'s rules, and its test against Zola's own output, which CI's `site` job runs with Node ([The playground](#the-playground)) |
+| `static/search.js`, `tests/search.mjs`, `static/elasticlunr-LICENSE.txt` | The site's search: the script of the box in `base.html`'s menu, plain JavaScript, its test over a built site's index, which CI's `site` job runs with Node, and the license of the engine Zola writes beside the index ([The search](#the-search)) |
 | `copy-previews.sh`, `static/previews/` | `copy-previews.sh` copies each example's `preview.png` to `static/previews/<name>.png`, which its Examples card plays, **never committed**; `pages.yml` and CI run it before `zola build` |
 | `copy-shots.sh`, `static/shots/` | `copy-shots.sh` copies each example's `shots/*.png` to `static/shots/<name>/`, which the `shot` shortcode shows, **never committed**; `pages.yml` and CI run it before `zola build` |
 | `copy-playground.sh`, `static/playground/`, `static/learn/` | `copy-playground.sh` copies the playgrounds' files: Hello, Grid's from `examples/hello-grid/files/` into `static/playground/files/`, and each step's from its project into `static/learn/book/box-pusher/<step>/files/`, **never committed**; `pages.yml` and CI run it before `zola build` |
@@ -805,6 +806,54 @@ workflow's `${{ … }}`, as written. The skill is the page's one home: a page
 that reads badly is fixed in its skill. The README and `skills/` name the
 site's host, so the host check below leaves `content/learn/how-to/` out.
 
+## The search
+
+The box at the end of the menu searches every page of the site: the book,
+the problem codes, the how-to pages, and the few pages outside Learn
+(ticket 2893). There is no service and no build step.
+
+- **The index.** `config.toml`'s `build_search_index = true` has Zola
+  write two files into the build's root: `search_index.en.js`, each
+  page's title and whole text with the index over them, and
+  `elasticlunr.min.js`, the engine that reads it
+  ([elasticlunr.js](http://elasticlunr.com/), MIT, compiled into Zola;
+  its license is `static/elasticlunr-LICENSE.txt`, and its row is in
+  [`THIRD_PARTY_ASSETS.md`](../THIRD_PARTY_ASSETS.md)). Neither is
+  committed. A section or a page is left out of the index with
+  `in_search_index = false` in its front matter; none is today.
+- **The box.** `base.html` holds it, a `form#site-search` with the
+  `hidden` attribute, and every text it shows, as the form's `data-*`.
+  `static/search.js` unhides it, so with no JavaScript there is no box.
+  No page loads the index: the script loads the engine and the index the
+  first time the box is focused, and says so under the box meanwhile.
+- **The results.** Every word typed must be in a page, a word in the
+  title counts three times a word in the text, and the start of a word
+  finds the word. The list shows the best eight, each with its kind by
+  its address (`KINDS` in the script: *Book* under `learn/book/`,
+  *Problem code* under `learn/errors/`, *How-to* under `learn/how-to/`,
+  *News* under `news/`, *Site* for the rest), and ends with *Search the
+  API docs for …*, a link to `/api/shuyi/?search=<the words>`, rustdoc's
+  own search, which is there before the index has loaded and when no page
+  is found. A new section that should have its own kind adds a line to
+  `KINDS` and a `data-kind-<kind>` to the form; `tests/search.mjs` fails a
+  kind with no page or no name.
+- **The keyboard.** Down and Up move a mark through the list, round its
+  ends; Enter opens the marked result, or the first when none is marked;
+  Escape shuts the list. The focus stays in the box
+  (`aria-activedescendant` names the marked result), and the list shuts
+  when the focus leaves the box.
+- **The budget.** The box loads the index whole, so `check-build.sh`
+  fails a `search_index.en.js` over **4,854,000 bytes**: 1.5 times the
+  3,236,113 bytes it measured when the search was added (152 pages, built
+  at `https://one.invalid/first/`; about 400 kB as the host sends it,
+  gzipped). Every address in the index is whole, so a longer base URL
+  makes it bigger. Past the budget, leave a section out, or raise the
+  number there and here, saying why.
+- **The test.** `node tests/search.mjs <a built site>` loads the built
+  index with the built engine and calls the script's own `find`: "quick
+  start" lists the quick start first, "SH0001" that problem code's page,
+  and "rebinding" the input how-to page, each under its kind.
+
 ## The install line
 
 `static/install.sh` and `static/install.ps1` install the prebuilt `shuyi`
@@ -834,7 +883,9 @@ bash check-build.sh
 
 then builds the site once more and runs `cargo xtask llms` over it, so a
 shortcode left unexpanded, a broken `llms.txt` link or a full file over
-its budget fails before the merge. The API docs aren't built there, so
+its budget fails before the merge, and runs `node tests/ron-paint.mjs` and
+`node tests/search.mjs` over that build ([The playground](#the-playground),
+[The search](#the-search)). The API docs aren't built there, so
 their files are checked by `pages.yml`; the CI build holds each API link
 to a crate of `data/api.toml`, the one list `llms.txt` and `api-text`
 both read, and fails a published `shuyi*` crate with no row there, or a
@@ -859,7 +910,9 @@ highlighting turned off, or if an example's preview isn't in the build as
 the example has it, or isn't in its card, or if an example's shot isn't
 in the build as the example has it, or a page that shows one has no
 picture of it with alt text, or if the draft example post is in the
-build or the template post is a page; built once more with `--drafts`, it
+build or the template post is a page, or if the search's index is
+missing or over its budget, or a page doesn't load `search.js` or has no
+hidden search box ([The search](#the-search)); built once more with `--drafts`, it
 fails unless the example is on News, in the feed, on its tag's page and in
 its tag's feed. The `test` job builds and
 tests `snippets/`.
