@@ -167,6 +167,11 @@ game one part at a time.
    stage: write its `about`, and add a scenario for each thing the game
    must do.
 
+   - Keep the game's backlog in `work/` and its decisions in
+     `decisions/`, one file per entry, in the format each folder's
+     `README.md` gives.
+   - If Shuyi Crew is installed, `shuyi-crew check` lints those entries.
+
 4. **Build it and run its gates** from the game's folder. `cargo shuyi
    <command>` runs the engine's tools in the game's own tool program
    (`crates/game/examples/tools.rs`). The first one builds it:

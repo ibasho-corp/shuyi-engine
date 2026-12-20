@@ -92,7 +92,9 @@ of these below.
 `shuyi new` also writes `AGENTS.md`, the rules a game on the engine keeps, and
 `.claude/skills/`, the engine's skills, both for you and your coding agent
 ([Tools for agents](@/learn/book/tools-for-agents.md)); `.github/workflows/ci.yml`,
-the game's gates, which GitHub runs on every pull request, a proposed change; and a
+the game's gates, which GitHub runs on every pull request, a proposed change;
+`work/` and `decisions/`, empty folders for the game's to-do list and its decisions,
+one file per entry, each with a `README.md` saying the format; and a
 `README.md`. You can leave those alone for now. (The book's own copies of each step leave them
 out, so don't worry that the "whole project" link doesn't show them.)
 

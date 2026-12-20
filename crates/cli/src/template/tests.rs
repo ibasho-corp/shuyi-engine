@@ -1582,6 +1582,31 @@ fn the_engine_template_has_blank_and_grid_and_a_stage_for_grid() {
         let config = crate::project::Config::parse(&text_of(plan, "shuyi.ron")).unwrap();
         let ids: Vec<&str> = config.targets.keys().map(String::as_str).collect();
         assert_eq!(ids, ["desktop", "web"]);
+        // The backlog's and the decisions' folders, each with the README
+        // that says its format, and no entry: a new game's are empty
+        // (ticket 4049).
+        for (readme, fields) in [
+            ("work/README.md", WORK_FIELDS),
+            ("decisions/README.md", DECISION_FIELDS),
+        ] {
+            let text = text_of(plan, readme);
+            for field in fields {
+                assert!(
+                    text.contains(&format!("| `{field}` |")),
+                    "{readme}: {field}"
+                );
+            }
+        }
+        let entries: Vec<_> = plan
+            .files
+            .keys()
+            .filter(|path| {
+                let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+                (path.starts_with("work") && name.starts_with("W-"))
+                    || (path.starts_with("decisions") && name.starts_with("D-"))
+            })
+            .collect();
+        assert!(entries.is_empty(), "{entries:?}");
         // The skills are copied as they are, with no placeholder filled.
         let filled = plan
             .files
@@ -1595,6 +1620,32 @@ fn the_engine_template_has_blank_and_grid_and_a_stage_for_grid() {
         }
     }
 }
+
+/// A work item's fields, `work/README.md`'s table (ticket 4049).
+const WORK_FIELDS: &[&str] = &[
+    "id",
+    "title",
+    "blocked_by",
+    "touches",
+    "assumes",
+    "rank",
+    "model",
+    "effort",
+    "agents",
+    "done",
+];
+
+/// A decision's fields, `decisions/README.md`'s table (ticket 4049).
+const DECISION_FIELDS: &[&str] = &[
+    "id",
+    "words",
+    "by",
+    "rule",
+    "scope",
+    "supersedes",
+    "standing",
+    "provisional",
+];
 
 /// The most words a new game's `AGENTS.md` may hold, its private files'
 /// part left out: Claude Code loads it whole into every session, and a
