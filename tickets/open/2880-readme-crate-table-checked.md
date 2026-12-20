@@ -16,7 +16,8 @@ completed:
 ## Context
 
 Found by the retro of PRs #838–#941 (2026-12-14, report 4.1). The
-README's *The crates* table (`README.md`, lines 140–156) is the home of
+README's *The crates* table (`README.md`, *The crates*; **from 2843
+(done):** a short table, one row a crate, after the front door) is the home of
 "What the engine is, its crates" in the docs map (`docs/README.md`, the
 row "What the engine is, its crates, and where to start", updated "on a
 change that adds a crate, or changes what one is for"). Nothing checks
@@ -96,11 +97,9 @@ None.
 - Each crate's own `README.md` (ADR-0009 §4), and the crate docs.
 - Rewriting the README beyond the table: 2843's.
 
-**Either order with 2843:** if 2843 is done, the README is a front door
-with "the crates in a short table": add the four rows in that table's
-length, and point the check at that table (its heading may have
-changed); if not, nothing to do for 2843 (its rewrite keeps the table,
-and this check then holds it to a row a crate).
+**From 2843 (done):** the README is a front door with the crates in a
+short table, one line a crate, under *The crates*: add the four rows in
+that table's length, and point the check at that table.
 
 ## Implementation steps
 

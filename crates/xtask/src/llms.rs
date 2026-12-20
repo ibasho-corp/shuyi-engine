@@ -64,8 +64,10 @@ const LEARN: &str = "learn/";
 /// new to Shuyi, so `shuyi` stays in.
 /// A project's pages (a section with `extra.project = true`) are left out
 /// too: a project teaches people from nothing, and an agent has the
-/// chapters, the API docs and the steps' sources (ticket 2818). Both keep
-/// their twins and `llms.txt` lines.
+/// chapters, the API docs and the steps' sources (ticket 2818). So are the
+/// how-to pages (a section with `extra.skills = true`): an agent has the
+/// skills themselves, and their 174 KB would crowd [`FULL_BUDGET_BYTES`]
+/// (ticket 2843). All keep their twins and `llms.txt` lines.
 const NOT_FOR_AGENTS: [&str; 3] = ["programming", "games", "rust"];
 /// The book's code, which the `snippet` shortcode reads.
 const SNIPPETS: &str = "site/snippets";
@@ -212,9 +214,10 @@ pub fn run(root: &Path, options: &Options, env: &Env) -> Outcome {
         texts.push(text);
     }
 
+    // The book's projects and the how-to pages: out of the full file.
     let projects: Vec<&str> = pages
         .iter()
-        .filter(|page| page.is_section && page.kind == Kind::Project)
+        .filter(|page| page.is_section && matches!(page.kind, Kind::Project | Kind::Skills))
         .map(|page| page.folder.as_str())
         .collect();
     let in_full = full_twins(&pages, &listed, &projects, &site, &snippets);
@@ -637,6 +640,9 @@ enum Kind {
     /// `extra.lookup = true`: its pages are each read on their own, by
     /// name, so `llms-full.txt` lists them ([`lookup_list`], ticket 2876).
     Lookup,
+    /// `extra.skills = true`: the how-to pages, written from the skill
+    /// pack (ticket 2843), left out of `llms-full.txt` ([`NOT_FOR_AGENTS`]).
+    Skills,
 }
 
 /// What a page's front matter gives.
@@ -731,6 +737,8 @@ fn front_matter(shown: &str, text: &str) -> Result<Front, String> {
             .unwrap_or(false),
         kind: if flag("project") {
             Kind::Project
+        } else if flag("skills") {
+            Kind::Skills
         } else if flag("lookup") {
             Kind::Lookup
         } else {
@@ -1317,7 +1325,7 @@ fn whole(source: &str) -> Vec<&str> {
 
 /// The lines of `source` inside its first `anchor`, without the lines of
 /// other anchors; none when it has no such anchor, or it doesn't end.
-fn anchored<'a>(source: &'a str, anchor: &str) -> Option<Vec<&'a str>> {
+pub fn anchored<'a>(source: &'a str, anchor: &str) -> Option<Vec<&'a str>> {
     let begin = format!("// ANCHOR: {anchor}");
     let end = format!("// ANCHOR_END: {anchor}");
     let mut lines = Vec::new();
@@ -1501,6 +1509,7 @@ fn full_text(facts: &Facts, twins: &[String]) -> String {
          rest of the docs, are in {}llms.txt. It leaves out the book's projects, which teach people \
          from nothing, and the pages and passages written for a newcomer to programming, to making \
          games or to Rust: an agent has the chapters, the API docs and the projects' sources. It \
+         leaves out the how-to pages too, as an agent has the skill pack they are written from. It \
          keeps the passages for a newcomer to Shuyi, each a blockquote under \"New to Shuyi?\". \
          A section whose pages are each read on their own, by name, as the problem codes are \
          (`cargo shuyi explain <code>` prints one), keeps its own page here and lists its pages \
@@ -1695,8 +1704,8 @@ fn llms_txt(listing: &Listing) -> String {
         "This copy documents Shuyi Engine {} at commit [`{short}`](https://github.com/{REPO}/commit/{}), \
          of {}. It follows the `main` branch and changes with each merge, so a game on a released \
          version reads its version's copy, under *Released versions*. Each page listed under \
-         Learn's sections, but a project's, which teaches people from nothing, and a page written \
-         whole for a newcomer to programming, to making games or to Rust, is also in one file, \
+         Learn's sections, but a project's, which teaches people from nothing, a how-to page, \
+         written from the skill pack an agent has, and a page written whole for a newcomer to programming, to making games or to Rust, is also in one file, \
          without its passages for those newcomers, [llms-full.txt]({base}llms-full.txt): {} bytes, \
          about {} tokens. A page read by name, a problem code's, is only listed there, by its title.",
         facts.version,

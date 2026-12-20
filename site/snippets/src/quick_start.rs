@@ -28,6 +28,8 @@ pub type Data = BasicData<UiAction, Plan>;
 #[rustfmt::skip]
 pub const APP: AppInfo = AppInfo::new("Moon Garden", "com.example.moon-garden", "0.1.0");
 
+// The repository's README shows this region (`cargo xtask check-readme`).
+// ANCHOR: readme
 /// The game: who it is, its files, how its own part is read from them,
 /// its first screen, every screen it can show, and the engine's modules
 /// its features turn on.
@@ -39,6 +41,12 @@ pub fn game() -> BasicGame<UiAction, Plan> {
         .modules(|_| shuyi::enabled_modules())
 }
 
+/// The game's binary: the engine's macroquad backend runs it in a window.
+pub fn main() {
+    run_game(game());
+}
+// ANCHOR_END: readme
+
 /// Every screen the game can show, for the check that its controls fit
 /// each target.
 fn every_screen(ctx: &mut Ctx<Data>) -> Vec<Box<dyn Screen<Data>>> {
@@ -47,11 +55,6 @@ fn every_screen(ctx: &mut Ctx<Data>) -> Vec<Box<dyn Screen<Data>>> {
         Box::new(GardenScreen::new(&ctx.game.own)),
         Box::new(Leave),
     ]
-}
-
-/// The game's binary: the engine's macroquad backend runs it in a window.
-pub fn main() {
-    run_game(game());
 }
 
 /// The game's tool program: `cargo shuyi <command>` runs the engine's

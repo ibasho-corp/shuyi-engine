@@ -65,7 +65,7 @@ python -m http.server --directory public 1111
 | `content/community/how-to-post.md` | How to post, for Nick: in the browser, or with the agent |
 | `data/authors.toml` | The posts' authors, by the key a post names in `extra.author` |
 | `content/news/intro/` | An optional introduction for a release post, `vX.Y.Z.md`, which goes above the generated notes. Start it with `+++` / `draft = true` / `+++`, so Zola leaves the file out of the site and the tool drops the front matter |
-| `content/learn/` | Learn: `_index.md`, the one way in; `book/`, the book ([The book's order](#the-book-s-order)); `errors/`, which `errors.sh` writes; and `playground.md`, the playground ([The playground](#the-playground)) |
+| `content/learn/` | Learn: `_index.md`, the one way in; `book/`, the book ([The book's order](#the-book-s-order)); `errors/`, which `errors.sh` writes; `how-to/`, a page for each skill of the pack, which `cargo xtask site-data` writes from `skills/` ([The how-to pages](#the-how-to-pages)); and `playground.md`, the playground ([The playground](#the-playground)) |
 | `content/learn/book/` | The book ([ADR-0090](../docs/adr/0090-one-book-the-project-folded-into-the-chapters-a-newcomer-mark-around-a-passage-and-a-readers-filter-kept-in-the-browser.md)): `_index.md`, its front page, whose `extra.parts` gives its order; its flat pages, each naming its part in `extra.part` (`before-you-start.md`; the chapters, numbered by `extra.chapter`; the appendices, lettered by `extra.appendix`, the glossary the last); `box-pusher/`, its project; and `guides/`, the guides |
 | `content/learn/book/guides/` | **Never committed**: the guides, which `cargo xtask site-data` copies from `docs/guides/` before each build ([The book's order](#the-book-s-order)) |
 | `content/learn/book/box-pusher/` | The book's project: `_index.md`, its landing page (`extra.project = true`, its code's folder in `extra.code`, its game's name in `extra.game` and its files' folder in a step in `extra.game_files`), and a page per step, named as its folder in `tutorial/`, its number in `extra.step`, the chapter it comes after in `extra.follows` and the files its playground edits in `extra.files` ([The playground](#the-playground)) |
@@ -734,7 +734,9 @@ the shape of <https://llmstxt.org/>:
   the contract, the API docs, the released versions' copies and the
   optional reading;
 - `llms-full.txt`: every twin but a project's (a section whose `_index.md`
-  has `extra.project = true`), which teaches people from nothing, and a page
+  has `extra.project = true`), which teaches people from nothing, a how-to
+  page's (`extra.skills = true`), as an agent has the skills themselves and
+  their 174 KB would crowd the budget, and a page
   written whole for a newcomer to programming, to making games or to Rust
   (`extra.newcomer`), nor the passages marked for one: an agent has the
   chapters, the API docs and the steps' sources. It keeps the passages for a
@@ -786,6 +788,22 @@ on it. To try it on a local build:
 zola build --output-dir public
 cargo xtask llms --public public --base-url http://127.0.0.1:1111/ --commit HEAD
 ```
+
+## The how-to pages
+
+`cargo xtask site-data` (`crates/xtask/src/how_to.rs`, ticket 2843)
+writes `content/learn/how-to/` before Zola runs, never committed: an
+`_index.md`, and for each `skills/<name>/SKILL.md` a page `<name>.md`.
+Its title is the skill's first `# ` heading, its description the skill's
+`description`, and its order the pack's `README.md` list. Its first line
+says it is written for a coding agent, and links its source on GitHub; a
+link to another skill's `SKILL.md` goes to that skill's page, a link to a
+file of the skill (`example.ron`, `references/…`) to the file on GitHub,
+and a `{{` or `{%` that opens a shortcode's call (a name, then `(`) is
+escaped as Zola escapes one (`{{/*` … `*/}}`); Zola shows any other, a
+workflow's `${{ … }}`, as written. The skill is the page's one home: a page
+that reads badly is fixed in its skill. The README and `skills/` name the
+site's host, so the host check below leaves `content/learn/how-to/` out.
 
 ## The install line
 

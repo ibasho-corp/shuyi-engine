@@ -2282,7 +2282,8 @@ jobs:
   # The ticket lint, the Markdown links, the pins (`check-pins`), the
   # pinned Rust (`check-toolchain`), the book's dev container
   # (`check-devcontainers`), the docs map (`check-docs`), the paths' length
-  # (`check-paths`), the install lines (`check-install`) and typos.
+  # (`check-paths`), the install lines (`check-install`), the README
+  # (`check-readme`) and typos.
   # Cheap, and tickets and
   # docs are what they check, so this always runs: never gated on
   # `needs.changes` (game ADR-0014), like the game's `tickets` job.
@@ -2462,6 +2463,11 @@ jobs:
       # them, and binaries.yml's triggers and permissions.
       - name: Check the install lines
         run: cargo xtask-process check-install
+      # The README as a front door (ticket 2843): its Rust is the book's
+      # tested code, its links, and its block for a coding agent is the
+      # last paragraph of llms.txt's header.
+      - name: Check the README
+        run: cargo xtask-process check-readme
       - run: bash scripts/install-tool.sh typos@1.53.0
       - name: Check spelling
         run: typos

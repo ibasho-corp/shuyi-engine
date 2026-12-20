@@ -16,6 +16,7 @@
 //! - `cargo xtask adrs-for <path>...`
 //! - `cargo xtask check-paths`
 //! - `cargo xtask check-install`
+//! - `cargo xtask check-readme`
 //! - `cargo xtask cli-notices --target <triple> --out <dir>`
 //! - `cargo xtask check-doc-examples`
 //! - `cargo xtask check-merges [--base <rev>] [--head <rev>]`
@@ -117,6 +118,7 @@ mod gates;
 mod generated;
 mod golden;
 mod guides;
+mod how_to;
 // Ticket 3929's guard: a test, so only built for tests.
 #[cfg(test)]
 mod heap_counts;
@@ -145,6 +147,7 @@ mod pr_body;
 mod pr_size;
 mod pr_title;
 mod publish;
+mod readme;
 mod refs;
 mod rustdoc_index;
 #[cfg(feature = "engine")]
@@ -299,6 +302,7 @@ fn check(name: &str) -> Option<Check> {
         "check-links" => links::run,
         "check-paths" => paths::run,
         "check-install" => install_lines::run,
+        "check-readme" => readme::run,
         "check-doc-examples" => doc_examples::run,
         "check-book" => book::run,
         "check-no-std" => no_std::run,
@@ -1630,9 +1634,11 @@ fn site_data(root: &Path, args: &[String]) -> ExitCode {
     let Some(options) = site_data::Options::parse(args) else {
         return usage_error(DONT_FIT);
     };
-    // The feature cards' statuses, then the book's guides (ticket 2004).
+    // The feature cards' statuses, then the book's guides (ticket 2004),
+    // then the how-to pages from the skill pack (ticket 2843).
     let mut errors = site_data::run(root, &options).err().unwrap_or_default();
     errors.extend(guides::write_site(root, &options.site).err());
+    errors.extend(how_to::write_site(root, &options.site).err());
     report("site-data", &errors, &[])
 }
 

@@ -93,7 +93,7 @@ None.
 - Additive: a new optional file and a new flag. No API break. `Behaviour:` line: `new`'s
   answer gains `next`.
 
-- **Either order with 2843** (The README is a front door, and the site has how-to pages and search; written 2026-11-28 from the analysis of other engines): 2843 builds beside this ticket and its scope says what it takes from here. If 2843 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (2843 does its part when it lands).
+- **From 2843 (done):** the README's block *For a coding agent* and the last paragraph of `site/llms-header.md` are one text, which `cargo xtask check-readme` holds the same. 2843 left out its closing sentence, as this ticket wasn't done: add "A request of one line is built as asked, with no questions; write what you assumed in `design.ron`." at the end of both, in the same words, on the line right after the list's last item (`check-readme` reads the block to the first blank line after the list).
 
 - **Either order with 3492** (Several agents on one game; written 2026-11-28): 3492 builds beside this ticket and its scope says what it takes from here. If 3492 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3492 does its part when it lands).
 

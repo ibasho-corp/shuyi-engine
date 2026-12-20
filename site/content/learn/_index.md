@@ -22,6 +22,12 @@ Beside it:
 [Hello, Grid](@/examples/hello-grid.md) shows a whole game made from the engine's
 crates alone.
 
+## How-to
+
+**[The how-to pages](@/learn/how-to/_index.md)** take one task at a time, step by step:
+start a game, add a screen, import art, test, ship. Each is a skill of the engine's skill
+pack, which a coding agent reads as it works and a person follows by hand.
+
 ## Guides
 
 **[The guides](@/learn/book/guides/_index.md)**, a part of the book, say which of the

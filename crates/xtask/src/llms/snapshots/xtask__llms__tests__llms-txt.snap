@@ -8,7 +8,7 @@ expression: "fixture.read(\"llms.txt\")"
 
 It has two sections of Learn and four pages.
 
-This copy documents Shuyi Engine 0.3.0 at commit [`0123456`](https://github.com/ibasho-corp/shuyi-engine/commit/0123456789abcdef0123456789abcdef01234567), of 2026-10-28. It follows the `main` branch and changes with each merge, so a game on a released version reads its version's copy, under *Released versions*. Each page listed under Learn's sections, but a project's, which teaches people from nothing, and a page written whole for a newcomer to programming, to making games or to Rust, is also in one file, without its passages for those newcomers, [llms-full.txt](https://docs.invalid/engine/llms-full.txt): 2155 bytes, about 538 tokens. A page read by name, a problem code's, is only listed there, by its title.
+This copy documents Shuyi Engine 0.3.0 at commit [`0123456`](https://github.com/ibasho-corp/shuyi-engine/commit/0123456789abcdef0123456789abcdef01234567), of 2026-10-28. It follows the `main` branch and changes with each merge, so a game on a released version reads its version's copy, under *Released versions*. Each page listed under Learn's sections, but a project's, which teaches people from nothing, a how-to page, written from the skill pack an agent has, and a page written whole for a newcomer to programming, to making games or to Rust, is also in one file, without its passages for those newcomers, [llms-full.txt](https://docs.invalid/engine/llms-full.txt): 2245 bytes, about 561 tokens. A page read by name, a problem code's, is only listed there, by its title.
 
 ## Learn
 

@@ -123,8 +123,10 @@ None.
   **From 3917 (done):** part 5 links `docs/standing-rules.md` too,
   Nick's rules in force by topic, which the adr-index bot writes.
 - A byte budget on the agents' required reading is 3513's (done).
-- The README as a front door is 2843's. It may link this page; this
-  ticket doesn't edit `README.md`.
+- The README's rewrite as a front door. **From 2843 (done):** its
+  contributor links are under *Working on the engine*; this ticket adds
+  `docs/architecture.md` there, in that sentence, and edits nothing else
+  of `README.md` (keep it under 150 lines).
 - No guides (2004), and no cleanup of the ticket citations in rustdoc
   (2034 and 3538).
 

@@ -56,7 +56,11 @@ None. Nick settled the product question on 2026-12-16 (D-2026-12-16.1).
 
 **In:**
 - One section in `README.md`, `## How the code is made and checked`,
-  placed just above `## Map of the repository`, about 20 to 30 lines.
+  placed just above `## Working on the engine`, about 20 to 30 lines.
+  **From 2843 (done):** the README is a front door of 148 lines, which
+  2843 kept under 150, and its *Map of the repository* moved to
+  `docs/repository.md`: say the section's facts in the README in as few
+  lines as keep it near that size, and the rest in `docs/repository.md`.
   It states the facts above in plain sentences, with a link for each
   check (its ADR or workflow) and one link to CI's runs on `main`.
 - **No numbers that go stale.** It says "almost all", not a count of
@@ -101,7 +105,7 @@ None. Nick settled the product question on 2026-12-16 (D-2026-12-16.1).
 ## Acceptance criteria
 
 - [ ] `README.md` has `## How the code is made and checked` directly
-      above `## Map of the repository`.
+      above `## Working on the engine`.
 - [ ] It says coding agents write almost all the code and that Nick
       reviews no code, linking `AGENTS.md`.
 - [ ] It names each check listed in *Context*, each with a link, and

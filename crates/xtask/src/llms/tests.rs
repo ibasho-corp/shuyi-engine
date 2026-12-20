@@ -1253,6 +1253,40 @@ fn a_project_has_its_twins_and_lines_but_stays_out_of_the_full_file() {
     assert!(full.contains("leaves out the book's projects"), "{full}");
 }
 
+/// A how-to page (ticket 2843), as `cargo xtask site-data` writes the
+/// skill pack's: its twin and its line in `llms.txt`, and nothing of it in
+/// the full file, as an agent has the skills themselves.
+#[test]
+fn a_how_to_page_keeps_its_twin_and_is_out_of_the_full_file() {
+    let fixture = Fixture::new("how-to");
+    put(
+        &fixture.root,
+        "site/content/learn/how-to/_index.md",
+        "+++\ntitle = \"How-to\"\nsort_by = \"weight\"\n\n[extra]\nskills = true\n+++\n\nEach task.\n",
+    );
+    put(
+        &fixture.root,
+        "site/content/learn/how-to/shuyi-input.md",
+        "+++\ntitle = \"Input: actions, never keys\"\nweight = 10\n+++\n\nRebinding, step by step.\n",
+    );
+    put(&fixture.public, "learn/how-to/index.html", "");
+    put(&fixture.public, "learn/how-to/shuyi-input/index.html", "");
+    fixture.passes();
+    let llms = fixture.read("llms.txt");
+    assert!(
+        llms.contains(&format!("{BASE}learn/how-to/shuyi-input/index.md")),
+        "{llms}"
+    );
+    assert!(
+        fixture
+            .read("learn/how-to/shuyi-input/index.md")
+            .contains("Rebinding, step by step.")
+    );
+    let full = fixture.read("llms-full.txt");
+    assert!(!full.contains("Rebinding, step by step."), "{full}");
+    assert!(!full.contains("Each task."), "{full}");
+}
+
 /// The fixture with a section read by name, `guide/codes/`
 /// (`extra.lookup`, as `site/errors.sh` writes the problem codes'), and two
 /// of its pages.

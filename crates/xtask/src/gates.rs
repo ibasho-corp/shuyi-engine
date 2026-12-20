@@ -496,6 +496,7 @@ pub const GATES: &[Gate] = &[
         "cargo xtask check-context",
         "cargo xtask check-paths",
         "cargo xtask check-install",
+        "cargo xtask check-readme",
         "cargo xtask check-merges",
         "cargo xtask docs-rules",
     ]),
@@ -505,8 +506,9 @@ pub const GATES: &[Gate] = &[
         .steps(&["cargo xtask check-layers", "cargo xtask check-publish"]),
     // CI runs it on every pull request; it reads the site, the problem
     // codes, the examples (Hello, Grid's files, each one's preview.png and
-    // shots/), the tickets (the feature cards) and the guides (the book's,
-    // copied by `site-data`).
+    // shots/), the tickets (the feature cards), the guides (the book's,
+    // copied by `site-data`) and the skills (the how-to pages, written by
+    // `site-data`, ticket 2843).
     // As CI: the codes' pages, the playground's files, the previews and the
     // shots are written before `zola check` reads them (ticket 3540).
     gate("site", "site", Filter::Always)
@@ -517,6 +519,7 @@ pub const GATES: &[Gate] = &[
             "examples/",
             "tickets/",
             "docs/guides/",
+            "skills/",
         ]))
         .steps(&[
             "bash site/errors.sh",

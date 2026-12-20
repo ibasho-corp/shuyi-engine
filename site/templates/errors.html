@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 
-{#- The problem codes: the list `errors.sh` writes, in the codes' order
-    (`weight`), each a page of its own. -#}
+{#- A section that is a list of pages, each of its own, in their order
+    (`weight`): the problem codes, which `errors.sh` writes, and the how-to
+    pages, which `cargo xtask site-data` writes from the skill pack. -#}
 {% block content %}
 <article class="prose">
   <h1>{{ section.title }}</h1>

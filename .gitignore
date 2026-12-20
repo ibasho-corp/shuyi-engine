@@ -40,6 +40,9 @@ lcov.info
 # The book's guides, which `cargo xtask site-data` copies from docs/guides/
 # (ticket 2004).
 /site/content/learn/book/guides/
+# The how-to pages, which `cargo xtask site-data` writes from skills/
+# (ticket 2843).
+/site/content/learn/how-to/
 # The files the playgrounds edit, which site/copy-playground.sh copies from
 # examples/hello-grid/files/ (ticket 2814) and from each step of the book's
 # project (ticket 2820).

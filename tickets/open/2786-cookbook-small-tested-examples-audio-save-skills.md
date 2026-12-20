@@ -53,8 +53,8 @@ program that opens a window and a test that plays it with no window.
 
 A cookbook is a different shape from the book: one file per task, under
 about 120 lines, which a reader or an agent copies whole. 3412 indexes
-`examples/` for search, and 2843 can show these files to people as
-how-to pages.
+`examples/` for search, and the website shows them to people as how-to
+pages (below, from 2843).
 
 **Milestone:** MVP. Nick put it in the MVP on 2026-11-28 (`docs/decisions.md`, 2026-11-28, *the first release's guards*), and 2005 waits for it.
 
@@ -126,6 +126,17 @@ None.
 - `docs/README.md` (the docs map, the `document` skill) gets a row for
   the cookbook: what it is for, where it lives, who reads it.
 
+- **From 2843 (done): the recipes' how-to pages.** The website's
+  *How-to* section is written by `cargo xtask site-data` from the skill
+  pack (`crates/xtask/src/how_to.rs`, into `site/content/learn/how-to/`,
+  never committed). 2843 ran before the cookbook, so its generator has no
+  recipe pages: add them there, one page a recipe of
+  `examples/cookbook/examples/<task>.rs`, its title from the `//!` first
+  line, the rest of the `//!` comment as text, then the code in a Rust
+  block and a link to the file on GitHub, with a unit test in
+  `how_to.rs`. They stay out of `llms-full.txt` with the section
+  (`extra.skills`).
+
 - **Either order with 3802** (Tunes from text; written 2026-11-28 from the analysis of other engines): 3802 builds beside this ticket and its scope says what it takes from here. If 3802 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3802 does its part when it lands).
 
 - **Either order with 3276** (Save slots for every game; written 2026-11-28): 3276 builds beside this ticket and its scope says what it takes from here. If 3276 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3276 does its part when it lands).
@@ -139,8 +150,7 @@ None.
   adds the recipe.
 - Doc examples on the entry-point types and the `shuyi` crate root's
   game: 2842 (done).
-- Publishing the recipes as how-to pages on the website, and site
-  search: 2843's job.
+- Site search: 2893's.
 - **From 3412 (done):** add a row to `site/data/how-do-i.toml` for
   each recipe (`go = "example/cookbook/examples/<task>.rs"`, with the
   task phrases from its `//!` line), and run its how-do-I table test

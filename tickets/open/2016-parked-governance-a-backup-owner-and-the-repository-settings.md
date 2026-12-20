@@ -299,8 +299,9 @@ Then tell the session "done". It checks the result, read-only, with
   give Nick the steps.
 - **`.claude/skills/write-ticket/SKILL.md`**, step 4: a ticket that adds
   an account or a CI secret adds its row to `docs/continuity.md`.
-- **`README.md`**, *Map of the repository*: rows for `GOVERNANCE.md`
-  and `docs/continuity.md`.
+- **`docs/repository.md`**, *Map of the repository*: rows for
+  `GOVERNANCE.md` and `docs/continuity.md`. **From 2843 (done):** the map
+  moved there from the README.
 - **`docs/decisions.md`:** Nick's two answers.
 - **From 2801 (done):** add `GOVERNANCE.md` to the website's Community
   page (`site/content/community.md`).
