@@ -822,7 +822,7 @@ cargo xtask site-data --site <dir>
     and `status`, or naming a ticket in neither tickets/open/ nor done/.
     Also copies docs/guides/ into the book (<dir>/content/learn/book/guides/)
     and writes a how-to page for each skill of skills/ into
-    <dir>/content/learn/how-to/ (ticket 2843).
+    <dir>/content/learn/how-to/.
     Then copy docs/guides/ into <dir>/content/learn/book/guides/,
     the README as its _index.md, with front matter and the links
     made the site's.

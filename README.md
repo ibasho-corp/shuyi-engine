@@ -99,7 +99,7 @@ is a module, turned on as a feature of `shuyi`
 | `shuyi-embed` | `crates/embed` | A folder's files embedded as a table, for `shuyi::files!` |
 | `shuyi-script` | `crates/script` | A module: rules written as Rhai scripts |
 | `shuyi-net` | `crates/net` | A module: the `Transport` online play talks through |
-| `shuyi-cli` | `crates/cli` | The tools, binary `shuyi`: the tool contract as a CLI and an MCP server |
+| `shuyi-cli` | `crates/cli` | The tools, binary `shuyi`: the tool contract as a CLI and an MCP server (`new`, `check`, `lint`, `modules`, `add`, `run`, `scene`, `replay`, `clip`, `compare`, `crash`, `verify`, `playtest`, `autobalance`, `import`, `patch`, `bake`, `export`, `doctor`, `blender`, `sfx`, `voice`, `explain`, `docs`, `changes`, `attach`) |
 | `shuyi-guard` | `crates/guard` | Not a game's: the command guard of this repository's agents. Never published |
 
 ## The first example
