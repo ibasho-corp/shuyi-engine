@@ -180,6 +180,17 @@ wheel scrolls a menu that shows fewer rows than it has, and a list of your own w
 reaches the rules, so a game played with the mouse keeps the same record. It works in
 your desktop build and your web build, and on a touch screen a tap is a click.
 
+Three more things come with the frame's pointer, all timed by the engine and never by your
+screen, so a replay sees what the player saw. A press held on a hit area repeats as a held
+key does: `pointer.repeated` is true for one frame after the keymap's repeat delay, then
+once every repeat interval, while the pointer stays on the row or button the press began
+on. A "+1" button adds on `pointer.pressed` and on each `pointer.repeated` over it. A second
+press on the same hit area soon after the first is a double click, and its frame has
+`pointer.double_clicked`: open a row on it. How soon and how near is the target's to say
+(`input.double_click_ms` and `input.double_click_px` in its profile, 400 ms and 4 pixels
+left out). And `pointer.wheel_x` is the wheel's notches sideways, positive to the right,
+from a tilted wheel or a trackpad's sideways swipe: scroll a wide panel by it.
+
 ### The other buttons, and a shift-click
 
 The right, middle, back and forward buttons are keys: a keymap binds `MouseRight`,
@@ -281,7 +292,9 @@ Harness scripts press the game's default keys by name (`h.keys("Enter Right")`),
 `h.pad("South")` presses a button by its place, and `h.act(action)` presses whatever key
 the player bound to an action. A test of rebinding rebinds in the test, then presses the
 new key. `h.click_text("Play")` clicks a menu row by its words, and `h.point(x, y)` and
-`h.click(x, y)` move and click the pointer in console pixels.
+`h.click(x, y)` move and click the pointer in console pixels. `h.double_click(x, y)`
+clicks twice, `h.hold_at(x, y, seconds)` holds a press so it repeats, and `h.wheel(notches)`
+and `h.wheel_x(notches)` turn the wheel.
 
 ## When it goes wrong
 

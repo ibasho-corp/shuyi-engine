@@ -34,7 +34,8 @@ use crate::frame_cap::{FrameCap, Pacing};
 use crate::input::crank::{Crank, Notches, only_on_the_crank};
 use crate::input::frame_seconds;
 use crate::input::pad::{PadId, PadKind, PadState, Pads};
-use crate::input::pointer::{ActionBits, Pointer};
+use crate::input::pointer::{ActionBits, Pointer, PointerTiming};
+use crate::input::state::seconds_to_micros;
 use crate::input::state::{Device, InputState};
 use crate::log::{LogCategory, LogLevel};
 use crate::module::{self, Hook, Install, InstalledModule, Module, ModuleError};
@@ -91,6 +92,10 @@ pub enum RawInputEvent {
     /// The wheel turned this many whole notches, positive away from the
     /// player.
     Wheel(i32),
+    /// The wheel turned this many whole notches sideways (a tilted wheel,
+    /// a trackpad's sideways swipe), positive to the right. A record made
+    /// before it has none, and plays as it did.
+    WheelX(i32),
 }
 
 /// A typed character in a file, as a string of one character: RON escapes a
@@ -772,7 +777,8 @@ impl<G: GameData> Game<G> {
                 | RawInputEvent::PointerMoved { .. }
                 | RawInputEvent::PointerLeft
                 | RawInputEvent::PointerUp
-                | RawInputEvent::Wheel(_) => {}
+                | RawInputEvent::Wheel(_)
+                | RawInputEvent::WheelX(_) => {}
                 // A press keeps the actions held as it goes down: a shift-click.
                 RawInputEvent::PointerDown => press_held.push(ActionBits::of(&self.held())),
                 RawInputEvent::PadDown(button, kind, _) => {
@@ -793,7 +799,14 @@ impl<G: GameData> Game<G> {
         // Looked up in the frame last shown, before it is drawn again: a
         // click lands on what the player saw.
         let hit_at = |x, y| self.buffer.hit_at(x, y);
-        let pointer = self.pointer.frame_holding(events, &press_held, hit_at);
+        // A press held repeats at the keys' pace, and a double click is
+        // what the target says: neither is a screen's to time.
+        let timing = PointerTiming::DEFAULT
+            .with_repeat(self.input.keymap().repeat())
+            .with_double_click(self.ctx.platform.double_click);
+        self.pointer.set_timing(timing);
+        let elapsed_us = seconds_to_micros(dt);
+        let pointer = (self.pointer).frame_after(elapsed_us, events, &press_held, hit_at);
         self.ctx.clock_s += f64::from(played);
         // The pointer never changes the device the help text names.
         self.ctx.device = self.input.device();

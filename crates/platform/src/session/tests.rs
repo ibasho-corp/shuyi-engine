@@ -12,7 +12,7 @@ use shuyi_assets::keymap::Button;
 use shuyi_core::made::ContentHash;
 use shuyi_ui::frame_cap::{FrameCap, Pacing};
 use shuyi_ui::input::pad::PadKind;
-use shuyi_ui::input::{Chord, Key};
+use shuyi_ui::input::{Chord, DoubleClick, Key};
 use shuyi_ui::screen::{FrameInput, Screen, Transition};
 use shuyi_ui::storage::{FaultyStorage, MemoryStorage};
 use shuyi_ui::system_keyboard::TextAsk;
@@ -547,6 +547,8 @@ fn any_event() -> impl Strategy<Value = RawInputEvent> {
             .prop_map(|(button, kind, pad)| RawInputEvent::PadDown(button, kind, pad)),
         (button, 0usize..4).prop_map(|(button, pad)| RawInputEvent::PadUp(button, pad)),
         (0usize..4).prop_map(RawInputEvent::PadRemoved),
+        (-3i32..4).prop_map(RawInputEvent::Wheel),
+        (-3i32..4).prop_map(RawInputEvent::WheelX),
     ]
 }
 
@@ -743,6 +745,37 @@ fn a_record_from_before_pad_ids_reads_its_pad_events_as_pad_0() {
         "{old}"
     );
     assert_eq!(SessionRecord::from_ron(&old), Ok(record));
+}
+
+/// A record made before the sideways wheel and the double click's
+/// thresholds has neither, and reads at this version: its platform's
+/// double click is the default, and it is written back as it was.
+#[test]
+fn a_record_from_before_the_sideways_wheel_reads_and_writes_as_it_was() {
+    let mut record = SessionRecord::new();
+    record.frames = vec![FrameRecord {
+        dt: 16,
+        input: vec![RawInputEvent::Wheel(1), RawInputEvent::PointerDown],
+        ..FrameRecord::default()
+    }];
+    let old = record.to_ron();
+    assert!(
+        !old.contains("double_click") && !old.contains("WheelX"),
+        "{old}"
+    );
+    let read = SessionRecord::from_ron(&old).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(read.platform.double_click, DoubleClick::DEFAULT);
+    assert_eq!(read.to_ron(), old);
+    // One made now, with a sideways notch, on a target of its own wait.
+    record.frames[0].input.push(RawInputEvent::WheelX(-2));
+    record.platform.double_click = DoubleClick::DEFAULT.with_ms(500);
+    let new = record.to_ron();
+    assert!(
+        new.contains("WheelX(-2)") && new.contains("double_click"),
+        "{new}"
+    );
+    assert_eq!(SessionRecord::from_ron(&new), Ok(record));
+    assert_eq!(FORMAT_VERSION, 1, "an added event leaves the version");
 }
 
 #[test]

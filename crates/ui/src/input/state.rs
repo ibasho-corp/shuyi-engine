@@ -596,7 +596,7 @@ impl<A: ActionSet> InputState<A> {
 
 /// Converts seconds to whole microseconds, rounding to nearest. Rounding
 /// per frame keeps millisecond-exact timings exact despite `f32` error.
-pub(super) fn seconds_to_micros(dt: f32) -> u64 {
+pub(crate) fn seconds_to_micros(dt: f32) -> u64 {
     let Ok(d) = Duration::try_from_secs_f32(dt) else {
         return 0;
     };

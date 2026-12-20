@@ -145,7 +145,12 @@ the player's keymap.
    col)` for a cell of a table), and a
    grid screen turns a click on a tile (`GridSkin::tile_at`) into what
    Confirm does there. Nothing binds the pointer, and it never enters a
-   command: the command sent is the one a key would send.
+   command: the command sent is the one a key would send. A screen never
+   times a press itself: `PointerInput::repeated` is the held press's
+   repeat (the keymap's repeat, while it stays on the hit area it began
+   on), `double_clicked` marks a double click's second press (the
+   target's `input.double_click_ms` and `input.double_click_px`), and
+   `wheel_x` is the wheel sideways, positive to the right.
 10. **The other mouse buttons and the modifiers are keys.** A keymap
     binds `MouseRight`, `MouseMiddle`, `MouseBack`, `MouseForward`,
     `Shift`, `Ctrl` and `Alt` like any key, never shifted
@@ -250,7 +255,9 @@ folds actions onto fewer buttons to make a game fit.
   press the game's default keys by the Harness's names, and
   `h.pad("South")` presses buttons by place. `h.act(action)` presses an
   action's own key. `h.click_text("Play")` clicks a menu row by its
-  words; `h.point(x, y)` and `h.click(x, y)` take console pixels.
+  words; `h.point(x, y)` and `h.click(x, y)` take console pixels, as
+  `h.double_click(x, y)` and `h.hold_at(x, y, seconds)` do, and
+  `h.wheel(notches)` and `h.wheel_x(notches)` turn the wheel.
 - A test of rebinding rebinds in the test, then presses the new key.
 
 ## Before you push input work

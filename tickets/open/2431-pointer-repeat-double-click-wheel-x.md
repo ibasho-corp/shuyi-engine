@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -46,10 +46,12 @@ None.
 ## Open questions
 
 - Q1 [fact] Where does the pointer reader get `RepeatDef`? | default: from the loaded keymap, as the key reader | settled by agent: Scope, *Settled by the cold read*
-- Q2 [technical] (needs Q1) How do the milliseconds become frames? | default: round up to whole steps | settled by agent: Scope, *Settled by the cold read*
-- Q3 [technical] What are the double click's thresholds? | default: 24 frames and 4 pixels, profile fields | settled by agent: Scope, *Settled by the cold read*
+- Q2 [technical] (needs Q1) How do the milliseconds become frames? | default: round up to whole steps | settled by agent: Scope, *Settled while working*: they don't; the reader counts each frame's time in microseconds, as the key reader does (`crates/ui/src/input/state.rs`, `InputState::update`)
+- Q3 [technical] What are the double click's thresholds? | default: 24 frames and 4 pixels, profile fields | settled by agent: Scope, *Settled while working*: 400 ms (24 frames at 60 a second) and 4 pixels, the profile's `input.double_click_ms` and `input.double_click_px`
 - Q4 [technical] What is "the same hit" under a scrolling list? | default: the same `Hit` id | settled by agent: Scope, *Settled by the cold read*
 - Q5 [fact] What are the record's version rules for a new event? | default: an additive variant needs no bump | settled by agent: Scope, *Settled by the cold read*
+- Q6 [fact] Is the Harness's `hold` free? | default: yes | settled by doc: `crates/platform/src/harness.rs`, `Harness::hold(chord, seconds)` holds a key; the pointer's is `hold_at(x, y, seconds)`
+- Q7 [technical] Which way is `wheel_x` positive? | default: to the right | settled by agent: Scope, *Settled while working*
 
 ## Scope
 
@@ -57,17 +59,18 @@ None.
 - `PointerInput::repeated: bool`: while the primary button is held over
   the hit it was pressed on, it turns true for one frame at the
   keymap's `RepeatDef` (first after `delay_ms`, then every
-  `interval_ms`), counted in frames so a replay repeats the same frames.
-  Leaving the hit stops it.
+  `interval_ms`), counted from each frame's time as the key reader counts
+  a held key's, so a replay repeats the same frames. Leaving the hit stops
+  it.
 - `PointerInput::double_clicked: bool`: a second press on the same hit
-  within a threshold of frames and a few pixels of the first. The
+  within a threshold of time and a few pixels of the first. The
   thresholds come from the target profile (ADR-0008), with a default.
 - `RawInputEvent::WheelX(i32)` (`crates/ui/src/game.rs`) and
   `PointerInput::wheel_x: i32`, read from `mouse_wheel().0` in
   `shuyi-app`, in the same notch unit as `wheel`.
 - Session records keep the new event, and old records still play (the
   record's version rules).
-- The Harness gains `hold(at, frames)`, `double_click(at)` and
+- The Harness gains `hold_at(x, y, seconds)`, `double_click(x, y)` and
   `wheel_x(notches)`.
 - New fields are additive on the `#[non_exhaustive]` types (ADR-0039).
 - **Either order with 2416:** if 2416 is done, its double tap reports
@@ -85,6 +88,14 @@ None.
   - The double click's defaults are 24 frames and 4 pixels, as profile fields `double_click_frames` and `double_click_px`.
   - "The same hit" is the same `Hit` id, not the same position, so a list scrolling under a held press stops the repeat.
   - `RawInputEvent::WheelX` is an additive variant: records made before it have none and play as before, with no version bump (the session record's rules, `crates/app/src/sessions*`).
+
+- **Settled while working:**
+  - The timings count time, not frames: the reader adds each frame's time in whole microseconds, as the key reader does for a held key (`InputState::update`), and a record keeps each frame's time, so a replay repeats the same frames. Counted in frames, a game at 144 frames a second would repeat 2.4 times as fast and have 167 ms for a double click. This replaces the cold read's rounding to whole steps and its `double_click_frames`.
+  - The double click's defaults are 400 ms (24 frames at 60 a second) and 4 pixels, the profile's `input.double_click_ms` and `input.double_click_px`; a game reads them as `PlatformFacts::double_click`.
+  - A press held repeats at most once a frame (the field is a `bool`): a late frame's other repeats are dropped. Off its hit the count stops, and back on it the delay starts again, as a key handed the repeat back waits a full delay.
+  - The second press of a double click is reported on its own frame, and a third press starts again.
+  - `wheel_x` is positive to the right. miniquad gives the sideways wheel positive to the right on Windows and positive to the left on the web, macOS and X11, so `shuyi-app` turns those three around (read from miniquad 0.4.11's code and the systems' pages; not measured on macOS or Linux).
+  - The Harness's helper is `hold_at(x, y, seconds)`: `hold` is the keys', and it takes seconds as `hold` and `hold_pad` do.
 
 **Out (do not do):**
 - Touch gestures (2416).
@@ -118,8 +129,12 @@ None.
 - Unit: the repeat counter at its edges (the press frame, `delay_ms`,
   each interval); the double-click window's last frame and the one
   after.
-- Integration: Harness `hold`, `double_click` and `wheel_x`; an old
+- Integration: Harness `hold_at`, `double_click` and `wheel_x`; an old
   session record's replay.
+
+## Progress
+
+- Steps 1 to 4 and the Harness helpers: done, with their unit and Harness tests (`crates/ui/src/input/pointer.rs`, `crates/app/src/pointer.rs`, `crates/platform/tests/it/pointer_timing.rs`). Next: the profile's tests, the book's chapter, the skill, the gates.
 
 ## Completion notes
 

@@ -10,6 +10,7 @@ mod bare;
 mod basic_reload;
 mod clip_clock;
 mod player_files;
+mod pointer_timing;
 #[cfg(feature = "std")]
 mod reload;
 mod session;
