@@ -84,4 +84,6 @@ None.
 - Coordinated: told 3761, 2843, 4239, 3512, 3591, 3289 (4239's session
   had a turn running: queued).
 
+- Coordinated: 4239 (4240 owns xtask-tests' step layout; 4239 adds its sound-parity budget step after the coverage upload, with fetch-depth 2 on the checkout, and the second to land resolves the conflict)
+
 Follow-ups: none
