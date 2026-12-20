@@ -385,7 +385,9 @@ fn a_game_that_takes_no_controller_fits_only_a_target_with_a_keyboard() {
         assert!(refused.actions.is_empty() && refused.inputs.is_empty());
         assert_eq!(
             refused.message,
-            format!("the game takes no controller, and {target} has no keyboard: nothing there plays it")
+            format!(
+                "the game takes no controller, and {target} has no keyboard: nothing there plays it"
+            )
         );
     }
     // The same game taking one is checked on its table, as before.

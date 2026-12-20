@@ -169,6 +169,7 @@ its problem code into a new ticket.
 - ADR-0246 written. The macro's `optional` flag done (`cargo test -p shuyi --test action_set` passes; two compile-message fixtures, not yet run). Next: `GameData::takes_controller`, `BasicGame::no_controller`, the Key bindings screen.
 - The statement done: `GameData::takes_controller`, `Ctx::shows_controller`, `BasicData`/`BasicGame::no_controller`, `Game` keeps the device on the keyboard, the Key bindings screen is keys only. Tests pass: `cargo test -p shuyi-ui --lib key_bindings`, `game::tests::in_a_game`, `cargo test -p shuyi --test no_controller` (the Harness test). Next: `GameControls::with_controller`, `FitRule::NoKeyboard`, `SH3027` and its page.
 - The check done: `GameControls::with_controller`, `FitRule::NoKeyboard`, `SH3027` on the answer with its row and page, `BasicTools` passes the statement. Tests pass: `cargo test -p shuyi-ui --lib input::fit`, `cargo test -p shuyi-cli --lib -- contract::check basic::tests::the_controls codes`. Next: the docs (the `document` skill: contract.md, the `shuyi-input` skill, the book's actions chapter), then the gates.
+- The docs done: `skills/shuyi-input/SKILL.md`, the book's chapters 4 and 9 with the snippet `no_controller` (`site/snippets/src/actions.rs`, `Overview: optional`), `docs/contract.md`'s `check --target`. `cargo test -p book-snippets actions` passes. Next: `compile-messages`, fmt, clippy and tests of shuyi, shuyi-ui, shuyi-platform, shuyi-cli, `gates --fast`, rustdoc, `check-links`, `docs-rules`, `api`, then archive.
 
 ## Completion notes
 

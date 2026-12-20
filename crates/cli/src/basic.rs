@@ -481,12 +481,10 @@ impl<A: ActionSet, T: Debug + 'static> GameTools for BasicTools<A, T> {
             let keymap = ctx.game.keymap_def().clone();
             let takes = ctx.game.takes_controller();
             let screens = self.game.every_screen(&mut ctx);
-            let game = screens
-                .iter()
-                .fold(
-                    GameControls::new(keymap).with_controller(takes),
-                    |game, screen| game.with(ScreenActions::of(screen.as_ref())),
-                );
+            let game = screens.iter().fold(
+                GameControls::new(keymap).with_controller(takes),
+                |game, screen| game.with(ScreenActions::of(screen.as_ref())),
+            );
             Box::new(game) as Box<dyn Controls>
         });
         Some(controls)
