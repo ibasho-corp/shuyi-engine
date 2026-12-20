@@ -77,6 +77,9 @@ None.
   adds them. If not, nothing to do: 2704 adds them.
 
 **Out (do not do):**
+- follow-ups written on 2026-12-20 for what the lines below leave out
+  (`docs/ROADMAP.md`, *A game-vocabulary list*): 4305 (joints and
+  ragdolls), 4306 (destruction), 4307 (vehicles), 3161 (3D);
 - making physics the default;
 - joints beyond what the test scene needs;
 - drawing its colliders in the debug view: 2373 (parked).

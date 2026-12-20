@@ -1,0 +1,92 @@
+---
+id: "4311"
+title: "Things scattered by rules: props placed over a map by density, noise, slope, spacing and exclusion, grouped into biomes, from a seed"
+type: feature
+milestone: After MVP
+tier: 2
+model: opus-5.5 / gpt-6.2-sol
+effort: high
+status: todo
+blocked_by: ["2119"]
+nick_input: none
+completed:
+---
+
+# 4311 — Things scattered by rules
+
+## Context
+
+From the game-vocabulary list of 2026-12-13 (`docs/ROADMAP.md`, *A
+game-vocabulary list*): a public list of about 400 terms that people
+hand to an agent so a game looks and feels right. Nick, 2026-12-20: "we
+need all of this ticketed", after the MVP. This ticket takes its terms:
+Procedural Scattering, Biome Rules, Ground Cover, Rocks & Debris
+Scattering, Clutter / Props, Set Dressing, Procedural Content Generation
+(PCG), Kitbashing (placing parts of a kit by rules), Modular Assets.
+
+2118 (done) makes noise and 2119 makes level layouts. Nothing dresses a
+level: trees by the hundred, rocks at cliff feet, clutter on a street.
+Unreal's PCG and Godot's scatter add-ons do it by rules.
+
+## Nick input
+
+None.
+
+## Scope
+
+**In:**
+- A `scatter` file: layers of `{ things, density, noise, min_spacing
+  (Poisson disc), on: terrain or tile kinds, slope, avoid: [layers,
+  radius], jitter }`, in `Fx`, evaluated from a seed into a list of
+  placements (thing, position, turn, scale).
+- `Biome { when: ranges of height, moisture, temperature (noise fields),
+  layers }`: which layers apply where, with a blend band.
+- Output as prefab instances for a 2D map, and as `MeshInstances` over
+  3155's terrain when 3D is there.
+- `shuyi bake --scatter` writes the list into the map, or a game runs it
+  at load.
+
+**Out (do not do):**
+- layouts of rooms and caves (2119);
+- roads (3156);
+- an in-window brush (the studio's).
+
+**Estimated size:** about 1,000 lines (code 550, tests 300, docs 150).
+
+## Implementation steps
+
+1. Read 2118, 2119 and 2221 and what they shipped (types, files, ADRs)
+   before writing anything; where a name below differs from the shipped
+   one, the shipped one wins.
+2. Write the file and its evaluator.
+3. Add biomes.
+4. Add the two outputs and the bake.
+5. Write the docs page and extend `shuyi-procgen`.
+
+## Acceptance criteria
+
+- [ ] No two things of a layer are nearer than `min_spacing`.
+- [ ] A layer with `avoid` leaves the radius empty.
+- [ ] One seed gives byte-equal placements on the desktop and wasm32.
+- [ ] A biome's band holds things of both neighbours and its core only
+  its own.
+- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+
+## Tests required
+
+- Unit: Poisson disc spacing; a biome's range test.
+- Property: placements stay inside the area.
+- Snapshot / integration: a map's placement hash.
+
+## Completion notes
+
+*(Filled in by the session that completes the ticket: what was done,
+deviations, notes for Nick, and always a `Follow-ups:` line naming the
+tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
+line: what now fails if the problem comes back, or `Guard: none, <why>`.
+A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
+moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the
+heading drop what it moved out.)*

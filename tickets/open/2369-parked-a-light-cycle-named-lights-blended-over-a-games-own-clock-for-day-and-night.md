@@ -132,6 +132,9 @@ so point lights show at night. If not, nothing to do (2328 adds it, its
 clause says so).
 
 **Out (do not do):**
+- follow-ups written on 2026-12-20 for what the lines below leave out
+  (`docs/ROADMAP.md`, *A game-vocabulary list*): 4138 (a sky, a sun, a
+  moon and stars that follow the cycle);
 - the game's clock and what time of day means to its rules (the game's;
   2115 gives it `Countdown` and `Every`);
 - a sky, a sun or a moon that moves, stars, shadows that turn with the

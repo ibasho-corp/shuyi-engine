@@ -237,6 +237,8 @@ None.
   game's PR that moves its pin follows it. Its files need no change.
 
 **Out (do not do):**
+- follow-ups written on 2026-12-20 for what the lines below leave out
+  (`docs/ROADMAP.md`, *A game-vocabulary list*): 4148 (stems in sync);
 - tempo changes inside a track (one tempo per track; a follow-up when a
   game asks), and time signatures other than a beat count per bar;
 - loop regions (2397, done); the beat clock wrapping at
