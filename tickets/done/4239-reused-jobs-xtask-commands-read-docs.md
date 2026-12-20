@@ -183,5 +183,6 @@ Follow-ups: none
 Guard: `check-workflows`' rule 5 fails a reused job that runs a `cargo xtask` command `COMMANDS` classes as reading docs, unless `DOCS_ALLOWED` lists it with why, and one `COMMANDS` doesn't class (`a_reused_job_that_runs_a_command_reading_docs_fails`, `a_reused_job_that_runs_an_unclassed_command_fails`)
 Book: none, no public API changed
 Skills: none, no schema, template, format or problem code changed
+Sound parity: none, the gates are unchanged: `give_up.rs` only names the job that now allows `KEPT`'s lines, and the budget's check moved job, not rule
 Behaviour: none, CI's jobs and xtask's own commands only
 No break.

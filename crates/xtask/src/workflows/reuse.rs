@@ -660,7 +660,10 @@ mod tests {
             ["a --b \"$C\"", "d e", "f"]
         );
         assert_eq!(super::xtask_commands("cargo xtask g \\\n  --h"), ["g --h"]);
-        assert!(super::xtask_commands("cargo test -p xtask").is_empty());
+        assert_eq!(
+            super::xtask_commands("cargo test -p xtask"),
+            Vec::<String>::new()
+        );
     }
 
     #[test]
@@ -693,7 +696,7 @@ mod tests {
                 matches!(super::reads(command), Some((_, Reads::Docs(_)))),
                 "{job}: {command}"
             );
-            assert!(!why.is_empty());
+            assert_ne!(*why, "", "{job}: {command}");
         }
         // The readers of tickets and docs split off the reused jobs' commands
         // (ticket 4239): what is left of each reads only code.
