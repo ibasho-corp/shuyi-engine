@@ -5,7 +5,7 @@
 //! engine's profiles are the files of `targets/` at the repository's root
 //! (`playdate.ron`, `steam-deck.ron`, …); a game adds one, or overrides
 //! one by its id, with a file of its own. As a format (ADR-0007):
-//! [`TargetRon`].
+//! [`TargetRon`]. A moving look's stills on each tier are [`Motion`].
 //!
 //! Every unit is an integer: pixels are `u16`, milliseconds `u32`, bytes
 //! and instructions `u64`.
@@ -19,6 +19,10 @@ use crate::error::ContentError;
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
 use crate::keymap::Button;
 use crate::ron::parse_ron_implicit_some;
+
+mod motion;
+
+pub use motion::{Drawn, Motion, Show, Still, StillsReport, check};
 
 impl AssetKind for TargetProfile {
     const NAME: &str = "target profile";
@@ -174,6 +178,9 @@ pub enum Quit {
 /// its game names for it. What each tier allows is a guide that a game
 /// keeps to, not a limit the engine enforces: the engine draws what a
 /// skin gives it.
+///
+/// A look's data says that tier and its stills as a [`Motion`], and
+/// [`Motion::drawn`] says what a skin draws on a tier.
 ///
 /// A set that grows (ADR-0039 kind 6), a profile's field
 /// ([`TargetProfile::graphics`]) and a platform fact.

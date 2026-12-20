@@ -96,6 +96,11 @@
             why: "the RON format a game's own file kind is read with, where it registers that kind",
         ),
         (
+            path: "shuyi::assets::target",
+            in: ["site/content/learn/book/targets-and-export.md", "skills/shuyi-animate/SKILL.md"],
+            why: "a moving look's stills by graphics tier (`Motion`, `drawn`, `check`, ticket 2288), named by their module: `Still`, `Show` and `check` are too plain for a prelude, and a game names them once, in the content its looks are read into",
+        ),
+        (
             path: "shuyi::assets::json",
             why: "a table of the game's own kind read from JSON (`Json<T>`), behind the assets' `json` feature a game turns on itself, named by its module where it registers that kind, as `shuyi::assets::ron` is",
         ),
