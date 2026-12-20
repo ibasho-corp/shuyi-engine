@@ -200,5 +200,5 @@ fn texts_are_found_in_lists_and_nested_fields() {
     let value = json!({ "a": [{ "b": "x" }, { "b": 3 }, { "b": "y" }], "c": { "d": "z" } });
     assert_eq!(texts_at(&value, "a[].b"), ["x", "y"]);
     assert_eq!(texts_at(&value, "c.d"), ["z"]);
-    assert!(texts_at(&value, "e.f").is_empty());
+    assert_eq!(texts_at(&value, "e.f"), Vec::<&str>::new());
 }

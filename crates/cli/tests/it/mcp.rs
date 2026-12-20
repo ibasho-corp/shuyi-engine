@@ -891,8 +891,11 @@ fn a_server_cut_to_groups_lists_only_theirs_and_refuses_the_others_naming_the_gr
 /// The names in `dir`, sorted.
 fn names_in(dir: &Path) -> Vec<String> {
     let mut names: Vec<String> = std::fs::read_dir(dir)
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .unwrap_or_else(|e| panic!("{}: {e}", dir.display()))
+        .map(|entry| {
+            let entry = entry.unwrap_or_else(|e| panic!("{}: {e}", dir.display()));
+            entry.file_name().to_string_lossy().into_owned()
+        })
         .collect();
     names.sort_unstable();
     names
@@ -964,7 +967,7 @@ fn an_output_path_leaving_the_folder_is_refused_and_nothing_written() {
         assert!(error.starts_with(&format!("{field}: `")), "{name}: {error}");
         assert_eq!(names_in(&watched), ["game", "x"], "{name}");
         assert_eq!(names_in(&watched.join("x")), ["kept.ogg"], "{name}");
-        assert!(names_in(&game).is_empty(), "{name}: {:?}", names_in(&game));
+        assert_eq!(names_in(&game), Vec::<String>::new(), "{name}");
     }
     // A path inside, with `/` or `\\`, is written inside.
     for out in ["sounds/a.sfx.ron", "sounds\\b.sfx.ron"] {

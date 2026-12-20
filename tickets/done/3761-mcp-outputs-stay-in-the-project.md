@@ -6,10 +6,10 @@ milestone: MVP
 tier: 1
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-19
 ---
 
 # 3761 — A file an MCP tool writes stays inside the project, and a tool that replaces a file is marked destructive
@@ -178,27 +178,27 @@ None.
 
 ## Acceptance criteria
 
-- [ ] Through the MCP server, `clip` with `out` `../x.gif`, `/tmp/x.gif`,
+- [x] Through the MCP server, `clip` with `out` `../x.gif`, `/tmp/x.gif`,
       `C:/x.gif` or `\\host\x.gif` answers `WRONG_ARGUMENTS` naming
       `out`, and no file is written (checked in a temporary folder whose
       parent is watched).
-- [ ] The same for `bake.out`, `bake.sheet`, `bake.audio`, `sfx.out`,
+- [x] The same for `bake.out`, `bake.sheet`, `bake.audio`, `sfx.out`,
       `sfx.wav`, `attach.screenshot`, `attach.perf_follow`, `export.out`
       and `playtest.history`: one test each. For `bake.audio` `../x`, a
       folder `x` beside the project is still there afterwards.
-- [ ] `out` `clips/a.gif` and `clips\a.gif` still write inside the
+- [x] `out` `clips/a.gif` and `clips\a.gif` still write inside the
       project.
-- [ ] The CLI's `cargo shuyi bake --out ../x.pack` still writes (a test
+- [x] The CLI's `cargo shuyi bake --out ../x.pack` still writes (a test
       of the CLI path).
-- [ ] `tools/list` gives `destructiveHint: true` for `clip`, `compare`,
+- [x] `tools/list` gives `destructiveHint: true` for `clip`, `compare`,
       `bake`, `sfx` and `attach`.
-- [ ] Guard: the schema-walking test fails when any text input field of
+- [x] Guard: the schema-walking test fails when any text input field of
       any operation has no row in `path_fields`, also on an operation
       that has other rows, and when a row names a field the schema lacks
       (shown on a fixture schema).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -212,16 +212,46 @@ None.
 - Unit (`bake`): `content` still refuses what `content_folder` refused,
   through `inside`.
 
-## Progress
-
-- Steps 1–6 written: `contract/paths.rs`, `mcp/outputs.rs` (table,
-  guard, `refused`), the server's and host's checks, five tools
-  `loses`, the tests (unit, guard and fixture, `tests/it/mcp.rs`,
-  `tests/it/binary.rs`), `docs/contract.md` and the book. Not yet
-  built: the machine ran out of commit charge (rustc: "only metadata
-  stub found for `core`"). Next: build, clippy and test `shuyi-cli`,
-  `gates --fast`, then archive.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+- `crates/cli/src/contract/paths.rs`: `inside(given)` refuses an empty
+  path, an absolute one (a root, a drive, a UNC path), a `..` part, and
+  an empty, `.` or `:` part, `/` and `\` both separating parts.
+  `BadOutput` has a fourth variant, `Colon`, beside the ticket's three: a
+  `:` in a later part is a Windows stream, and `content_folder` refused
+  it.
+- `crates/cli/src/mcp/outputs.rs`: `PathRole` and `path_fields(op,
+  session)` class every text field of every tool's input, nested ones by
+  their place (`clip.out`, `script.steps[].drop`); `refused` gives the
+  `SH0001` answer naming the field and the path. It sits in its own
+  module, not in `mcp.rs` (already 1,840 lines).
+- The check runs where a call enters the server (`tools/call`, and a
+  task's call, which falls back to `tools/call` when refused), and in
+  `Host::call`. **Deviation:** the ticket put it in the host alone, which
+  sees only the calls that run the game (Q1).
+- **Deviation:** more fields write than the ticket listed (Q2): `run`
+  and `scene`'s `perf_out`, `blender`'s `out` and `patch`'s `file` are
+  `Writes` too, and `compare`'s GIF is `clip.out`. `new`'s `dir` is a
+  fourth role, `Makes`, not checked (Q3).
+- `bake`'s `content_folder` goes through `inside`, and still refuses a
+  `\` (Q4); its test adds the cases `inside` refuses.
+- `access()`: `clip`, `compare`, `bake`, `sfx` and `attach` are `loses`,
+  each row saying what it replaces or empties.
+- **Deviation:** the CLI test is `sfx --out ../x.sfx.ron` from a
+  folder (`the_cli_writes_an_output_path_as_given_even_out_of_its_folder`),
+  not `bake --out ../x.pack`, which needs a whole game. CI's own
+  `bake --out ../../target/debug/hello-grid.pack` step on Hello, Grid
+  (`ci.yml`) is the bake case.
+- Docs: `docs/contract.md` (the annotations table, a bullet *Output
+  paths stay inside*), and the book's `tools-for-agents.md`.
+
+Guard: `every_text_field_of_every_tool_is_classed` walks every tool's input schema and fails on a text field with no row in `path_fields`, or a row with no field (its fixture: `the_class_guard_fails_on_an_unclassed_field_and_on_a_row_with_no_field`); `an_output_path_leaving_the_folder_is_refused_and_nothing_written` drives a real `shuyi mcp`
+Behaviour: shuyi-cli: through the MCP server, an output path that is empty, absolute or has a `..`, empty, `.` or `:` part is refused with `SH0001` naming the field, and nothing runs; the CLI keeps paths as given
+Behaviour: shuyi-cli: `tools/list` gives `destructiveHint: true` for `clip`, `compare`, `bake`, `sfx` and `attach`
+Behaviour: shuyi-cli: `bake`'s refusal of a `content` root ends with why, in brackets, and a `:` anywhere in it is refused as before
+Book: `site/content/learn/book/tools-for-agents.md` says which tools are destructive and that output paths stay inside.
+Skills: none, no schema, template, format or problem code changed; the refusal is `SH0001`'s.
+Game: nothing to adopt, the game drives no MCP tool with an output path (searched `destructiveHint`, `content_folder` and `"out": "../` in ibasho-corp/visions-of-shuyi: only its own test helper named `content_folder`).
+Coordinated: 3591 (both edit `docs/contract.md`: 3591 the `doctor` section, 3761 the MCP server's; no shared lines)
+Follow-ups: none
+Nick input: none

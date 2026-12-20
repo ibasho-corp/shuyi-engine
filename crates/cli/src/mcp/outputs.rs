@@ -242,10 +242,13 @@ fn more_fields(op: Op, session: bool) -> &'static [(&'static str, PathRole)] {
             steps!("script.steps"),
         ],
         (Op::Events, _) => rows![[("answer", NotAPath)]],
-        (Op::FramePng | Op::Perf | Op::Reset | Op::Stop, _) => &[],
-        // `path_fields` lists them.
+        // No text field; the others `path_fields` lists.
         (
-            Op::New
+            Op::FramePng
+            | Op::Perf
+            | Op::Reset
+            | Op::Stop
+            | Op::New
             | Op::Check
             | Op::Add
             | Op::Lint
