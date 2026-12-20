@@ -528,7 +528,7 @@ const NOT_MODULES: [&str; 2] = ["shuyi", "xtask"];"##,
         ),
         Replace(
             file: ".claude/skills/run-gates/SKILL.md",
-            find: "| sound footprint | tickets | fast | tickets.md |\n| sound budget | checks | fast | tickets.md |\n",
+            find: "| sound footprint | tickets | fast | tickets.md |\n| sound budget | xtask-tests | fast | tickets.md |\n",
             with: "",
         ),
         // Ticket 3364: the budget's `raises` check, a line of the tickets job's.
@@ -1571,16 +1571,51 @@ and neither loads it at run time ([ADR-0142](../adr/0142-in-house-sound-on-linux
 "##,
             with: "",
         ),
-        // Ticket 3963: the budget's check needs the engine, so `checks` runs it.
+        // Ticket 3963: the budget's check needs the engine; ticket 4239: it
+        // looks its ticket up, so `xtask-tests` runs it.
         Replace(
             file: ".github/workflows/ci.yml",
             find: r##"      # A limit of the sound gates' budget loosens only with a higher
       # `version` and a `raises` entry naming two sightings and a ticket
-      # (ticket 3364). HEAD^1 is the base a pull request merges into, and a
-      # push's parent.
+      # (ticket 3364). Here, not in `checks`: the ticket is looked for in
+      # tickets/, which a docs-only push changes (ticket 4239). It needs the
+      # engine's build, which `tickets`' light xtask has none of.
       - name: Check the sound budget's raises
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' }}
         run: cargo xtask sound-parity budget --base HEAD^1
+"##,
+            with: "",
+        ),
+        // Ticket 4239: `tickets` checks what giving up leaves, last.
+        Cut(
+            file: ".github/workflows/ci.yml",
+            from: "\n      # Last: it changes this checkout.",
+            to: "\n\n  # The website (ticket 2801",
+        ),
+        // Ticket 4239: rule 5's classes of the chain's commands.
+        Replace(
+            file: "crates/xtask/src/workflows/reuse.rs",
+            find: r##"    // The sound replacement's: giving it up takes these out.
+    (
+        "sound-parity budget",
+        Reads::Docs("the names in tickets/, for a raise's ticket"),
+    ),
+    (
+        "sound-parity give-up",
+        Reads::Docs("tools/sound-parity/footprint.ron and every file it edits, docs among them"),
+    ),
+"##,
+            with: "",
+        ),
+        Replace(
+            file: "crates/xtask/src/workflows/reuse.rs",
+            find: r##"    // The sound replacement's: giving it up takes it out.
+    (
+        "sound-give-up",
+        "sound-parity give-up",
+        "giving up is what the job checks, on a tree no other job builds; `tickets` runs the \
+         same edits without `--apply` on every push, so a docs push that breaks one fails there",
+    ),
 "##,
             with: "",
         ),
@@ -1595,9 +1630,11 @@ and neither loads it at run time ([ADR-0142](../adr/0142-in-house-sound-on-linux
         .steps(&["cargo xtask sound-parity give-up"]),
     // A limit of the sound gates' budget loosens only with a higher
     // `version` and a `raises` entry naming two sightings and a ticket
-    // (ticket 3364): a second's read. In `checks`, as `tutorial steps`
-    // (ticket 3963): the budget is a code path.
-    gate("sound budget", "checks", CODE)
+    // (ticket 3364): a second's read. In `xtask-tests`, which runs on every
+    // push: the ticket is looked for in tickets/, which a docs-only push
+    // changes, and it needs the engine's build, which `tickets` has none
+    // of (ticket 4239).
+    gate("sound budget", "xtask-tests", Filter::Always)
         .reference("tickets.md")
         .fast(Fast::Yes)
         .hint(
@@ -1637,6 +1674,7 @@ and neither loads it at run time ([ADR-0142](../adr/0142-in-house-sound-on-linux
                 \"typos\",
                 \"ticket-lint\",
                 \"sound footprint\",
+                \"sound budget\",
                 \"siblings\",
                 \"no bpy\"
             ]

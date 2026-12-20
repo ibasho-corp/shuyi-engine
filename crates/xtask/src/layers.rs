@@ -131,13 +131,12 @@ pub fn run(repo_root: &Path) -> Vec<String> {
     let graph = metadata(repo_root).and_then(|json| parse_graph(&json));
     match (layers, graph) {
         (Ok(layers), Ok(graph)) => {
-            let mut errors = check(&layers, &graph, |name| {
+            // The platform facts name tickets, which a docs push changes:
+            // `check-platform-facts` holds them, in `tickets` (ticket 4239).
+            check(&layers, &graph, |name| {
                 let member = graph.members.get(name)?;
                 fs::read_to_string(member.dir.join("src").join("lib.rs")).ok()
-            });
-            // What the device crates call on each system, read (ticket 3365).
-            errors.extend(crate::platform_facts::run(repo_root, &layers.devices));
-            errors
+            })
         }
         (layers, graph) => layers.err().into_iter().chain(graph.err()).collect(),
     }

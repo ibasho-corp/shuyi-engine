@@ -61,8 +61,8 @@ about frames, input, storage and sound don't apply to it.
   headphones in, unplug them) is a CI cell or a sign-off.
   `tools/platform-facts.ron` holds each device crate's facts, its vendor's
   pages and each fact's guard, read at the version locked; `cargo xtask
-  check-layers` fails a crate that moved from it, a fact with no page, and
-  a guard that isn't there. The Windows sound output was built from CPAL's
+  check-platform-facts` fails a crate that moved from it, a fact with no
+  page, and a guard that isn't there. The Windows sound output was built from CPAL's
   documentation alone and went silent at a replug (3365).
 - **Licenses.** A public backend's dependencies follow ADR-0002 §8, like
   the rest of the engine.
