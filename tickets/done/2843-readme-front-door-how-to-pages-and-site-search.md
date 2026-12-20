@@ -382,7 +382,7 @@ No break.
 
 Coordinated: 4236 (#1072 adds the `xtask-tests` job and an `xtask` gate row; 2843 adds no gate row, only a step of "tickets' checks"; whichever lands second merges main and runs `cargo xtask check-context --write`)
 Coordinated: 3529 (#1075 makes the README's *The name* the name's home; 2843 keeps that section; whichever lands second takes 2843's Out line on `SECURITY.md` as #1075 wrote it)
-Coordinated: 3512 (#1080 adds a row to docs/README.md, as 2843 does; rows only, whichever lands second keeps both, and checks docs/README.md's context cap)
+Coordinated: 3512 (#1080 dropped its docs/README.md row, which would have passed the file's context cap beside 2843's, and reaches its runbook through docs/releasing.md; in 2005 the two touch different lines)
 Told: `local_8e88937a-1b04-46b6-8c4a-06698f6f980c` (4236), `local_6a3d4c1e-8cbb-438f-8513-c3c90d580529` (4049), `local_3c49ae4e-3c5d-49a2-a5eb-899a8e00e94c` (3529), `local_f384ac5b-da6e-42f3-94c1-6477de4ca10f` (3761), `local_9b3e7c89-878f-412c-a1a6-16222a327adf` (2288), `local_e68daca1-cd73-4ec0-8ad6-6c8d116c3afe` (3512), `local_d0fb53c2-31c1-46f5-a82c-47d03044968c` (3591), `local_0e42053d-fa25-419c-b7f8-b3e580569d67` (3289).
 
 **For Nick:** the sign-off. Open the README on GitHub, read its first
