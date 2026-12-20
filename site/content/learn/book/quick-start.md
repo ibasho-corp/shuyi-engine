@@ -89,7 +89,9 @@ What setup installs:
   game's folder setup installs that version.
 - *On Linux*, the C linker and the system libraries a game's window and sound
   need, through your distribution's package manager. That needs `sudo`, so it may
-  ask for your password.
+  ask for your password. In a game whose `scripts/setup-linux.sh` is the engine's
+  own, setup runs the engine's copy of that script, which installs the same
+  packages; a script someone changed is never run, and setup says so.
 - *On Windows*, MSYS2's C compiler and LLVM's lld linker (`winget install -e --id MSYS2.MSYS2`,
   then its `pacman`), which a new game's `.cargo/config.toml` already links with, and Rust's
   GNU toolchain, which uses them. Visual Studio's build tools work too, with Rust's

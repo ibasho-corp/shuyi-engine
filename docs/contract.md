@@ -1223,7 +1223,17 @@ installer with the working folder's `rust-toolchain.toml` toolchain,
 `rustup target add`, MSYS2 through `winget` and its `pacman`, the
 game's `scripts/setup-linux.sh` or the distribution's package manager,
 or `xcode-select --install`. `shuyi setup` lists them, and with `--yes`
-runs them in order (ticket 3582). On apt, both the script and the
+runs them in order (ticket 3582). The script is the Linux rows' command
+only when the working folder's copy is the engine's own (the template's,
+its line endings made `\n`); any other file, or one that can't be read,
+gets the package manager's line, and `shuyi setup` says it passed over
+the script. With `--yes`, setup runs the engine's copy this `shuyi`
+embeds, never the file it compared, so a script changed after the check
+never runs with `sudo` (ticket 3591). Every `pacman` that setup runs
+refreshes and upgrades with its install (`-Syu --needed --noconfirm`),
+as pacman supports no partial upgrade; on MSYS2 it runs `-Syu
+--noconfirm` twice first, the second run finishing an update of MSYS2's
+own core. On apt, both the script and the
 package manager's command go on when one apt source fails its
 `apt-get update`, and the install says what is really missing (ticket
 3952). As optional checks (`optional`)

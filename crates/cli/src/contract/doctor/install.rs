@@ -5,8 +5,8 @@
 //! with the toolchain the working folder's `rust-toolchain.toml` pins; the
 //! Windows linker is MSYS2's mingw-w64 GCC, which a new game's
 //! `.cargo/config.toml` names; Linux's packages come from the game's
-//! `scripts/setup-linux.sh` when it is there, else from the distribution's
-//! package manager.
+//! `scripts/setup-linux.sh` when it is the engine's own, else from the
+//! distribution's package manager.
 
 use std::path::Path;
 
@@ -50,6 +50,20 @@ fn pinned(probe: &dyn Probe) -> Option<String> {
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'));
     plain.then(|| channel.to_owned())
+}
+
+/// MSYS2's `pacman` installing `packages` (with no question, skipping
+/// those already there): first `-Syu` twice, which refreshes the package
+/// lists and upgrades MSYS2, the second run finishing what an update of
+/// its own core stopped (MSYS2's update steps say to run it again), then
+/// the install as `-Syu` too. Never `-Sy` alone: installing against fresh
+/// lists without upgrading is a partial upgrade, which pacman doesn't
+/// support.
+fn msys_install(packages: &str) -> String {
+    format!(
+        "& {PACMAN} -Syu --noconfirm; & {PACMAN} -Syu --noconfirm; & {PACMAN} -Syu --needed \
+         --noconfirm {packages}"
+    )
 }
 
 /// rustup's installer, run without a question, for `os`, installing
@@ -98,13 +112,13 @@ pub(crate) fn command(
         "wasm-target" => format!("rustup target add {WASM_TARGET}"),
         "msys2-gcc" => format!(
             "winget install -e --id MSYS2.MSYS2 --accept-source-agreements \
-             --accept-package-agreements; & {PACMAN} -Sy --noconfirm --needed \
-             mingw-w64-x86_64-gcc mingw-w64-x86_64-lld; {user_path}"
+             --accept-package-agreements; {}; {user_path}",
+            msys_install("mingw-w64-x86_64-gcc mingw-w64-x86_64-lld")
         ),
-        "lld" => format!("& {PACMAN} -Sy --noconfirm --needed mingw-w64-x86_64-lld"),
+        "lld" => msys_install("mingw-w64-x86_64-lld"),
         "windres" | "objcopy" => format!(
-            "& {PACMAN} -Sy --noconfirm --needed mingw-w64-x86_64-gcc mingw-w64-x86_64-binutils; \
-             {user_path}"
+            "{}; {user_path}",
+            msys_install("mingw-w64-x86_64-gcc mingw-w64-x86_64-binutils")
         ),
         "xcode-tools" => "xcode-select --install".to_owned(),
         row if linux::ROWS.iter().any(|r| r.name == row) => linux?.to_owned(),
@@ -189,13 +203,23 @@ mod tests {
             "{msys}"
         );
         assert!(
-            msys.contains("-Sy --noconfirm --needed mingw-w64-x86_64-gcc mingw-w64-x86_64-lld;"),
+            msys.contains(&format!(
+                "--accept-package-agreements; & {PACMAN} -Syu --noconfirm; & {PACMAN} -Syu \
+                 --noconfirm; & {PACMAN} -Syu --needed --noconfirm mingw-w64-x86_64-gcc \
+                 mingw-w64-x86_64-lld;"
+            )),
             "{msys}"
         );
         // lld's own step, for a project that selects it (ticket 3980).
         assert_eq!(
             command("lld", "windows", "stable", None).as_deref(),
-            Some(r"& C:\msys64\usr\bin\pacman.exe -Sy --noconfirm --needed mingw-w64-x86_64-lld")
+            Some(
+                format!(
+                    "& {PACMAN} -Syu --noconfirm; & {PACMAN} -Syu --noconfirm; & {PACMAN} -Syu \
+                     --needed --noconfirm mingw-w64-x86_64-lld"
+                )
+                .as_str()
+            )
         );
         // gcc's step puts MSYS2's folder on the user's PATH too: its
         // binutils pass the windres and objcopy checks, whose step then
@@ -241,6 +265,73 @@ mod tests {
         assert_eq!(command("lib-alsa", "linux", "stable", None), None);
         // A check nothing installs, as the optional ones.
         assert_eq!(command("gh", "linux", "stable", None), None);
+    }
+
+    /// Each `pacman` run in `command`: its first flag word (`-Syu`), or
+    /// none when its operation is not `-S` (`-Q`).
+    fn pacman_syncs(command: &str) -> Vec<&str> {
+        let words: Vec<&str> = command.split_whitespace().collect();
+        words
+            .windows(2)
+            .filter(|pair| pair[0].ends_with("pacman") || pair[0].ends_with("pacman.exe"))
+            .map(|pair| pair[1])
+            .filter(|flag| flag.starts_with("-S"))
+            .collect()
+    }
+
+    // No partial upgrade: every pacman `-S` that `setup --yes` may run
+    // refreshes the lists (`y`) and upgrades with them (`u`), on MSYS2 and
+    // on Arch, whatever step or row it is for.
+    #[test]
+    fn no_pacman_command_is_a_partial_upgrade() {
+        let names = [
+            "rust",
+            "cargo",
+            "rustup",
+            "wasm-target",
+            "msys2-gcc",
+            "lld",
+            "windres",
+            "objcopy",
+            "xcode-tools",
+        ];
+        let mut commands: Vec<String> = Vec::new();
+        for os in ["windows", "linux", "macos"] {
+            for name in names {
+                commands.extend(command(name, os, "stable", None));
+            }
+        }
+        for uid in ["0\n", "1000\n"] {
+            let arch = Fake::default()
+                .reading("/etc/os-release", "ID=arch\n")
+                .with("id -u", uid);
+            let names: Vec<&str> = linux::ROWS.iter().map(|row| row.name).collect();
+            commands.extend(linux::install_all(&arch, &names));
+        }
+        commands.sort();
+        commands.dedup();
+        let mut syncs = 0;
+        for command in &commands {
+            for flag in pacman_syncs(command) {
+                syncs += 1;
+                assert!(
+                    flag.contains('y') && flag.contains('u'),
+                    "{flag} in {command}"
+                );
+            }
+        }
+        // MSYS2's gcc, lld and binutils steps run it three times each;
+        // Arch once, as root and not.
+        assert_eq!(syncs, 3 * 3 + 2, "{commands:#?}");
+        // The check finds what it is for.
+        assert_eq!(
+            pacman_syncs(r"& C:\msys64\usr\bin\pacman.exe -Sy --needed x"),
+            ["-Sy"]
+        );
+        assert_eq!(
+            pacman_syncs("sudo pacman -S --needed x; pacman -Q x"),
+            ["-S"]
+        );
     }
 
     #[test]
