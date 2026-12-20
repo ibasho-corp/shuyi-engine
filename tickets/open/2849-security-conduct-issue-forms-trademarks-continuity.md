@@ -186,8 +186,8 @@ exact page and checks the result read-only with `gh api`:
   Dependabot alerts, and `cargo xtask repo-settings`: 2016 (parked).
 - Registering a trademark: Nick's, outside the repository, and it costs
   money.
-- How a security fix is released, advised and yanked: 3512 (done,
-  ADR-0244); its line in `SECURITY.md`: 2005.
+- How a security fix is released, advised and yanked, and its line in
+  `SECURITY.md`: 3512.
 - A policy on agent-written code and a license scan of diffs: 2847.
 - `docs/continuity.md`, the list of services: 2869. An account
   successor: none, Nick's answer to 3528 (2026-11-28).

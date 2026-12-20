@@ -131,7 +131,7 @@ and stars.
 - A backup crates.io owner, a successor, and a promised response time:
   2016, parked.
 - The community files, the issue forms and the rest of `SECURITY.md`:
-  2005, 2849 and 1132 (parked).
+  2005 and 1132 (parked).
 - The threat model for untrusted files, and fuzzing: 2020.
 - Advisories in our dependencies: ADR-0037 and the `dependency-upkeep`
   skill, unchanged. The runbook says when one becomes ours: only when
@@ -241,8 +241,8 @@ and stars.
   Markdown (and the News post) and the Keep a Changelog output, and
   counts them in a post's description ("1 security fix"). Its shape is
   in `tickets/README.md` (*Security lines*) and the `work-ticket`
-  skill's notes step. `docs/releasing.md` and the docs map point at the
-  runbook.
+  skill's notes step. `docs/releasing.md` points at the runbook
+  (the docs map's row for it covers releases).
 - **Checked on the day** (2026-12-19), and cited in the ADR: GitHub's
   docs on the temporary private fork (no status checks run there; the
   advisory merges its one pull request per branch with no branch rule
@@ -256,8 +256,9 @@ and stars.
     are still open, so `SECURITY.md` and `docs/cyber-resilience.md`
     don't exist, and their *if not* branches were taken: 2005 adds the
     `SECURITY.md` line, and 2846 links ADR-0244 from its page. Their
-    clauses now say so (**From 3512 (done)**), and 2028's and 2849's
-    **Out** lines name ADR-0244. 3528 (done) settled RustSec before this
+    clauses now say so (**From 3512 (done)**), and 2028's **Out** line
+    names ADR-0244. 2849 is left as it was: 3529 (#1075) rewrites it,
+    and it no longer writes `SECURITY.md`. 3528 (done) settled RustSec before this
     ticket started, as its text already said.
   - Not in the steps: the changelog counts the security fixes in a
     News post's description, beside its breaking changes, and the
@@ -275,6 +276,11 @@ and stars.
   `STATUS_STACK_BUFFER_OVERRUN` building `windows`, `shuyi-ui` and
   `shuyi-cli`. `cargo clean -p` of those crates and a build with one
   job (`CARGO_BUILD_JOBS=1`) passed.
+
+- `docs/decisions.md`'s entry of 2026-12-16 (`D-2026-12-16.4`) still
+  lists 3512 among what 2005 waits for, and the ticket lint warns. It is
+  Nick's dated record, left as written, as for 2359, 3044, 3284 and 3511
+  in the same list.
 
 Book: none, no public API changed: the changelog and the runbook are the
 repository's own tools, and the book doesn't describe either.
