@@ -84,8 +84,7 @@ None.
    script they run that the rule doesn't name.
 4. `crates/xtask/tests/sha256.rs`: `check_sha256` under the system's own
    `bash`: the right digest passes, a wrong one and a missing file fail.
-5. The rule's line in `.claude/skills/run-gates/reference/tickets.md`,
-   and `changes.yml`'s header.
+5. The rule's line in `.claude/skills/run-gates/reference/tickets.md`.
 
 ## Acceptance criteria
 
@@ -122,14 +121,16 @@ None.
   and its test were added, as rule 10 covers one option of one family
   of tools and the break reached `main` because the script's PR had no
   macOS run.
-- `changes.yml`'s header (the `macos` output's paths) was changed in a
-  second push: a change to `changes.yml` is a sound path, and a pull
-  request that starts the sound gates gives its one macOS runner to
-  them, so the first push left it out to run the macOS `test` leg.
+- `changes.yml`'s header (the `macos` output's paths) doesn't name the
+  three scripts; the rule's comment in `scripts/ci-changes.sh` does. A
+  change to `changes.yml` is a sound path, and a pull request that
+  starts the sound gates gives its one macOS runner to them, so this PR
+  would not have run the macOS `test` leg it fixes. 4244 writes the
+  header.
 - No game search: nothing a game builds or ships changed (CI's scripts
   and xtask only).
 
-Follow-ups: none
+Follow-ups: 4244
 
 Guard: `cargo xtask check-workflows` rule 10 fails a long option given to `sha256sum` or its kin in any workflow, composite action or script they run; `the_scripts_the_macos_leg_runs_are_macos_paths` fails a script the macOS `test` leg runs that isn't a `macos` path of the classifier; `crates/xtask/tests/sha256.rs` runs `check_sha256` under the runner's own `bash`.
 
