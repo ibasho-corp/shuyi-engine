@@ -34,7 +34,7 @@ use crate::frame_cap::{FrameCap, Pacing};
 use crate::input::crank::{Crank, Notches, only_on_the_crank};
 use crate::input::frame_seconds;
 use crate::input::pad::{PadId, PadKind, PadState, Pads};
-use crate::input::pointer::{ActionBits, Pointer, PointerTiming};
+use crate::input::pointer::{ActionBits, Pointer, PointerInput, PointerTiming};
 use crate::input::state::seconds_to_micros;
 use crate::input::state::{Device, InputState};
 use crate::log::{LogCategory, LogLevel};
@@ -796,17 +796,7 @@ impl<G: GameData> Game<G> {
                 }
             }
         }
-        // Looked up in the frame last shown, before it is drawn again: a
-        // click lands on what the player saw.
-        let hit_at = |x, y| self.buffer.hit_at(x, y);
-        // A press held repeats at the keys' pace, and a double click is
-        // what the target says: neither is a screen's to time.
-        let timing = PointerTiming::DEFAULT
-            .with_repeat(self.input.keymap().repeat())
-            .with_double_click(self.ctx.platform.double_click);
-        self.pointer.set_timing(timing);
-        let elapsed_us = seconds_to_micros(dt);
-        let pointer = (self.pointer).frame_after(elapsed_us, events, &press_held, hit_at);
+        let pointer = self.pointer_frame(dt, events, &press_held);
         self.ctx.clock_s += f64::from(played);
         // The pointer never changes the device the help text names.
         self.ctx.device = self.input.device();
@@ -852,6 +842,27 @@ impl<G: GameData> Game<G> {
             self.sync_keymap();
         }
         played
+    }
+
+    /// The frame's pointer: `events` folded `dt` seconds after the frame
+    /// before, each press with its own of `press_held`. A press held
+    /// repeats at the keys' pace, and a double click is what the target
+    /// says: neither is a screen's to time.
+    fn pointer_frame(
+        &mut self,
+        dt: f32,
+        events: &[RawInputEvent],
+        press_held: &[ActionBits],
+    ) -> Option<PointerInput> {
+        let timing = PointerTiming::DEFAULT
+            .with_repeat(self.input.keymap().repeat())
+            .with_double_click(self.ctx.platform.double_click);
+        self.pointer.set_timing(timing);
+        // Looked up in the frame last shown, before it is drawn again: a
+        // click lands on what the player saw.
+        let hit_at = |x, y| self.buffer.hit_at(x, y);
+        let elapsed_us = seconds_to_micros(dt);
+        (self.pointer).frame_after(elapsed_us, events, press_held, hit_at)
     }
 
     /// The game's first-key screen, if `events` open it (`may` being

@@ -15,7 +15,7 @@
 //!
 //! The pointer's timings are the reader's, never a screen's, so a replay
 //! sees what the player saw. A press held over the hit area it began on
-//! repeats as a held key does ([`PointerInput::repeated`]), at the
+//! repeats as a held key does ([`PointerInput::repeats`]), at the
 //! keymap's [`RepeatDef`]; a second press soon after the first, near it
 //! and on the same hit area, is a double click
 //! ([`PointerInput::double_clicked`], [`DoubleClick`]). Both count the
@@ -25,6 +25,7 @@
 use shuyi_assets::keymap::{ActionSet, RepeatDef};
 use shuyi_assets::target::Input;
 
+use super::state::MAX_REPEATS_PER_UPDATE;
 use crate::frame::hit::Hit;
 use crate::game::RawInputEvent;
 
@@ -95,21 +96,25 @@ pub struct PointerInput {
     /// The wheel's whole notches sideways this frame (a tilted wheel, a
     /// trackpad's sideways swipe), positive to the right.
     pub wheel_x: i32,
-    /// Whether the press held repeats this frame, as a held key does: true
-    /// for one frame once it has been held over the hit area it began on
-    /// for the keymap's repeat delay, then for one frame every repeat
-    /// interval ([`PointerTiming::repeat`]), at most once a frame. Never
-    /// on the frame of the press ([`pressed`](Self::pressed)) or of the
-    /// release. Off the hit area it stops (the same widget's same item: a
-    /// list that scrolls under a still pointer stops it too), and back on
-    /// it the delay starts again. A press on no hit area never repeats.
-    pub repeated: bool,
-    /// Whether this frame's press ([`pressed`](Self::pressed)) is the
-    /// second of a double click: on the same hit area as the press before
-    /// it, within [`DoubleClick::ms`] of it and [`DoubleClick::px`] of
-    /// its place. A third press starts again: three quick presses are one
-    /// double click.
-    pub double_clicked: bool,
+    /// How many times the press held repeats this frame, as a held key
+    /// does: once when it has been held over the hit area it began on for
+    /// the keymap's repeat delay, then once every repeat interval
+    /// ([`PointerTiming::repeat`]). 0 or 1 in a frame on time; a late
+    /// frame has those it missed, at most
+    /// [`MAX_REPEATS_PER_UPDATE`](super::MAX_REPEATS_PER_UPDATE), as the
+    /// keys do. Never on the frame of the press
+    /// ([`pressed`](Self::pressed)) or of the release. Off the hit area it
+    /// stops (the same widget's same item: a list that scrolls under a
+    /// still pointer stops it too), and back on it the delay starts
+    /// again. A press on no hit area never repeats.
+    pub repeats: u8,
+    /// On the second press of a double click, the hit area both presses
+    /// are on: this frame's press ([`pressed`](Self::pressed)) is on the
+    /// same widget's same item as the press before it, within
+    /// [`DoubleClick::ms`] of it and [`DoubleClick::px`] of its place. A
+    /// third press starts again: three quick presses are one double
+    /// click.
+    pub double_clicked: Option<Hit>,
     /// The actions held as the press went down, on each frame that has it:
     /// a game's Shift-like action held makes a shift-click, read as data
     /// and never as a key (ADR-0213). On a frame that lets go of one press
@@ -194,7 +199,7 @@ impl Default for DoubleClick {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct PointerTiming {
-    /// When a press held repeats ([`PointerInput::repeated`]): the
+    /// When a press held repeats ([`PointerInput::repeats`]): the
     /// keymap's key-repeat timings, so a held button and a held key keep
     /// the same pace.
     pub repeat: RepeatDef,
@@ -316,7 +321,7 @@ impl Pointer {
 
     /// [`frame_holding`](Self::frame_holding), `elapsed_us` microseconds
     /// after the frame before: the time a press held counts towards its
-    /// repeat ([`PointerInput::repeated`]), and a press towards the end of
+    /// repeat ([`PointerInput::repeats`]), and a press towards the end of
     /// its double click's wait ([`PointerInput::double_clicked`]). The
     /// frame's events come at its end: a press counts no time in its own
     /// frame.
@@ -359,7 +364,9 @@ impl Pointer {
                             counted: 0,
                         });
                         input.pressed = true;
-                        input.double_clicked |= self.second_press((x, y), hit);
+                        if self.second_press((x, y), hit) {
+                            input.double_clicked = hit;
+                        }
                     }
                 }
                 RawInputEvent::PointerUp => {
@@ -384,7 +391,7 @@ impl Pointer {
         let over = self.at.and_then(|(x, y)| hit_at(x, y));
         // Before the frame with no pointer leaves: a press held as the
         // pointer left is off its hit area, and its repeat starts again.
-        input.repeated = self.repeats(over);
+        input.repeats = self.repeats(over);
         if self.at.is_none() && !input.pressed && !input.released {
             return None;
         }
@@ -419,20 +426,20 @@ impl Pointer {
         second
     }
 
-    /// Whether the press held repeats this frame, the pointer being over
-    /// `over`: the repeats due in the time it has been held over its own
-    /// hit area, as the keys' are counted
+    /// How many times the press held repeats this frame, the pointer
+    /// being over `over`: the repeats due in the time it has been held
+    /// over its own hit area, as the keys' are counted
     /// ([`InputState::update`](super::InputState::update)), less those
-    /// given. One a frame at most: a late frame's others are dropped, so
-    /// a lag never adds a burst.
-    fn repeats(&mut self, over: Option<Hit>) -> bool {
+    /// given, and no more than the keys give in one update: a late
+    /// frame's others are dropped.
+    fn repeats(&mut self, over: Option<Hit>) -> u8 {
         let RepeatDef {
             delay_ms,
             interval_ms,
             ..
         } = self.timing.repeat;
         let Some(press) = &mut self.press else {
-            return false;
+            return 0;
         };
         let on = press
             .hit
@@ -441,7 +448,7 @@ impl Pointer {
         if !on {
             press.held_us = 0;
             press.counted = 0;
-            return false;
+            return 0;
         }
         // A zero interval is rejected by the loader; guard anyway.
         let interval_us = u64::from(interval_ms).max(1) * 1000;
@@ -451,9 +458,9 @@ impl Pointer {
             Some(past_delay) => 1 + past_delay / interval_us,
             None => 0,
         };
-        let repeated = due > press.counted;
+        let new = due.saturating_sub(press.counted);
         press.counted = due;
-        repeated
+        u8::try_from(new.min(MAX_REPEATS_PER_UPDATE)).unwrap_or(u8::MAX)
     }
 
     /// Forgets the press held (its release is then no click), the press a
@@ -684,14 +691,14 @@ mod tests {
         assert_eq!(predicted, 13, "300 ms, then every 55 ms, in 999 ms");
         let mut p = Pointer::default();
         let press = p.frame(&[moved(5, 2), PointerDown], rows).unwrap();
-        assert!(!press.repeated, "the frame of the press");
-        let repeats = (0..60)
-            .filter(|_| p.frame_after(frame_us, &[], &[], rows).unwrap().repeated)
-            .count();
-        assert_eq!(repeats as u64, predicted);
+        assert_eq!(press.repeats, 0, "the frame of the press");
+        let repeats: u64 = (0..60)
+            .map(|_| u64::from(p.frame_after(frame_us, &[], &[], rows).unwrap().repeats))
+            .sum();
+        assert_eq!(repeats, predicted);
         // Let go: nothing repeats, then or after.
-        assert!(!after(&mut p, 1000, &[PointerUp]).repeated);
-        assert!(!after(&mut p, 1000, &[]).repeated);
+        assert_eq!(after(&mut p, 1000, &[PointerUp]).repeats, 0);
+        assert_eq!(after(&mut p, 1000, &[]).repeats, 0);
     }
 
     #[test]
@@ -702,21 +709,22 @@ mod tests {
                 .with_repeat(RepeatDef::DEFAULT.with_delay_ms(300).with_interval_ms(55)),
         );
         p.frame(&[moved(5, 2), PointerDown], rows);
-        // (milliseconds after the frame before, whether it repeats)
+        // (milliseconds after the frame before, its repeats)
         let steps = [
-            (299, false),
-            (1, true),   // 300: the delay, to the millisecond
-            (54, false), // 354
-            (1, true),   // 355: one interval
-            (55, true),  // 410
-            (54, false), // 464
-            (56, true),  // 520: the 465 one, late; 520's own is next
-            (1, false),  // 521
-            (400, true), // 921: one for a late frame, never a burst
-            (1, false),
+            (299, 0),
+            (1, 1),   // 300: the delay, to the millisecond
+            (54, 0),  // 354
+            (1, 1),   // 355: one interval
+            (55, 1),  // 410
+            (54, 0),  // 464
+            (56, 2),  // 520: the one due at 465, and its own
+            (1, 0),   // 521
+            (400, 5), // 921: seven were due; the keys' cap, never a burst
+            (1, 0),   // and the two dropped never come
+            (54, 1),  // 976: the one due at 960, on the beat as before
         ];
         for (i, (ms, repeats)) in steps.into_iter().enumerate() {
-            assert_eq!(after(&mut p, ms, &[]).repeated, repeats, "step {i}");
+            assert_eq!(after(&mut p, ms, &[]).repeats, repeats, "step {i}");
         }
     }
 
@@ -724,21 +732,21 @@ mod tests {
     fn a_press_held_off_its_hit_stops_repeating_and_starts_again_back_on_it() {
         let mut p = Pointer::default();
         p.frame(&[moved(5, 2), PointerDown], rows);
-        assert!(after(&mut p, 300, &[]).repeated);
+        assert_eq!(after(&mut p, 300, &[]).repeats, 1);
         // To the other row, then off the menu: nothing, however long.
-        assert!(!after(&mut p, 55, &[moved(5, 20)]).repeated);
-        assert!(!after(&mut p, 1000, &[]).repeated);
-        assert!(!after(&mut p, 1000, &[moved(5, 40)]).repeated);
+        assert_eq!(after(&mut p, 55, &[moved(5, 20)]).repeats, 0);
+        assert_eq!(after(&mut p, 1000, &[]).repeats, 0);
+        assert_eq!(after(&mut p, 1000, &[moved(5, 40)]).repeats, 0);
         // Out of the frame, still held.
         assert_eq!(p.frame_after(1_000_000, &[PointerLeft], &[], rows), None);
         // Back on its row: a whole delay again.
-        assert!(!after(&mut p, 1000, &[moved(5, 3)]).repeated);
-        assert!(!after(&mut p, 299, &[]).repeated);
-        assert!(after(&mut p, 1, &[]).repeated);
+        assert_eq!(after(&mut p, 1000, &[moved(5, 3)]).repeats, 0);
+        assert_eq!(after(&mut p, 299, &[]).repeats, 0);
+        assert_eq!(after(&mut p, 1, &[]).repeats, 1);
         // A press on nothing never repeats.
         after(&mut p, 0, &[PointerUp]);
         after(&mut p, 0, &[moved(5, 40), PointerDown]);
-        assert!(!after(&mut p, 5000, &[]).repeated);
+        assert_eq!(after(&mut p, 5000, &[]).repeats, 0);
     }
 
     /// The same pixel, another item under it: a list that scrolled.
@@ -749,12 +757,12 @@ mod tests {
         let scrolled = |x, y| rows(x, y + 16);
         assert_eq!(
             p.frame_after(300_000, &[], &[], scrolled)
-                .map(|f| f.repeated),
-            Some(false)
+                .map(|f| f.repeats),
+            Some(0)
         );
-        assert!(!after(&mut p, 1000, &[]).repeated, "back: a whole delay");
-        assert!(!after(&mut p, 299, &[]).repeated);
-        assert!(after(&mut p, 1, &[]).repeated);
+        assert_eq!(after(&mut p, 1000, &[]).repeats, 0, "back: a whole delay");
+        assert_eq!(after(&mut p, 299, &[]).repeats, 0);
+        assert_eq!(after(&mut p, 1, &[]).repeats, 1);
     }
 
     /// Two clicks, the second press `ms` after the first: whether the
@@ -762,16 +770,21 @@ mod tests {
     fn second_press_after(ms: u64) -> bool {
         let mut p = Pointer::default();
         let first = p.frame(&[moved(5, 2), PointerDown], rows).unwrap();
-        assert!(first.pressed && !first.double_clicked);
-        assert!(!after(&mut p, 16, &[PointerUp]).double_clicked);
+        assert!(first.pressed && first.double_clicked.is_none());
+        assert_eq!(after(&mut p, 16, &[PointerUp]).double_clicked, None);
         let second = after(&mut p, ms - 16, &[PointerDown]);
         assert!(second.pressed);
         let up = after(&mut p, 16, &[PointerUp]);
         assert!(
-            up.clicked.is_some() && !up.double_clicked,
+            up.clicked.is_some() && up.double_clicked.is_none(),
             "once, on the press"
         );
-        second.double_clicked
+        assert!(
+            second
+                .double_clicked
+                .is_none_or(|hit| hit.item() == Some(0))
+        );
+        second.double_clicked.is_some()
     }
 
     #[test]
@@ -792,7 +805,9 @@ mod tests {
         let second_at = |to: (i32, i32)| {
             let mut p = Pointer::default();
             p.frame(&[moved(20, 8), PointerDown, PointerUp], rows);
-            after(&mut p, 100, &[moved(to.0, to.1), PointerDown]).double_clicked
+            after(&mut p, 100, &[moved(to.0, to.1), PointerDown])
+                .double_clicked
+                .is_some()
         };
         assert!(second_at((20 + px, 8 - px)), "as far as it may be");
         assert!(!second_at((20 + px + 1, 8)));
@@ -800,9 +815,15 @@ mod tests {
         // Near, but on the other row; and both on nothing.
         let mut p = Pointer::default();
         p.frame(&[moved(5, 15), PointerDown, PointerUp], rows);
-        assert!(!after(&mut p, 100, &[moved(5, 16), PointerDown, PointerUp]).double_clicked);
+        assert_eq!(
+            after(&mut p, 100, &[moved(5, 16), PointerDown, PointerUp]).double_clicked,
+            None
+        );
         after(&mut p, 1000, &[moved(5, 40), PointerDown, PointerUp]);
-        assert!(!after(&mut p, 100, &[PointerDown, PointerUp]).double_clicked);
+        assert_eq!(
+            after(&mut p, 100, &[PointerDown, PointerUp]).double_clicked,
+            None
+        );
     }
 
     #[test]
@@ -811,7 +832,7 @@ mod tests {
         let click: &[RawInputEvent] = &[PointerDown, PointerUp];
         p.frame(&[moved(5, 2)], rows);
         let doubles: Vec<bool> = (0..4)
-            .map(|_| after(&mut p, 100, click).double_clicked)
+            .map(|_| after(&mut p, 100, click).double_clicked.is_some())
             .collect();
         assert_eq!(doubles, [false, true, false, true]);
     }
@@ -826,15 +847,21 @@ mod tests {
         p.set_timing(PointerTiming::DEFAULT.with_double_click(slow));
         let click: &[RawInputEvent] = &[PointerDown, PointerUp];
         p.frame(&[moved(5, 2)], rows);
-        assert!(!after(&mut p, 0, click).double_clicked);
-        assert!(after(&mut p, 900, click).double_clicked);
+        assert_eq!(after(&mut p, 0, click).double_clicked, None);
+        assert!(after(&mut p, 900, click).double_clicked.is_some());
         // A pixel away is too far for this one.
-        assert!(!after(&mut p, 2000, click).double_clicked);
-        assert!(!after(&mut p, 100, &[moved(6, 2), PointerDown, PointerUp]).double_clicked);
+        assert_eq!(after(&mut p, 2000, click).double_clicked, None);
+        assert_eq!(
+            after(&mut p, 100, &[moved(6, 2), PointerDown, PointerUp]).double_clicked,
+            None
+        );
         // A window that lost the focus between the two presses: no double.
         after(&mut p, 2000, click);
         p.forget();
-        assert!(!after(&mut p, 100, &[moved(6, 2), PointerDown, PointerUp]).double_clicked);
+        assert_eq!(
+            after(&mut p, 100, &[moved(6, 2), PointerDown, PointerUp]).double_clicked,
+            None
+        );
     }
 
     #[test]

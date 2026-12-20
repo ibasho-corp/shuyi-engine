@@ -182,11 +182,12 @@ your desktop build and your web build, and on a touch screen a tap is a click.
 
 Three more things come with the frame's pointer, all timed by the engine and never by your
 screen, so a replay sees what the player saw. A press held on a hit area repeats as a held
-key does: `pointer.repeated` is true for one frame after the keymap's repeat delay, then
-once every repeat interval, while the pointer stays on the row or button the press began
-on. A "+1" button adds on `pointer.pressed` and on each `pointer.repeated` over it. A second
-press on the same hit area soon after the first is a double click, and its frame has
-`pointer.double_clicked`: open a row on it. How soon and how near is the target's to say
+key does: `pointer.repeats` counts 1 after the keymap's repeat delay, then 1 every repeat
+interval, while the pointer stays on the row or button the press began on (a late frame
+counts those it missed, as the keys do). A "+1" button adds on `pointer.pressed`, then
+`pointer.repeats` more each frame. A second press on the same hit area soon after the
+first is a double click, and its frame has that hit area in `pointer.double_clicked`: open
+the row it names. How soon and how near is the target's to say
 (`input.double_click_ms` and `input.double_click_px` in its profile, 400 ms and 4 pixels
 left out). And `pointer.wheel_x` is the wheel's notches sideways, positive to the right,
 from a tilted wheel or a trackpad's sideways swipe: scroll a wide panel by it.

@@ -56,13 +56,13 @@ None.
 ## Scope
 
 **In:**
-- `PointerInput::repeated: bool`: while the primary button is held over
-  the hit it was pressed on, it turns true for one frame at the
+- `PointerInput::repeats: u8`: while the primary button is held over
+  the hit it was pressed on, it counts 1 in the frame at the
   keymap's `RepeatDef` (first after `delay_ms`, then every
   `interval_ms`), counted from each frame's time as the key reader counts
   a held key's, so a replay repeats the same frames. Leaving the hit stops
   it.
-- `PointerInput::double_clicked: bool`: a second press on the same hit
+- `PointerInput::double_clicked: Option<Hit>`: a second press on the same hit
   within a threshold of time and a few pixels of the first. The
   thresholds come from the target profile (ADR-0008), with a default.
 - `RawInputEvent::WheelX(i32)` (`crates/ui/src/game.rs`) and
@@ -92,7 +92,8 @@ None.
 - **Settled while working:**
   - The timings count time, not frames: the reader adds each frame's time in whole microseconds, as the key reader does for a held key (`InputState::update`), and a record keeps each frame's time, so a replay repeats the same frames. Counted in frames, a game at 144 frames a second would repeat 2.4 times as fast and have 167 ms for a double click. This replaces the cold read's rounding to whole steps and its `double_click_frames`.
   - The double click's defaults are 400 ms (24 frames at 60 a second) and 4 pixels, the profile's `input.double_click_ms` and `input.double_click_px`; a game reads them as `PlatformFacts::double_click`.
-  - A press held repeats at most once a frame (the field is a `bool`): a late frame's other repeats are dropped. Off its hit the count stops, and back on it the delay starts again, as a key handed the repeat back waits a full delay.
+  - The fields are `PointerInput::repeats: u8` and `PointerInput::double_clicked: Option<Hit>`, not two `bool`s: `PointerInput` has three `bool`s already, and clippy's pedantic `struct_excessive_bools`, which the gates run and no engine type is excused from, stops at three. `repeats` counts the frame's repeats, 0 or 1 in a frame on time and those a late frame missed, at most `MAX_REPEATS_PER_UPDATE` (5), as the keys give them. `double_clicked` is the hit area both presses are on, as `clicked` is a click's.
+  - Off its hit a held press's count stops, and back on it the delay starts again, as a key handed the repeat back waits a full delay.
   - The second press of a double click is reported on its own frame, and a third press starts again.
   - `wheel_x` is positive to the right. miniquad gives the sideways wheel positive to the right on Windows and positive to the left on the web, macOS and X11, so `shuyi-app` turns those three around (read from miniquad 0.4.11's code and the systems' pages; not measured on macOS or Linux).
   - The Harness's helper is `hold_at(x, y, seconds)`: `hold` is the keys', and it takes seconds as `hold` and `hold_pad` do.

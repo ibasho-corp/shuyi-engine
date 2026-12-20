@@ -146,10 +146,11 @@ the player's keymap.
    grid screen turns a click on a tile (`GridSkin::tile_at`) into what
    Confirm does there. Nothing binds the pointer, and it never enters a
    command: the command sent is the one a key would send. A screen never
-   times a press itself: `PointerInput::repeated` is the held press's
-   repeat (the keymap's repeat, while it stays on the hit area it began
-   on), `double_clicked` marks a double click's second press (the
-   target's `input.double_click_ms` and `input.double_click_px`), and
+   times a press itself: `PointerInput::repeats` counts the held press's
+   repeats this frame (the keymap's repeat, while it stays on the hit
+   area it began on), `double_clicked` is the hit area of a double
+   click, on its second press (the target's `input.double_click_ms` and
+   `input.double_click_px`), and
    `wheel_x` is the wheel sideways, positive to the right.
 10. **The other mouse buttons and the modifiers are keys.** A keymap
     binds `MouseRight`, `MouseMiddle`, `MouseBack`, `MouseForward`,

@@ -46,11 +46,11 @@ impl Screen<Toy> for Counter {
             return Transition::None;
         };
         let on_plus = pointer.over.and_then(|hit| hit.item()) == Some(0);
-        if on_plus && (pointer.pressed || pointer.repeated) {
-            self.amount += 1;
+        if on_plus {
+            self.amount += u32::from(pointer.pressed) + u32::from(pointer.repeats);
         }
-        self.repeats += u32::from(pointer.repeated);
-        self.doubles += u32::from(pointer.double_clicked);
+        self.repeats += u32::from(pointer.repeats);
+        self.doubles += u32::from(pointer.double_clicked.is_some());
         self.wheel += pointer.wheel;
         self.wheel_x += pointer.wheel_x;
         Transition::None

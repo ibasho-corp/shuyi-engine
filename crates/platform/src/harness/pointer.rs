@@ -85,7 +85,7 @@ impl<G: GameData> Harness<G> {
     /// [`point`](Self::point) there when the pointer is elsewhere, the
     /// press in the first of those frames, then the release in one more.
     /// Held over a hit area, it repeats
-    /// ([`PointerInput::repeated`](shuyi_ui::input::PointerInput::repeated))
+    /// ([`PointerInput::repeats`](shuyi_ui::input::PointerInput::repeats))
     /// at the keymap's repeat: with the default, first 300 ms after the
     /// press's frame, then every 55 ms.
     pub fn hold_at(&mut self, x: i32, y: i32, seconds: f32) -> &mut Self {
