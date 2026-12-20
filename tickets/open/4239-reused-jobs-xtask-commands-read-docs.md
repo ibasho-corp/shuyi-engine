@@ -40,6 +40,15 @@ other job checks. A page of `docs/research/` linking to
 fixes a check after a failed run reuses the old failure, as PR #1057's
 did (4236's Context).
 
+A second sighting, on 2026-12-19: PR #1080 fixed `tickets/README.md`,
+over its cap in `tools/context-budget.ron`, with a docs-only push at
+`d2d10671c`. It reused run 50562546187, whose `test` (xtask's
+`the_repository_is_within_its_budget_and_its_table_of_gates_is_written`),
+`checks` (*Check a new game's reading budget*, `cargo xtask
+check-context`), `coverage` and mutants' baseline had failed on that cap.
+4236 moved the xtask test out of `test` and `coverage`; `checks`' step is
+this ticket's.
+
 ## Nick input
 
 None.
