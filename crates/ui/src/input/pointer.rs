@@ -727,6 +727,22 @@ mod tests {
         }
     }
 
+    /// With no delay the first repeat is due at once, and still never on
+    /// the frame of the press: it comes with the first time held.
+    #[test]
+    fn a_press_never_repeats_on_its_own_frame_even_with_no_delay() {
+        let mut p = Pointer::default();
+        p.set_timing(
+            PointerTiming::DEFAULT
+                .with_repeat(RepeatDef::DEFAULT.with_delay_ms(0).with_interval_ms(55)),
+        );
+        let press = p.frame(&[moved(5, 2), PointerDown], rows).unwrap();
+        assert_eq!(press.repeats, 0, "the frame of the press");
+        assert_eq!(after(&mut p, 1, &[]).repeats, 1, "the first time held");
+        assert_eq!(after(&mut p, 53, &[]).repeats, 0);
+        assert_eq!(after(&mut p, 1, &[]).repeats, 1, "one interval");
+    }
+
     #[test]
     fn a_press_held_off_its_hit_stops_repeating_and_starts_again_back_on_it() {
         let mut p = Pointer::default();
