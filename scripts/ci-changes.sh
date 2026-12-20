@@ -29,8 +29,12 @@ ci_classify() {
     case "$path" in
       crates/core/*|crates/net/*|crates/server/*|crates/shuyi/*|crates/assets/*|crates/embed/*|crates/embed-macros/*|crates/platform/*|crates/ui/*|examples/trails/*|Cargo.toml|Cargo.lock|rust-toolchain.toml|.github/workflows/ci.yml|.github/workflows/changes.yml) trails_server=true ;;
     esac
+    # With the scripts the `test` job's macOS leg runs before its tests
+    # (ticket 4243): a break in one fails that leg alone, and a pull request
+    # that skipped it showed the break on `main`. A test of xtask's
+    # (`the_scripts_the_macos_leg_runs_are_macos_paths`) holds the list.
     case "$path" in
-      crates/app/*|crates/sound-out/*|crates/platform/*|crates/server/*|crates/net/*|crates/cli/src/export*|Cargo.lock|Cargo.toml|.cargo/*|rust-toolchain.toml|.github/workflows/ci.yml) macos=true ;;
+      crates/app/*|crates/sound-out/*|crates/platform/*|crates/server/*|crates/net/*|crates/cli/src/export*|Cargo.lock|Cargo.toml|.cargo/*|rust-toolchain.toml|.github/workflows/ci.yml|scripts/install-rust.sh|scripts/install-tool.sh|scripts/sha256.sh) macos=true ;;
     esac
     case "$path" in
       crates/app/src/audio*|crates/app/src/backend.rs|crates/app/src/lib.rs|crates/app/examples/sound_probe.rs|crates/app/examples/sound_probe/*|crates/app/Cargo.toml|crates/platform/src/audio*|crates/assets/src/audio*|crates/ui/src/audio*|crates/cli/web/*|crates/xtask/src/sound_parity*|crates/sound/*|crates/sound-out/*|tools/sound-parity/*|tools/web-check/*|.github/workflows/ci.yml|.github/workflows/changes.yml|Cargo.toml|Cargo.lock|rust-toolchain.toml|scripts/setup-linux.sh) sound=true ;;
