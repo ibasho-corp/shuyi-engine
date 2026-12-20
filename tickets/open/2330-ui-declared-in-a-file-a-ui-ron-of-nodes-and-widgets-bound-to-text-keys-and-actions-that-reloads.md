@@ -123,6 +123,8 @@ None.
 - One engine screen with a menu (2310's profiles screen, or another)
   moves to a `.ui.ron`, with its snapshot unchanged.
 
+- **Either order with 4130:** if 4130 is done, add `Button` and `Card` nodes to the `.ui.ron` widget list; if not, nothing to do (4130 adds them when it lands).
+
 **Out (do not do):**
 - the folding tree widget (3265). **Either order with 3265:** if 3265 is
   done, add its `tree` node; if not, nothing to do (3265 adds it).

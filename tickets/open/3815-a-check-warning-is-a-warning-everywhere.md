@@ -109,7 +109,9 @@ None.
 **Out (do not do):**
 - Letting a load pass with warnings (a value and its warnings from
   `own` or a format): that changes `Own<T>` and every format's
-  signature. Write a ticket if a game asks.
+  signature. A game asked (Wurmvor Idle, 2026-12-20): its own part keeps
+  its warnings in its value, and 3762's `with_check` hands them to
+  `check`, with no change to `Own<T>`.
 - Merging `TargetProblem::level` and `onebit::Severity` into this flag.
 - Changing `GameTools::check`'s signature (the game implements it).
 - **Either order with 3762:** if 3762 is done, the template's `check`

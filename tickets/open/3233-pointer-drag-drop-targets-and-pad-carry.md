@@ -104,6 +104,11 @@ the `Slider`, so step 7 lands there); if not, nothing to do (3234 uses
 the drag once this lands), and step 7 drags the options screen's
 volume row here.
 
+**Either order with 4135:** if 4135 is done, its `ScrollBar`'s thumb
+becomes a `Hit::draggable` that follows `PointerInput::drag`, in place
+of its own held-press tracking; if not, nothing to do (4135 builds the
+thumb on the drag when it lands).
+
 **Either order with 2355:** if 2355 is done, the pad's carried item
 moves between drop targets by `FocusMap` (where they sit), and 2355's
 reachability check also checks that every drop target can be reached

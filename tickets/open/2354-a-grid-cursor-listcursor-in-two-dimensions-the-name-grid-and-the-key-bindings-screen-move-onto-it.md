@@ -151,6 +151,8 @@ moves its pin needs no change. `GridCursor` and `GoalColumn` follow
 ADR-0039: `GridCursor` has private fields and constructors, as
 `ListCursor` has.
 
+- **Either order with 4131:** if 4131 is done, move its `SlotGrid`'s own row-and-column cursor onto `GridCursor`, with its tests unchanged; if not, nothing to do (4131 uses `GridCursor` when it lands).
+
 **Out (do not do):**
 - A drawn grid widget (cells, a box, a skin): this is a cursor, as
   `ListCursor` is, and the screen draws.

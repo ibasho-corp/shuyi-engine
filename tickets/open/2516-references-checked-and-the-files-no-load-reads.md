@@ -270,6 +270,8 @@ field (**from 2086 (done):** `CheckOutput` is `#[non_exhaustive]`, so
 pin bump needs no change; its tools get the report through `bake` or by
 writing `assets`. Say so in the PR.
 
+- **Either order with 3848:** if 3848 is done, move its `RowRef` onto this ticket's collect-then-resolve pass (`refs::collecting`), so both report through one error list; if not, nothing to do (3848 shares this pass when it lands).
+
 **Out (do not do):**
 - references to an entry inside a table (an id that names a row, not a
   file): the game's validators check them today; a follow-up if a game

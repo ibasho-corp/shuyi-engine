@@ -197,6 +197,11 @@ Widget'` finds nothing, and `'widget_kinds'` finds nothing. Its
 anything new from `widgets::contract`. Its `impl GameData for Shuyi`
 (`crates/ui/src/screen.rs`) gets the default.
 
+- **Either order with 4130:** if 4130 is done, move its `Button` and `Card` onto the contract with the other widgets; if not, nothing to do (4130 builds them on the contract when it lands).
+- **Either order with 4134:** if 4134 is done, carry its yes/no answers (`Ask::yes_no`'s hits, the click outside) and the screens' Back mark (`BACK_WIDGET`) onto the contract with `Ask`; if not, nothing to do (4134 builds them on the contract when it lands).
+- **Either order with 4135:** if 4135 is done, move its `ScrollBar` onto the contract with the other widgets; if not, nothing to do (4135 builds it on the contract when it lands).
+- **Either order with 4136:** if 4136 is done, carry the text field's pointer input onto `WidgetInput`'s pointer; if not, nothing to do (4136 builds it on the contract when it lands).
+
 **Out (do not do):**
 - The layout solver: 2329, which waits for this ticket and lays out
   with `Widget::measure` and `Size`.

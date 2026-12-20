@@ -1,0 +1,111 @@
+---
+id: "3849"
+title: "A game on the short path bakes its own data kinds into its pack, measured first"
+type: feature
+milestone: After MVP
+tier: 2
+model: sonnet-5.5 / gpt-6.1-terra
+effort: medium
+status: todo
+blocked_by: []
+nick_input: none
+completed:
+---
+
+# 3849 — A game on the short path bakes its own data kinds into its pack
+
+## Context
+
+1. **The request:** a request from the game Wurmvor Idle
+   (https://github.com/ibasho-corp/wurmvor-idle), an idle game on the
+   short path (`BasicGame`, ADR-0036) with tables of thousands of rows,
+   whose web build parses them as text at every start. The request is
+   this engine ticket.
+2. **The job:** a game's large data tables load from their binary form
+   in a release, as the engine's own files do, so the web build starts
+   fast.
+3. *(No friction review: a missing feature, to be measured first.)*
+4. **The generic shape:** `BasicGame::bake`
+   (`crates/platform/src/basic.rs:393`) returns `BasicData::bake`
+   (`crates/ui/src/basic.rs`, about line 180): the English, the palette
+   and the font atlas, and "the game's own part, whose kinds are its
+   own" goes in as its own bytes. A short-path game can't add
+   `Bake::asset` or `Bake::under` for its own `Bakeable` kinds, so its
+   tables are parsed as text at each start, on the web too. A long-form
+   game does this through `GameTools::bake`.
+5. **An example from another genre:** a card game's few thousand cards;
+   a roguelike's monster and item tables.
+
+## Nick input
+
+None.
+
+## Open questions
+
+- Q1 [fact] Can the web start time be measured? | default: by a manual timed load | settled by agent: Scope, *Settled by the cold read*
+- Q2 [technical] Where does the fixture live? | default: `crates/platform`'s tests | settled by agent: Scope, *Settled by the cold read*
+- Q3 [technical] (needs Q1) What is the hook's shape? | default: a builder method | settled by agent: Scope, *Settled by the cold read*
+- Q4 [fact] Is 3811 done? | default: no, it is open | settled by doc: `tickets/open/3811-short-path-module-formats.md`
+
+## Scope
+
+**In:**
+- **Measure first:** a fixture game on the short path with a
+  10,000-row table of its own; `shuyi bench` its start time on the
+  native and the web build. If the table's parse costs under 50 ms on
+  the web build, stop: close the ticket with the numbers in its
+  completion notes.
+- Otherwise: `BasicGame::bakes(fn(Bake) -> Bake)`, a builder method
+  that adds a game's own kinds to the bake.
+- `BasicData`'s read of the game's own part (`own`) accepts
+  `Packed<K>` for those kinds, so the data reads the baked form.
+- `Bake::check` proves the baked result equal to the source, as for the
+  engine's kinds (ADR-0007: the text stays the source of truth).
+- **Either order with 3811:** if 3811 is done, a module's formats that
+  3811 registers are baked through the same `bakes` hook (its
+  `Packed<K>` registered by 3811's `formats`); if not, `bakes` takes the
+  game's kinds only, and 3811 adds the module's when it lands.
+
+- **Settled by the cold read:**
+  - The measure is native with `shuyi bench`, and web by a manual timed load whose numbers go in the notes; the 50 ms rule reads the web number.
+  - The fixture game lives in `crates/platform`'s tests, as a short-path game of one 10,000-row table.
+  - `bakes(fn(Bake) -> Bake)` is a builder method of `BasicGame`; `BasicData`'s `own` registers `Packed<K>` for each kind `bakes` added.
+
+**Out (do not do):**
+- `GameTools::bake` for long-form games (unchanged).
+- A new binary format: the pack's existing `Packed<K>` is used.
+
+**Estimated size:** about 600 lines (code 200, tests 250, docs 150).
+
+## Implementation steps
+
+1. Read `BasicGame::bake`, `BasicData::bake` and `BasicData::formats`,
+   `Bake::asset` and `Bake::under`, and `GameTools::bake`.
+2. Write the fixture and measure (`shuyi bench`, native and web). Stop
+   here, with the numbers, if it is under 50 ms.
+3. Add `BasicGame::bakes` and the `Packed<K>` read.
+4. Add the `Bake::check` case and the before-and-after numbers.
+5. Add a paragraph to the book's release chapter.
+
+## Acceptance criteria
+
+- [ ] The completion notes give the fixture's start time before the change, native and web.
+- [ ] If it was 50 ms or more: a short-path game's own kind added through `bakes` is read from its baked form in a release export, and `Bake::check` passes on it; the start time after is in the notes.
+- [ ] A game that adds nothing through `bakes` bakes byte-for-byte as before.
+- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+
+## Tests required
+
+- Unit: `bakes` adds the kind; the empty case is unchanged.
+- Integration: the fixture's release export reads the baked table;
+  `Bake::check` on it.
+- Bench: the fixture's start time.
+
+## Completion notes
+
+*(Filled in by the session that completes the ticket: what was done,
+deviations, notes for Nick, and always a `Follow-ups:` line naming the
+tickets it leaves or saying `Follow-ups: none`.)*

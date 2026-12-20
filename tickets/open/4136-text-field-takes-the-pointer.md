@@ -1,0 +1,114 @@
+---
+id: "4136"
+title: "A text field takes the pointer: a click focuses it and places the caret, a drag selects, and a click outside leaves it"
+type: feature
+milestone: After MVP
+tier: 2
+model: sonnet-5.5 / gpt-6.1-terra
+effort: medium
+status: todo
+blocked_by: ["3232"]
+nick_input: none
+completed:
+---
+
+# 4136 — A text field takes the pointer
+
+## Context
+
+1. **The request:** a request from the game Wurmvor Idle
+   (https://github.com/ibasho-corp/wurmvor-idle), an idle game played
+   with the pointer alone, as its owner decided (the game's pull request
+   https://github.com/ibasho-corp/wurmvor-idle/pull/18, "Mouse only: no
+   keyboard shortcuts"), which keeps typing into a search box and a
+   name box. The request is this engine ticket.
+2. **The job:** a player clicks a search box to type in it, clicks
+   between two letters to put the caret there, drags across a word to
+   select it, and clicks elsewhere to leave the box.
+3. *(No friction review: a missing feature.)*
+4. **The generic shape:** 3232 gives every text field one editing core
+   (`TextField`: a caret, a selection, undo, copy and paste), and its
+   Out says "The pointer placing the caret or dragging a selection: keys
+   answer a text box, as 2409's Out says of the name box". The name box
+   today takes no pointer (`NameBox`, `crates/ui/src/widgets/name_entry.rs`
+   line 144; its letter grid does, `point` at line 425). So a game whose
+   player holds a mouse can't focus a field or place its caret without
+   keys.
+5. **An example from another genre:** a city builder's search of its
+   build menu; a card game's deck name; a chat box in any online game.
+
+## Nick input
+
+None.
+
+## Open questions
+
+- Q1 [technical] How is a click mapped to a caret place? | default: the character cell under the pointer, the caret before it, or after the last character past the end | settled by agent: Scope, *Settled when written*
+- Q2 [technical] Does a click outside a focused field also act on what it hits? | default: yes: it leaves the field and the click goes on to its hit | settled by agent: Scope, *Settled when written*
+
+## Scope
+
+**In:**
+- `TextField` (3232) takes the pointer, through the painter's hit for
+  the field (one item a character cell): a click focuses the field and
+  places the caret before the character under it (after the last, past
+  the end); a press held and moved selects from the press's place to
+  the pointer's; a click outside a focused field leaves it (as the
+  field's Done does not: nothing is confirmed, the text stays).
+- The name box and the volume box, which 3232 puts on `TextField`, get
+  it through the core, and their painters record the hit.
+- The Harness: `click_text_field(at)` is not needed; the existing
+  `click`, `point` and `hold` drive it.
+- New fields are additive on `#[non_exhaustive]` types (ADR-0039).
+- **Either order with 2431:** if 2431 is done, a double click selects
+  the word under the pointer (`PointerInput::double_clicked`); if not,
+  nothing to do (2431 adds the word selection when it lands).
+- **Either order with 3230:** if 3230 is done, the field's pointer
+  input comes through `WidgetInput`'s pointer; if not, through the
+  field's own `point`, and 3230 carries it onto the contract.
+
+- **Settled when written:**
+  - A click maps to the character cell under it; the caret goes before
+    that character, or after the last one when the click is past the
+    end.
+  - A click outside a focused field leaves it and still reaches what it
+    hits, so a player clicks straight from a search box to a card.
+
+**Out (do not do):**
+- Typing without a keyboard: the system's keyboard is 2380, and the
+  letter grid takes the pointer already.
+- Multi-line fields: 3268.
+- A right-click menu of cut, copy and paste: a follow-up if a game asks.
+
+**Estimated size:** about 600 lines (code 250, tests 250, docs 100).
+
+## Implementation steps
+
+1. Read 3232's `TextField` and its painter, `name_entry.rs`, and
+   `crates/ui/src/input/pointer.rs`.
+2. The field's hit per character cell, the click, the held-press
+   selection and the click outside.
+3. Harness tests and the book's UI chapter.
+
+## Acceptance criteria
+
+- [ ] A Harness click on the third character of a field holding "copper" focuses it with the caret before "p"; typing "x" gives "coxpper".
+- [ ] A press on the first character held to the fourth selects "copp".
+- [ ] A click outside a focused field leaves it with its text unchanged, and the click reaches the hit under it.
+- [ ] Every field still works by keys alone (the existing tests pass unchanged).
+- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+
+## Tests required
+
+- Unit: a click's caret place at each cell and past the end; a drag's
+  selection both ways.
+- Integration (Harness): the criteria above on the name box.
+
+## Completion notes
+
+*(Filled in by the session that completes the ticket: what was done,
+deviations, notes for Nick, and always a `Follow-ups:` line naming the
+tickets it leaves or saying `Follow-ups: none`.)*

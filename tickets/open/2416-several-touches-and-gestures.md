@@ -56,6 +56,8 @@ None.
   zoom and scroll actions, as a worked example.
 - New types follow ADR-0039.
 
+- **Either order with 2431:** if 2431 is done, the double tap reports through its `PointerInput::double_clicked` field and its threshold; if not, add the double tap as planned here, and 2431 makes it report through `double_clicked` when it lands.
+
 **Out (do not do):**
 - swipes and on-screen controls (2407, parked);
 - rotation gestures;

@@ -134,6 +134,8 @@ None. (Whether cloud saves are wanted at all is 3527's question.)
   found; and that the web build's storage may still be cleared by the
   player.
 
+- **Either order with 3387:** if 3387 is done, the web build already asks `navigator.storage.persist()` (with a setting to turn it off): leave out the item above, *The web build asks to keep its storage*, and step 7's `persist()` part; if not, do them, and 3387 keeps them when it lands.
+
 **Out (do not do):**
 - GOG Galaxy, Epic Online Services and console backends: each a ticket
   of its own, when a game ships there and Nick has said yes to its SDK

@@ -51,11 +51,14 @@ None.
   time to each milestone.
 - `BigNum` follows ADR-0039.
 
+- **Either order with 3386:** if 3386 is done, link its docs page "Time the game missed" from this ticket's docs page, and add its `Away` (time missed while the game runs) to the example's gains; if not, nothing to do (3386 does both when it lands).
+- **Either order with 4129:** if 4129 is done, add `BigNum` as an `Arg` that its `::compact-short` and scientific styles format from the language pack; if not, format `BigNum` in English with a short scale and scientific notation as this ticket says, and 4129 moves it onto the pack's styles when it lands.
+
 **Out (do not do):**
 - cloud saves and checks against clock cheating (a save's clock is the
   player's own);
 - notifications while the game is closed;
-- an idle template part.
+- an idle template part: 3614, which waits for this ticket.
 
 **Estimated size:** about 1,200 lines (code 550, tests 450, docs 200).
 

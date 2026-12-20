@@ -279,6 +279,9 @@ Visions of Shuyi.
   check-pins` fails without one), and it passes strings and bytes at a
   pointer and a length, never as `sapp_jsutils` objects.
 
+- **Either order with 3386:** if 3386 is done, check that a hidden tab now gives one `Away` with cause `Suspended` and no `LateFrame` (3386's fallback for a hidden tab), with a test; if not, nothing to do (3386 reads this ticket's `Suspend`/`Resume` pair when it lands).
+- **Either order with 3387:** if 3387 is done, move its IndexedDB store's flush (which listens to `pagehide` and `visibilitychange` itself) into this ticket's hide and close event; if not, nothing to do (3387 flushes inside this event when it lands).
+
 **Out (do not do):**
 - the game's pause and Keep or Mute policy: 3093;
 - the player's frame cap and its options row: 2321;
