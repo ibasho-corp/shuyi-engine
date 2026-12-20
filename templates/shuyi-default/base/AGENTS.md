@@ -97,6 +97,11 @@ Before a task, read its skill's `SKILL.md` in `.claude/skills/`:
 `cargo shuyi add <module>` adds a module's skill. `cargo shuyi
 check-skills .claude/skills` checks a skill the game writes for itself.
 
+## The backlog and the decisions
+
+One file each in `work/` and `decisions/`; each folder's `README.md`
+says the format.
+
 ## When the engine is wrong
 
 When the engine, a skill or a tool is wrong or missing something (a
