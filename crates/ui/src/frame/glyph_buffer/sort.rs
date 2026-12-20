@@ -1,5 +1,5 @@
-//! Draw order inside a layer (ADR-0196): each [`Sprite`] and
-//! [`Overlay`] carries a [`SortKey`], and a buffer keeps its items in the
+//! Draw order inside a layer (ADR-0196): each [`Sprite`],
+//! [`Overlay`] and [`PaintedSprite`] carries a [`SortKey`], and a buffer keeps its items in the
 //! order they are drawn, so every painter that draws
 //! [`GlyphBuffer::items`](super::GlyphBuffer::items) in order draws them
 //! by key. Adding an item pushes it, and [`seal`] puts the items in that
@@ -8,13 +8,15 @@
 //!
 //! [`Sprite`]: super::Sprite
 //! [`Overlay`]: super::Overlay
+//! [`PaintedSprite`]: crate::frame::painted::PaintedSprite
 
 use super::{Item, Layer};
 use crate::frame::hit::Hit;
 use crate::prelude::*;
 
 /// Where an item is drawn among the others of its [`Layer`]: by `z` (a
-/// coarse band: ground, units, effects), then by `y` (the console pixel
+/// coarse band: [ground](Self::GROUND), [units](Self::UNITS),
+/// [effects](Self::EFFECTS), [the interface](Self::UI)), then by `y` (the console pixel
 /// row of its foot, so what stands lower on screen is in front), then by
 /// `order` (a tie-break the screen sets). Lower is drawn first, under.
 /// Items with equal keys keep the order they were added in, so a frame
@@ -30,14 +32,16 @@ use crate::prelude::*;
 ///
 /// ```
 /// use shuyi_ui::frame::SortKey;
-/// let ground = SortKey::band(0);
-/// let unit = SortKey::band(1).with_y(40);
+/// let ground = SortKey::GROUND;
+/// let unit = SortKey::UNITS.with_y(40);
 /// assert!(ground < unit);
 /// // `z` first: a unit high on screen is still over all the ground.
-/// assert!(SortKey::band(0).with_y(100) < SortKey::band(1).with_y(10));
+/// assert!(SortKey::GROUND.with_y(100) < SortKey::UNITS.with_y(10));
 /// // Then `y`, then `order`.
-/// assert!(unit < SortKey::band(1).with_y(41));
+/// assert!(unit < SortKey::UNITS.with_y(41));
 /// assert!(unit < unit.with_order(1));
+/// // A game's own band between two named ones.
+/// assert!(SortKey::UNITS < SortKey::band(150) && SortKey::band(150) < SortKey::EFFECTS);
 /// ```
 ///
 /// Kind 1 of ADR-0039: a plain value, whose three fields are its meaning.
@@ -56,6 +60,27 @@ pub struct SortKey {
 impl SortKey {
     /// Every item's key unless it is given one: band 0, row 0, order 0.
     pub const DEFAULT: Self = Self::band(0);
+
+    /// The ground's band, 0: the [default](Self::DEFAULT), so every item
+    /// not given a key is ground. Tiles, floors, what units stand on.
+    pub const GROUND: Self = Self::DEFAULT;
+
+    /// The units' band, 100: what stands on the ground, each keyed by its
+    /// foot (`sorted_by_foot`), over every ground item.
+    pub const UNITS: Self = Self::band(100);
+
+    /// The effects' band, 200: what is drawn over the units in the world
+    /// (a spell's flash, a unit's health bar, a damage number).
+    pub const EFFECTS: Self = Self::band(200);
+
+    /// The interface's band, 300: marks over the whole world, the
+    /// engine's own included (the grid's cursor marks and threat tints,
+    /// the key caps' arrows).
+    ///
+    /// The named bands are 100 apart, so a game's own bands
+    /// ([`band(n)`](Self::band)) fit between them, below `GROUND` or
+    /// above `UI`.
+    pub const UI: Self = Self::band(300);
 
     /// Band `z`, row 0, order 0.
     #[must_use]

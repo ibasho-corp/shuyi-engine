@@ -21,11 +21,11 @@ f = fg:piece bg:grass_bg
 --- overlays ---
 over  56,16 16x16  flash
 over  9,46 14x2  piece
-over  39,32 3x1  cursor
-over  39,33 1x2  cursor
-over  53,32 3x1  cursor
-over  55,33 1x2  cursor
-over  39,45 3x1  cursor
-over  39,43 1x2  cursor
-over  53,45 3x1  cursor
-over  55,43 1x2  cursor
+over  39,32 3x1  cursor sort=300,0,0
+over  39,33 1x2  cursor sort=300,0,0
+over  53,32 3x1  cursor sort=300,0,0
+over  55,33 1x2  cursor sort=300,0,0
+over  39,45 3x1  cursor sort=300,0,0
+over  39,43 1x2  cursor sort=300,0,0
+over  53,45 3x1  cursor sort=300,0,0
+over  55,43 1x2  cursor sort=300,0,0

@@ -126,14 +126,14 @@ over  sprite 46,79 16x16  card/test_card.png 0,8 8x8 sort=0,90,0
 over  sprite 109,80 16x16  card/test_card.png 8,8 8x8 solid=#5adcf0 sort=0,91,0
 over  sprite 25,80 16x16  card/test_card.png 8,8 8x8 solid=#5adcf0 sort=0,91,0
 over  sprite 60,77 16x16  card/test_card.png 0,0 8x8 sort=0,92,0
-over  sprite 32,77 16x16  card/test_card.png 0,0 8x8 sort=0,92,0
+over  painted 32,77 16x16  card/sorted#0 32x32 rgba r1 145b9e86c3efe9a2 src=1,1 8x8 sort=0,92,0
 over  sprite 11,78 16x16  card/test_card.png 8,0 8x8 solid=#f05ac8 sort=0,93,0
 over  sprite 123,78 16x16  card/test_card.png 8,0 8x8 solid=#fac83c sort=0,93,0
 over  sprite 95,78 16x16  card/test_card.png 8,0 8x8 solid=#f05ac8 sort=0,93,0
 over  sprite 102,79 16x16  card/test_card.png 0,8 8x8 sort=0,94,0
 over  sprite 18,79 16x16  card/test_card.png 0,8 8x8 sort=0,94,0
 over  sprite 74,79 16x16  card/test_card.png 0,8 8x8 sort=0,94,0
-over  sprite 53,80 16x16  card/test_card.png 8,8 8x8 solid=#f05ac8 sort=0,95,0
+over  painted 53,80 16x16  card/sorted#0 32x32 rgba r1 145b9e86c3efe9a2 src=9,9 8x8 sort=0,95,0
 over  sprite 81,80 16x16  card/test_card.png 8,8 8x8 solid=#fac83c sort=0,95,0
 over  sprite 137,80 16x16  card/test_card.png 8,8 8x8 solid=#f05ac8 sort=0,95,0
 over  sprite 116,77 16x16  card/test_card.png 0,0 8x8 sort=1,92,0

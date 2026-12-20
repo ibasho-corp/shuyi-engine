@@ -131,22 +131,22 @@ under 76,124 24x24  piece
 under 100,148 24x24  piece
 over  sprite 80,128 16x16  card.png 0,0 16x16
 over  sprite 104,152 16x16  card.png 0,0 16x16
-over  76,124 6x4  background
-over  76,124 4x6  background
-over  94,124 6x4  background
-over  96,124 4x6  background
-over  76,144 6x4  background
-over  76,142 4x6  background
-over  94,144 6x4  background
-over  96,142 4x6  background
-over  77,125 4x2  cursor
-over  77,125 2x4  cursor
-over  95,125 4x2  cursor
-over  97,125 2x4  cursor
-over  77,145 4x2  cursor
-over  77,143 2x4  cursor
-over  95,145 4x2  cursor
-over  97,143 2x4  cursor
+over  76,124 6x4  background sort=300,0,0
+over  76,124 4x6  background sort=300,0,0
+over  94,124 6x4  background sort=300,0,0
+over  96,124 4x6  background sort=300,0,0
+over  76,144 6x4  background sort=300,0,0
+over  76,142 4x6  background sort=300,0,0
+over  94,144 6x4  background sort=300,0,0
+over  96,142 4x6  background sort=300,0,0
+over  77,125 4x2  cursor sort=300,0,0
+over  77,125 2x4  cursor sort=300,0,0
+over  95,125 4x2  cursor sort=300,0,0
+over  97,125 2x4  cursor sort=300,0,0
+over  77,145 4x2  cursor sort=300,0,0
+over  77,143 2x4  cursor sort=300,0,0
+over  95,145 4x2  cursor sort=300,0,0
+over  97,143 2x4  cursor sort=300,0,0
 over  gizmo grid bounds line 4,4 4,315
 over  gizmo grid bounds line 28,4 28,315
 over  gizmo grid bounds line 52,4 52,315

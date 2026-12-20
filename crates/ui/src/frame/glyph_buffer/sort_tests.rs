@@ -97,6 +97,81 @@ fn new_items_keep_the_default_key() {
 }
 
 #[test]
+fn a_painted_pictures_foot_is_the_bottom_row_of_its_dest_and_its_key_defaults() {
+    let id = crate::frame::painted::PaintedId::new("p");
+    let painted = PaintedSprite::new(id, SRC, Rect::new(16, 8, 16, 24), Layer::Over);
+    assert_eq!(painted.sort, SortKey::DEFAULT);
+    assert_eq!(Item::Painted(painted).sort(), Some(SortKey::DEFAULT));
+    assert_eq!(painted.foot(), 31);
+    let keyed = painted
+        .with_sort(SortKey::UNITS.with_order(2))
+        .sorted_by_foot();
+    assert_eq!(keyed.sort, SortKey::UNITS.with_y(31).with_order(2));
+    assert_eq!(Item::Painted(keyed).sort(), Some(keyed.sort));
+    let far = PaintedSprite::new(id, SRC, Rect::new(0, i32::MAX - 2, 4, 8), Layer::Over);
+    assert_eq!(far.foot(), i32::MAX - 1);
+}
+
+#[test]
+fn the_named_bands_go_up_with_room_between_them() {
+    let named = [
+        SortKey::GROUND,
+        SortKey::UNITS,
+        SortKey::EFFECTS,
+        SortKey::UI,
+    ];
+    assert_eq!(SortKey::GROUND, SortKey::DEFAULT);
+    for pair in named.windows(2) {
+        assert!(pair[0] < pair[1], "{:?} < {:?}", pair[0], pair[1]);
+        // Room for a game's own bands between each two.
+        assert!(pair[1].z - pair[0].z >= 10, "{:?} {:?}", pair[0], pair[1]);
+        assert_eq!((pair[1].y, pair[1].order), (0, 0));
+    }
+}
+
+/// An atlas sprite keyed by its foot, standing lower on screen than a
+/// sprite of its layer, is drawn in front of it whichever was added first.
+#[test]
+fn an_atlas_sprite_keyed_by_its_foot_sorts_among_sprites() {
+    use shuyi_assets::atlas::AtlasBuilder;
+    use shuyi_assets::image::Image as Pixels;
+    let mut builder = AtlasBuilder::new("units", 32);
+    builder
+        .add("knight", &Pixels::filled(8, 8, [9, 9, 9, 255]))
+        .unwrap();
+    let units = builder.build().unwrap();
+    let low = crate::frame::atlas::sprite(&units, "knight", Rect::new(4, 12, 8, 8), Layer::Over)
+        .unwrap()
+        .with_sort(SortKey::UNITS)
+        .sorted_by_foot();
+    let high = Sprite::new(image(), SRC, Rect::new(6, 0, 8, 16), Layer::Over)
+        .with_sort(SortKey::UNITS)
+        .sorted_by_foot();
+    assert!(high.sort < low.sort);
+    for atlas_first in [true, false] {
+        let mut b = buf(4, 2);
+        if atlas_first {
+            b.add_painted(low);
+            b.add_sprite(high);
+        } else {
+            b.add_sprite(high);
+            b.add_painted(low);
+        }
+        b.seal();
+        let kinds: Vec<_> = b
+            .items()
+            .iter()
+            .map(|item| matches!(item, Item::Painted(_)))
+            .collect();
+        assert_eq!(
+            kinds,
+            [false, true],
+            "atlas sprite added first: {atlas_first}"
+        );
+    }
+}
+
+#[test]
 fn items_of_equal_keys_keep_the_order_they_were_added_in() {
     let mut b = buf(10, 4);
     for n in [5, 3, 9, 1] {
