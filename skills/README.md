@@ -16,6 +16,9 @@ open [Agent Skills](https://agentskills.io) format. Each skill is a folder:
 
 ## Getting them
 
+- **To read:** each skill is also a page of the website's
+  [How-to](https://shuyi.dev/learn/how-to/), written from its `SKILL.md`
+  at each build, for a person to follow by hand.
 - **In a new game:** `shuyi new` copies the pack into the game's
   `.claude/skills/`, all but the skills of the engine's modules. `shuyi
   add <module>` copies a module's skill when it turns the module on.

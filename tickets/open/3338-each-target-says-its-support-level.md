@@ -107,13 +107,13 @@ None.
   three statuses and what each promises) and ADR-0081 §5 (the bench
   gates every status but `Planned`). Both old ADRs' `Status:` lines
   name it, and the index gets its row.
-- **The texts that make the claim:** the README's **Targets**
-  paragraph, the book's *Targets and export* chapter
+- **The texts that make the claim:** the book's *Targets and export* chapter
   (`site/content/learn/book/targets-and-export.md`), the "Cross
   platform" card in `site/data/features.toml`, and
   `docs/targets/README.md`. Today `docs/targets/README.md` says the
   bench checks "each `Supported` target"; that becomes every target not
-  `Planned`. Each text says which status each engine target has, or
+  `Planned`. **From 2843 (done):** the README has no *Targets* paragraph
+  any more; it says only what the first release is for. Each text says which status each engine target has, or
   links the table that does.
 - **No break.** The new variant is additive. The completion notes get
   `Behaviour:` lines: a profile may say `Preview` (`shuyi-assets`);
@@ -193,7 +193,7 @@ those two lines).
    `playdate` an `## On the device` section, as the Scope says. Write the
    Deck Verified note on `steam-deck.md`.
 6. The ADR (`write-adr`), and the two `Status:` lines.
-7. The README, the book chapter, `site/data/features.toml` and
+7. The book chapter, `site/data/features.toml` and
    `docs/targets/README.md`, as the Scope says.
 
 ## Acceptance criteria

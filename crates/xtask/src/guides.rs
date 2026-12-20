@@ -183,7 +183,7 @@ pub fn facts(name: &str, text: &str) -> Result<Facts, String> {
 
 /// `text` with each Markdown link's target, `[…](target)`, made `f`'s,
 /// outside its fenced blocks and its code spans.
-fn map_links(text: &str, mut f: impl FnMut(&str) -> String) -> String {
+pub fn map_links(text: &str, mut f: impl FnMut(&str) -> String) -> String {
     let mut out = String::new();
     let mut fenced = false;
     for line in text.lines() {

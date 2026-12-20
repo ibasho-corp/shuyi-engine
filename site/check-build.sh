@@ -56,8 +56,10 @@ if [ "${1:-}" = hosts ]; then
 fi
 
 # No source file names the site's host, today's (shuyi.dev) or the old
-# Pages one: links come from the base URL.
-if grep -rniE "shuyi\.dev|zafnok\.github\.io|ibasho-corp\.github\.io" "$site_dir" --exclude=check-build.sh --exclude-dir=public; then
+# Pages one: links come from the base URL. The how-to pages are written
+# from the skill pack (ticket 2843), which a game reads in its own folder,
+# where the site's address is the only one there is.
+if grep -rniE "shuyi\.dev|zafnok\.github\.io|ibasho-corp\.github\.io" "$site_dir" --exclude=check-build.sh --exclude-dir=public --exclude-dir=how-to; then
   fail "site/ names the site's host: build links from the base URL (get_url, @/ links)"
 fi
 
@@ -123,7 +125,8 @@ done
 # Every built page is there.
 for page in index.html learn/index.html news/index.html news/atom.xml examples/index.html \
   examples/hello-grid/index.html hello-grid/index.html community/index.html sponsor/index.html \
-  learn/book/index.html learn/errors/index.html learn/errors/sh0001/index.html; do
+  learn/book/index.html learn/errors/index.html learn/errors/sh0001/index.html \
+  learn/how-to/index.html learn/how-to/shuyi-input/index.html; do
   [ -f "$out/one/$page" ] || fail "the build has no $page"
 done
 # News's drafts (ticket 2805): the example post, `draft = true`, is left out

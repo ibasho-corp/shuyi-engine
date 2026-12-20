@@ -21,4 +21,7 @@ judged, whoever or whatever wrote it:
 - the change follows a ticket and the rules in [`AGENTS.md`](AGENTS.md);
 - the description says clearly what changed and why.
 
+Where each part of the repository is, and the upkeep that runs on it:
+[`docs/repository.md`](docs/repository.md).
+
 Contributions are licensed as MIT OR Apache-2.0, as the README says.

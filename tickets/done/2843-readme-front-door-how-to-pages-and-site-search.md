@@ -1,17 +1,17 @@
 ---
 id: "2843"
-title: The README is a front door, and the site has how-to pages and search
+title: The README is a front door, and the site has how-to pages
 type: infra
 milestone: MVP
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: sign-off
-completed:
+completed: 2026-12-19
 ---
 
-# 2843 — The README is a front door, and the site has how-to pages and search
+# 2843 — The README is a front door, and the site has how-to pages
 
 ## Context
 
@@ -59,6 +59,14 @@ page is generated from it, as `cargo xtask llms` generates the twins
 **Sign-off:** open the README on GitHub, read its first screen, and
 say whether a stranger would know what the engine is and how to start.
 
+## Open questions
+
+- Q1 [fact] Are the ticket's names still right (it was written 2026-11-23)? | default: fix what moved | settled by doc: 19 skills in `skills/` (not 18); `README.md` is 320 lines; `quick_start.rs` has no anchor (`game` is at lines 35–41); 2786, 2844, 2880 and 3488 are open, so their *if not* branches hold
+- Q2 [technical] Who writes the how-to pages: a new `cargo xtask how-to` or `site-data`? | default: `site-data`, which already copies the book's guides before Zola in `ci.yml`, `pages.yml` and the `site` gate | settled by agent: step 5
+- Q3 [technical] The agent block holds the install line, but `site/llms-header.md` may not name the site's host (`check-build.sh`): how are the two "the same text"? | default: the header gives it by `install_line`, and `check-readme` compares after writing the shortcode out at the site's address, as `llms.txt` shows it | settled by agent: step N
+- Q4 [technical] A link to a file of the skill "at the commit being built": `site-data` has no commit | default: `blob/main/`, as the book's guides link | settled by agent: step 5
+- Q5 [technical] How are the how-to pages kept out of `llms-full.txt`? | default: `extra.skills = true` on the section, a `Kind` beside `project` in `llms.rs` | settled by agent: step 6
+
 ## Scope
 
 **In:**
@@ -99,9 +107,7 @@ say whether a stranger would know what the engine is and how to start.
   this ticket's generator picks them up).
 - If 2844 is done, the README's contributor links include
   `docs/architecture.md`.
-- **Site search** over Learn, the problem codes and the how-to pages,
-  with Zola's built-in index, a search box in the menu and a link to
-  the API docs' own search.
+- **Site search:** moved to 2893 at the **Split** line (steps 7 and 8).
 
 - **The agent's first screen.**
   - Under the three commands, the README gets a block headed *For a coding agent*, of at most
@@ -249,32 +255,32 @@ N. `cargo xtask check-readme` also fails when the README's *For a coding agent* 
 
 ## Acceptance criteria
 
-- [ ] The README's first screen has the pitch, Hello, Grid's picture, a
+- [x] The README's first screen has the pitch, Hello, Grid's picture, a
       Rust block, the three commands and the links of the Scope.
-- [ ] `cargo xtask check-readme` passes, and fails on a README whose
+- [x] `cargo xtask check-readme` passes, and fails on a README whose
       Rust block differs by one character from its anchor, on one with
       no image, and on one that says "game ADR".
-- [ ] The README cites no game ADR, game ticket or ticket number, and is
+- [x] The README cites no game ADR, game ticket or ticket number, and is
       under 150 lines.
-- [ ] `docs/repository.md` holds the map and the upkeep material; the
+- [x] `docs/repository.md` holds the map and the upkeep material; the
       docs map has its row; `cargo xtask check-links` and `cargo xtask
       check-docs` pass.
-- [ ] The built site has `/learn/how-to/` and one page for each of the
-      18 skills, each linking its source; a link between two skills goes
+- [x] The built site has `/learn/how-to/` and one page for each of the
+      19 skills, each linking its source; a link between two skills goes
       from page to page; `zola check` passes.
-- [ ] `llms-full.txt` holds no how-to page and stays under its budget;
+- [x] `llms-full.txt` holds no how-to page and stays under its budget;
       each how-to page has its twin.
-- [ ] Searching the built site for "quick start" lists the quick start
+- [ ] ~~Searching the built site for "quick start" lists the quick start
       first, "SH0001" lists that problem code's page, and "rebinding"
-      lists the input how-to page.
-- [ ] `search_index.en.js` is under the budget written in
-      `site/README.md`, and `check-build.sh` fails past it.
-- [ ] `elasticlunr.min.js` has its row in `THIRD_PARTY_ASSETS.md` and its
-      license text committed.
-- [ ] The README's *For a coding agent* block and `site/llms-header.md`'s last paragraph are
+      lists the input how-to page.~~ (not done: moved to 2893)
+- [ ] ~~`search_index.en.js` is under the budget written in
+      `site/README.md`, and `check-build.sh` fails past it.~~ (not done: moved to 2893)
+- [ ] ~~`elasticlunr.min.js` has its row in `THIRD_PARTY_ASSETS.md` and its
+      license text committed.~~ (not done: moved to 2893)
+- [x] The README's *For a coding agent* block and `site/llms-header.md`'s last paragraph are
   the same text, and `cargo xtask check-readme` fails a test copy where they differ.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -287,11 +293,95 @@ N. `cargo xtask check-readme` also fails when the README's *For a coding agent* 
   matter is gone.
 - Unit (`crates/xtask/src/llms.rs`): a page under `learn/how-to/` keeps
   its twin and is out of the full file.
-- Integration: `site/tests/search.mjs`, run with Node by CI's `site`
-  job beside `ron-paint.mjs`, loads the built `search_index.en.js` and
-  checks the three searches of the acceptance criteria.
+- ~~Integration: `site/tests/search.mjs`~~: moved to 2893 with the search.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+**What was done.**
+
+- **The README** is a front door of 148 lines: the pitch, a short status
+  line, Hello, Grid's `preview.png`, a 15-line Rust block (the quick
+  start's `game` and `main`), the install line, `shuyi setup --yes`,
+  `shuyi new` and `cargo run`, the block *For a coding agent*, and links
+  to the quick start, the book, the how-to pages, `/api/shuyi/`,
+  `/examples/`, the playground and `llms.txt`. Then what the first release
+  is for (turn-based and grid games drawn as pixel art, with real time and
+  smooth 2D after it, linking the roadmap), the crates one line each, the
+  first example, *Working on the engine*, and the license, owner and name.
+- **`docs/repository.md`** holds what moved out: the map of the
+  repository (with the upkeep rows), working on the engine (Linux setup,
+  Codespaces, a game beside the repository, the examples' commands, the
+  minimum Rust), and how a game follows the engine (the `git` dependency,
+  the `api:` labels, `DEPENDENT_WORKFLOWS`). `CONTRIBUTING.md`,
+  `AGENTS.md` and the README link it; the docs map has its row.
+- **`cargo xtask check-readme`** (`crates/xtask/src/readme.rs`, in the
+  `tickets` gate, CI's `tickets` job and `run-gates`' `tickets.md`): a
+  Rust block needs `<!-- snippet: <file>#<anchor> -->` above it and the
+  anchor's lines (`llms::anchored`, the shortcode's rule); a picture; the
+  four links; no `game ADR`, `game ticket`, `game's ticket` or `ticket
+  NNNN`; and the agent block equal to `site/llms-header.md`'s last
+  paragraph. The anchor is `readme` in `site/snippets/src/quick_start.rs`.
+- **The how-to pages** (`crates/xtask/src/how_to.rs`): `cargo xtask
+  site-data` writes `site/content/learn/how-to/` from the 19 skills
+  (git-ignored), ordered by `skills/README.md`, each with its title,
+  description, a first line for whom it is written with its source on
+  GitHub, its links to other skills made pages and to its files made
+  GitHub addresses. Learn's page has a *How-to* heading; the section has
+  `extra.skills = true`, which `cargo xtask llms` keeps out of
+  `llms-full.txt` (a new `Kind::Skills`), with their twins and `llms.txt`
+  lines kept.
+- **The book's front page** says what this release is for.
+
+**Deviations.**
+
+- **The split:** steps 7 and 8 (the site's search, its index, box,
+  license row and `search.mjs`) moved to 2893, at the ticket's **Split**
+  line: this PR counts 1,383 lines without them. The title drops the
+  search.
+- **No `cargo xtask how-to` command:** `cargo xtask site-data` writes
+  the pages, beside the book's guides it already copies, so `ci.yml`,
+  `pages.yml` and the `site` gate needed no new step (Q2). The site gate
+  now also runs on a change under `skills/`.
+- **Links to a skill's files point at `blob/main/`,** as the guides'
+  do: `site-data` has no commit (Q4).
+- **The escape:** Zola 0.21 shows a workflow's `${{ … }}` as written,
+  and would show its escape `{{/* … */}}` literally (checked on a build
+  of the pack's pages), so only a `{{` or `{%` opening a shortcode's call
+  (a name, then `(`) is escaped. The test checks `${{ x }}` comes out
+  as written, and `{{ youtube(id="x") }}` escaped.
+- **The agent block's install line:** `site/llms-header.md` may not name
+  the site's host, so it gives the line by `install_line`, and
+  `check-readme` compares after writing it out as `llms.txt` shows it
+  (Q3). The README's copy is in `check-install`'s `DOCS` already (the
+  README), so no new entry there.
+- **No `design.ron` sentence:** 3488 isn't done; its ticket now says to
+  add it to both copies.
+- **No cookbook pages:** 2786 isn't done. The generator doesn't pick up
+  recipes by itself, so 2786 now says to add them to `how_to.rs`.
+- **No `docs/architecture.md` link:** 2844 isn't done; its ticket now
+  says where to add it.
+- **The ticket was 26 days old** (Q1): 19 skills, not 18; `quick_start.rs`
+  had no anchor, so `readme` is new, with `main` moved up beside `game`.
+- **`llms-full.txt` warns near its budget** (390,216 bytes of 400,000,
+  under its 20,000 margin) on this branch; this change adds about 700
+  bytes (the book's and Learn's new paragraphs, the full file's intro).
+- **Hand-overs to open tickets** whose README sections moved: 2016 (the
+  map's rows go in `docs/repository.md`), 2889 (its section goes above
+  *Working on the engine*, the README kept near its size), 3073 and 3338
+  (no *Targets* paragraph in the README now), 2880 (the short table).
+
+Follow-ups: 2893
+
+Book: the book's front page (`site/content/learn/book/_index.md`) says
+what this release is for; no public item changed.
+
+Skills: none, no skill changed; the pack's README gains one line saying
+each skill is also a page of the site.
+
+No break.
+
+Coordinated: no peers answered. Told: `local_8e88937a-1b04-46b6-8c4a-06698f6f980c` (4236), `local_6a3d4c1e-8cbb-438f-8513-c3c90d580529` (4049), `local_3c49ae4e-3c5d-49a2-a5eb-899a8e00e94c` (3529), `local_f384ac5b-da6e-42f3-94c1-6477de4ca10f` (3761), `local_9b3e7c89-878f-412c-a1a6-16222a327adf` (2288), `local_e68daca1-cd73-4ec0-8ad6-6c8d116c3afe` (3512), `local_d0fb53c2-31c1-46f5-a82c-47d03044968c` (3591), `local_0e42053d-fa25-419c-b7f8-b3e580569d67` (3289).
+
+**For Nick:** the sign-off. Open the README on GitHub, read its first
+screen, and say whether a stranger would know what the engine is and how
+to start.

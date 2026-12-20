@@ -45,8 +45,8 @@ None.
   with the standard formats (`Formats::load::<OneBitPicture>`, which
   dithers a PNG and reads a one-bit file as it is) into an `Images` of
   the example's own. Pick the smaller; say which in the PR.
-- The doc of `one_bit_picture` and the README's *Targets* say what it
-  paints.
+- The doc of `one_bit_picture` says what it paints. **From 2843
+  (done):** the README has no *Targets* paragraph any more.
 - A snapshot of the stage in tiles on the Playdate
   (`frame-png --target playdate --stage --tiles`), beside the title's.
 - **Either order with 3220:** if 3220 is done, the pictures made one-bit
@@ -66,7 +66,7 @@ None.
 1. In `examples/hello-grid/src/tools.rs`, give `one_bit_picture` the
    pictures, as **In** says, and pass them to `to_one_bit`.
 2. Add the stage snapshot to `tests/it/onebit.rs`.
-3. Update the doc comment and the README.
+3. Update the doc comment.
 
 ## Acceptance criteria
 

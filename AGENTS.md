@@ -11,7 +11,8 @@ The plan, in product terms: [`docs/ROADMAP.md`](docs/ROADMAP.md), for a
 product question (`cargo xtask tickets ready` reads its order).
 
 The docs map, [`docs/README.md`](docs/README.md), says where each kind of
-fact is written: look up the rows for what you change.
+fact is written: look up the rows for what you change. The repository's
+parts: [`docs/repository.md`](docs/repository.md).
 
 ## Shared instructions and skills
 

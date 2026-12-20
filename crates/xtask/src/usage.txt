@@ -208,6 +208,14 @@ cargo xtask check-install
     install scripts' headers name, and binaries.yml's triggers and
     permissions.
 
+== check-readme | you
+cargo xtask check-readme
+    Check that the README stays a front door: each Rust block is the
+    site/snippets/ anchor its `<!-- snippet: <file>#<anchor> -->` names,
+    it has a picture and links to the quick start, /api/, /examples/ and
+    llms.txt, it names no game ADR, game ticket or ticket number, and its
+    block for a coding agent is site/llms-header.md's last paragraph.
+
 == cli-notices | ci | engine
 cargo xtask cli-notices --target <triple> --out <dir>
     binaries.yml runs this.
@@ -812,6 +820,9 @@ cargo xtask site-data --site <dir>
     are in tickets/done/, In progress when some are, Planned when none is,
     and its link text when it has none. Fails on a card with both `tickets`
     and `status`, or naming a ticket in neither tickets/open/ nor done/.
+    Also copies docs/guides/ into the book (<dir>/content/learn/book/guides/)
+    and writes a how-to page for each skill of skills/ into
+    <dir>/content/learn/how-to/ (ticket 2843).
     Then copy docs/guides/ into <dir>/content/learn/book/guides/,
     the README as its _index.md, with front matter and the links
     made the site's.
