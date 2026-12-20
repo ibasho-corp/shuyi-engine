@@ -100,9 +100,8 @@ pub struct PointerInput {
     /// does: once when it has been held over the hit area it began on for
     /// the keymap's repeat delay, then once every repeat interval
     /// ([`PointerTiming::repeat`]). 0 or 1 in a frame on time; a late
-    /// frame has those it missed, at most
-    /// [`MAX_REPEATS_PER_UPDATE`](super::MAX_REPEATS_PER_UPDATE), as the
-    /// keys do. Never on the frame of the press
+    /// frame has those it missed, at most [`MAX_REPEATS_PER_UPDATE`], as
+    /// the keys do. Never on the frame of the press
     /// ([`pressed`](Self::pressed)) or of the release. Off the hit area it
     /// stops (the same widget's same item: a list that scrolls under a
     /// still pointer stops it too), and back on it the delay starts

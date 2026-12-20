@@ -24,7 +24,11 @@ Budget(
         // belongs beside the `ActionSet` it writes, not on another page.
         // Raised from 2,500 (ticket 2428): button chords and layer buttons are
         // keymap file fields, explained beside the file's other fields.
-        (page: "actions.md", words: 2600),
+        // Raised from 2,600 (ticket 2431): a held press's repeat, the double
+        // click and the sideways wheel are fields of the pointer the section
+        // *The mouse and taps* hands a screen, and their Harness helpers sit
+        // beside `click` in *Tests*.
+        (page: "actions.md", words: 2750),
         (page: "assets-and-formats.md", words: 4400),
         (page: "box-pusher/01-new.md", words: 2500),
         (page: "box-pusher/02-board.md", words: 1900),

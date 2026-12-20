@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-20
 ---
 
 # 2431 — A held pointer press repeats, a double click is reported, and the sideways wheel is read
@@ -73,15 +73,11 @@ None.
 - The Harness gains `hold_at(x, y, seconds)`, `double_click(x, y)` and
   `wheel_x(notches)`.
 - New fields are additive on the `#[non_exhaustive]` types (ADR-0039).
-- **Either order with 2416:** if 2416 is done, its double tap reports
-  through the same `double_clicked` field and threshold; if not,
-  nothing to do (2416 reuses this field and threshold when it lands).
-- **Either order with 4136:** if 4136 is done, a double click on its
-  text field selects the word under the pointer; if not, nothing to do
-  (4136 adds the word selection when it lands).
-- **Either order with 4135:** if 4135 is done, a held press on its
-  scroll bar's arrows or track repeats its step by this repeat; if not,
-  nothing to do (4135 uses the repeat when it lands).
+- **With 2416, 4136 and 4135, all three open when this landed:** nothing
+  of theirs is done here. Each says, as *From 2431 (done)*, what it takes
+  up: 2416's double tap reports through `double_clicked` and the same
+  threshold, 4136's text field selects a word on a double click, and
+  4135's scroll bar repeats its step by `repeats`.
 
 - **Settled by the cold read:**
   - The pointer reader gets `RepeatDef` from the loaded keymap, as the key reader does; the milliseconds become whole steps by rounding up (`ceil(ms × STEPS_PER_SECOND / 1000)`), and the test writes that arithmetic.
@@ -115,15 +111,15 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A 1 s hold over one hit at 60 frames a second gives the repeat count `RepeatDef::DEFAULT` predicts, written in the test from the timings, not from the output.
-- [ ] Moving off the hit while held stops the repeats.
-- [ ] Two clicks within the threshold on one hit give exactly one `double_clicked`; two clicks one frame past it give none.
-- [ ] A sideways wheel event moves `wheel_x` and leaves `wheel` at 0.
-- [ ] A session record made before this ticket still plays to the same hash.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] A 1 s hold over one hit at 60 frames a second gives the repeat count `RepeatDef::DEFAULT` predicts, written in the test from the timings, not from the output.
+- [x] Moving off the hit while held stops the repeats.
+- [x] Two clicks within the threshold on one hit give exactly one `double_clicked`; two clicks one frame past it give none.
+- [x] A sideways wheel event moves `wheel_x` and leaves `wheel` at 0.
+- [x] A session record made before this ticket still plays to the same hash.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -133,12 +129,61 @@ None.
 - Integration: Harness `hold_at`, `double_click` and `wheel_x`; an old
   session record's replay.
 
-## Progress
-
-- Steps 1 to 4 and the Harness helpers: done, with their unit and Harness tests (`crates/ui/src/input/pointer.rs`, `crates/app/src/pointer.rs`, `crates/platform/tests/it/pointer_timing.rs`). Next: the profile's tests, the book's chapter, the skill, the gates.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+A held pointer press repeats, a double click is reported and the
+sideways wheel is read, each in the pointer's reader, so no screen times
+a press:
+
+- `PointerInput::repeats`, `PointerInput::double_clicked` and
+  `PointerInput::wheel_x` (`crates/ui/src/input/pointer.rs`), with
+  `Pointer::frame_after` (a frame's fold after a time), `Pointer::set_timing`,
+  `PointerTiming` and `DoubleClick`. `Game` gives the pointer its keymap's
+  `RepeatDef` and its target's double click each frame.
+- `RawInputEvent::WheelX(i32)`, sent by `shuyi-app` from `mouse_wheel().0`
+  in the wheel's own notch unit, with its own rest.
+- The target profile's `input.double_click_ms` and `input.double_click_px`
+  (400 and 4 left out), read by a game as `PlatformFacts::double_click`.
+- The Harness's `hold_at(x, y, seconds)`, `double_click(x, y)` and
+  `wheel_x(notches)`.
+- The book's chapter 4 (*The mouse and taps*, *Tests*) and the
+  `shuyi-input` skill (rule 9, *Tests*).
+
+Deviations, each settled in the ticket before its code (Scope, *Settled
+while working*):
+
+- The timings count each frame's time in microseconds, as the key reader
+  does, not frames: frames would run 2.4 times as fast at 144 frames a
+  second. So the profile's fields are `double_click_ms` and
+  `double_click_px`, not `double_click_frames`.
+- `repeats` is a count (`u8`) and `double_clicked` the hit area
+  (`Option<Hit>`), not two `bool`s: `PointerInput` would have had five,
+  and clippy's `struct_excessive_bools` stops at three. Found at the
+  gates, after the first version was written with `bool`s: a technical
+  question settled after its code, not before.
+- The Harness's helper is `hold_at`, taking seconds: `hold` is the keys'.
+- The target profile is a baked kind, so its two fields raise the pack's
+  version, which the ticket's cold read did not see (the `Breaking:` lines).
+- The step that hands the pointer its time is `Game::pointer_frame`, split
+  out of `Game::step` for clippy's line limit.
+
+The acceptance's old record: `examples/hello-grid/tests/sessions/stage.session.ron`,
+made before this ticket, plays to the same hashes (hello-grid's `golden`
+and `it` tests, run here), and
+`a_record_from_before_the_sideways_wheel_reads_and_writes_as_it_was` holds
+a record without the new event and fact to the same text.
+
+Not measured: the sideways wheel's direction on macOS and Linux, read
+from miniquad 0.4.11's code and the systems' pages
+(`crates/app/src/pointer.rs`, `RIGHT`); Windows and the web follow their
+documentation. No ticket: nothing is known to be wrong, and a wrong sign
+there is a report from a player with that device.
+
+Guides: none, this adds no direction, module or move.
+
+Breaking: shuyi-assets: pack format `VERSION` 33 (the target profile's binary form holds its double click's time and distance): a game re-bakes its packs; a version 32 pack is refused.
+Breaking: shuyi-assets: golden value `target profile: target-ron`: a game whose golden table holds a target profile blesses it again (`cargo xtask golden --bless`).
+
+Coordinated: no answers. Told before the first edit: the sessions of 2429, 2430, 2893, 2894 and 4239 (two were delivered queued).
+
+Follow-ups: none
