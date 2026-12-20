@@ -2179,12 +2179,13 @@ jobs:
   # `xtask-tests`, ticket 4236), a Clippy report, and the SonarCloud scan
   # (ticket 2007, ADR-0017; copied from the game's job).
   # The scan is skipped where the secret is absent, as on a fork's PR. It
-  # reads the web shell's JS coverage from `web-render` too (3598), so it
-  # waits for that job, and still runs when it failed: the scan then counts
-  # the JS as `web-render` measured it, or not at all.
+  # reads the web shell's JS coverage from `web-render` (3598) and xtask's
+  # from `xtask-tests`' Linux leg (4240), so it waits for those jobs, and
+  # still runs when one failed: the scan then counts the JS, or xtask, as
+  # that job measured it, or not at all.
   coverage:
     name: coverage
-    needs: [changes, web-render]
+    needs: [changes, web-render, xtask-tests]
     if: ${{ !cancelled() && needs.changes.outputs.code == 'true' }}
     runs-on: ubuntu-latest
     env:
@@ -2213,6 +2214,12 @@ jobs:
         with:
           name: js-coverage
           path: target/web-check/
+      - name: xtask's coverage
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: xtask-coverage
+          path: .
       - name: SonarCloud scan
         if: ${{ env.SONAR_TOKEN != '' }}
         uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
@@ -2227,7 +2234,9 @@ jobs:
   # a docs push that breaks one fails here, and one that fixes one passes.
   # Windows runs them too on a push with code, on a reuse (its result can't
   # be taken from the reused run) and off pull requests; a docs-only pull
-  # request runs Linux alone.
+  # request runs Linux alone. The Linux leg runs them under `cargo llvm-cov`
+  # and uploads the report for `coverage`'s SonarCloud scan (ticket 4240),
+  # which leaves xtask out of its own run.
   xtask-tests:
     name: xtask-tests (${{ matrix.os }})
     needs: changes
@@ -2252,7 +2261,23 @@ jobs:
         run: bash scripts/setup-linux.sh
       - run: bash scripts/install-tool.sh cargo-nextest@0.9.152
       - name: The tests
+        if: matrix.os != 'ubuntu-latest'
         run: cargo nextest run -p xtask --locked --no-fail-fast --profile ci
+      - name: Coverage's tools
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          bash scripts/install-rust.sh component add llvm-tools-preview
+          bash scripts/install-tool.sh cargo-llvm-cov@0.9.3
+      - name: The tests, measured
+        if: matrix.os == 'ubuntu-latest'
+        run: cargo llvm-cov nextest -p xtask --locked --no-fail-fast --profile ci --lcov --output-path xtask.lcov
+      # For the `coverage` job's scan (4240).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && matrix.os == 'ubuntu-latest'
+        with:
+          name: xtask-coverage
+          path: xtask.lcov
+          if-no-files-found: ignore
 
   # The ticket lint, the Markdown links, the pins (`check-pins`), the
   # pinned Rust (`check-toolchain`), the book's dev container

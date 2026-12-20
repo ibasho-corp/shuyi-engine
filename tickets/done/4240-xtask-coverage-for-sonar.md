@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 3
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-19
 ---
 
 # 4240 — SonarCloud measures xtask's coverage again, from the job that runs its tests
@@ -50,13 +50,38 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A run's SonarCloud analysis shows coverage for `crates/xtask`.
-- [ ] `coverage` waits for `xtask-tests` only as it waits for
+- [ ] A run's SonarCloud analysis shows coverage for `crates/xtask` (not done: SonarCloud reads it from the merge's run on `main`, after this PR)
+- [x] `coverage` waits for `xtask-tests` only as it waits for
       `web-render`, and still runs when it failed.
-- [ ] `gates --fast` passes locally.
+- [x] `gates --fast` passes locally.
 
 ## Tests required
 
 - None beyond the workflows' checks: the change is CI's.
 
 ## Completion notes
+
+- `xtask-tests`' Linux leg installs `llvm-tools-preview` and
+  `cargo-llvm-cov@0.9.3` (the `coverage` job's pin) and runs `cargo
+  llvm-cov nextest -p xtask --locked --no-fail-fast --profile ci --lcov
+  --output-path xtask.lcov`; the Windows leg keeps plain `cargo nextest`.
+  A failed test still fails the leg (llvm-cov passes nextest's exit on),
+  and the report is uploaded as `xtask-coverage` with `if: always()` and
+  `if-no-files-found: ignore`.
+- `coverage` now `needs: [changes, web-render, xtask-tests]` under the
+  same `!cancelled()`, downloads `xtask-coverage` to the root with
+  `continue-on-error`, and `sonar.rust.lcov.reportPaths` reads
+  `lcov.info,xtask.lcov`. Both reports carry the runner's absolute paths,
+  which are the same in both jobs.
+- The first criterion is left unticked: it is read on SonarCloud after the
+  merge's run on `main`, which this PR can't show. No ticket: the next
+  `sonar-triage` run sees it, or its absence.
+- `tools/ci-jobs.ron`: `xtask-tests` 600 → 780 s, an estimate for the
+  instrumented build until `ci-jobs --measure` runs.
+- Docs: `run-gates`' `reference/coverage.md` says where xtask's coverage
+  comes from. ADR-0243's Consequences line on the lost coverage is left
+  as written (an accepted ADR); this ticket is its answer.
+- Coordinated: told 3761, 2843, 4239, 3512, 3591, 3289 (4239's session
+  had a turn running: queued).
+
+Follow-ups: none
