@@ -78,7 +78,7 @@ says whether even the few words of what each service is for are too much
 - `GOVERNANCE.md`, the repository's settings and `cargo xtask
   repo-settings`: 2016 (parked).
 - A successor or a second owner: Nick named none.
-- `SECURITY.md` and the community files: 2849.
+- `SECURITY.md`: 2005; the community files: 1132 (parked).
 
 ## Implementation steps
 

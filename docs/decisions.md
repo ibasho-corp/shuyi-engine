@@ -2962,7 +2962,7 @@ Source: Nick, in a Claude Code session on 2026-11-28:
 - **Every game shows the card unless it turns it off.** `D-2026-11-28.43` (features, licenses) It is on by
   default, in every new game and every game that moves its pin past
   3279, and one call turns it off. Turning it off is always allowed and
-  free: the licenses (MIT OR Apache-2.0) ask nothing of the kind.
+  free: the licenses (MIT OR Apache-2.0) ask nothing of the kind. **Narrowed by:** D-2026-12-19.6.
 - **The engine gets a logo of its own.** `D-2026-11-28.44` (names) 2874 draws it, a mark and a
   wordmark, with the card's pictures in colour and in one bit. Nick picks
   one of three candidates. It is original, nothing of the game's, and
@@ -4212,3 +4212,144 @@ buffer of about 32 ms, enough for the audio engine to take three periods of
 10 ms at once, rather than the system's least (about 22 ms). Every Windows
 sound is that much later, still about a third of quad-snd's; the in-house
 latency limits rise by what the change measures, and no further.
+
+## 2026-12-19: the legal stance: the EU's Cyber Resilience Act, agent-written code, the starter code's license, the community files, the name and outside code
+
+Source: Nick, in a Claude Code session on 2026-12-19, answering decision
+ticket 3529's six questions. None of it is legal advice, and none of the
+answers asks for a lawyer.
+
+**1. The EU's Cyber Resilience Act (CRA).** Asked how the engine
+describes itself under it (a non-commercial open-source project, a
+"steward" once sponsors exist, or a lawyer first):
+
+> "the engine will only ever be FOSS and maybe eventually have sponsors
+> but otherwise it's not gonna charge money......"
+
+Asked whether Visions of Shuyi gets a ticket for its own duties as a
+paid game sold in the EU, he asked:
+
+> "are u sure this is applicable to single player offline enabled
+> games.... this seems like a huge pressure for indie devs sounds
+> fucking annoying"
+
+Told that it isn't settled: a Steam game with updates, cloud saves or
+achievements very likely counts as a "product with digital elements"
+even when it plays offline, and that the game ticket 0906's lawyer could
+look at it. He answered:
+
+> "im not getting a lawyer for this.......... so any assumptions about
+> a lawyer are moot......... look if it's minimal we can add this stuff
+> otherwise fuck it skip EU what the fuck? I need a lawyer and a SOC
+> cyber team the hell? for an indie one man offline game? seriously?"
+
+Told that for a one-person game it is minimal (self-assessment in the
+default category, no outside body, no security team): a parts list the
+engine's export writes, a contact for reports, fixes of known holes in
+updates for a support period, a short self-declaration, and a report
+only if a hole is actively exploited. The agent recorded the game
+ticket below, and that the game skips EU sales if it proves more than
+that.
+
+**2. Agent-written code.** Asked whether he wants a written policy, he
+answered:
+
+> "explain what im deciding here more clearly....... bc like I said I
+> want Shuyi Engine to be loose on purpose, very permissive license,
+> FOSS, etc."
+
+Told that the copyright question barely matters to a permissive engine
+(code with no human author is at worst public domain, looser still),
+that the real risk is an agent copying code under a stricter license
+into the engine, and that the choice is a one-page policy with a check
+against pasted license text, or the check alone:
+
+> "very likely wont be any need for outside contributors"
+
+That chose no option, so the agent recorded the default (the page and
+the check), with the copyright line as it is.
+
+**3. The starter code a new game gets.** Asked whether it is licensed
+so a game owes nothing for it:
+
+> "the notice is unnecessary, but probably can be included as an option
+> in shuyi new or something "Do you want to include the engine notice
+> (optional)?" and default to yes
+>
+> and I also want the engine splash screen to be optional too default
+> to yes"
+
+**4. The community files.** Asked whether a security policy, a code of
+conduct and issue forms go up before the first release:
+
+> "how much of this is really needed.....????? bruh we are in a post AI
+> vibeslop world I just wanna release man stop overcomplicating this is
+> FOSS!"
+
+Asked who receives code-of-conduct reports, he chose GitHub's private
+reporting; asked about the repository's topics:
+
+> "all four but can we add later if we do 3d......"
+
+The agent recorded that nothing more is needed than what he decided on
+2026-11-01.
+
+**5. The name.** Asked, with no lawyer and no fees, whether anything
+more than the README's paragraph is wanted, he chose "A few lines on
+outside modules".
+
+**6. Outside code.** Asked what applies if pull requests ever open, he
+chose "Decide then".
+
+**Rules:**
+
+- **The engine is a non-commercial open-source project under the CRA.**
+  `D-2026-12-19.1` (security, licenses, money) It is free and open
+  source, and never charges money; sponsors, if they come, don't change
+  that. It takes on no duties of its own under the CRA, and still gives
+  a game's maker what they need: 2846's parts list (SBOM), and its page
+  `docs/cyber-resilience.md`, whose *The engine's own position* says
+  this.
+- **Visions of Shuyi does the CRA's minimal steps, with no lawyer.**
+  `D-2026-12-19.2` (game, security, money) A game ticket (`game#0938`)
+  lists them for 2027-12-11: the parts list from `shuyi export`, a
+  contact for security reports, fixes of known holes for a support
+  period, a self-assessed declaration, and a report only of a hole being
+  exploited. If working it finds more than that (an outside assessment,
+  paid help), it comes back to Nick, with not selling in the EU as an
+  option.
+- **No lawyer for any of this.** `D-2026-12-19.3` (money, licenses) No
+  ticket plans or waits for a lawyer's opinion on the CRA, agent-written
+  code or the name.
+- **Agent-written code gets a one-page policy and a check.**
+  `D-2026-12-19.4` (licenses, process) 2847 writes it as an ADR: Nick's
+  decisions and plans are the human part, agent code is accepted when
+  the gates pass, the license is MIT OR Apache-2.0, and code copied
+  under another license is refused; CI fails license text pasted into a
+  PR. `LICENSE-MIT`'s line stays `Copyright (c) 2026 Nick Wentz`.
+- **The starter code owes nothing.** `D-2026-12-19.5` (licenses, tools)
+  The templates and the skills a new game gets are `MIT-0 OR MIT OR
+  Apache-2.0`; the engine's own crates keep MIT OR Apache-2.0 and their
+  notices in `NOTICES.txt`. `shuyi new` asks "Do you want to include the
+  engine notice? (optional)", default yes: yes writes the starter
+  code's license file and names Shuyi Engine in the game's README; no
+  writes neither. 2848 does it.
+- **`shuyi new` asks whether a game shows the made-with card.**
+  `D-2026-12-19.6` (features, tools) Default yes; no writes the call
+  that turns the card off (3279). 2848 asks it.
+- **The community files stay as decided on 2026-11-01.**
+  `D-2026-12-19.7` (contributions, security, releases) Only a short
+  `SECURITY.md`, with the first release (2005). No code of conduct and
+  no issue forms before it; they stay with parked 1132.
+- **The repository's topics are `rust`, `game-engine`, `gamedev` and
+  `2d`.** `D-2026-12-19.8` (names) Nick's click on the main page; `3d`
+  joins them once the engine does 3D.
+- **The name stays unregistered, and the README says what outside
+  modules may imply.** `D-2026-12-19.9` (names) A few lines in the
+  README's *The name*: a `shuyi-*` module or crate by someone else says
+  it is unofficial, and "made with" or "for Shuyi Engine" is welcome.
+  No `TRADEMARKS.md`. 2849 writes it.
+- **Who may send code is decided when outside pull requests are
+  wanted.** `D-2026-12-19.10` (contributions) No DCO, CLA or relicensing
+  promise is recorded now, and *Still open* (2026-10-14) keeps the
+  question; 1132 asks it when it is unparked.

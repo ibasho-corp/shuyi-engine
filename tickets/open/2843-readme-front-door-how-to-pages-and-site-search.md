@@ -148,7 +148,8 @@ do (2880 adds the rows and the check).
   search is the website's.
 - The architecture overview, `docs/architecture.md`: 2844.
 - Links from the book's item names to the API: 2845.
-- `SECURITY.md`, the code of conduct and the issue forms: 2849.
+- `SECURITY.md`: 2005; the code of conduct and the issue forms: 1132
+  (parked).
 - Each crate's `readme` metadata for crates.io: 2005.
 - Rewriting any skill. The skill is the source; a page that reads badly
   is fixed in the skill, in its own ticket.
