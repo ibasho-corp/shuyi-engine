@@ -3,7 +3,9 @@
 //! A failed check's help is one install command for the distribution's
 //! package manager (read from `/etc/os-release`), or one per manager when
 //! the distribution is unknown. `scripts/setup-linux.sh` installs the same
-//! packages, in the same order (a test compares them).
+//! packages, in the same order (a test compares them); `setup` runs it only
+//! when the working folder's copy is the engine's, and then runs the bytes
+//! this `shuyi` embeds.
 
 use std::path::Path;
 
@@ -151,15 +153,43 @@ impl Manager {
 /// the game's root.
 pub(crate) const SCRIPT: &str = "scripts/setup-linux.sh";
 
+/// The line that runs [`SCRIPT`], as a person types it: the `install` of
+/// the Linux rows when the working folder's script is the engine's.
+pub(crate) fn script_line() -> String {
+    format!("bash {SCRIPT}")
+}
+
+/// The engine's own [`SCRIPT`], as this `shuyi` embeds it from its
+/// template, with `\n` line endings: what `setup --yes` runs for
+/// [`script_line`], never the working folder's file.
+pub(crate) fn engine_script() -> Option<String> {
+    let bytes = crate::template::built_in_base_file(SCRIPT)?;
+    Some(String::from_utf8_lossy(bytes).replace("\r\n", "\n"))
+}
+
+/// What the working folder's [`SCRIPT`] is: `None` when there is none,
+/// `Some(true)` when it is the engine's (its `\r\n` made `\n`), and
+/// `Some(false)` when it differs or can't be read.
+pub(crate) fn script_is_engines(probe: &dyn Probe) -> Option<bool> {
+    let path = Path::new(SCRIPT);
+    let Some(text) = probe.read(path) else {
+        return probe.exists(path).then_some(false);
+    };
+    Some(engine_script().is_some_and(|engine| text.replace("\r\n", "\n") == engine))
+}
+
 /// The one command that installs the packages of the rows named
-/// `missing`, with no question: the game's [`SCRIPT`] when
-/// the working folder has it, else the distribution's package manager,
-/// through `sudo` unless the user is root; none on an unknown
-/// distribution. On apt, a source that fails the update doesn't stop
-/// the install, whose status is the command's.
+/// `missing`, with no question: [`script_line`] when the working folder's
+/// [`SCRIPT`] is the engine's own (`setup --yes` hands it `sudo`, so it is
+/// never a file the engine didn't write), else the
+/// distribution's package manager, through `sudo` unless the user is root;
+/// none on an unknown distribution. On apt, a source that fails the update
+/// doesn't stop the install, whose status is the command's. On pacman,
+/// the lists are refreshed and the system upgraded with the install
+/// (`-Syu`): Arch doesn't support a partial upgrade.
 pub(crate) fn install_all(probe: &dyn Probe, missing: &[&str]) -> Option<String> {
-    if probe.exists(Path::new(SCRIPT)) {
-        return Some(format!("bash {SCRIPT}"));
+    if script_is_engines(probe) == Some(true) {
+        return Some(script_line());
     }
     let manager = manager(&probe.read(Path::new(OS_RELEASE))?)?;
     let sudo = if is_root(probe) { "" } else { "sudo " };
@@ -175,7 +205,7 @@ pub(crate) fn install_all(probe: &dyn Probe, missing: &[&str]) -> Option<String>
              --no-install-recommends {packages}"
         ),
         Manager::Dnf => format!("{sudo}dnf install -y {packages}"),
-        Manager::Pacman => format!("{sudo}pacman -S --needed --noconfirm {packages}"),
+        Manager::Pacman => format!("{sudo}pacman -Syu --needed --noconfirm {packages}"),
     })
 }
 
@@ -431,6 +461,54 @@ mod tests {
             assert_eq!(update, " || true", "{command}");
             assert!(!install.contains("&&"), "{command}");
             assert!(!install.contains("||"), "{command}");
+        }
+    }
+
+    #[test]
+    fn only_the_engines_script_is_the_install_else_the_package_manager() {
+        let engine = engine_script().unwrap();
+        assert!(engine.starts_with("#!"), "{engine}");
+        assert!(!engine.contains('\r'));
+        let apt = "sudo apt-get update || true; sudo env DEBIAN_FRONTEND=noninteractive \
+                   apt-get install -y --no-install-recommends libgl1-mesa-dev";
+        let install = |machine: &Fake| install_all(machine, &["lib-gl"]);
+        // The engine's script, and its CRLF copy (a Windows checkout).
+        let lf = linux(Some(UBUNTU), "lib-gl").reading(SCRIPT, &engine);
+        assert_eq!(install(&lf).as_deref(), Some("bash scripts/setup-linux.sh"));
+        assert_eq!(script_is_engines(&lf), Some(true));
+        let crlf = linux(Some(UBUNTU), "lib-gl").reading(SCRIPT, &engine.replace('\n', "\r\n"));
+        assert_eq!(
+            install(&crlf).as_deref(),
+            Some("bash scripts/setup-linux.sh")
+        );
+        // One byte added: the package manager's line.
+        let changed = linux(Some(UBUNTU), "lib-gl").reading(SCRIPT, &format!("{engine}#"));
+        assert_eq!(install(&changed).as_deref(), Some(apt));
+        assert_eq!(script_is_engines(&changed), Some(false));
+        // There but unreadable: the same.
+        let mut unreadable = linux(Some(UBUNTU), "lib-gl");
+        unreadable.files.push(PathBuf::from(SCRIPT));
+        assert_eq!(install(&unreadable).as_deref(), Some(apt));
+        assert_eq!(script_is_engines(&unreadable), Some(false));
+        // Absent: the package manager's line, and nothing passed over.
+        let absent = linux(Some(UBUNTU), "lib-gl");
+        assert_eq!(install(&absent).as_deref(), Some(apt));
+        assert_eq!(script_is_engines(&absent), None);
+        // A changed script on an unknown distribution: no command at all.
+        let unknown = linux(Some("ID=gentoo\n"), "lib-gl").reading(SCRIPT, "#!/bin/sh\n");
+        assert_eq!(install(&unknown), None);
+    }
+
+    #[test]
+    fn the_arch_install_refreshes_and_upgrades_with_it() {
+        for (uid, sudo) in [("0\n", ""), ("1000\n", "sudo ")] {
+            let machine = linux(Some("ID=arch\n"), "").with("id -u", uid);
+            assert_eq!(
+                install_all(&machine, &["cc", "lib-gl"]).as_deref(),
+                Some(
+                    format!("{sudo}pacman -Syu --needed --noconfirm base-devel libglvnd").as_str()
+                )
+            );
         }
     }
 

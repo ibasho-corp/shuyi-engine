@@ -6,10 +6,10 @@ milestone: MVP
 tier: 1
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: ["3582"]
 nick_input: none
-completed:
+completed: 2026-12-20
 ---
 
 # 3591 — `shuyi setup --yes` runs only the engine's own Linux script
@@ -126,28 +126,28 @@ None.
 
 ## Acceptance criteria
 
-- [ ] With the engine's script in the working folder (LF or CRLF), a
+- [x] With the engine's script in the working folder (LF or CRLF), a
       missing Linux row's `install` is `bash scripts/setup-linux.sh`.
-- [ ] With a changed script (one byte added), the `install` is the
+- [x] With a changed script (one byte added), the `install` is the
       distribution's package manager line, and `shuyi setup` says it
       passed over the script.
-- [ ] With an absent or unreadable script, the package manager's line,
+- [x] With an absent or unreadable script, the package manager's line,
       as now.
-- [ ] `setup --yes` on a matching script runs the embedded template's
+- [x] `setup --yes` on a matching script runs the embedded template's
       bytes through `run_script`, never `bash scripts/setup-linux.sh`
       through `run`: on a fake machine whose folder's script is replaced
       after the checks, the bytes run are still the engine's, and a CRLF
       copy runs LF bytes.
-- [ ] `docs/contract.md` and the quick start say setup runs only the
+- [x] `docs/contract.md` and the quick start say setup runs only the
       engine's copy.
-- [ ] Every pacman command `setup --yes` may run (MSYS2's two, the Arch
+- [x] Every pacman command `setup --yes` may run (MSYS2's two, the Arch
       line of `linux.rs:177`) runs `-Syu --needed --noconfirm`, and a
       test fails a `-Sy` without `u` or an `-S` without `y` in any of
       them. `doctor`'s help text for a person (`linux.rs:136`) may stay
       `-S --needed`.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -164,6 +164,81 @@ None.
 - Unit (`doctor/setup.rs`): the folder's script swapped for other bytes
   after the first checks; the bytes `run_script` got are the template's.
 
+## Open questions
+
+- Q1 [technical] Where does `listed` learn that a script was passed
+  over? | default: a `passed_over` argument of `setup::listed`, computed
+  in `setup::main` with `linux::script_is_engines`, leaving the public,
+  serialized `DoctorOutput` as it is | settled by agent: Completion notes
+- Q2 [fact] Does the `lld` step, which 3980 added after this ticket was
+  written, run the same `-Sy`? | default: yes, same class, it changes too
+  | settled by doc: crates/cli/src/contract/doctor/install.rs:118
+- Q3 [fact] Does a fresh MSYS2's first `-Syu` stop after updating its
+  own core? | default: it may, so run `-Syu` twice before the install |
+  settled by doc: MSYS2's Updating MSYS2 page (msys2.org/docs/updating)
+- Q4 [technical] Do the CI workflows' `pacman -Sy` (the engine's and the
+  template's `export.yml`) change here? | default: no, this ticket is
+  `setup`'s commands | settled by agent: ticket 4242
+
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+What was done:
+- `template::built_in_base_file` returns the embedded template's file
+  under `base/`. `linux::engine_script` gives its
+  `scripts/setup-linux.sh` with `\n` endings, and
+  `linux::script_is_engines` compares the working folder's file (its
+  `\r\n` made `\n`) with it: `None` absent, `Some(false)` different or
+  unreadable. `install_all` gives `bash scripts/setup-linux.sh` only on
+  `Some(true)`, else the package manager's line.
+- `Machine::run_script(&[u8])`: `Here` runs `bash -c <script>
+  scripts/setup-linux.sh` with the same `PATH` as `run` (checked in Git
+  Bash that `$0` and the script's `cd "$(dirname "$0")/.."` land in the
+  working folder). `run_steps` runs the embedded LF script for the
+  script's line, and `run` for every other step.
+- `shuyi setup`'s listing adds, under the script's step, that `--yes`
+  runs setup's own copy, and under the Linux step, when the folder's
+  script isn't the engine's, that it was passed over, why, and that a
+  person may run it by hand. `SCRIPT_HINT` is unchanged.
+- pacman: the Arch line is `pacman -Syu --needed --noconfirm`; each
+  MSYS2 step (gcc, `lld`, binutils) runs `-Syu --noconfirm` twice, then
+  `-Syu --needed --noconfirm <packages>`.
+- Docs: `docs/contract.md`'s `doctor` section, the quick start's
+  *Install Rust*.
+
+Deviations:
+- The `lld` step (3980, after this ticket was written) changed with the
+  two MSYS2 steps the ticket names: same class (`AGENTS.md` rule 14).
+- The fresh MSYS2 install check was not run: Nick's machine has MSYS2 in
+  use, and no clean Windows machine was at hand. The two `-Syu` runs
+  follow MSYS2's own update page. No CI job runs setup's MSYS2 step, so
+  a fresh-install failure would first show to a person running `shuyi
+  setup --yes` on a new Windows machine.
+- The other sessions were told of the files after the first edits, not
+  before (the build was stalled by a full paging file, and the step was
+  missed until then).
+
+Guard: `no_pacman_command_is_a_partial_upgrade`
+(`crates/cli/src/contract/doctor/install.rs`) collects every command
+`install::command` gives, for every check and OS, and the Arch
+`install_all` line as root and not, and fails a pacman `-S` run without
+`y` and `u`; `a_script_swapped_after_the_checks_never_runs_and_a_crlf_copy_runs_lf`
+and `only_the_engines_script_is_the_install_else_the_package_manager`
+hold the script's side.
+
+Follow-ups: 4242
+
+No break.
+
+Behaviour: shuyi-cli: `doctor`'s `install` for the Linux rows is `bash scripts/setup-linux.sh` only when the working folder's script is the engine's (CRLF allowed); a changed or unreadable one gets the package manager's line, and `shuyi setup` says it passed over the script.
+Behaviour: shuyi-cli: `shuyi setup --yes` runs the engine's embedded copy of `scripts/setup-linux.sh` (`bash -c <script> scripts/setup-linux.sh`), never the working folder's file.
+Behaviour: shuyi-cli: every pacman `install` is `-Syu`: Arch's `pacman -Syu --needed --noconfirm <packages>`; MSYS2's gcc, `lld` and binutils steps run `pacman.exe -Syu --noconfirm` twice, then `-Syu --needed --noconfirm <packages>`.
+
+Game: nothing to adopt, the game has no `scripts/setup-linux.sh` and runs no `shuyi setup` in its code or CI (`gh search code --repo ibasho-corp/visions-of-shuyi setup-linux`, `pacman`: only help text for a person, `pacman -S`).
+
+Book: the quick start's *Install Rust* says setup runs only the engine's copy.
+
+Templates: none, `template.rs` gains only a crate-private reader of the embedded template's files; the format and the composer are unchanged.
+
+Skills: none, no schema, template, format or problem code changed (the template's script is read, not changed).
+
+Coordinated: no peer answered an overlap; told 4236, 3529, 3761, 2288, 2843, 3512 and 3289.
