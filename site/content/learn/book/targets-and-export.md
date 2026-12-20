@@ -79,16 +79,10 @@ machine, with a screen you couldn't test:
   shows another tier when `SHUYI_GRAPHICS` names one (`SHUYI_GRAPHICS=reduced`), to see a lesser
   target's stills without the device.
 
-  A look's data file says that tier and its stills as a `Motion`
-  (`shuyi::assets::target`), beside the look's frames:
-  `motion: (lowest: Reduced, stills: { Minimal: (show: FirstFrame) })`. `lowest` is `Full` when
-  left out, and a still `show`s the look's `FirstFrame` or `Nothing` (falling leaves, left out
-  altogether). The skin draws what `motion.drawn(ctx.platform.graphics)` says: `Drawn::Moving`, or
-  `Drawn::Still(show)`; a still left out is the first frame. A still that stands in for a picture
-  not made yet says so, `(show: FirstFrame, todo: "a one-bit waterfall")`. The game's content
-  test hands every moving look to `target::check`, named as its messages should say it: its
-  `problems` are a tier with no still, or a still where the look moves, and its `todo` lists
-  each still to do without failing.
+  A look's data names its tier and stills as a `Motion` (`shuyi::assets::target`):
+  `motion: (lowest: Reduced, stills: { Minimal: (show: FirstFrame) })`. A skin draws what
+  `motion.drawn(tier)` says, and a content test hands every moving look to `target::check`,
+  which reports a tier with no still.
 
 A dropped file reaches the game's system hook (`Start::on_system`, or `BasicGame::on_system`
 on the short path) as

@@ -122,10 +122,11 @@ fn written<'de, D: Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> 
 /// when there is none.
 impl Serialize for Still {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        let mut still = s.serialize_struct("Still", 1 + usize::from(self.todo.is_some()))?;
+        let mut still = s.serialize_struct("Still", 2)?;
         still.serialize_field("show", &self.show)?;
-        if let Some(todo) = &self.todo {
-            still.serialize_field("todo", todo)?;
+        match &self.todo {
+            Some(todo) => still.serialize_field("todo", todo)?,
+            None => still.skip_field("todo")?,
         }
         still.end()
     }
