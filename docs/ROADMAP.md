@@ -42,17 +42,16 @@ Nick's Chapter 1 playtest (game ticket 0804):
 ## Phase 2: the MVP, parity with the game
 
 <!-- Left before the release: written on main by the adr-index bot (cargo xtask roadmap) from tickets/; no PR edits it. -->
-*7 tickets are left before the first release (2005).*
+*6 tickets are left before the first release (2005).*
 
 | Ticket | What | Ready |
 | --- | --- | --- |
 | 2843 | The README is a front door, and the site has how-to pages and search | ready |
+| 2847 | Agent-written code has a provenance policy, and a PR that adds license text outside a notice file fails | ready |
 | 3289 | Painted pictures and atlas sprites carry a sort key, and named bands put the engine's own marks over a game's units | ready |
 | 3512 | Security releases, advisories and yanks follow a written runbook | ready |
-| 3529 | Nick decides the project's legal stance: the EU Cyber Resilience Act, agent-written code, the starter code's license, the community files now, a trademark and the DCO | ready |
 | 3591 | shuyi setup --yes runs a game's scripts/setup-linux.sh only when it is the engine's own, else the distribution's package manager | ready |
 | 3761 | A file an MCP tool writes stays inside the project, and a tool that replaces a file is marked destructive | ready |
-| 2847 | Agent-written code has a provenance policy, and a PR that adds license text outside a notice file fails | after 3529 |
 <!-- End of the list. -->
 
 The engine does everything the game needs today, from this repository,
@@ -241,7 +240,7 @@ These tickets, in order:
 | 3520 (done) | The grid kit, dialogue, cinematics and bots sit behind default-on features |
 | 2020 (done) | Fuzzing in CI: cargo-fuzz over every registered format, the pack and the script sandbox, crash inputs kept as regression tests, and a threat model for untrusted files |
 | 2035 | cargo xtask golden --breaks: a changed or removed golden value fails CI's determinism job without a Breaking: line naming its table |
-| 3529 | Nick decides the project's legal stance: the EU Cyber Resilience Act, agent-written code, the starter code's license, the community files now, a trademark and the DCO |
+| 3529 (done) | Nick decides the project's legal stance: the EU Cyber Resilience Act, agent-written code, the starter code's license, the community files now, a trademark and the DCO |
 | 2847 | Agent-written code has a provenance policy, and a PR that adds license text outside a notice file fails |
 | 2842 (done) | Every entry-point type has a tested example, and docs.rs shows every public feature |
 | 2843 | The README is a front door, and the site has how-to pages and search |

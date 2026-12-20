@@ -60,6 +60,7 @@ The engine and Visions of Shuyi.
 - [`D-2026-12-01.5`](decisions.md#2026-12-01-what-10-is-for): Animation clips and animated tiles are in 1.0
 - [`D-2026-12-12.4`](decisions.md#2026-12-12-shuyi-crew-is-required-to-develop-the-engine-and-the-game-and-optional-to-use-the-engine): The game runs the Shuyi Crew its pinned engine pins
 - [`D-2026-12-14.1`](decisions.md#2026-12-14-the-default-sound-waits-for-the-game-sessions-pick-as-before-and-follow-ups-join-the-release-on-their-own): The default sound stays unpublishable on purpose
+- [`D-2026-12-19.2`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): Visions of Shuyi does the CRA's minimal steps, with no lawyer.
 
 ## parking
 
@@ -164,7 +165,7 @@ What the engine offers a game: modules, kinds of game, 3D.
 - [`D-2026-11-24.14`](decisions.md#2026-11-24-an-optional-dependency-that-makes-games-bigger-is-a-toggle): On or off by default is decided per case
 - [`D-2026-11-24.15`](decisions.md#2026-11-24-an-optional-dependency-that-makes-games-bigger-is-a-toggle): "Strictly required" means the engine can't build or run a game without it (the window, drawing, the run loop).
 - [`D-2026-11-24.16`](decisions.md#2026-11-24-an-optional-dependency-that-makes-games-bigger-is-a-toggle): The ticket that adds such a dependency says how much bigger a game gets, measured on a stripped release build, and what turning it off costs the game.
-- [`D-2026-11-28.43`](decisions.md#2026-11-28-games-show-a-made-with-shuyi-engine-card-unless-they-turn-it-off): Every game shows the card unless it turns it off.
+- [`D-2026-11-28.43`](decisions.md#2026-11-28-games-show-a-made-with-shuyi-engine-card-unless-they-turn-it-off): Every game shows the card unless it turns it off. (narrowed by [`D-2026-12-19.6`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code))
 - [`D-2026-12-01.2`](decisions.md#2026-12-01-what-10-is-for): Draw order is in 1.0
 - [`D-2026-12-01.3`](decisions.md#2026-12-01-what-10-is-for): Cameras, scrolling and zoom wait (narrowed by [`D-2026-12-14.6`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished))
 - [`D-2026-12-01.4`](decisions.md#2026-12-01-what-10-is-for): One number type is in 1.0
@@ -176,6 +177,7 @@ What the engine offers a game: modules, kinds of game, 3D.
 - [`D-2026-12-14.9`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): Voices come from Qwen3-TTS
 - [`D-2026-12-14.10`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): Blender is the outside modelling tool
 - [`D-2026-12-16.3`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): Genre coverage waits for Shuyi Crew and Shuyi Studio.
+- [`D-2026-12-19.6`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): `shuyi new` asks whether a game shows the made-with card.
 
 ## examples
 
@@ -345,6 +347,8 @@ The tools for developers and agents: `shuyi`, its MCP server, the editor.
 - [`D-2026-11-25.13`](decisions.md#2026-11-25-shuyi-news-prompts-show-only-what-can-be-answered): `shuyi new <dir> --questions` is the view that shows them all
 - [`D-2026-11-28.1`](decisions.md#2026-11-28-the-first-releases-guards): Before every release
 - [`D-2026-11-28.33`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star): `shuyi feedback` (3497) writes a local file, and only a person runs it
+- [`D-2026-12-19.5`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): The starter code owes nothing.
+- [`D-2026-12-19.6`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): `shuyi new` asks whether a game shows the made-with card.
 
 ## docs
 
@@ -440,6 +444,8 @@ The names, the crate names held, the logo.
 - [`D-2026-12-02.15`](decisions.md#2026-12-02-shuyi-servers-name-is-held): `shuyi-server` is held
 - [`D-2026-12-03.14`](decisions.md#2026-12-03-the-orchestrator-and-the-studios-mod-leave-the-engine-as-shuyi-crew-and-shuyi-studio): Their names carry Shuyi, not Ibasho
 - [`D-2026-12-13.1`](decisions.md#2026-12-13-shuyi-ecss-name-is-held): `shuyi-ecs` is held
+- [`D-2026-12-19.8`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): The repository's topics are `rust`, `game-engine`, `gamedev` and `2d`.
+- [`D-2026-12-19.9`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): The name stays unregistered, and the README says what outside modules may imply.
 
 ## licenses
 
@@ -471,7 +477,7 @@ The licenses, and what is never copied.
 - [`D-2026-11-28.13`](decisions.md#2026-11-28-after-trails-a-first-person-online-dungeon-world-signed-in-through-github-or-discord-with-free-text-chat): The example after trails is "delve", an original first-person online dungeon world. (narrowed by [`D-2026-11-28.28`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star))
 - [`D-2026-11-28.22`](decisions.md#2026-11-28-after-trails-a-first-person-online-dungeon-world-signed-in-through-github-or-discord-with-free-text-chat): The lookup costs nothing.
 - [`D-2026-11-28.42`](decisions.md#2026-11-28-the-north-star-a-studio-for-games-in-one-pane): The toolchain
-- [`D-2026-11-28.43`](decisions.md#2026-11-28-games-show-a-made-with-shuyi-engine-card-unless-they-turn-it-off): Every game shows the card unless it turns it off.
+- [`D-2026-11-28.43`](decisions.md#2026-11-28-games-show-a-made-with-shuyi-engine-card-unless-they-turn-it-off): Every game shows the card unless it turns it off. (narrowed by [`D-2026-12-19.6`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code))
 - [`D-2026-11-30.1`](decisions.md#2026-11-30-the-engine-moves-to-ibashos-organization-and-stays-nicks): The engine is Nick's.
 - [`D-2026-11-30.2`](decisions.md#2026-11-30-the-engine-moves-to-ibashos-organization-and-stays-nicks): The licenses' copyright line stays in Nick's name.
 - [`D-2026-12-02.11`](decisions.md#2026-12-02-the-studios-layers-serve-the-engine-too-and-sessions-talk-while-they-work): Inspiration from others' skills, in our own words
@@ -479,6 +485,10 @@ The licenses, and what is never copied.
 - [`D-2026-12-03.15`](decisions.md#2026-12-03-the-orchestrator-and-the-studios-mod-leave-the-engine-as-shuyi-crew-and-shuyi-studio): Ownership and license are the engine's.
 - [`D-2026-12-14.9`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): Voices come from Qwen3-TTS
 - [`D-2026-12-14.10`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): Blender is the outside modelling tool
+- [`D-2026-12-19.1`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): The engine is a non-commercial open-source project under the CRA.
+- [`D-2026-12-19.3`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): No lawyer for any of this.
+- [`D-2026-12-19.4`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): Agent-written code gets a one-page policy and a check.
+- [`D-2026-12-19.5`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): The starter code owes nothing.
 
 ## releases
 
@@ -536,6 +546,7 @@ What a release waits for, and how it publishes.
 - [`D-2026-12-16.2`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): 0.1.0 ships soon, before Shuyi Crew and Shuyi Studio are ready.
 - [`D-2026-12-16.4`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): The release drops 15 process blockers and the cookbook.
 - [`D-2026-12-16.5`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): Follow-ups still join on their own, and sessions pick as before.
+- [`D-2026-12-19.7`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): The community files stay as decided on 2026-11-01.
 
 ## security
 
@@ -548,6 +559,9 @@ Advisories and a public demo's defenses.
 - [`D-2026-11-28.7`](decisions.md#2026-11-28-the-first-releases-guards): A hole in our own crates gets a GitHub security advisory on this repository, and nothing on RustSec.
 - [`D-2026-11-28.8`](decisions.md#2026-11-28-the-first-releases-guards): Until the engine has users and stars.
 - [`D-2026-11-28.9`](decisions.md#2026-11-28-the-first-releases-guards): 3512's runbook sends advisories to the GitHub advisory only.
+- [`D-2026-12-19.1`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): The engine is a non-commercial open-source project under the CRA.
+- [`D-2026-12-19.2`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): Visions of Shuyi does the CRA's minimal steps, with no lawyer.
+- [`D-2026-12-19.7`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): The community files stay as decided on 2026-11-01.
 
 ## contributions
 
@@ -557,6 +571,8 @@ Who may contribute, and governance.
 - [`D-2026-11-01.12`](decisions.md#2026-11-01-governance-and-the-community-files-are-parked): Outside pull requests stay closed
 - [`D-2026-11-01.13`](decisions.md#2026-11-01-governance-and-the-community-files-are-parked): 2525 and 2807 no longer wait for 2016.
 - [`D-2026-11-10.1`](decisions.md#2026-11-10-no-prs-or-issues-on-other-projects): No PR and no issue on another project, ever
+- [`D-2026-12-19.7`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): The community files stay as decided on 2026-11-01.
+- [`D-2026-12-19.10`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): Who may send code is decided when outside pull requests are wanted.
 
 ## process
 
@@ -618,6 +634,7 @@ How the engine is developed: tickets, pull requests, CI, reviews.
 - [`D-2026-12-15.2`](decisions.md#2026-12-15-coderabbit-stays-on-its-free-plan-and-reviews-only-the-big-changes): It reviews only the big changes, on request.
 - [`D-2026-12-16.1`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): No person reads or reviews the code.
 - [`D-2026-12-16.5`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): Follow-ups still join on their own, and sessions pick as before.
+- [`D-2026-12-19.4`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): Agent-written code gets a one-page policy and a check.
 
 ## crew
 
@@ -694,3 +711,6 @@ What costs money, and who pays.
 - [`D-2026-12-14.14`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): By hand and before each release, never on a schedule
 - [`D-2026-12-15.1`](decisions.md#2026-12-15-coderabbit-stays-on-its-free-plan-and-reviews-only-the-big-changes): CodeRabbit stays, on its free plan.
 - [`D-2026-12-15.3`](decisions.md#2026-12-15-coderabbit-stays-on-its-free-plan-and-reviews-only-the-big-changes): No usage-based pricing.
+- [`D-2026-12-19.1`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): The engine is a non-commercial open-source project under the CRA.
+- [`D-2026-12-19.2`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): Visions of Shuyi does the CRA's minimal steps, with no lawyer.
+- [`D-2026-12-19.3`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): No lawyer for any of this.
