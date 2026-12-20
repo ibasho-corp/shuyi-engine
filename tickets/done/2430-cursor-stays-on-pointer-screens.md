@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-20
 ---
 
 # 2430 — The cursor stays shown on a screen the pointer plays, and turns to a hand over what can be clicked
@@ -111,15 +111,15 @@ None.
 
 ## Acceptance criteria
 
-- [ ] On a screen with hits, a resting cursor in a window is never hidden (a unit test of `IdleCursor` over 10 s of frames).
-- [ ] Over a hit the shape is `Hand`; off every hit it is `Arrow` (a Harness test).
-- [ ] A screen's `Ctx` override wins for that frame only.
-- [ ] In fullscreen on a screen with no hits, the cursor still hides after 2 s (3314's tests pass unchanged).
-- [ ] A manual check on the web build: the hand shows over a button. Recorded in the completion notes.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] On a screen with hits, a resting cursor in a window is never hidden (a unit test of `IdleCursor` over 10 s of frames).
+- [x] Over a hit the shape is `Hand`; off every hit it is `Arrow` (a Harness test).
+- [x] A screen's `Ctx` override wins for that frame only.
+- [x] In fullscreen on a screen with no hits, the cursor still hides after 2 s (3314's tests pass unchanged).
+- [x] A manual check on the web build: the hand shows over a button. Recorded in the completion notes.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -128,12 +128,71 @@ None.
 - Integration: a Harness test of `Hand` over a hit and of the override.
 - Manual: the web build's cursor over a button.
 
-## Progress
-
-- Steps 1–5 done: `CursorShape`, `Ctx::set_cursor`, `Game::cursor`, `Frame::cursor`, `Harness::cursor_shape`, `Pointed` and `CursorLook` in `shuyi-app`, the tests, the book, `docs/platform-backends.md`, the input skill. Clippy and the tests of `shuyi-ui`, `shuyi-platform` and `shuyi-app` pass. Next: the fast gates, the web check after merging `main`, then the archive.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+**Done.** The system's cursor now follows what the screen shows, with no
+code in a game.
+
+- `shuyi-ui`: `CursorShape` (`Arrow`, `Hand`, `Text`, `Busy`, `Grab`;
+  `#[non_exhaustive]`) with `CursorShape::over`, `Ctx::set_cursor` and
+  `Ctx::cursor_asked`, `Game::cursor`, `FrameOutput::cursor` and
+  `Pointer::place`. The shape is the screen's ask of that frame's update,
+  else a hand where the pointer is over a hit area a click chooses, else
+  the arrow; a widget's whole box (`Hit::AREA`) keeps the arrow.
+- `shuyi-platform`: `Frame::cursor`, `Presented::Game`'s `cursor`, and
+  `Harness::cursor_shape()`.
+- `shuyi-app`: `Pointed::of` reads a presented frame (played with the
+  pointer when it has a hit area, and its shape), `after_frame` passes
+  that as `keep_shown`, and `CursorLook` calls miniquad's
+  `set_mouse_cursor` only on a change, through the one table
+  `cursor_icon` (`Grab` is miniquad's `Move`, `Busy` its `Wait`).
+  `IdleCursor`'s doc states the rule.
+- Tests: `IdleCursor` over 10 s of frames with hits, windowed and
+  fullscreen, and across a change of screen; `Pointed::of` on the toy's
+  lobby and first screen through the headless backend; the table; the
+  shape set only on a change; `CursorShape::over`; and three Harness
+  tests (`crates/ui/tests/it/cursor.rs`). 3314's tests pass unchanged.
+
+**Manual check, the web build** (`examples/hello-grid`, `cargo shuyi web
+--release`, at the merge of `main`'s `bd7a03c6f`, commit `5d9572b8f`), in
+the app's browser pane with real pointer events: over the title menu's
+*Options* row the canvas's CSS cursor is `pointer` and the row takes the
+focus; off the menu it is `default`; after 4 s of rest on the menu, over a
+row and off it, it is still `pointer` and `default`, never `none`; after
+a click on *Play*, on the stage (no hit area), 4 s of rest give `none`,
+as 3314 has it. The native window's hand was not looked at by eye: the
+same `set_mouse_cursor` call, whose Windows half loads `IDC_HAND`.
+
+**Deviations.**
+
+- The hit count has no field of its own in the frame: a game frame
+  already carries its `GlyphBuffer`, whose hits are the top screen's
+  alone, so `shuyi-app` reads `buffer.hits()`. The shape is the one new
+  field.
+- The shape is chosen in `shuyi-ui`, not in `shuyi-app`, so the Harness
+  reads what a window shows (Q8).
+- `docs/platform-backends.md` gained the rule and the table beside
+  3314's, which the ticket didn't list.
+- No fact in `tools/platform-facts.ron`: miniquad is `Retiring("3333")`
+  there (Q7).
+
+**For Nick.** Nothing to decide. In fullscreen on a screen with hits (a
+menu) the cursor now stays shown, as in a window: the ticket's rule.
+
+Behaviour: shuyi-app: on a screen whose last frame has a hit area (every engine menu), the system's cursor no longer hides after 2 s of rest or in fullscreen, and it is a hand over a hit area a click chooses; on a screen with none it hides as before
+
+No break: every type that gained a field is `#[non_exhaustive]`
+(`Frame`, `FrameOutput`, `Presented::Game`). Searched the game for what
+it would have to change: `gh search code --repo
+ibasho-corp/visions-of-shuyi 'set_mouse_cursor OR show_mouse OR
+CursorIcon'` and `'Presented::Game'` give nothing.
+
+Skills: `skills/shuyi-input/SKILL.md` says the cursor's rule and names `Ctx::set_cursor` and `Harness::cursor_shape`
+
+Guides: none, this adds no direction, module or move
+
+Coordinated: 2431 (both write `crates/ui/src/input/pointer.rs`, `crates/ui/src/game.rs`, the book's actions chapter and the input skill, in different lines; the second to land merges `main`)
+Coordinated: 2429 (both write `crates/ui/src/ctx.rs`, `crates/ui/src/game.rs`, the book's actions chapter and the input skill, in different lines; the second to land merges `main`)
+Coordinated: 4239 (no shared file; it said the platform facts' check moves to `check-platform-facts`, and this ticket adds no fact)
+
+Follow-ups: none
