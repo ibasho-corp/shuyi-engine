@@ -649,7 +649,7 @@
           ]
         },
         "setting": {
-          "description": "The game's setting it is about: in `shuyi.ron`\n(`targets.\"playdate\".frame`), the keymap file's table for the\ntarget (`keymap targets.\"playdate\"`), a screen's declaration\n(`screen \"title\"`), or the skin's pattern map\n(`files/palette@onebit.ron`).",
+          "description": "The game's setting it is about: in `shuyi.ron`\n(`targets.\"playdate\".frame`; `targets.\"playdate\"` for a target a\ngame that takes no controller can't be played on), the keymap\nfile's table for the target (`keymap targets.\"playdate\"`), a\nscreen's declaration (`screen \"title\"`), or the skin's pattern\nmap (`files/palette@onebit.ron`).",
           "type": "string"
         }
       },

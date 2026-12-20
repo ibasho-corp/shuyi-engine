@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-20
 ---
 
 # 2429 — A game may take no controller, and action_set! marks an action optional
@@ -146,14 +146,14 @@ its problem code into a new ticket.
 
 ## Acceptance criteria
 
-- [ ] An action marked `optional` in `action_set!` has `is_required() == false`; one without the flag stays required.
-- [ ] A game that takes no controller shows a Key bindings screen with no controller side, and leaving it needs only a key for each required action (a Harness test).
-- [ ] A game that takes a controller sees its Key bindings screen unchanged (the existing snapshots pass untouched).
-- [ ] `shuyi check --target playdate` on a game that takes no controller fails with the new code; on a target with a keyboard it passes.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] An action marked `optional` in `action_set!` has `is_required() == false`; one without the flag stays required.
+- [x] A game that takes no controller shows a Key bindings screen with no controller side, and leaving it needs only a key for each required action (a Harness test).
+- [x] A game that takes a controller sees its Key bindings screen unchanged (the existing snapshots pass untouched).
+- [x] `shuyi check --target playdate` on a game that takes no controller fails with the new code; on a target with a keyboard it passes.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -163,16 +163,93 @@ its problem code into a new ticket.
   game; a Harness test that leaves it with keys only; a `check
   --target` test for the new code.
 
-## Progress
-
-- Orient: read, questions settled, the ticket's text fixed. Next: the ADR.
-- ADR-0246 written. The macro's `optional` flag done (`cargo test -p shuyi --test action_set` passes; two compile-message fixtures, not yet run). Next: `GameData::takes_controller`, `BasicGame::no_controller`, the Key bindings screen.
-- The statement done: `GameData::takes_controller`, `Ctx::shows_controller`, `BasicData`/`BasicGame::no_controller`, `Game` keeps the device on the keyboard, the Key bindings screen is keys only. Tests pass: `cargo test -p shuyi-ui --lib key_bindings`, `game::tests::in_a_game`, `cargo test -p shuyi --test no_controller` (the Harness test). Next: `GameControls::with_controller`, `FitRule::NoKeyboard`, `SH3027` and its page.
-- The check done: `GameControls::with_controller`, `FitRule::NoKeyboard`, `SH3027` on the answer with its row and page, `BasicTools` passes the statement. Tests pass: `cargo test -p shuyi-ui --lib input::fit`, `cargo test -p shuyi-cli --lib -- contract::check basic::tests::the_controls codes`. Next: the docs (the `document` skill: contract.md, the `shuyi-input` skill, the book's actions chapter), then the gates.
-- The docs done: `skills/shuyi-input/SKILL.md`, the book's chapters 4 and 9 with the snippet `no_controller` (`site/snippets/src/actions.rs`, `Overview: optional`), `docs/contract.md`'s `check --target`. `cargo test -p book-snippets actions` passes. Next: `compile-messages`, fmt, clippy and tests of shuyi, shuyi-ui, shuyi-platform, shuyi-cli, `gates --fast`, rustdoc, `check-links`, `docs-rules`, `api`, then archive.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+What was done:
+
+- **The macro.** `shuyi::action_set!` takes `: optional` and
+  `: optional repeat` after an action, and its `is_required` answers
+  `false` for those (`crates/shuyi/src/action_set_macro.rs`). Anything
+  else after an action, `repeat optional` too, is a `compile_error!`
+  listing the flags; two fixtures of `cargo xtask compile-messages` hold
+  the message (`crates/xtask/compile-messages/action_set_macro.rs` and
+  `action_set_macro_flag_order.rs`).
+- **The statement.** `GameData::takes_controller` (`true` by default),
+  which a game on the short path answers with
+  `BasicGame::no_controller()` (`BasicData::no_controller`). The
+  engine's screens read `Ctx::shows_controller()`: `Game` keeps
+  `Ctx::device` on the keyboard while it is false, so every help line
+  names keys, and the Key bindings screen shows its keys alone (no row
+  to switch sides, no button slots) and closes once each required
+  action has a key (`KeyBindingsScreen::is_keyboard_only`).
+- **The check.** `GameControls::with_controller` and
+  `FitRule::NoKeyboard`: `check --target` checks no buttons for such a
+  game, and fails a target with no keyboard, the answer carrying the new
+  code `SH3027` (`crates/cli/errors/SH3027.md`). `BasicTools::controls`
+  passes the game's answer.
+- ADR-0246. The `shuyi-input` skill, the book's chapter 4 (a new
+  section, *A game that takes no controller*, and `: optional` in the
+  macro's snippet) and chapter 9, and `docs/contract.md`'s
+  `check --target`.
+- Tests: `crates/shuyi/tests/action_set.rs` (each flag form),
+  `crates/shuyi/tests/no_controller.rs` (a short-path game whose player
+  leaves the Key bindings screen with keys only, and the same game
+  taking a controller held for its buttons), the Key bindings screen's
+  unit tests and a snapshot of its own, `crates/ui/src/input/fit/tests.rs`,
+  `crates/cli/src/contract/check.rs` and `crates/cli/src/basic/tests.rs`.
+
+Checked: the fourth criterion by the binary on a real game, the Snake
+example (`examples/snake`, a short-path game that lists the Playdate)
+with `.no_controller()` added to its `game()` for the run and taken out
+again: `cargo shuyi check --target playdate` exits 1 with the problem
+about `targets."playdate"` and `error[SH3027]` (`--json`: `ok` false,
+`code` `SH3027`), and `--target desktop` says OK. Two tests hold it:
+`targets` (the function behind `check --target`) on a game whose tools
+say it takes no controller, for `playdate`, `desktop` and `all`, and
+`BasicTools::controls` on a `BasicGame` with and without
+`no_controller`, over the shipped profiles of `desktop`, `web`,
+`playdate` and `steam-deck`.
+
+Deviations:
+
+- The statement is a provided method, not the constant the cold read
+  settled (Q1): a game on the short path, as the game that asked, has
+  the engine's `BasicData` and can't override a constant of a trait it
+  doesn't implement. ADR-0246 records it.
+- The compile-fail cases are `compile-messages` fixtures, as the
+  repository has no trybuild (Q6).
+- `SH3027` is on the answer, and the problem in the target's report
+  names `targets."<id>"`: `TargetProblem` has no code of its own (Q7).
+- A button the keymap file still binds keeps acting (Q8): the statement
+  hides the controller, it turns nothing off, and the keymap file's
+  format is unchanged.
+- Files the ticket didn't name: `site/snippets/src/actions.rs` (the
+  book's code is compiled there: `keys_only_game`, and `FarmAction`'s
+  `Overview` is now `optional`); `crates/cli/schemas/check.output.json`
+  and `export.output.json`, where only the description of a problem's
+  `setting` changed, so `versions.json` gains a line that keeps the
+  contract at version 62; `check.rs`'s `targets` gave its reading of the
+  controls to a helper, `controls_of`, to stay under clippy's hundred
+  lines.
+- The PR is past the ticket's split point (1,000 lines): the
+  `check --target` refusal was written and tested before the count
+  passed it, so it lands here (`work-ticket` §3, a split keeps finished
+  work).
+- 2432's clause on this ticket is rewritten as what now holds, with what
+  this ticket hands it: its `POINTER_ONLY` constant has the same fault
+  as `CONTROLLER` had, and the two places that read the statement.
+
+Behaviour: shuyi: `action_set!`'s compile error for a word that is no
+flag of an action now lists `optional` and `optional repeat` beside
+`repeat`.
+
+No break: every public item is an addition (`cargo xtask api`). Nothing
+in the game must change: it builds `GameControls::new(keymap)`, which
+takes a controller as before, and writes its `Action` by hand (searched
+its repository for `action_set!`, `GameControls`, `FitRule`,
+`takes_controller` and `no_controller`).
+
+Coordinated: 2430, 2431, 2893, 2894 and 4239 were told the files
+(`[shuyi-intent]`); none answered with an overlap.
+
+Follow-ups: none

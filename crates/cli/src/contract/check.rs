@@ -27,7 +27,7 @@ use serde::{Deserialize, Serialize};
 use shuyi_assets::ContentError;
 use shuyi_assets::font;
 use shuyi_assets::target::Color;
-use shuyi_ui::input::fit::FitRule;
+use shuyi_ui::input::fit::{Controls, FitRule};
 
 use super::codes::Code;
 use super::target::{self, Level, TargetReport};
@@ -170,6 +170,38 @@ fn undrawn(game: &dyn GameTools) -> Result<Option<Vec<ContentError>>, (Code, Str
     Ok(Some(font::undrawn(&atlas, &lang.lang)))
 }
 
+/// The controls `game`'s tools give, for the check of each target's
+/// inputs; none, with a line in `limits`, when there are no tools or they
+/// offer none. Controls that don't load refuse the whole check, with
+/// their code and why.
+fn controls_of(
+    game: Option<&dyn GameTools>,
+    limits: &mut Vec<String>,
+) -> Result<Option<Box<dyn Controls>>, (Code, String)> {
+    match game.map(GameTools::controls) {
+        Some(Some(Ok(controls))) => Ok(Some(controls)),
+        Some(Some(Err(e))) => {
+            let error = format!("the game's controls don't load: {e}");
+            Err((code_of(&e), error))
+        }
+        Some(None) => {
+            limits.push(
+                "the controls aren't checked: the game's tools don't offer them \
+                 (GameTools::controls)"
+                    .to_owned(),
+            );
+            Ok(None)
+        }
+        None => {
+            limits.push(format!(
+                "the controls aren't checked: they need the game's tools, and {FILE} names no \
+                 game tool program (`game`)"
+            ));
+            Ok(None)
+        }
+    }
+}
+
 /// `check --target`: how the game of `config` (the project at `root`)
 /// fits the targets `input` asks for; its controls and a one-bit target's
 /// patterns too with its tools, `game`.
@@ -191,27 +223,9 @@ pub fn targets(
     // Whether a target was refused for having no keyboard, in a game that
     // takes no controller: the answer then carries that problem's code.
     let mut no_keyboard = false;
-    let controls = match game.map(GameTools::controls) {
-        Some(Some(Ok(controls))) => Some(controls),
-        Some(Some(Err(e))) => {
-            let error = format!("the game's controls don't load: {e}");
-            return Answer::failed(Op::Check, code_of(&e), error);
-        }
-        Some(None) => {
-            limits.push(
-                "the controls aren't checked: the game's tools don't offer them \
-                 (GameTools::controls)"
-                    .to_owned(),
-            );
-            None
-        }
-        None => {
-            limits.push(format!(
-                "the controls aren't checked: they need the game's tools, and {FILE} names no \
-                 game tool program (`game`)"
-            ));
-            None
-        }
+    let controls = match controls_of(game, &mut limits) {
+        Ok(controls) => controls,
+        Err((code, why)) => return Answer::failed(Op::Check, code, why),
     };
     let app = config
         .app

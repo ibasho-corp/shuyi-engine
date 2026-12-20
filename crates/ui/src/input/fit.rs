@@ -102,9 +102,6 @@ impl<A: ActionSet> ScreenActions<A> {
 pub enum FitRule {
     /// The keymap has no buttons for a target that has no keyboard.
     NoLayout,
-    /// The game takes no controller, and the target has no keyboard:
-    /// nothing there plays it.
-    NoKeyboard,
     /// A binding uses a button the target doesn't have, or a chord it
     /// doesn't list.
     NotOnTarget,
@@ -117,6 +114,9 @@ pub enum FitRule {
     /// A screen doesn't declare its actions, so every action counts as
     /// its: a warning, not an error.
     Undeclared,
+    /// The game takes no controller, and the target has no keyboard:
+    /// nothing there plays it.
+    NoKeyboard,
 }
 
 impl FitRule {

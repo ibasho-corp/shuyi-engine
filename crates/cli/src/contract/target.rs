@@ -92,9 +92,9 @@ pub struct TargetProblem {
     /// The game's setting it is about: in `shuyi.ron`
     /// (`targets."playdate".frame`; `targets."playdate"` for a target a
     /// game that takes no controller can't be played on), the keymap
-    /// file's table for the target (`keymap targets."playdate"`), a screen's declaration
-    /// (`screen "title"`), or the skin's pattern map
-    /// (`files/palette@onebit.ron`).
+    /// file's table for the target (`keymap targets."playdate"`), a
+    /// screen's declaration (`screen "title"`), or the skin's pattern
+    /// map (`files/palette@onebit.ron`).
     pub setting: String,
     /// What is wrong, with the numbers.
     pub message: String,
