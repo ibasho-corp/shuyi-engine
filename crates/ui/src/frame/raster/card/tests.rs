@@ -424,15 +424,30 @@ fn the_half_card_shows_the_whole_card_at_half_size() {
 #[test]
 fn its_sorted_sprites_are_kept_in_their_keys_order() {
     let card = build();
-    let keyed: Vec<Sprite> = sprites(&card)
+    // Each keyed item's key and foot, in draw order: the sprites', and the
+    // two atlas sprites'.
+    let keyed: Vec<(SortKey, i32, bool)> = items(&card)
+        .into_iter()
+        .filter_map(|item| match item {
+            Item::Sprite(s) => Some((s.sort, s.foot(), false)),
+            Item::Painted(p) => Some((p.sort, p.foot(), true)),
+            Item::Rect(_) | Item::Gizmo(_) => None,
+        })
+        .filter(|(sort, ..)| !sort.is_default())
+        .collect();
+    assert_eq!(keyed.len(), 20);
+    assert!(keyed.windows(2).all(|pair| pair[0].0 <= pair[1].0));
+    assert!(keyed.iter().all(|(sort, foot, _)| sort.y == *foot));
+    assert_eq!(keyed.iter().filter(|(sort, ..)| sort.z == 1).count(), 2);
+    // Two are atlas sprites, among the others, not after them all.
+    let atlas: Vec<usize> = (0..keyed.len()).filter(|&i| keyed[i].2).collect();
+    assert_eq!(atlas.len(), 2);
+    assert!(atlas.iter().all(|&i| i < 17), "{atlas:?}");
+    let sprites: Vec<Sprite> = sprites(&card)
         .into_iter()
         .filter(|s| !s.sort.is_default())
         .collect();
-    assert_eq!(keyed.len(), 20);
-    assert!(keyed.windows(2).all(|pair| pair[0].sort <= pair[1].sort));
-    // Each keyed by its foot, some by a base's: the foot isn't always the
-    // bottom of `dest`.
-    assert!(keyed.iter().all(|s| s.sort.y == s.foot()));
-    assert!(keyed.iter().any(|s| s.foot() != s.dest.y + s.dest.h - 1));
-    assert_eq!(keyed.iter().filter(|s| s.sort.z == 1).count(), 2);
+    // Some keyed by a base's foot: the foot isn't always the bottom of
+    // `dest`.
+    assert!(sprites.iter().any(|s| s.foot() != s.dest.y + s.dest.h - 1));
 }

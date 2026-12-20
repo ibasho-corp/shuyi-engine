@@ -10,7 +10,7 @@ use crate::prelude::*;
 use super::cursor::{self, CORNER_ARM, LARGE_CORNER_ARM, corner_arms};
 use super::{CELL_PX, Layout, OVERLAY_BLEND, TILE_W_CELLS, draw_terrain, tile_to_cell};
 use crate::frame::color::{EngineColor, Rgb};
-use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Layer, Overlay, PxRect, Rect};
+use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Layer, Overlay, PxRect, Rect, SortKey};
 use crate::grid::layout::px_rect;
 use crate::grid::ranges::RangeShow;
 use crate::grid::scene::{CursorStyle, CursorView, MapScene, RangeName};
@@ -334,7 +334,7 @@ fn draw_flat_cursor(
     };
     for rect in rects {
         if let Some(rect) = rect.intersect(&clip) {
-            buf.add_overlay(Overlay::new(rect, ink.color, Layer::Over));
+            buf.add_overlay(Overlay::new(rect, ink.color, Layer::Over).with_sort(SortKey::UI));
         }
     }
 }
