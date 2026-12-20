@@ -241,4 +241,5 @@ Templates: none, `template.rs` gains only a crate-private reader of the embedded
 
 Skills: none, no schema, template, format or problem code changed (the template's script is read, not changed).
 
-Coordinated: no peer answered an overlap; told 4236, 3529, 3761, 2288, 2843, 3512 and 3289.
+Coordinated: told 4236, 3529, 3761, 2288, 2843, 3512 and 3289.
+Coordinated: 3761 (both edit docs/contract.md: 3591 the `doctor` section, 3761 "The MCP server"; no shared lines, whichever lands second merges main as is)
