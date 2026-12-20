@@ -75,6 +75,20 @@ for (const kind of search.kinds) {
 if (search.find(index, "game", base).length !== search.most) {
     failures.push('"game" lists ' + search.find(index, "game", base).length + " pages, not the " + search.most + " the box shows");
 }
+// The best page of each kind is listed, however many pages of another
+// kind say the word more often: "game" is in nearly every page, of every
+// kind, and the list is still in the index's own order.
+const everyKind = search.find(index, "game", base);
+for (const kind of search.kinds) {
+    if (!everyKind.some((r) => r.kind === kind)) {
+        failures.push('"game" lists no page of the kind ' + kind);
+    }
+}
+const order = index.search("game", { fields: { title: { boost: 3 }, body: { boost: 1 } }, bool: "AND", expand: true }).map((hit) => hit.ref);
+const places = everyKind.map((r) => order.indexOf(r.url));
+if (places.some((place, i) => place < 0 || (i > 0 && place < places[i - 1]))) {
+    failures.push('"game" lists its pages out of the index\'s order (' + places.join(", ") + ")");
+}
 if (search.find(index, "zzqqxx", base).length !== 0) {
     failures.push('"zzqqxx", a word no page has, lists a page');
 }

@@ -45,11 +45,31 @@
   }
 
   // The best `MOST` pages for `query` in `index` (elasticlunr's, loaded),
-  // best first: each page's `url`, `title` and `kind`.
+  // best first: each page's `url`, `title` and `kind`. The best page of
+  // each kind is always among them: where the best `MOST` leave a kind
+  // out, its best page takes the place of the last page of a kind listed
+  // more than once. So a reader after the how-to finds it under a row of
+  // chapters that say the word more often.
   function find(index, query, base) {
-    return index.search(query, HOW).slice(0, MOST).map(function (hit) {
+    const hits = index.search(query, HOW).map(function (hit, place) {
       const doc = index.documentStore.getDoc(hit.ref);
-      return { url: hit.ref, title: (doc && doc.title) || hit.ref, kind: kind(hit.ref, base) };
+      return { url: hit.ref, title: (doc && doc.title) || hit.ref, kind: kind(hit.ref, base), place: place };
+    });
+    const shown = hits.slice(0, MOST);
+    for (const hit of hits.slice(MOST)) {
+      if (shown.some((page) => page.kind === hit.kind)) {
+        continue;
+      }
+      for (let i = shown.length - 1; i >= 0; i--) {
+        if (shown.filter((page) => page.kind === shown[i].kind).length > 1) {
+          shown.splice(i, 1);
+          shown.push(hit);
+          break;
+        }
+      }
+    }
+    return shown.sort((a, b) => a.place - b.place).map(function (page) {
+      return { url: page.url, title: page.title, kind: page.kind };
     });
   }
 

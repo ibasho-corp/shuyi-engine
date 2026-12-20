@@ -118,6 +118,13 @@ to find it but the menus.
 - "rebinding" lists the input how-to page second, after SH2204, whose
   title has the word; the criterion asks that it is listed, and only the
   quick start that it is first.
+- The list always holds the best page of each kind, which the ticket
+  didn't ask for: "rebinding" has nine pages today, the list shows
+  eight, and the pages that only say the word in their text score
+  within a tenth of each other, so a later PR adding one input page
+  could have pushed the how-to out and failed the search's test for
+  nothing of its own. Now the input how-to is listed while it is the
+  best how-to for the word (its skill says it ten times, the next once).
 - The index holds each page's whole text, so it is 3.2 MB as written
   (about 400 kB gzipped, as the host sends it). It is cut neither by
   `truncate_content_length`, which would hide words deep in a long

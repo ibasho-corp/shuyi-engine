@@ -828,7 +828,11 @@ the problem codes, the how-to pages, and the few pages outside Learn
   first time the box is focused, and says so under the box meanwhile.
 - **The results.** Every word typed must be in a page, a word in the
   title counts three times a word in the text, and the start of a word
-  finds the word. The list shows the best eight, each with its kind by
+  finds the word. The list shows the best eight, and always the best
+  page of each kind: where the best eight leave a kind out, its best
+  page takes the place of the last page of a kind listed more than once,
+  so a how-to isn't lost under chapters that say the word more often.
+  Each has its kind by
   its address (`KINDS` in the script: *Book* under `learn/book/`,
   *Problem code* under `learn/errors/`, *How-to* under `learn/how-to/`,
   *News* under `news/`, *Site* for the rest), and ends with *Search the
