@@ -15,6 +15,10 @@ All notable changes to Shuyi Engine are in this file, written from `tickets/done
 
 ## [0.2.0] - 2026-12-01
 
+### Security
+
+- shuyi-assets: a pack index no longer reads past its end (GHSA-aaaa-bbbb-cccc) ([Rebind keys at run time](https://github.com/ibasho-corp/shuyi-engine/blob/main/tickets/done/2402-rebind-keys-at-run-time.md) ([#37](https://github.com/ibasho-corp/shuyi-engine/pull/37)))
+
 ### Added
 
 - [Fixed-step timers](https://github.com/ibasho-corp/shuyi-engine/blob/main/tickets/done/2101-fixed-step-timers.md) ([#38](https://github.com/ibasho-corp/shuyi-engine/pull/38))

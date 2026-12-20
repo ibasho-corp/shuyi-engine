@@ -407,12 +407,12 @@ The sign-off also:
   `main` to the latest 0.x release, and check the rest against this
   list; if not, write it as above. 1132, parked, grows this file if it
   lands later.
-  - **Either order with 3512:** if 3512 is done, `SECURITY.md` gets one
-    line saying how a fix is released (a patch release of every crate,
-    a GHSA, affected versions yanked), linking 3512's ADR, and the
-    version-policy ADR cites it on fixes; if not, add that line here
-    linking the ADR 3512 will write, and 3512 makes its skill name
-    `release.yml` as the publish step.
+  - **From 3512 (done):** `SECURITY.md` gets one line saying how a fix
+    is released (a patch release of every crate, a GHSA, affected
+    versions yanked), linking
+    [ADR-0244](../../docs/adr/0244-security-releases.md), and the
+    version-policy ADR cites it on fixes. The `security-release` skill
+    names `.github/workflows/release.yml` as the publish step.
   - **Either order with 2846:** if 2846 is done, `SECURITY.md` links
     its page `docs/cyber-resilience.md` in one line (what the engine
     gives a game's maker for the EU Cyber Resilience Act); if not,

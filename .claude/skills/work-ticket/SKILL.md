@@ -560,6 +560,15 @@ asked of the user: `run-gates`' `reference/shared-failures.md` (ticket
    their own section, and the game's pin review reads them as it reads
    `Breaking:` lines.
 
+   A fix of a security hole, made with the `security-release` skill in
+   a draft advisory's private fork (ADR-0244), adds one `Security:` line
+   per hole; the changelog lists them first, in a *Security* section
+   (`tickets/README.md`, *Security lines*):
+
+   ```text
+   Security: <crate>[, <crate>…]: <what was fixed, and the GHSA id>
+   ```
+
    A change to a ticket command's JSON answer (`tickets ready`,
    `footprint`, `conflicts`, `doubt`) that breaks a reader raises the
    command's version, and gets one `Ticket commands:` line here and in

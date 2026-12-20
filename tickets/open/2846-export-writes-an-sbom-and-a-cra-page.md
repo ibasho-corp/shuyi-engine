@@ -125,11 +125,10 @@ is Nick's, asked in 3529; this ticket works with either answer.
   vulnerability; if not, the page names the Security tab's private
   reporting and says `SECURITY.md` comes with the first release, and
   2005 links the page from `SECURITY.md` when it writes it.
-- **Either order with 3512:** if 3512 is done, the page's statement on
-  how the engine handles vulnerabilities links 3512's ADR on security
-  releases; if not, the page says the engine fixes only its latest
-  release (2005's policy), and 3512 adds the link to its ADR on this page
-  when it lands.
+- **From 3512 (done):** the page's statement on how the engine handles
+  vulnerabilities links
+  [ADR-0244](../../docs/adr/0244-security-releases.md) on security
+  releases.
 - **Either order with 3529:** if 3529 is done, the CRA docs page states
   the engine's own position (its section *The engine's own position*) as
   Nick answered question 1 in `docs/decisions.md`; if not, the page says
@@ -140,7 +139,8 @@ is Nick's, asked in 3529; this ticket works with either answer.
 **Out (do not do):**
 - `SECURITY.md` itself, the community files and the issue forms: 2005
   and 2849.
-- How a security fix is released, advised and yanked: 3512.
+- How a security fix is released, advised and yanked: 3512 (done,
+  ADR-0244).
 - Deciding the engine's CRA position, or whether the game's own CRA
   duties are tracked on the game's side: 3529 asks Nick. This ticket
   takes no position.

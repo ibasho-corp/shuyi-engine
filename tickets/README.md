@@ -268,6 +268,22 @@ Ticket commands: <command> v<N>: <what a reader changes>
 `cargo xtask ticket-commands --check` (CI's `tickets` job) fails a break
 without one. The changelog doesn't read it: it is for tools, not games.
 
+### Security lines
+
+A ticket that fixes a security hole in the engine's own crates, made in
+a draft advisory's private fork by the `security-release` skill, gets a
+`Security:` line in its completion notes, one for each hole
+([ADR-0244](../docs/adr/0244-security-releases.md) §6):
+
+```text
+Security: <crate>[, <crate>…]: <what was fixed, and the GHSA id>
+```
+
+Only a hole ADR-0244 §1 counts gets one: an ordinary bug, even a crash,
+is a normal fix. `cargo xtask changelog` lists them in a *Security*
+section before the breaking changes, in `CHANGELOG.md` and the release's
+News post. A `Security:` line outside the completion notes is not read.
+
 ## Pull requests
 
 CI reads the ticket a PR is for from its **title** first, then its branch
