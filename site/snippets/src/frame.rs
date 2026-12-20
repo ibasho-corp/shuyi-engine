@@ -139,6 +139,37 @@ pub fn paint_plasma(step: u32, (x, y): (i32, i32), buf: &mut GlyphBuffer) {
 }
 // ANCHOR_END: plasma
 
+// ANCHOR: minimap
+/// The minimap's name among the frame's pictures.
+pub const MINIMAP: PaintedId = PaintedId::new("minimap");
+
+/// A skin that shows a minimap of the rooms the player has seen in
+/// `level`: a square of 4 × 4 pixels a room, eight rooms a row, shown
+/// twice its size with its top-left at `(x, y)`. The picture is tagged
+/// with what it was made from, so it's painted again only when a room is
+/// added or the level changes.
+pub fn paint_minimap(level: u8, seen: &[u8], (x, y): (i32, i32), buf: &mut GlyphBuffer) {
+    let made_from = [&[level], seen].concat();
+    buf.pictures_mut()
+        .tagged_or_insert_with(MINIMAP, &made_from, || {
+            let mut picture = Painted::rgba(32, 32);
+            let rows = picture.pixels_mut().as_chunks_mut::<4>().0.chunks_mut(32);
+            for (py, row) in (0u8..).zip(rows) {
+                for (px, pixel) in (0u8..).zip(row) {
+                    let room = py / 4 * 8 + px / 4;
+                    if seen.contains(&room) {
+                        *pixel = [255, 255, 255, 255];
+                    }
+                }
+            }
+            picture
+        });
+    let whole = Rect::new(0, 0, 32, 32);
+    let place = Rect::new(x, y, 64, 64);
+    buf.add_painted(PaintedSprite::new(MINIMAP, whole, place, Layer::Over));
+}
+// ANCHOR_END: minimap
+
 // ANCHOR: tiles
 /// The game's panel frame: `picture` cut 4 pixels in on each side, its
 /// edges repeated rather than stretched, drawn twice its size. Give it
@@ -442,6 +473,40 @@ mod tests {
         assert_ne!(revision(1), first);
     }
     // ANCHOR_END: test_plasma
+
+    // ANCHOR: test_minimap
+    #[test]
+    fn the_minimap_is_painted_again_only_when_a_room_is_added() {
+        let black = Cell::new(' ', Rgb::new(0, 0, 0), Rgb::new(0, 0, 0));
+        let mut buf = GlyphBuffer::new(48, 24, black);
+        let mut revision = |seen: &[u8]| {
+            buf.fill_rect(buf.bounds(), black);
+            paint_minimap(3, seen, (8, 8), &mut buf);
+            buf.pictures().get(MINIMAP).map(Painted::revision)
+        };
+        let first = revision(&[0, 1]);
+        // The same rooms: the picture is kept, and nothing is painted.
+        assert_eq!(revision(&[0, 1]), first);
+        // A room more: painted again.
+        assert_ne!(revision(&[0, 1, 9]), first);
+        let made_from = buf.pictures().get(MINIMAP).map(Painted::tag);
+        assert_eq!(made_from, Some(&[3, 0, 1, 9][..]));
+    }
+    // ANCHOR_END: test_minimap
+
+    #[test]
+    fn the_minimaps_pixels_are_its_rooms() {
+        let black = Cell::new(' ', Rgb::new(0, 0, 0), Rgb::new(0, 0, 0));
+        let mut buf = GlyphBuffer::new(48, 24, black);
+        paint_minimap(3, &[9], (8, 8), &mut buf);
+        let picture = buf.pictures().get(MINIMAP).unwrap();
+        // Room 9 is the second of the second row: pixels 4 to 7 each way.
+        assert_eq!(picture.rgba_at(4, 4), [255; 4]);
+        assert_eq!(picture.rgba_at(7, 7), [255; 4]);
+        assert_eq!(picture.rgba_at(3, 4), [0; 4]);
+        assert_eq!(picture.rgba_at(8, 7), [0; 4]);
+        assert_eq!(buf.painted_sprites()[0].dest, Rect::new(8, 8, 64, 64));
+    }
 
     #[test]
     fn the_plasmas_pixels_are_its_waves() {

@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-20
 ---
 
 # 4151 — A painted picture carries a caller's tag
@@ -186,27 +186,27 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A picture made with `tagged(b"a")` answers `tag() == b"a"`, and
+- [x] A picture made with `tagged(b"a")` answers `tag() == b"a"`, and
       one never tagged answers an empty tag.
-- [ ] `set_tag` leaves `revision()` and `fingerprint()` as they were.
-- [ ] `tagged_or_insert_with(id, b"a", make)` twice runs `make` once;
+- [x] `set_tag` leaves `revision()` and `fingerprint()` as they were.
+- [x] `tagged_or_insert_with(id, b"a", make)` twice runs `make` once;
       then with `b"b"` it runs `make` again, and the picture's revision
       is past the old one's.
-- [ ] With an empty tag, `tagged_or_insert_with` runs `make` at every
+- [x] With an empty tag, `tagged_or_insert_with` runs `make` at every
       call. Over a picture put in with `insert` and no tag, it runs
       `make` for any tag.
-- [ ] A buffer with a tagged picture, blitted into another buffer,
+- [x] A buffer with a tagged picture, blitted into another buffer,
       leaves the same tag in the receiving table. So do `set_backdrop`
       and `clone_from`.
-- [ ] `update` with a picture of the same look and another tag keeps
+- [x] `update` with a picture of the same look and another tag keeps
       the table's revision and takes the new tag.
-- [ ] No existing snapshot changes.
-- [ ] A new ADR extends ADR-0078 and is in the index.
-- [ ] `cargo xtask api` shows only additions.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] No existing snapshot changes.
+- [x] A new ADR extends ADR-0078 and is in the index.
+- [x] `cargo xtask api` shows only additions.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -222,7 +222,39 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. It names the game PR
-that moves the pin, game#1552's.)*
+Done as scoped. `Painted` has a tag (`tag`, `set_tag`, `tagged`), and
+`PaintedTable::tagged_or_insert_with` answers for one. `clone`,
+`clone_from` and `insert` bring the tag; `update` and `absorb` give the
+table's picture the incoming tag also when the looks are equal, its
+revision and pixels kept. `same_look` and `fingerprint` leave the tag
+out; `Debug` ends ` tag=<n>B` for a tagged picture. ADR-0247 extends
+ADR-0078. The book's *A picture the skin paints* gains the minimap
+(anchors `minimap` and `test_minimap`), the `shuyi-screen` skill a
+paragraph, and the module doc of `painted.rs` an example.
+
+Deviations:
+
+- `insert`, `update` and `tagged_or_insert_with` share one private
+  function, `put`, for "over another, at a revision past the old one's";
+  `update` and `absorb` set the tag through a private `carry_tag`, which
+  calls `set_tag` only when the tag differs. What they do is as scoped.
+- The buffer tests (`blit`, `set_backdrop`, `clone_from`) are in
+  `crates/ui/src/frame/painted/tests.rs`, beside the blit and backdrop
+  tests already there, not in `frame/tests.rs`.
+- The ADR's row in the index is written by the adr-index bot on `main`
+  after the merge (`write-adr`, step 5): this PR adds the ADR's file
+  only.
+- `cargo xtask api` listed the four new methods and changed no file, so
+  there was nothing of its to commit.
+
+Nothing in the game must change: every new item is an addition, and a
+picture nobody tags reads, compares and prints as before. Searched the
+game with `gh search code --repo ibasho-corp/visions-of-shuyi
+'pictures_mut'` and `'Painted'`: `crates/ui/src/map_view/sprite/drift/made.rs`
+is its only code that makes a painted picture, and it tags none.
+
+Coordinated: no answers. Told the sessions of 4243, 2429, 2431 and 4245
+which files this ticket writes; none wrote back about an overlap.
+
+Game: game#1552
+Follow-ups: none
