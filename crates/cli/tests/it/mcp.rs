@@ -547,13 +547,21 @@ fn read_perf_as_a_stream(client: &mut Client) {
     let limits = reset["structuredContent"]["limits"].to_string();
     assert!(limits.contains("read from 0"), "{limits}");
 
-    // `run --perf --perf-out`: a summary, and a line per kept frame.
-    let dir = crate::scratch("mcp-perf");
-    let file = dir.join("perf.jsonl");
+    // `run --perf --perf-out`: a summary, and a line per kept frame,
+    // written from the project's folder (an absolute path is refused).
+    let outside = crate::scratch("mcp-perf").join("perf.jsonl");
+    let refused = client.call(
+        "run",
+        &json!({ "project": "examples/hello-grid",
+                "perf_out": outside.display().to_string() }),
+    );
+    assert_eq!(refused["structuredContent"]["code"], "SH0001", "{refused}");
+    assert!(!outside.exists());
+    let relative = format!("target/mcp-perf-{}/perf.jsonl", std::process::id());
+    let file = root().join("examples/hello-grid").join(&relative);
     let ran = client.call(
         "run",
-        &json!({ "project": "examples/hello-grid", "frames": 120,
-                "perf_out": file.display().to_string() }),
+        &json!({ "project": "examples/hello-grid", "frames": 120, "perf_out": relative }),
     );
     assert_eq!(ran["isError"], false, "{ran}");
     let answer = &ran["structuredContent"];
@@ -592,7 +600,10 @@ fn read_perf_as_a_stream(client: &mut Client) {
     });
     assert!(loaded, "{tags:?}");
     assert_eq!(summary["heap_growth"]["to"], 120, "{summary}");
-    let _ = std::fs::remove_dir_all(&dir);
+    if let Some(dir) = file.parent() {
+        let _ = std::fs::remove_dir_all(dir);
+    }
+    let _ = std::fs::remove_dir_all(outside.parent().unwrap_or(&outside));
     take_heap_snapshots_and_a_diff(client);
 }
 
