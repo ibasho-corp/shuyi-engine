@@ -25,6 +25,12 @@
 //! [`GameControls`] holds a game's keymap and screens for `shuyi check
 //! --target`, which asks it through the [`Controls`] trait, by target.
 //!
+//! **A game that takes no controller**
+//! ([`GameData::takes_controller`], said to the check with
+//! [`GameControls::with_controller`]) plays with its keys alone: the
+//! tables of buttons aren't checked, a target with a keyboard passes, and
+//! one without is refused ([`FitRule::NoKeyboard`], ADR-0246).
+//!
 //! [`Screen::actions`]: crate::screen::Screen::actions
 
 use crate::prelude::*;
@@ -96,6 +102,9 @@ impl<A: ActionSet> ScreenActions<A> {
 pub enum FitRule {
     /// The keymap has no buttons for a target that has no keyboard.
     NoLayout,
+    /// The game takes no controller, and the target has no keyboard:
+    /// nothing there plays it.
+    NoKeyboard,
     /// A binding uses a button the target doesn't have, or a chord it
     /// doesn't list.
     NotOnTarget,
@@ -357,15 +366,34 @@ impl ActionKeys {
 pub struct GameControls<A: ActionSet> {
     keymap: KeymapDef<A>,
     screens: Vec<ScreenActions<A>>,
+    /// Whether the game takes a controller.
+    controller: bool,
 }
 
 impl<A: ActionSet> GameControls<A> {
-    /// The game whose default bindings are `keymap`, with no screens yet.
+    /// The game whose default bindings are `keymap`, with no screens yet,
+    /// taking a controller.
     pub fn new(keymap: KeymapDef<A>) -> Self {
         Self {
             keymap,
             screens: Vec::new(),
+            controller: true,
         }
+    }
+
+    /// The same, taking a controller or not: what the game's data says
+    /// ([`GameData::takes_controller`]). A game that takes none is checked
+    /// on its keys alone ([`fit`](Self::fit)).
+    #[must_use]
+    pub fn with_controller(mut self, takes: bool) -> Self {
+        self.controller = takes;
+        self
+    }
+
+    /// Whether the game takes a controller (it does, until
+    /// [`with_controller`](Self::with_controller) says otherwise).
+    pub fn takes_controller(&self) -> bool {
+        self.controller
     }
 
     /// The same, with `screen` too. Every screen the game can show is
@@ -428,7 +456,10 @@ impl<A: ActionSet> GameControls<A> {
     /// doesn't declare its actions, then [`controls_fit`] on the keymap's
     /// table for the target. A target without a table plays with the keys
     /// if it has a keyboard (the keymap file's own check covers them), and
-    /// fails if it hasn't.
+    /// fails if it hasn't. For a game that takes no controller
+    /// ([`with_controller`](Self::with_controller)) no table is checked:
+    /// a target with a keyboard passes, and one without fails
+    /// ([`FitRule::NoKeyboard`]).
     pub fn fit(&self, profile: &TargetProfile) -> Vec<FitProblem> {
         let target = profile.id.as_str();
         let mut out: Vec<FitProblem> = self
@@ -447,6 +478,21 @@ impl<A: ActionSet> GameControls<A> {
                 ),
             })
             .collect();
+        if !self.controller {
+            if !profile.input.keyboard {
+                out.push(FitProblem {
+                    rule: FitRule::NoKeyboard,
+                    screen: None,
+                    actions: Vec::new(),
+                    inputs: Vec::new(),
+                    message: format!(
+                        "the game takes no controller, and {target} has no keyboard: nothing \
+                         there plays it"
+                    ),
+                });
+            }
+            return out;
+        }
         match self.keymap.target_buttons(target) {
             Some(layout) => out.extend(controls_fit(profile, layout, &self.screens)),
             None if profile.input.keyboard => {}
