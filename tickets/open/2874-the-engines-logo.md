@@ -19,8 +19,9 @@ Nick wants an opt-out "Made with Shuyi Engine" card at the start of every
 game, as other engines show theirs, and said it "probably needs our own
 logo and such" (`docs/decisions.md`, *2026-11-28: games show a "Made with
 Shuyi Engine" card unless they turn it off*). The engine has no logo:
-nothing under `site/` or anywhere else is one, and 2849 writes
-`TRADEMARKS.md` saying so.
+nothing under `site/` or anywhere else is one. There is no
+`TRADEMARKS.md` (`D-2026-12-19.9`): the README's *The name* holds the
+name's few rules (2849).
 
 This ticket makes the logo and the pictures the card is painted from.
 3279 builds the card itself and waits for this one.
@@ -73,18 +74,18 @@ about the logo is his to decide; the drawing is the agent's work.
   - `README.md`: what each file is, the colours, the space to keep clear
     around the mark, the smallest size it may be shown at, and that the
     files are the project's own under MIT OR Apache-2.0, while using
-    them to stand for the project is under `TRADEMARKS.md` (2849).
+    them to stand for the project is under the README's *The name*.
 - **The website and the README use it:** `site/static/` gets the favicon,
   `site/templates/base.html` links it and shows the wordmark in the
   header; the root `README.md` shows the wordmark at its top.
 - **The docs map** (`docs/README.md`) gets a row for `brand/README.md`
   (the `document` skill).
-- **Either order with 2849:** if 2849 is done, `TRADEMARKS.md` says there
-  is no logo; replace that with the logo's terms: the logo may be shown
-  unchanged to say a game or a tool is made with or for Shuyi Engine; it
-  may not be altered, used as another product's logo, or used to suggest
-  the project endorses something. If not, nothing to do (2849 writes those
-  terms, since the logo exists by then).
+- **Either order with 2849:** if 2849 is done, add the logo's terms to
+  the README's *The name*: the logo may be shown unchanged to say a game
+  or a tool is made with or for Shuyi Engine; it may not be altered,
+  used as another product's logo, or used to suggest the project
+  endorses something. If not, nothing to do (2849 writes those terms,
+  since the logo exists by then).
 
 **Out (do not do):**
 - The card in the engine: painting it, when it shows, turning it off
@@ -105,7 +106,7 @@ the SVGs and the text grids). Counted from the steps and doubled.
 ## Implementation steps
 
 1. Read `docs/decisions.md` (2026-10-14 and 2026-11-28),
-   `docs/adr/0002-*.md` §8 and 2849's Scope (its `TRADEMARKS.md` bullet).
+   `docs/adr/0002-*.md` §8 and 2849's Scope (its clause with 2874).
 2. Sketch three different directions as text grids at 160×90 (a mark made
    of a grid of cells, a mark from the letter S, an abstract mark, for
    example). For each, draw the one-bit card at 200×120 and the 16×16

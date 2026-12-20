@@ -88,9 +88,14 @@ None. The product question (on unless turned off) is answered.
     a break.
   - `BasicGame::no_intro(self) -> Self`, which `BasicGame::start` hands
     to its `Start`.
-  - Neither `shuyi new` nor the templates ask or write anything: a new
-    game shows the card. The template's line budget doesn't move
-    (`cargo xtask template-lines --check`).
+  - The templates write nothing: a new game shows the card. The
+    template's line budget doesn't move (`cargo xtask template-lines
+    --check`). **From 3529 (done):** `shuyi new` asks whether a game
+    shows the card, default yes (`D-2026-12-19.6`); 2848 asks it.
+    **Either order with 2848:** if 2848 is done, it kept the answer
+    (`made_with_card`) without writing the call: make its "no" write
+    `.no_intro()` on the game's start, and drop its `limits` line; if
+    not, nothing to do (2848 writes the call).
 - **The pictures.** Copies of 2874's two card pictures in
   `crates/platform/intro/`, read with `include_bytes!` and named
   `intro::MADE_WITH_PNG` and `intro::MADE_WITH_ONE_BIT_PNG`.

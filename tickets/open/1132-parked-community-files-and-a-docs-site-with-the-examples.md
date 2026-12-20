@@ -74,15 +74,12 @@ take it out of *Still open*.
   AI-assisted work is judged by the gates.
 - `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), and issue and PR
   templates.
-- **Either order with 2849:** if 2849 is done, `CODE_OF_CONDUCT.md`, the
-  issue forms, the PR template and `SECURITY.md` exist; check them
-  against Nick's contribution policy and change only what the policy
-  changes; if not, write them as this Scope says (2849 then adds only
-  what is missing).
-- **Either order with 3529:** if 3529 is done, the answer on who may
-  send code (DCO, CLA, the relicensing promise) is in
-  `docs/decisions.md`, and this ticket doesn't ask it again and only
-  turns it on; if not, ask it here as the Nick input says.
+- **From 3529 (done):** the code of conduct, the issue forms and the PR
+  template stay here (`D-2026-12-19.7`); 2849 no longer writes them. Who
+  may send code (a DCO, a CLA, a relicensing promise) was left to be
+  decided when outside pull requests are wanted (`D-2026-12-19.10`), so
+  this ticket asks it, as the Nick input says. Nick expects no outside
+  contributors.
 - `SECURITY.md`, which 2005 writes (this ticket writes it if it lands
   first), with:
   - a *Supported versions* line: before the first release, `main` only;

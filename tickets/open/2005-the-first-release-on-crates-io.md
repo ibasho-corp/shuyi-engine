@@ -188,8 +188,7 @@ The sign-off also:
 
   Private vulnerability reporting was already on on 2026-11-23 (`gh api
   repos/ibasho-corp/shuyi-engine/private-vulnerability-reporting`), so check
-  it only. If 2849 is done and Nick bound the checks there, check the
-  ruleset read-only and skip that click.
+  it only.
 
 ## Scope
 
@@ -402,11 +401,10 @@ The sign-off also:
   0.x release only, no backports or LTS); how to report (the Security
   tab's "Report a vulnerability", never a public issue); and the
   response time, best effort with no number. It links
-  `docs/formats.md`, *Untrusted files* (3552, done). **Either order
-  with 2849:** if 2849 is done, `SECURITY.md` exists; change its *Supported versions* line from
-  `main` to the latest 0.x release, and check the rest against this
-  list; if not, write it as above. 1132, parked, grows this file if it
-  lands later.
+  `docs/formats.md`, *Untrusted files* (3552, done). **From 3529
+  (done):** this ticket writes it, and nothing else of the community
+  files comes before the release (`D-2026-12-19.7`). 1132, parked,
+  grows this file if it lands later.
   - **Either order with 3512:** if 3512 is done, `SECURITY.md` gets one
     line saying how a fix is released (a patch release of every crate,
     a GHSA, affected versions yanked), linking 3512's ADR, and the
@@ -422,8 +420,7 @@ The sign-off also:
     landed first).
 - **Owners and the credential:** `Zafnok` stays the crates' one owner,
   and the release's only credential is the trusted publisher's. The
-  list of accounts (`docs/continuity.md`) is written by 2849, or by 2016
-  if it is unparked first. At the release, add its crates.io row: the
+  list of accounts (`docs/continuity.md`) is written by 2869. At the release, add its crates.io row: the
   trusted publisher.
 - **Docs at the release's version** (2808): the release workflow runs
   `cargo xtask llms --full-only --out <dir>` at the tag and attaches

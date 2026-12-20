@@ -54,8 +54,9 @@ the sentence that is wrong. No technical questions.
     also says what has not been done, each item with its ticket or
     decision: no person reads or reviews the code, by Nick's choice
     (D-2026-12-16.1); the weekly full mutation run has
-    not yet finished (3553); and the legal stance on agent-written code
-    (3529's answer, or "not decided yet").
+    not yet finished (3553); and the legal stance on agent-written code:
+    a one-page policy and a check against pasted license text
+    (`D-2026-12-19.4`, 2847).
   - **Either order with 2889:** if 2889 is done, *How it is built*
     links the README's section and says the same about the gates and
     the limits; if not, nothing to do (2889 links this page once it

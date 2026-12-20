@@ -70,7 +70,11 @@ their steps. Until then, use what is below.
   an effect over the screen) says the lowest tier it plays at, and a
   skin draws its still below that: `tier.plays(lowest)`. The Playdate is
   `Reduced`. A debug build shows another tier with
-  `SHUYI_GRAPHICS=reduced`.
+  `SHUYI_GRAPHICS=reduced`. Write the look's tier and stills as a
+  `Motion` in its data file (`motion: (lowest: Reduced, stills: {
+  Minimal: (show: FirstFrame) })`, `shuyi::assets::target`), draw what
+  `motion.drawn(tier)` says, and hand every moving look to
+  `target::check` in a content test: a tier with no still fails it.
 - **Animation clips.** `AnimationClip`, `AnimationSet` and
   `frame_at`, in `shuyi::prelude`: a sheet's frames, each
   with its time, played forward, backward or back and forth, looped,

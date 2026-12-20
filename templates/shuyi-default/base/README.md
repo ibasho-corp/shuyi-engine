@@ -26,6 +26,8 @@ cargo shuyi web              # its web page, in dist/web/ (serve it over HTTP)
 | `crates/game/tests/` | The game played through the engine's Harness, and through its tools |
 | `shuyi.ron` | The project file of the engine's tools |
 | `AGENTS.md` | How to work on the game, for people and agents |
+| `work/` | The backlog: one file per work item; its `README.md` says the format |
+| `decisions/` | The decisions: one file per decision, the words and the rule they make; its `README.md` says the format |
 | `.claude/skills/` | The engine's skills for coding agents: how to do each kind of task on the game |
 | `scripts/setup-linux.sh` | Sets up Linux to build the game: the C linker, `pkg-config`, the system libraries and the pinned Rust (`bash scripts/setup-linux.sh`) |
 | `.devcontainer/` | A dev container (or a GitHub Codespace) set up by that script |
