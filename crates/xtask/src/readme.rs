@@ -336,7 +336,7 @@ mod tests {
     }
 
     #[test]
-    fn the_repositorys_process_fails() {
+    fn a_word_of_the_process_fails() {
         let readme = format!("{}\nAs game ADR-0063 says, and Ticket 2843.\n", good());
         assert_eq!(
             errors(&readme),
