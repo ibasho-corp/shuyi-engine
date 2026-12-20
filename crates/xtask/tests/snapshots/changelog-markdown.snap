@@ -1,6 +1,6 @@
 # Changelog
 
-Every ticket done, by release and then by area, with the engine's breaking changes and the behaviour a game sees change first. Written from `tickets/done/` and the merges by `cargo xtask changelog`.
+Every ticket done, by release and then by area, with the security fixes, the engine's breaking changes and the behaviour a game sees change first. Written from `tickets/done/` and the merges by `cargo xtask changelog`.
 
 ## Unreleased
 
@@ -14,6 +14,10 @@ Every ticket done, by release and then by area, with the engine's breaking chang
 - 1 dependency update
 
 ## v0.2.0 — 2026-12-01
+
+### Security
+
+- shuyi-assets: a pack index no longer reads past its end (GHSA-aaaa-bbbb-cccc) ([Rebind keys at run time](https://github.com/ibasho-corp/shuyi-engine/blob/main/tickets/done/2402-rebind-keys-at-run-time.md) ([#37](https://github.com/ibasho-corp/shuyi-engine/pull/37)))
 
 ### Breaking changes
 

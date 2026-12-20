@@ -20,7 +20,9 @@ use std::process::Command;
 
 use serde::Deserialize;
 
-use crate::tickets::{behaviour_lines, breaking_lines, extract_frontmatter, read_ticket_files};
+use crate::tickets::{
+    behaviour_lines, breaking_lines, extract_frontmatter, read_ticket_files, security_lines,
+};
 
 /// The repository, for the links to a ticket and a PR.
 pub(crate) const REPO_URL: &str = "https://github.com/ibasho-corp/shuyi-engine";
@@ -193,6 +195,9 @@ struct Entry {
     /// Its `Behaviour:` lines (ticket 2066): what a game sees change with no
     /// break.
     behaviour: Vec<String>,
+    /// Its `Security:` lines (ticket 3512, ADR-0244 §6): a hole it fixed,
+    /// listed before everything else.
+    security: Vec<String>,
     migrations: Vec<Migration>,
 }
 
@@ -230,6 +235,10 @@ fn read_entry(file: &str, content: &str) -> Result<Entry, String> {
         behaviour: behaviour_lines(body)
             .into_iter()
             .map(|l| l.trim_start_matches("Behaviour:").trim().to_string())
+            .collect(),
+        security: security_lines(body)
+            .into_iter()
+            .map(|l| l.trim_start_matches("Security:").trim().to_string())
             .collect(),
         migrations: migrations(&path, &content)?,
     })
@@ -324,9 +333,17 @@ impl Release {
         self.tickets.iter().map(|t| t.breaking.len()).sum()
     }
 
+    fn security_count(&self) -> usize {
+        self.tickets.iter().map(|t| t.security.len()).sum()
+    }
+
     fn description(&self) -> String {
         let n = self.tickets.len();
         let mut text = format!("{n} ticket{} done", plural(n));
+        let fixes = self.security_count();
+        if fixes > 0 {
+            let _ = write!(text, ", {fixes} security fix{}", plural_es(fixes));
+        }
         let b = self.breaking_count();
         if b > 0 {
             let _ = write!(text, ", {b} breaking change{}", plural(b));
@@ -334,6 +351,10 @@ impl Release {
         text.push('.');
         text
     }
+}
+
+fn plural_es(n: usize) -> &'static str {
+    if n == 1 { "" } else { "es" }
 }
 
 fn plural(n: usize) -> &'static str {
@@ -620,94 +641,118 @@ fn migration_guide(release: &Release, level: usize) -> String {
 fn notes(release: &Release, style: Format, level: usize) -> String {
     let mut out = String::new();
     match style {
-        Format::Markdown => {
-            if release.breaking_count() > 0 {
-                out.push_str(&heading(level, "Breaking changes"));
-                for t in &release.tickets {
-                    for b in &t.breaking {
-                        let _ = writeln!(out, "- {} ({})", escape_md(b), ticket_line(t));
-                    }
-                }
-                out.push('\n');
-            }
-            if release.tickets.iter().any(|t| !t.behaviour.is_empty()) {
-                out.push_str(&heading(level, "Behaviour changes"));
-                for t in &release.tickets {
-                    for b in &t.behaviour {
-                        let _ = writeln!(out, "- {} ({})", escape_md(b), ticket_line(t));
-                    }
-                }
-                out.push('\n');
-            }
-            out.push_str(&migration_guide(release, level));
-            let mut current = None;
-            for t in &release.tickets {
-                let (block, name) = area(&t.id);
-                if current != Some(block) {
-                    if current.is_some() {
-                        out.push('\n');
-                    }
-                    out.push_str(&heading(level, name));
-                    current = Some(block);
-                }
-                let _ = writeln!(out, "- {}", ticket_line(t));
-            }
+        Format::Markdown => markdown_notes(release, level, &mut out),
+        Format::KeepAChangelog => keep_a_changelog_notes(release, level, &mut out),
+    }
+    out
+}
+
+/// One section of lines read from the tickets' notes (`Security:`,
+/// `Breaking:`, `Behaviour:`), each with its ticket; none if no line.
+fn lines_section(
+    release: &Release,
+    level: usize,
+    name: &str,
+    lines: impl Fn(&Entry) -> &[String],
+    out: &mut String,
+) {
+    if release.tickets.iter().all(|t| lines(t).is_empty()) {
+        return;
+    }
+    out.push_str(&heading(level, name));
+    for t in &release.tickets {
+        for line in lines(t) {
+            let _ = writeln!(out, "- {} ({})", escape_md(line), ticket_line(t));
+        }
+    }
+    out.push('\n');
+}
+
+fn markdown_notes(release: &Release, level: usize, out: &mut String) {
+    lines_section(release, level, "Security", |t| &t.security, out);
+    lines_section(release, level, "Breaking changes", |t| &t.breaking, out);
+    lines_section(release, level, "Behaviour changes", |t| &t.behaviour, out);
+    out.push_str(&migration_guide(release, level));
+    let mut current = None;
+    for t in &release.tickets {
+        let (block, name) = area(&t.id);
+        if current != Some(block) {
             if current.is_some() {
                 out.push('\n');
             }
-            let others = counts(release);
-            if !others.is_empty() {
-                out.push_str(&heading(level, "Other changes"));
-                for line in others {
-                    let _ = writeln!(out, "- {line}");
-                }
-                out.push('\n');
-            }
+            out.push_str(&heading(level, name));
+            current = Some(block);
         }
-        Format::KeepAChangelog => {
-            let mut added = Vec::new();
-            let mut fixed = Vec::new();
-            let mut changed = Vec::new();
-            for t in &release.tickets {
-                for b in &t.breaking {
-                    changed.push(format!(
-                        "**Breaking:** {} ({})",
-                        escape_md(b),
-                        ticket_line(t)
-                    ));
-                }
-            }
-            for t in &release.tickets {
-                for b in &t.behaviour {
-                    changed.push(format!(
-                        "**Behaviour:** {} ({})",
-                        escape_md(b),
-                        ticket_line(t)
-                    ));
-                }
-            }
-            for t in &release.tickets {
-                match t.kind.as_str() {
-                    "feature" => added.push(ticket_line(t)),
-                    "bug" => fixed.push(ticket_line(t)),
-                    _ => changed.push(ticket_line(t)),
-                }
-            }
-            changed.extend(counts(release));
-            for (name, lines) in [("Added", added), ("Changed", changed), ("Fixed", fixed)] {
-                if lines.is_empty() {
-                    continue;
-                }
-                out.push_str(&heading(level, name));
-                for line in lines {
-                    let _ = writeln!(out, "- {line}");
-                }
-                out.push('\n');
-            }
-            out.push_str(&migration_guide(release, level));
+        let _ = writeln!(out, "- {}", ticket_line(t));
+    }
+    if current.is_some() {
+        out.push('\n');
+    }
+    let others = counts(release);
+    if !others.is_empty() {
+        out.push_str(&heading(level, "Other changes"));
+        for line in others {
+            let _ = writeln!(out, "- {line}");
+        }
+        out.push('\n');
+    }
+}
+
+fn keep_a_changelog_notes(release: &Release, level: usize, out: &mut String) {
+    let mut added = Vec::new();
+    let mut fixed = Vec::new();
+    let mut changed = Vec::new();
+    let security: Vec<String> = release
+        .tickets
+        .iter()
+        .flat_map(|t| {
+            t.security
+                .iter()
+                .map(move |s| format!("{} ({})", escape_md(s), ticket_line(t)))
+        })
+        .collect();
+    for t in &release.tickets {
+        for b in &t.breaking {
+            changed.push(format!(
+                "**Breaking:** {} ({})",
+                escape_md(b),
+                ticket_line(t)
+            ));
         }
     }
-    out
+    for t in &release.tickets {
+        for b in &t.behaviour {
+            changed.push(format!(
+                "**Behaviour:** {} ({})",
+                escape_md(b),
+                ticket_line(t)
+            ));
+        }
+    }
+    for t in &release.tickets {
+        match t.kind.as_str() {
+            "feature" => added.push(ticket_line(t)),
+            "bug" => fixed.push(ticket_line(t)),
+            _ => changed.push(ticket_line(t)),
+        }
+    }
+    changed.extend(counts(release));
+    for (name, lines) in [
+        ("Security", security),
+        ("Added", added),
+        ("Changed", changed),
+        ("Fixed", fixed),
+    ] {
+        if lines.is_empty() {
+            continue;
+        }
+        out.push_str(&heading(level, name));
+        for line in lines {
+            let _ = writeln!(out, "- {line}");
+        }
+        out.push('\n');
+    }
+    out.push_str(&migration_guide(release, level));
 }
 
 fn dated(release: &Release) -> String {
@@ -724,8 +769,8 @@ fn markdown(releases: &[Release], title: bool) -> String {
         out.push_str(&heading(1, "Changelog"));
     }
     out.push_str(
-        "Every ticket done, by release and then by area, with the engine's breaking \
-         changes and the behaviour a game sees change first. Written from `tickets/done/` and the merges by `cargo xtask \
+        "Every ticket done, by release and then by area, with the security fixes, the \
+         engine's breaking changes and the behaviour a game sees change first. Written from `tickets/done/` and the merges by `cargo xtask \
          changelog`.\n\n",
     );
     for release in releases {
@@ -1033,7 +1078,9 @@ mod tests {
                 "Rebind keys at run time",
                 "bug",
                 "2026-11-20",
-                "- Behaviour: shuyi-input: a key held at rebinding no longer fires.",
+                "- Behaviour: shuyi-input: a key held at rebinding no longer fires.\n\
+                 - Security: shuyi-assets: a pack index no longer reads past its end \
+                 (GHSA-aaaa-bbbb-cccc)",
             ),
             ticket(
                 "2101",
@@ -1167,6 +1214,28 @@ mod tests {
         assert!(
             kac.contains("- **Behaviour:** shuyi-input: a key held at rebinding no longer fires.")
         );
+    }
+
+    #[test]
+    fn security_lines_come_first_in_their_own_section() {
+        let releases = built();
+        let entry = releases[1].tickets.iter().find(|t| t.id == "2402").unwrap();
+        let line = "shuyi-assets: a pack index no longer reads past its end (GHSA-aaaa-bbbb-cccc)";
+        assert_eq!(entry.security, [line]);
+        assert_eq!(entry.behaviour.len(), 1);
+        let text = notes(&releases[1], Format::Markdown, 3);
+        assert!(text.starts_with("### Security\n\n- shuyi-assets: a pack index"));
+        assert!(text.find("### Security") < text.find("### Breaking changes"));
+        assert!(releases[1].description().contains("1 security fix"));
+        // A release with no `Security:` line has no such section.
+        for release in [&releases[0], &releases[2]] {
+            assert!(!notes(release, Format::Markdown, 3).contains("Security"));
+            assert!(!notes(release, Format::KeepAChangelog, 3).contains("Security"));
+            assert!(!release.description().contains("security"));
+        }
+        let kac = notes(&releases[1], Format::KeepAChangelog, 3);
+        assert!(kac.starts_with("### Security\n\n- shuyi-assets: a pack index"));
+        assert!(kac.find("### Security") < kac.find("**Breaking:**"));
     }
 
     #[test]

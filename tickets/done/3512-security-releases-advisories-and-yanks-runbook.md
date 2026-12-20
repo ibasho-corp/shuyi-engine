@@ -5,10 +5,10 @@ type: infra
 milestone: MVP
 model: opus-5.5 / gpt-6.2-sol
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-19
 ---
 
 # 3512 — Security releases, advisories and yanks follow a written runbook
@@ -188,23 +188,25 @@ and stars.
 
 ## Acceptance criteria
 
-- [ ] An ADR in `docs/adr/` decides what counts, the private fix, one
+- [x] An ADR in `docs/adr/` decides what counts, the private fix, one
       patch version of every crate, when to yank and when not, the GHSA
-      and CVE, who hears, and the RustSec route; the ADR index lists it.
-- [ ] `.claude/skills/security-release/SKILL.md` walks from a report to
+      and CVE, who hears, and the RustSec route; the ADR index lists it
+      (ADR-0244; the adr-index bot writes its row on `main` at the merge,
+      ADR-0182).
+- [x] `.claude/skills/security-release/SKILL.md` walks from a report to
       a closed advisory, names each of Nick's clicks with its URL, and
       `scripts/sync-agent-skills.ps1 -Check` passes.
-- [ ] No step of the skill opens a PR or an issue on another project.
-- [ ] A done ticket with `Security: shuyi-assets: …` gives a
+- [x] No step of the skill opens a PR or an issue on another project.
+- [x] A done ticket with `Security: shuyi-assets: …` gives a
       *Security* section with that line in `cargo xtask changelog`,
       before *Breaking changes*, in both formats; a release with none
       has no such section.
-- [ ] A `Security:` line outside the completion notes is not read.
-- [ ] `tickets/README.md` and the `work-ticket` skill describe the line.
-- [ ] If 2005 is done, `SECURITY.md` links the ADR. If 2846 is done,
+- [x] A `Security:` line outside the completion notes is not read.
+- [x] `tickets/README.md` and the `work-ticket` skill describe the line.
+- [x] If 2005 is done, `SECURITY.md` links the ADR. If 2846 is done,
       `docs/cyber-resilience.md` links it.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -219,5 +221,75 @@ and stars.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+- **The ADR,** [ADR-0244](../../docs/adr/0244-security-releases.md):
+  what counts, the fix in the draft advisory's temporary private fork,
+  the next patch of every crate (never a backport), the yank of every
+  crate of each affected version once the fix is live, a GHSA with a
+  CVE, who hears (a `Security:` line, the News post, the advisory), and
+  no RustSec filing (`D-2026-11-28.7`). It extends ADR-0037, ADR-0108
+  and ADR-0152, and stands alone: 2005's version-policy ADR isn't
+  written yet, and 2005 cites this one.
+- **The runbook,** `.claude/skills/security-release/SKILL.md`, from a
+  private report to a closed advisory, with Nick's clicks on
+  `https://github.com/ibasho-corp/shuyi-engine/security/advisories`,
+  his go before the merge and the tag, and his `cargo yank`. Its Codex
+  loader is from `scripts/sync-agent-skills.ps1`, and `-Check` passes.
+  No step opens a PR or an issue on another project.
+- **The `Security:` line:** `security_lines` in
+  `crates/xtask/src/tickets.rs`, over `notes_lines`. `cargo xtask
+  changelog` lists the lines in a *Security* section first, in the
+  Markdown (and the News post) and the Keep a Changelog output, and
+  counts them in a post's description ("1 security fix"). Its shape is
+  in `tickets/README.md` (*Security lines*) and the `work-ticket`
+  skill's notes step. `docs/releasing.md` points at the runbook
+  (the docs map's row for it covers releases).
+- **Checked on the day** (2026-12-19), and cited in the ADR: GitHub's
+  docs on the temporary private fork (no status checks run there; the
+  advisory merges its one pull request per branch with no branch rule
+  enforced), on the advisory's fields and the CVE request (usually
+  answered within 72 hours), and on publishing; `cargo yank`'s page;
+  crates.io's policies (a whole crate is deleted only under narrow
+  conditions, never a version). RustSec was not checked again: Nick's
+  answer stands.
+- **Deviations:**
+  - The ticket was 26 days old. Checked against `main`: 2005 and 2846
+    are still open, so `SECURITY.md` and `docs/cyber-resilience.md`
+    don't exist, and their *if not* branches were taken: 2005 adds the
+    `SECURITY.md` line, and 2846 links ADR-0244 from its page. Their
+    clauses now say so (**From 3512 (done)**), and 2028's **Out** line
+    names ADR-0244. 2849 is left as it was: 3529 (#1075) rewrites it,
+    and it no longer writes `SECURITY.md`. 3528 (done) settled RustSec before this
+    ticket started, as its text already said.
+  - Not in the steps: the changelog counts the security fixes in a
+    News post's description, beside its breaking changes, and the
+    runbook keeps the release smoke test for a security release, as
+    Nick asked for every release (`D-2026-11-28.1`).
+  - Because CI can't run in the private fork, the runbook runs the full
+    `cargo xtask gates` locally before the merge, not only `--fast`,
+    and checks `main`'s CI on the merge commit before the tag.
+- **For Nick:** a security release has four steps of yours: open the
+  draft advisory and its private fork, say go, click *Merge pull
+  request(s)* and then *Publish advisory* (and *Request CVE*), and run
+  `cargo yank` for each crate of each affected version.
+- **Local build:** the machine's commit charge was nearly full (2 to 7
+  GB free of 64) while this ran; rustc crashed with
+  `STATUS_STACK_BUFFER_OVERRUN` building `windows`, `shuyi-ui` and
+  `shuyi-cli`. `cargo clean -p` of those crates and a build with one
+  job (`CARGO_BUILD_JOBS=1`) passed.
+
+- `docs/decisions.md`'s entry of 2026-12-16 (`D-2026-12-16.4`) still
+  lists 3512 among what 2005 waits for, and the ticket lint warns. It is
+  Nick's dated record, left as written, as for 2359, 3044, 3284 and 3511
+  in the same list.
+
+Book: none, no public API changed: the changelog and the runbook are the
+repository's own tools, and the book doesn't describe either.
+
+Skills: none, no schema, template, format or problem code changed; the
+new skill is the repository's (`.claude/skills/`), not the shipped pack.
+
+Follow-ups: none
+
+No ticket: the change feed (3455) carries no `Security:` line, as it
+carries the changes a game must adapt its code to; a security fix needs
+a rebuild, which the advisory, Dependabot and the News post carry.

@@ -126,11 +126,10 @@ None. The engine's own CRA position is Nick's answer to 3529
   vulnerability; if not, the page names the Security tab's private
   reporting and says `SECURITY.md` comes with the first release, and
   2005 links the page from `SECURITY.md` when it writes it.
-- **Either order with 3512:** if 3512 is done, the page's statement on
-  how the engine handles vulnerabilities links 3512's ADR on security
-  releases; if not, the page says the engine fixes only its latest
-  release (2005's policy), and 3512 adds the link to its ADR on this page
-  when it lands.
+- **From 3512 (done):** the page's statement on how the engine handles
+  vulnerabilities links
+  [ADR-0244](../../docs/adr/0244-security-releases.md) on security
+  releases.
 - **From 3529 (done):** the page's section *The engine's own position*
   says the engine is a non-commercial open-source project under the
   CRA (`D-2026-12-19.1`): free and open source, never charging money,
@@ -141,7 +140,8 @@ None. The engine's own CRA position is Nick's answer to 3529
 **Out (do not do):**
 - `SECURITY.md` itself: 2005; the community files and the issue forms:
   1132 (parked).
-- How a security fix is released, advised and yanked: 3512.
+- How a security fix is released, advised and yanked: 3512 (done,
+  ADR-0244).
 - The engine's CRA position: Nick decided it in 3529
   (`D-2026-12-19.1`). The game's own CRA duties: the game's ticket
   `game#0938` (`D-2026-12-19.2`).
