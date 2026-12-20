@@ -2497,6 +2497,8 @@ fn the_prompts_game_is_the_printed_commands_game() {
         Step::Enter,
         // Online play: `none`, its one ready answer.
         picked(&["none"]),
+        // The kind: `tactics`, its one ready answer.
+        picked(&["tactics"]),
         picked(&["none"]),
         picked(&["no"]),
         picked(&["desktop", "playdate"]),

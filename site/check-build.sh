@@ -129,6 +129,29 @@ for page in index.html learn/index.html news/index.html news/atom.xml examples/i
   learn/how-to/index.html learn/how-to/shuyi-input/index.html; do
   [ -f "$out/one/$page" ] || fail "the build has no $page"
 done
+# The site's search (ticket 2893): Zola wrote the index and the engine that
+# reads it, with the engine's license beside it; the index is under its
+# budget, 1.5 times the 3,236,113 bytes it was when the search was added
+# (site/README.md, The search), since the box loads it whole; and every
+# page loads the script and has the box, hidden until the script shows it.
+search_budget=4854000
+search_index="$out/one/search_index.en.js"
+if [ -f "$search_index" ]; then
+  search_size="$(wc -c <"$search_index" | tr -d '[:space:]')"
+  echo "The search index is $search_size bytes; its budget is $search_budget."
+  [ "$search_size" -le "$search_budget" ] ||
+    fail "search_index.en.js is $search_size bytes, over its budget of $search_budget: leave a section out of it (in_search_index = false), or raise the budget in site/check-build.sh and site/README.md, saying why"
+else
+  fail "the build has no search_index.en.js: is build_search_index on in site/config.toml?"
+fi
+for file in elasticlunr.min.js elasticlunr-LICENSE.txt; do
+  [ -f "$out/one/$file" ] || fail "the build has no $file"
+done
+while IFS= read -r page; do
+  grep -qE '<script src="[^"]*/search\.js[^"]*" defer>' "$page" || fail "${page#"$out"/one/} doesn't load search.js"
+  grep -qF '<form class="site-search" id="site-search" role="search" hidden' "$page" ||
+    fail "${page#"$out"/one/} has no search box, hidden until search.js shows it"
+done < <(grep -rLF 'http-equiv="refresh"' "$out/one" --include='*.html')
 # News's drafts (ticket 2805): the example post, `draft = true`, is left out
 # of the build, its tag page and every feed; built with `--drafts`, as
 # `zola serve --drafts` shows it, it is on News, in the feed, on its tag's

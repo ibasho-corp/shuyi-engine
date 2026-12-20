@@ -96,6 +96,9 @@ None.
   never copied from DragonBones's samples.
 
 **Out (do not do):**
+- follow-ups written on 2026-12-20 for what the lines below leave out
+  (`docs/ROADMAP.md`, *A game-vocabulary list*): 4301 (IK constraints
+  read from the file);
 - Spine (2217);
 - scale, skew, meshes, IK (2105 doesn't have them; a follow-up of 2105
   first);

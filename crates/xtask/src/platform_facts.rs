@@ -1,7 +1,9 @@
 //! The platform facts (ticket 3365): what each device crate a backend is built on
 //! calls on each system, the vendor's documentation of it, and what holds each
 //! behavior the backend relies on, in `tools/platform-facts.ron`. `cargo xtask
-//! check-layers` checks them beside the layers, as CI's `layers` job runs it:
+//! check-platform-facts` checks them, in CI's `tickets` job: a sign-off and what
+//! waits name tickets, so a docs push can change the check's answer, and a job
+//! whose result such a push reuses can't run it (ticket 4239):
 //!
 //! 1. every crate of `tools/layers.ron`'s `devices` in `Cargo.lock` has an entry;
 //! 2. a crate read ([`Entry::Read`]) is read at the version locked: a crate that moved
@@ -87,6 +89,18 @@ pub struct Repo<'a> {
     pub guarded: &'a dyn Fn(&Guard) -> bool,
     /// Whether a ticket is open.
     pub open: &'a dyn Fn(&str) -> bool,
+}
+
+/// `cargo xtask check-platform-facts`: the facts at `repo_root` against the device
+/// crates `tools/layers.ron` names.
+pub fn run_repo(repo_root: &Path) -> Vec<String> {
+    let layers = fs::read_to_string(repo_root.join(crate::layers::LAYERS))
+        .map_err(|e| format!("{}: {e}", crate::layers::LAYERS))
+        .and_then(|text| crate::layers::parse_layers(&text));
+    match layers {
+        Ok(layers) => run(repo_root, &layers.devices),
+        Err(e) => vec![e],
+    }
 }
 
 /// Checks the facts at `repo_root` against the locked device crates `devices` names.

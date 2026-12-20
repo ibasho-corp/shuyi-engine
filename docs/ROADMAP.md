@@ -42,12 +42,11 @@ Nick's Chapter 1 playtest (game ticket 0804):
 ## Phase 2: the MVP, parity with the game
 
 <!-- Left before the release: written on main by the adr-index bot (cargo xtask roadmap) from tickets/; no PR edits it. -->
-*2 tickets are left before the first release (2005).*
+*1 ticket is left before the first release (2005).*
 
 | Ticket | What | Ready |
 | --- | --- | --- |
 | 2847 | Agent-written code has a provenance policy, and a PR that adds license text outside a notice file fails | ready |
-| 2893 | The site can be searched, over Learn, the problem codes and the how-to pages | ready |
 <!-- End of the list. -->
 
 The engine does everything the game needs today, from this repository,
@@ -814,7 +813,7 @@ Nick ran a sweep of the engine through Lauren Tan's four "delusional" prompts. T
 | 4122 | Shrink Item from 160 bytes by moving rare fields out of line |
 | 4201 | CI runs only the code jobs a diff's crates can reach (reverse-dependency closure), starting with xtask-only PRs |
 | 4236 (done) | A docs-only push runs again the tests that read the docs it changed, instead of reusing their result |
-| 4239 | A reused CI job runs no `cargo xtask` command whose result a docs push can change |
+| 4239 (done) | A reused CI job runs no `cargo xtask` command whose result a docs push can change |
 | 4240 (done) | SonarCloud measures xtask's coverage again, from the job that runs its tests |
 | 4202 (done) | At most one macOS job per PR run: the macOS queue is the tail of slow PR runs |
 | 4203 | `gates --fast` builds no engine: the engine lint and rust_lines move to a light shuyi-lint crate run by the light xtask |
@@ -1313,6 +1312,211 @@ The rest of real time stays parked, 1119 among them (now fixed-point
 numbers and the entity arena, after 2137). The small games of the gallery (2736–2738) and the roguelike
 (2735) are the eval's reference answers once they are unparked.
 
+### A game-vocabulary list (2026-12-20)
+
+Nick, 2026-12-20, of a public list of about 400 game-development terms
+in 15 groups (posted on X on 2026-12-13, as vocabulary to hand an agent
+so a game looks and feels right): "we need all of this ticketed", after
+the MVP. Each term was checked against the open and done tickets: a term
+counted as covered only where a ticket's Scope names it, and what was
+missing or left to a follow-up that did not exist is below, 83 tickets,
+all tier 2. About half of the list is 3D rendering, so most of it waits
+on the 3D block (3101-3123). Each ticket's Context lists the terms it
+takes; where rival techniques answer one problem (a dozen kinds of
+global illumination), a research ticket chooses before anything is
+built. The existing tickets whose Out lines sent work to a follow-up now
+name it.
+
+**Light, shadow and reflection in 3D.** Lighting; Shadows & Occlusion;
+Reflections. Already planned: directional, point and spot lights, shadow
+maps and cascades, cookies, a sky and fog (3103, 3104, 3117); lightmaps,
+probes and image-based light that another tool baked (3118); baked
+occlusion (3116); ambient occlusion and screen-space reflections as
+named effects with no method (3121); a light cycle (2369).
+
+| Ticket | What |
+| ------ | ---- |
+| 3125 | 3D lights in physical units |
+| 3126 | 3D area lights and shaped lights |
+| 3127 | 3D shadow quality |
+| 3128 | 3D ambient occlusion with a named method |
+| 3129 | Many lights in a 3D view |
+| 3130 | A physical sky in 3D views |
+| 3131 | The sky lights a 3D scene |
+| 3132 | `shuyi bake` computes 3D lightmaps and probes |
+| 3133 | 3D reflection probes |
+| 3134 | Planar reflections in 3D |
+| 3135 | Better screen-space reflections in 3D |
+| 3151 | Volumes of air in 3D |
+
+**The picture in 3D: exposure, lenses, the camera and time.**
+Post-Processing & Camera; Anti-Aliasing & Upscaling. Already planned:
+HDR with ACES and AgX, MSAA and FXAA, motion blur by the camera,
+chromatic aberration (3121); bloom, vignette, depth of field and a
+grading matrix (3104, ADR-0011 §7).
+
+| Ticket | What |
+| ------ | ---- |
+| 3124 | Research: the 3D painter on wgpu |
+| 3136 | 3D exposure and grading |
+| 3137 | 3D lens effects |
+| 3138 | A physical camera for 3D views |
+| 3139 | 3D camera shake |
+| 3140 | Temporal rendering in 3D |
+| 3141 | Dynamic resolution and upscaling in 3D |
+
+**Surfaces and geometry in 3D.** Materials & Surfaces; Geometry &
+Detail; Performance (the streaming part). Already planned:
+metallic-roughness materials, normal and occlusion maps (3116); decals
+and a game's own material functions (3123); culling to the camera,
+levels of detail, instances and chunks (3119); billboards (3103).
+
+| Ticket | What |
+| ------ | ---- |
+| 3142 | More physically based materials in 3D |
+| 3143 | Depth and fine detail on 3D surfaces |
+| 3144 | Layered 3D materials |
+| 3145 | Light through 3D surfaces |
+| 3146 | Weather and age on 3D surfaces |
+| 3147 | More 3D decals |
+| 3148 | Occlusion culling in 3D |
+| 3149 | Levels of detail made for you in 3D |
+| 3150 | 3D textures streamed by need |
+
+**Air, water, ground and growth in 3D.** Atmosphere & Sky; Water;
+Foliage & Nature; World Building (3D).
+
+| Ticket | What |
+| ------ | ---- |
+| 3152 | Particles in a 3D view |
+| 3153 | A 3D water surface |
+| 3154 | Under and through 3D water |
+| 3155 | 3D terrain |
+| 3156 | Curves in 3D and what follows them |
+| 3168 | Wind moves 3D foliage |
+
+**Characters and physics in 3D.** Animation & Characters; VFX & Physics
+(3D). Already planned: skeletons and clips from glTF, several clips
+mixed, bone masks and morph targets (3102, 3110); collision and a
+character mover (3105).
+
+| Ticket | What |
+| ------ | ---- |
+| 3157 | A 3D animation graph |
+| 3158 | Inverse kinematics on 3D skeletons |
+| 3159 | Root motion in 3D |
+| 3160 | 3D animation retargeting |
+| 3161 | 3D rigid bodies |
+| 3162 | 3D ragdolls and physical animation |
+| 3163 | 3D vehicles |
+| 3164 | 3D destruction |
+| 3165 | 3D cloth, soft bodies and hair |
+| 3166 | 3D facial animation |
+| 3167 | Positional sound in 3D |
+
+**Animation, particles and physics in 2D.** Animation & Characters; VFX
+& Physics (2D). Already planned: skeletal rigs, states, cross-fades,
+layers and blend spaces (2105, 2104, 2134, 2159); procedural bodies and
+limbs (2701-2703); particles (2103); rigid bodies over rapier2d (1128);
+juice presets (4104).
+
+| Ticket | What |
+| ------ | ---- |
+| 4301 | Inverse kinematics on 2D bone rigs |
+| 4302 | Root motion for 2D bone clips |
+| 4303 | Secondary motion on 2D bones |
+| 4304 | 2D cloth and soft bodies |
+| 4305 | 2D ragdolls |
+| 4306 | 2D destruction |
+| 4307 | 2D vehicles on shuyi-physics |
+| 4308 | Particles with state |
+| 4309 | Effects as a stack of modules |
+| 4310 | 2D fluids on a grid |
+| 4141 | Particles on the GPU |
+
+**Light, sky, water and screen effects in 2D.** The 2D side of Lighting,
+Atmosphere, Water and Post-Processing. Already planned: 2D lights and
+normal maps (2328), screen effects (2326, 3237), weather ambiences
+(2370), a game's own passes (2327); ripples and a shore sheen are done
+(4127).
+
+| Ticket | What |
+| ------ | ---- |
+| 4137 | 2D shadows and more 2D lights |
+| 4138 | A 2D sky that follows the clock |
+| 4139 | 2D water and warped air |
+| 4140 | More 2D screen effects |
+| 4313 | Wind as one value |
+
+**Worlds.** World Building; Foliage & Nature (placing things). Already
+planned: level generators (2119), 2D curves (2122), map levels streamed
+(3343), scenes and prefabs (2221); noise is done (2118).
+
+| Ticket | What |
+| ------ | ---- |
+| 4311 | Things scattered by rules |
+| 4312 | A level in layers and pieces |
+
+**Game feel.** Game Feel. Already planned: hit stop (2123), shake and
+flash (2340), camera follow, lag and look-ahead (1120, 2362), coyote
+time and a jump buffer (1127), a fighter's input buffer (2793), rumble
+(2408), sequences of tweens (2135), juice presets (4104); easing is done
+(2109).
+
+| Ticket | What |
+| ------ | ---- |
+| 2433 | Analog input that feels right |
+| 2434 | Actions that are remembered and interrupted |
+| 4144 | Squash and stretch |
+
+**Sound.** Audio. Already planned: positional 2D sound (2363), bus
+effects with a reverb (3238), a beat and bar clock (2365), sound beds
+(3253); ducking and the `sfx` synth are done (2343, 2225).
+
+| Ticket | What |
+| ------ | ---- |
+| 4145 | Positional sound that moves |
+| 4146 | Reverb zones |
+| 4147 | Dynamic mixing |
+| 4148 | Adaptive music in layers |
+| 4149 | Footsteps by surface |
+| 4150 | Ambient soundscapes |
+
+**The renderer's speed.** Performance. Already planned: budgets
+(ADR-0008 §6, 3342), batching and its counts in CI (3325, 3341), the
+frame profiler and GPU frame times (2325, 2382), a render graph for 2D
+(2331).
+
+| Ticket | What |
+| ------ | ---- |
+| 4142 | Shaders ready before they are needed |
+| 4143 | Where a frame's GPU time goes |
+
+**Research, each ending in a verdict per term and build tickets.** Ray
+Tracing & Path Tracing stays with 2911, whose scope now names every term
+of that group. The rest of the list that is too large or too uncertain
+to build blind:
+
+| Ticket | What |
+| ------ | ---- |
+| 2928 | Research: real-time global illumination and many-light sampling |
+| 2929 | Research: real displacement in 3D |
+| 2930 | Research: GPU-driven 3D rendering |
+| 2931 | Research: vendor upscalers and frame generation |
+| 2932 | Research: richer character motion |
+| 2933 | Research: sound around the head |
+
+**Vocabulary an agent is taught, not a feature.** The list's
+art-direction and modelling terms (three-point lighting, composition,
+leading lines, kitbashing, trim sheets and their like) are things a
+person says, not things an engine draws.
+
+| Ticket | What |
+| ------ | ---- |
+| 4059 | A shipped skill for how a game looks |
+| 4060 | Look lints |
+| 4061 | Modelling conventions an agent can follow |
+
 ### Requests from Shuyi Crew
 
 Commands Shuyi Crew asks of the engine (`AGENTS.md`, *Sibling
@@ -1333,10 +1537,10 @@ the engine's words. None changes what Visions of Shuyi gets.
 | Ticket | What |
 | --- | --- |
 | 2429 | A game may take no controller, and `action_set!` marks an action optional |
-| 2430 | The cursor stays shown on a screen the pointer plays, and turns to a hand over what can be clicked |
+| 2430 (done) | The cursor stays shown on a screen the pointer plays, and turns to a hand over what can be clicked |
 | 2431 | A held pointer press repeats, a double click is reported, and the sideways wheel is read |
 | 2432 | A game may be played with the pointer alone: it says so, its actions need no key, and `check --target` asks the target for a pointer |
-| 2894 | A game played on panels, with no stage or map, gets a direction: a `kind` answer and a guide |
+| 2894 (done) | A game played on panels, with no stage or map, gets a direction: a `kind` answer and a guide |
 | 3386 | A running game is told the wall time it did not step: a suspend, and a frame too late to catch up |
 | 3387 | Web saves that last: the page asks to keep its storage, reports its use, and moves to IndexedDB past `localStorage` |
 | 3612 | `RandomSource` draws binomial and multinomial counts, in integers, with a frozen bound on its draws |

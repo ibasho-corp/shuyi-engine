@@ -81,6 +81,9 @@ None.
   to do (2369 adds it, its clause says so).
 
 **Out (do not do):**
+- follow-ups written on 2026-12-20 for what the lines below leave out
+  (`docs/ROADMAP.md`, *A game-vocabulary list*): 4137 (shadows and
+  occluders, directional and spot lights, emissive maps);
 - shadows and occluders (a follow-up if a game asks; traced 2D light
   with soft shadows and bounces: 2911 researches it);
 - the light cycle that blends lights over a day (2369; the clause

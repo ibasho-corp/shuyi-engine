@@ -34,7 +34,7 @@ use crate::frame_cap::{FrameCap, Pacing};
 use crate::input::crank::{Crank, Notches, only_on_the_crank};
 use crate::input::frame_seconds;
 use crate::input::pad::{PadId, PadKind, PadState, Pads};
-use crate::input::pointer::{ActionBits, Pointer};
+use crate::input::pointer::{ActionBits, CursorShape, Pointer};
 use crate::input::state::{Device, InputState};
 use crate::log::{LogCategory, LogLevel};
 use crate::module::{self, Hook, Install, InstalledModule, Module, ModuleError};
@@ -215,6 +215,9 @@ pub struct FrameOutput<'a, V> {
     /// play. A frame that didn't update its screens (held or skipped by
     /// the pace) keeps the last one's, unless a restart replaced them.
     pub typing: bool,
+    /// The shape the system's cursor takes over this frame
+    /// ([`Game::cursor`]).
+    pub cursor: CursorShape,
 }
 
 /// A screen the engine opens for the game, by name.
@@ -588,8 +591,10 @@ impl<G: GameData> Game<G> {
             return;
         };
         self.stack.clear_in(&mut self.ctx);
-        // The text box that took typed text is gone with its stack.
+        // The text box that took typed text is gone with its stack, and
+        // so is the screen that asked for a cursor.
         self.ctx.clear_taking_text();
+        self.ctx.clear_cursor();
         let root = first(&mut self.ctx);
         self.stack.push(root);
         self.stack.own_top(&mut self.ctx);
@@ -654,7 +659,20 @@ impl<G: GameData> Game<G> {
             frame_cap: self.ctx.settings().frame_cap,
             frame_cap_serial: self.ctx.frame_cap_serial(),
             typing: self.ctx.is_taking_text(),
+            cursor: self.cursor(),
         }
+    }
+
+    /// The shape the system's cursor takes over the frame as it is drawn
+    /// now: the one a screen asked for in its last update
+    /// ([`Ctx::set_cursor`]), else a hand where the pointer is over a hit
+    /// area of the top screen that can be clicked, and an arrow elsewhere
+    /// ([`CursorShape::over`]). An arrow with no pointer in the frame.
+    pub fn cursor(&self) -> CursorShape {
+        self.ctx.cursor_asked().unwrap_or_else(|| {
+            let place = self.pointer.place();
+            CursorShape::over(place.and_then(|(x, y)| self.buffer.hit_at(x, y)))
+        })
     }
 
     /// The gains of the last [`frame`](Self::frame) (ADR-0091), for a
@@ -892,9 +910,11 @@ impl<G: GameData> Game<G> {
             }
         };
         // A text box says again each frame its screens update that it
-        // takes typed text; a held frame keeps the last frame's answer.
+        // takes typed text, and what cursor it asks for; a held frame
+        // keeps the last frame's answers.
         if pace != Pace::Held {
             self.ctx.clear_taking_text();
+            self.ctx.clear_cursor();
         }
         let mut kept = core::mem::take(&mut self.slow_events);
         // The presses slow motion kept from before a suspend are dropped:
@@ -1029,8 +1049,10 @@ impl<G: GameData> Game<G> {
         let held = self.held();
         let from_pad = matches!(self.ctx.device, Device::Pad(_));
         let input = FrameInput::new(vec![action], 0.0, held).with_pad(from_pad);
-        // As in a frame: a text box says again that it takes typed text.
+        // As in a frame: a text box says again that it takes typed text,
+        // and a screen what cursor it asks for.
         self.ctx.clear_taking_text();
+        self.ctx.clear_cursor();
         self.quit = self.stack.update(&mut self.ctx, &input);
         self.sync_keymap();
         self.redraw();

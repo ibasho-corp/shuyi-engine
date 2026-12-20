@@ -134,6 +134,9 @@ instead of its own `stop_sound` and `start_sound` pair; if not, nothing
 to do (3253 builds `SoundBed` for this ticket to use).
 
 **Out (do not do):**
+- follow-ups written on 2026-12-20 for what the lines below leave out
+  (`docs/ROADMAP.md`, *A game-vocabulary list*): 4139 (puddles and wet
+  ground), 4313 (wind that bends grass), 3152 (weather in 3D);
 - any rule of weather: what it changes, when it changes, its chances
   (the game's; 2114's named streams give it its own draws);
 - a weather "system" with forecasts, seasons or regions;

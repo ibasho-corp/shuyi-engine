@@ -20,6 +20,9 @@
 
 set -euo pipefail
 
+# check_sha256, which uses no tool's check mode (ticket 4243).
+source "$(dirname "${BASH_SOURCE[0]}")/sha256.sh"
+
 case "$(uname -s)" in
   Linux) platform=linux ;;
   Darwin) platform=macos ;;
@@ -90,11 +93,7 @@ for tool in "$@"; do
   echo "install-tool.sh: $tool from $url"
   curl --proto '=https' --tlsv1.2 -fsSL --retry 40 --retry-delay 10 --retry-all-errors \
     -o "$archive" "$url"
-  if command -v sha256sum > /dev/null; then
-    echo "$sha256  $archive" | sha256sum --check --strict
-  else
-    echo "$sha256  $archive" | shasum -a 256 --check
-  fi
+  check_sha256 "$archive" "$sha256"
   mkdir -p "$work/$name"
   tar -xf "$archive" -C "$work/$name"
   program=$(find "$work/$name" -type f -name "$name$exe" | head -n 1)

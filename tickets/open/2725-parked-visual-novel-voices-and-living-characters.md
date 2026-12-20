@@ -172,6 +172,9 @@ None.
   builds it for this ticket to use).
 
 **Out (do not do):**
+- follow-ups written on 2026-12-20 for what the lines below leave out
+  (`docs/ROADMAP.md`, *A game-vocabulary list*): 3166 (phoneme lip sync,
+  for 3D faces);
 - lip sync from phonemes, and any analysis at run time;
 - recording or generating voices;
 - voices for the example's story (2726);

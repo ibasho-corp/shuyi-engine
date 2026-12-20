@@ -145,7 +145,10 @@ the player's keymap.
    col)` for a cell of a table), and a
    grid screen turns a click on a tile (`GridSkin::tile_at`) into what
    Confirm does there. Nothing binds the pointer, and it never enters a
-   command: the command sent is the one a key would send.
+   command: the command sent is the one a key would send. The cursor
+   stays shown on a screen that records a hit area and is a hand over
+   one a click chooses, with no code; a screen asks for another shape
+   for a frame with `ctx.set_cursor(CursorShape::Text)` in its update.
 10. **The other mouse buttons and the modifiers are keys.** A keymap
     binds `MouseRight`, `MouseMiddle`, `MouseBack`, `MouseForward`,
     `Shift`, `Ctrl` and `Alt` like any key, never shifted
@@ -279,7 +282,8 @@ a keyboard.
   press the game's default keys by the Harness's names, and
   `h.pad("South")` presses buttons by place. `h.act(action)` presses an
   action's own key. `h.click_text("Play")` clicks a menu row by its
-  words; `h.point(x, y)` and `h.click(x, y)` take console pixels.
+  words; `h.point(x, y)` and `h.click(x, y)` take console pixels, and
+  `h.cursor_shape()` is the cursor's shape in the last frame.
 - A test of rebinding rebinds in the test, then presses the new key.
 
 ## Before you push input work

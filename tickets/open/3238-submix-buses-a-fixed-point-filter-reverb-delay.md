@@ -117,6 +117,9 @@ None.
   copied from its code, and the ADR says so.
 
 **Out (do not do):**
+- follow-ups written on 2026-12-20 for what the lines below leave out
+  (`docs/ROADMAP.md`, *A game-vocabulary list*): 4146 (reverb zones),
+  4147 (sidechain compression, mix snapshots);
 - The master limiter and the count of clipped frames: 3239's.
 - A compressor, a sidechain, sends between buses, snapshots, chorus,
   EQ with more bands, and a game's own effect code: each a ticket when

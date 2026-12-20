@@ -46,6 +46,15 @@
 //!   `server/registry/browserFetcher.ts`), and has no setting for more.
 //!   It runs under [`RETRY_SCRIPT`].
 //!
+//! Rule 10 (ticket 4243) reads the same commands, in the same files, and
+//! fails a long option (`--check`, `--strict`) given to one of
+//! [`SUM_TOOLS`]: GNU's take them, and the `sha256sum` of a macOS runner
+//! takes none (`usage: sha256sum [-bctwz] [files ...]`), which failed every
+//! `test (macos-latest)` job at `scripts/install-tool.sh`'s check of its
+//! download. A bare `--`, which ends the options, and `shasum`'s long
+//! options (Perl's, the same everywhere) pass. A script checks a download
+//! with [`SHA256_SCRIPT`]'s `check_sha256`, which compares the digest's text.
+//!
 //! Any command run under [`RETRY_SCRIPT`] passes: the script tries it
 //! again after any failure for longer than [`MIN_WAIT_SECONDS`].
 //!
@@ -92,6 +101,22 @@ pub const PIP_RETRY: &str = "--retries 12";
 /// time (its `waits=(…)` line, which [`check_retry_script`] holds): the
 /// form of a download whose tool has no retry that waits long enough.
 pub const RETRY_SCRIPT: &str = "scripts/retry.sh";
+
+/// The script whose `check_sha256 <file> <sha256>` checks a download on
+/// every runner: it reads the digest and compares the text, with no tool's
+/// check mode.
+pub const SHA256_SCRIPT: &str = "scripts/sha256.sh";
+
+/// The checksum tools whose long options only GNU's take (rule 10): on
+/// macOS they are BSD's `md5` under these names, with short options only.
+pub const SUM_TOOLS: [&str; 6] = [
+    "md5sum",
+    "sha1sum",
+    "sha224sum",
+    "sha256sum",
+    "sha384sum",
+    "sha512sum",
+];
 
 /// The `apt-get` commands that download.
 pub const APT_DOWNLOADS: [&str; 9] = [
@@ -558,15 +583,38 @@ fn script_path(words: &[String], own: Option<(&str, &[String])>) -> Option<Strin
     (plain && shell).then_some(path)
 }
 
-/// The ticket that made the rule `why` names: 4235 for apt, pip and
-/// Playwright, else `otherwise`.
+/// The ticket that made the rule `why` names: 4243 for a checksum tool's
+/// long option, 4235 for apt, pip and Playwright, else `otherwise`.
 fn ticket_of<'a>(why: &str, otherwise: &'a str) -> &'a str {
     let newer = ["`apt-get ", "`pip ", "`playwright "];
-    if newer.iter().any(|start| why.starts_with(start)) {
+    let sum = SUM_TOOLS.iter().any(|tool| {
+        why.strip_prefix('`')
+            .is_some_and(|rest| rest.starts_with(tool))
+    });
+    if sum {
+        "4243"
+    } else if newer.iter().any(|start| why.starts_with(start)) {
         "4235"
     } else {
         otherwise
     }
+}
+
+/// Rule 10: the long option a checksum tool of [`SUM_TOOLS`] is given, if
+/// any. A bare `--` ends the options, and what follows it names files.
+fn sum_long_option(program: &str, args: &[String]) -> Option<String> {
+    if !SUM_TOOLS.contains(&program) {
+        return None;
+    }
+    let option = args
+        .iter()
+        .take_while(|arg| *arg != "--")
+        .find(|arg| arg.starts_with("--"))?;
+    Some(format!(
+        "`{program} {option}` is GNU's alone: a macOS runner's `{program}` takes no long \
+         option. Check a download with `check_sha256 <file> <sha256>` of \
+         `{SHA256_SCRIPT}`, or write the short option"
+    ))
 }
 
 /// What is wrong with one command, if anything.
@@ -596,6 +644,9 @@ fn check_command(words: &[String]) -> Option<String> {
     }
     if args.len() >= 2 && args[0] == "-m" && args[1] == "pip" {
         return pip_fetches(&args[2..]);
+    }
+    if let Some(why) = sum_long_option(program, args) {
+        return Some(why);
     }
     match program {
         "apt-get" | "apt" => apt_fetches(args),
@@ -1085,6 +1136,160 @@ mod tests {
             "bash {RETRY_SCRIPT} \"$python\" -m playwright install chromium\nbash \"$(dirname \"$0\")/../../{RETRY_SCRIPT}\" playwright install\n\"$python\" -m playwright install-deps --dry-run chromium\nplaywright install --dry-run"
         );
         assert_eq!(run(&script), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_checksum_tools_long_option_fails() {
+        // scripts/install-tool.sh's check, as it was: every macOS leg failed.
+        let found = run("echo \"$sha256  $archive\" | sha256sum --check --strict");
+        assert_eq!(
+            found,
+            [format!(
+                "ci.yml: job `build`, step `Get`: `sha256sum --check` is GNU's alone: a macOS \
+                 runner's `sha256sum` takes no long option. Check a download with \
+                 `check_sha256 <file> <sha256>` of `{SHA256_SCRIPT}`, or write the short \
+                 option (ticket 4243)"
+            )]
+        );
+        for tool in SUM_TOOLS {
+            let found = run(&format!("sudo /usr/bin/{tool} --quiet -c sums.txt"));
+            assert_eq!(found.len(), 1, "{tool}: {found:#?}");
+            assert!(
+                found[0].contains(&format!("`{tool} --quiet` is GNU's alone"))
+                    && found[0].ends_with("(ticket 4243)"),
+                "{found:#?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_checksum_tools_short_options_and_shasum_pass() {
+        let script = "echo \"$sha  $file\" | sha256sum -c -\n(cd release && sha256sum -- *) > SHA256SUMS\nsha256sum -- --odd-name\nsha1sum < \"$file\" | cut -d' ' -f1\necho \"$sha  $file\" | shasum -a 256 --check\necho sha256sum --check\nsha256sum shuyi-* > SHA256SUMS";
+        assert_eq!(run(script), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_checksum_tools_long_option_in_a_sourced_script_fails() {
+        let workflow = workflow_running("bash scripts/get.sh");
+        let root = tree(
+            "sums",
+            &[
+                (".github/workflows/ci.yml", &workflow),
+                (
+                    "scripts/get.sh",
+                    "source \"$(dirname \"${BASH_SOURCE[0]}\")/sum.sh\"\ncheck a b\n",
+                ),
+                (
+                    "scripts/sum.sh",
+                    "check() {\n  echo \"$2  $1\" | sha512sum --check\n}\n",
+                ),
+            ],
+        );
+        let runners = vec![(".github/workflows/ci.yml".to_string(), workflow.clone())];
+        let found = check_scripts(&root, &runners);
+        assert_eq!(found.len(), 1, "{found:#?}");
+        assert!(
+            found[0].starts_with(
+                "scripts/sum.sh, run by scripts/get.sh: `sha512sum --check` is GNU's alone"
+            ) && found[0].ends_with("(ticket 4243)"),
+            "{found:#?}"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// The scripts that check a download are read by rule 10, the helper
+    /// they source too, and each checks with it.
+    #[test]
+    fn the_scripts_that_check_a_download_use_the_sha256_script() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(Path::parent)
+            .expect("xtask is at <repo>/crates/xtask");
+        let mut runners = Vec::new();
+        for path in [
+            ".github/workflows/ci.yml",
+            ".github/actions/setup-zola/action.yml",
+        ] {
+            let text = fs::read_to_string(root.join(path)).expect("read");
+            runners.push((path.to_string(), text));
+        }
+        let scripts = scripts_run(root, &runners);
+        for (script, by) in [
+            (SHA256_SCRIPT, "scripts/install-tool.sh"),
+            ("scripts/install-tool.sh", ".github/workflows/ci.yml"),
+            (
+                "scripts/setup-zola.sh",
+                ".github/actions/setup-zola/action.yml",
+            ),
+        ] {
+            assert!(
+                scripts.iter().any(|s| s.path == script && s.by == by),
+                "{script} by {by} not among {scripts:#?}"
+            );
+        }
+        for path in ["scripts/install-tool.sh", "scripts/setup-zola.sh"] {
+            let text = fs::read_to_string(root.join(path)).expect("read");
+            assert!(
+                text.contains("\ncheck_sha256 ") || text.contains("  check_sha256 "),
+                "{path}"
+            );
+        }
+    }
+
+    /// A script the `test` job's macOS leg runs is a `macos` path of the
+    /// classifier, so a pull request that changes one runs that leg: 4233
+    /// changed `scripts/install-tool.sh` with no macOS run, and the break
+    /// showed on `main` (ticket 4243).
+    #[test]
+    fn the_scripts_the_macos_leg_runs_are_macos_paths() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(Path::parent)
+            .expect("xtask is at <repo>/crates/xtask");
+        let ci = fs::read_to_string(root.join(".github/workflows/ci.yml")).expect("read");
+        let yaml: Value = serde_norway::from_str(&ci).expect("YAML");
+        let steps = yaml
+            .get("jobs")
+            .and_then(|jobs| jobs.get("test"))
+            .and_then(|test| test.get("steps"))
+            .and_then(Value::as_sequence)
+            .expect("the test job's steps");
+        // A step for one other system (`if: matrix.os == 'ubuntu-latest'`)
+        // never runs on macOS.
+        let shell: Vec<&str> = steps
+            .iter()
+            .filter(|step| {
+                step.get("if")
+                    .and_then(Value::as_str)
+                    .is_none_or(|when| !when.contains("matrix.os == '") || when.contains("macos"))
+            })
+            .filter_map(|step| step.get("run").and_then(Value::as_str))
+            .collect();
+        let leg = workflow_running(&shell.join("\n"));
+        let runners = vec![(".github/workflows/ci.yml".to_string(), leg)];
+        let scripts = scripts_run(root, &runners);
+        assert!(
+            scripts.iter().any(|s| s.path == "scripts/install-tool.sh")
+                && scripts.iter().any(|s| s.path == SHA256_SCRIPT),
+            "{scripts:#?}"
+        );
+        let classifier = fs::read_to_string(root.join("scripts/ci-changes.sh")).expect("read");
+        let rule = classifier
+            .lines()
+            .find(|line| line.trim_end().ends_with("macos=true ;;"))
+            .and_then(|line| line.trim().split_once(')'))
+            .map(|(paths, _)| paths)
+            .expect("the classifier's macos rule");
+        let paths: Vec<&str> = rule.split('|').collect();
+        for script in scripts {
+            assert!(
+                paths.contains(&script.path.as_str()),
+                "{} runs on the macOS leg (by {}) and isn't a `macos` path of \
+                 scripts/ci-changes.sh",
+                script.path,
+                script.by
+            );
+        }
     }
 
     #[test]

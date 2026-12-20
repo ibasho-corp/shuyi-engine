@@ -296,6 +296,10 @@ None.
   baked again.
 
 **Out (do not do):**
+- follow-ups written on 2026-12-20 for what the lines below leave out
+  (`docs/ROADMAP.md`, *A game-vocabulary list*): 4145 (Doppler, a filter
+  by distance), 4146 (reverb zones), 3167 (3D sound), 2933 (head-related
+  filters, research);
 - a looped sound that moves with a thing (a waterfall, an engine's hum):
   it needs 2344's handles. A follow-up ticket after 2344, written when a
   game asks;

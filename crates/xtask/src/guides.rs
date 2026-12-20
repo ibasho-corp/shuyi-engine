@@ -12,7 +12,7 @@
 //! - `Tickets:` the tickets that build it, by id, `, ` between (none for a
 //!   ready guide with nothing left to build).
 //!
-//! [`check`], run by `cargo xtask check-modules` after the modules, fails on:
+//! [`check`], run by `cargo xtask check-guides`, fails on:
 //!
 //! 1. a guide whose facts don't read;
 //! 2. an answer a guide names that `docs/modules.ron` doesn't have;
@@ -442,15 +442,14 @@ pub fn run(root: &Path, concerns: &Concerns) -> Vec<String> {
 }
 
 /// Checks the guides of the repository at `root` against its concerns,
-/// `docs/modules.ron`: `cargo xtask check-modules`' part.
+/// `docs/modules.ron`: `cargo xtask check-guides`.
 pub fn run_repo(root: &Path) -> Vec<String> {
     let concerns = fs::read_to_string(root.join(CONCERNS))
         .map_err(|e| format!("{CONCERNS}: {e}"))
         .and_then(|text| parse_concerns(&text));
     match concerns {
         Ok(concerns) => run(root, &concerns),
-        // `modules::run` reports the concerns' file.
-        Err(_) => Vec::new(),
+        Err(e) => vec![e],
     }
 }
 

@@ -39,6 +39,7 @@ use shuyi_assets::keymap::{Button, Chord, CrankDef};
 use shuyi_assets::target::TargetProfile;
 use shuyi_ui::audio::{AudioRequest, Gain, MusicClock, MusicCommand};
 use shuyi_ui::frame::console::ScaleMode;
+use shuyi_ui::input::CursorShape;
 use shuyi_ui::input::crank::Crank;
 use shuyi_ui::input::frame_seconds;
 use shuyi_ui::input::pad::PadKind;
@@ -928,6 +929,19 @@ impl<G: GameData> Harness<G> {
             self.platform.last_frame(),
             Some(Presented::Game { typing: true, .. })
         )
+    }
+
+    /// The shape the last frame asked the system's cursor to take
+    /// ([`Frame::cursor`](crate::Frame::cursor)): a hand where the pointer
+    /// is over a hit area that can be clicked, an arrow elsewhere, or what
+    /// a screen asked for in that frame
+    /// ([`Ctx::set_cursor`](shuyi_ui::Ctx::set_cursor)). An arrow before
+    /// the game's first frame.
+    pub fn cursor_shape(&self) -> CursorShape {
+        match self.platform.last_frame() {
+            Some(Presented::Game { cursor, .. }) => *cursor,
+            _ => CursorShape::Arrow,
+        }
     }
 
     /// How the last game frame asked to fill a window ([`Frame::scale`](crate::Frame::scale)):

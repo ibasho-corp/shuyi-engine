@@ -14,6 +14,7 @@ use shuyi_ui::frame::console::ScaleMode;
 use shuyi_ui::frame::glyph_buffer::GlyphBuffer;
 use shuyi_ui::frame::onebit::{Font, Images, PatternMap};
 use shuyi_ui::frame_cap::FrameCap;
+use shuyi_ui::input::CursorShape;
 use shuyi_ui::perf::{HeapSnapshot, MemoryReading, MemoryScopes, PerfClock};
 use shuyi_ui::player_files::Folder;
 use shuyi_ui::storage::Storage;
@@ -259,6 +260,16 @@ pub struct Frame<'a> {
     /// ([`GlyphBuffer::text_caret`](shuyi_ui::frame::GlyphBuffer::text_caret)).
     /// `false` on a card's frame and the errors'.
     pub typing: bool,
+    /// The shape the system's cursor takes over a game's frame
+    /// ([`Game::cursor`](shuyi_ui::Game::cursor)): a hand over a hit area
+    /// that can be clicked, an arrow elsewhere, or what a screen asked
+    /// for. A backend with a cursor sets it when it changes, as the
+    /// nearest shape its system has, and keeps the cursor shown while the
+    /// frame has hit areas
+    /// ([`GlyphBuffer::hits`](shuyi_ui::frame::GlyphBuffer::hits)): a
+    /// screen played with the pointer. An arrow on a card's frame and the
+    /// errors'.
+    pub cursor: CursorShape,
 }
 
 impl<'a> Frame<'a> {
@@ -276,6 +287,7 @@ impl<'a> Frame<'a> {
             loading: None,
             scale: ScaleMode::Integer,
             typing: false,
+            cursor: CursorShape::Arrow,
         }
     }
 

@@ -48,6 +48,11 @@ None.
 - The bake is tested equal between runs and targets (ADR-0007).
 
 **Out (do not do):**
+- follow-ups written on 2026-12-20 for what the lines below leave out
+  (`docs/ROADMAP.md`, *A game-vocabulary list*): 3132 (lightmaps and
+  probes computed by `shuyi bake`, probe volumes blended), 3133
+  (reflection probes), 3131 (the sky as a light, `.hdr` and `.exr`),
+  2928 (real-time global illumination, research);
 - computing lightmaps in the engine (they come from Blender or another
   tool);
 - real-time global illumination (2911's research);
