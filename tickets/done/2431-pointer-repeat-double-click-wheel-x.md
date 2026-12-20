@@ -190,6 +190,9 @@ Guides: none, this adds no direction, module or move.
 Breaking: shuyi-assets: pack format `VERSION` 33 (the target profile's binary form holds its double click's time and distance): a game re-bakes its packs; a version 32 pack is refused.
 Breaking: shuyi-assets: golden value `target profile: target-ron`: a game whose golden table holds a target profile blesses it again (`cargo xtask golden --bless`).
 
-Coordinated: no answers. Told before the first edit: the sessions of 2429, 2430, 2893, 2894 and 4239 (two were delivered queued).
+Coordinated: 2430 (both edit `crates/ui/src/input/pointer.rs`, `crates/ui/src/game.rs`, the book's chapter 4 and the `shuyi-input` skill, in different lines; whichever lands second merges `main`)
+Coordinated: 2429 (both edit `crates/ui/src/game.rs`, the book's chapter 4 and the `shuyi-input` skill; this ticket's PR is open first, and 2429 was told what it changes there)
+Coordinated: 2893 (its search test needs the `shuyi-input` skill to keep its rebinding words; this ticket only adds lines to the skill)
+Coordinated: 2894 and 4239 were told before the first edit; no file overlaps.
 
 Follow-ups: none
