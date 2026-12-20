@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.5 / gpt-6.2-sol
 effort: medium
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-19
 ---
 
 # 4239 — A reused CI job runs no `cargo xtask` command whose result a docs push can change
@@ -117,13 +117,71 @@ None.
 
 ## Acceptance criteria
 
-- [ ] No job in `reuse`'s `JOBS` runs a command that reads docs, tickets
+- [x] No job in `reuse`'s `JOBS` runs a command that reads docs, tickets
       or the site's prose, or one that does is listed with why.
-- [ ] The guard fails a fixture job that runs such a command.
-- [ ] `gates --fast` and xtask's tests pass locally.
+- [x] The guard fails a fixture job that runs such a command.
+- [x] `gates --fast` and xtask's tests pass locally.
 
 ## Tests required
 
 - Rule 5 over a fixture workflow, failing and passing.
 
 ## Completion notes
+
+Done on 2026-12-19.
+
+- **What the reused jobs' commands read** (step 1, Q1): a read-only survey
+  of each `cargo xtask` command a job of `reuse`'s `JOBS` runs. Five read
+  a docs, tickets or site path: `checks`' `check-layers` (its platform
+  facts list `tickets/`), `check-context` (every capped file) and
+  `sound-parity budget` (a raise's ticket); `modules`' `check-modules` (its
+  guides list `tickets/` and link into `docs/`); `eval`'s
+  `eval-reference` (the done tickets, for warnings only); and
+  `sound-give-up`'s `give-up --apply`, `check-docs` and `check-links`. The
+  others read only code paths.
+- **Moved or changed** (step 2): `check-platform-facts` and `check-guides`
+  are light commands split off `check-layers` and `check-modules`, run in
+  `tickets`; `checks` runs `check-context --game`, a new game's rows alone
+  (the light build refuses `--game`); the sound budget's step moved to
+  `xtask-tests` (Linux, depth 2), as it needs the engine's build.
+  `GATES`: `tickets' checks` gains the two commands, and `sound budget` is
+  `xtask-tests`' and runs on any change locally.
+- **`sound-give-up`'s checks** (Q3): `tickets`' last step gives up in its
+  checkout, resolves the lock again with `cargo metadata`, and runs
+  `check-docs`, `check-links` and `check-platform-facts` with the light
+  binary as built, then the skill loaders' check and the grep for what is
+  left, moved from `sound-give-up`. Checked on a given-up scratch
+  worktree of this branch: all pass, and the platform facts need the
+  lock resolved again (30 errors without it). `give-up --apply` and
+  xtask's tests on that tree stay, listed with why (`DOCS_ALLOWED`,
+  `XTASK_ALLOWED`).
+- **Guard** (step 3): rule 5 classes every `cargo xtask` command a reused
+  job runs in `COMMANDS` (`crates/xtask/src/workflows/reuse.rs`), by its
+  leading words, as `Reads::Code` or `Reads::Docs`. One that reads docs
+  fails, but in a job `DOCS_ALLOWED` names with why, and one no entry
+  classes fails too. Fixtures fail and pass; a test holds each entry to a
+  command xtask runs, and the split readers to their classes.
+- The sound footprint covers the new mentions (the budget's step in
+  `xtask-tests`, `tickets`' last step, rule 5's two entries) and the
+  edited lines it quotes.
+- Docs: `docs/platform-backends.md`, the docs map's guides row, the
+  work-ticket skill's platform facts line, the run-gates skill's table
+  and `reference/tickets.md`, and the commands' usage.
+
+Deviations:
+
+- Step 4: `sound-give-up` stays in `XTASK_ALLOWED`. Its tests on the given-up
+  tree check that xtask still builds and passes without the chain, which
+  no job running on every push can do without a second full test run.
+- `sound-give-up`'s skill-loaders check and grep for what is left are no
+  `cargo xtask` command, but they read docs too, so they moved with the
+  rest to `tickets`; rule 5 classes only `cargo xtask` commands.
+- `eval-reference` stays in `eval`, listed with why: the done tickets
+  only make warnings.
+
+Follow-ups: none
+Guard: `check-workflows`' rule 5 fails a reused job that runs a `cargo xtask` command `COMMANDS` classes as reading docs, unless `DOCS_ALLOWED` lists it with why, and one `COMMANDS` doesn't class (`a_reused_job_that_runs_a_command_reading_docs_fails`, `a_reused_job_that_runs_an_unclassed_command_fails`)
+Book: none, no public API changed
+Skills: none, no schema, template, format or problem code changed
+Behaviour: none, CI's jobs and xtask's own commands only
+No break.

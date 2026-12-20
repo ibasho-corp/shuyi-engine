@@ -2450,11 +2450,14 @@ jobs:
       # on every push, not in `sound-give-up`, whose result a docs-only push
       # reuses. A page linking a file giving up removes passes on the tree
       # and fails here. The light binary is run as built: giving up edits
-      # xtask's sources, which `cargo run` would build again.
+      # xtask's sources, which `cargo run` would build again. `cargo
+      # metadata` resolves the lock again without the chain's crates, as
+      # `sound-give-up`'s build does, before the platform facts read it.
       - name: Give up the sound replacement, and check the docs of what is left
         if: ${{ !cancelled() }}
         run: |
           cargo xtask-process sound-parity give-up --apply
+          cargo metadata --format-version 1 > /dev/null
           xtask=target/process/debug/xtask
           "$xtask" check-docs
           "$xtask" check-links
