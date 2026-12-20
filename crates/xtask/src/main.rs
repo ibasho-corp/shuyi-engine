@@ -139,6 +139,9 @@ mod modules;
 mod no_bpy;
 mod no_std;
 mod outline;
+// Ticket 4242's guard: a test, so only built for tests.
+#[cfg(test)]
+mod pacman;
 mod paths;
 mod pins;
 mod platform_facts;
