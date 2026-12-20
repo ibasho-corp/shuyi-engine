@@ -1,5 +1,5 @@
 //~ `repaet` is no flag of an action in `action_set!`
-//~ write `repeat` (it repeats while held), or nothing
+//~ write `repeat` (it repeats while held), `optional` (the player may leave it with no key), `optional repeat` (both, in that order), or nothing
 //! A game's actions written with `action_set!`, one flag misspelled
 //! (ticket 4124).
 

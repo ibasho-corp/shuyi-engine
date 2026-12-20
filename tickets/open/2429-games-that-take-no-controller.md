@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -53,9 +53,12 @@ None.
 
 ## Open questions
 
-- Q1 [technical] Where does the "no controller" statement live? | default: a `GameData` constant `CONTROLLER` | settled by agent: Scope, *Settled by the cold read*
+- Q1 [technical] Where does the "no controller" statement live? | default: a `GameData` constant `CONTROLLER` | settled by agent: Scope, *Settled while working* (a provided method, `GameData::takes_controller`, as a game on `BasicData` can't override a constant)
 - Q2 [fact] How does `check --target` know a target has no keyboard? | default: its profile's button table has none | settled by doc: ADR-0025
 - Q3 [fact] Where do a new problem code and its page go? | default: the code in `crates/cli/src/contract/codes.rs`, the page `crates/cli/errors/SH<code>.md` | settled by doc: `crates/cli/errors/SH2213.md`
+- Q6 [fact] Where do the macro's compile-fail cases go? | default: trybuild | settled by doc: `crates/xtask/compile-messages/action_set_macro.rs` (the repository has no trybuild; `cargo xtask compile-messages` builds each fixture and reads its `//~` lines)
+- Q7 [technical] (needs Q1) How does a target's problem carry a problem code, when `TargetProblem` has none? | default: on the answer (`Answer::with_code`), the problem itself in the target's report | settled by agent: Scope, *Settled while working*
+- Q8 [technical] (needs Q1) Does a button the keymap still binds act in a game that takes no controller? | default: yes, the engine takes nothing away; it shows and asks for keys only | settled by agent: Scope, *Settled while working*
 - Q4 [technical] (needs Q1) How do engine screens that print a controller glyph learn it? | default: through `Ctx`'s game data | settled by agent: Scope, *Settled by the cold read*
 - Q5 [technical] (needs Q1) Do the loader and `leave()` accept an optional action with no binding? | default: yes, only required actions are checked | settled by agent: Scope, *Settled by the cold read*
 
@@ -79,18 +82,40 @@ None.
 - The ADR, the `shuyi-input` skill and the book's input chapter.
 - Every new public type follows ADR-0039: the statement's type, if one
   is added, is `#[non_exhaustive]`.
-- **Either order with 2432:** if 2432 is done, `CONTROLLER` reads as
-  false under its `POINTER_ONLY` (read through a provided
-  `GameData::takes_controller()`, `CONTROLLER && !POINTER_ONLY`, at each
-  place this ticket reads the statement), and this ticket's ADR amends
-  2432's; if not, nothing to do (2432 adds `takes_controller()` when it
-  lands).
+- **Either order with 2432:** if 2432 is done, the game takes no
+  controller under its pointer-only statement too (read at
+  `Ctx::shows_controller` and where the tools build `GameControls`), and
+  this ticket's ADR amends 2432's; if not, nothing to do (2432 reads its
+  statement at those two places when it lands).
 
 - **Settled by the cold read:**
   - The statement is a `GameData` constant, `const CONTROLLER: bool = true` by default: explicit, and `check --target` reads it without parsing the keymap. The ADR records why the absent pad table was not chosen.
   - A target has no keyboard when its profile's button table has no keyboard (ADR-0025's target tables, `targets/`).
   - The engine screens learn the constant through `Ctx`'s game data, as they learn the game's other constants; the ones that print a controller glyph are found with a grep of `crates/ui/src/screens/` for the pad glyph helpers.
   - The keymap loader and `leave()` already accept a non-required action with no binding: only required actions are checked (`crates/assets/src/keymap.rs`).
+
+- **Settled while working:**
+  - The statement is a provided method, not a constant:
+    `GameData::takes_controller(&self) -> bool`, `true` by default. A
+    game on the short path (`shuyi new --template blank`, as the game
+    that asked) has the engine's `BasicData` for its data and can't
+    override a constant of a trait it doesn't implement; it says
+    `BasicGame::no_controller()`, and a game with its own `GameData`
+    overrides the method.
+  - The engine reads it in one place for its screens,
+    `Ctx::shows_controller()`: `false` only for a game that takes no
+    controller on a platform with a keyboard. `Game` keeps `Ctx::device`
+    on the keyboard then, so every help line names keys, and the Key
+    bindings screen shows its keys alone.
+  - The engine takes nothing away: a button the keymap file still binds
+    keeps acting. The keymap file is unchanged (its `pad` table still
+    lists every action, `[]` for none).
+  - `check --target` learns it through `GameControls::with_controller`;
+    the refusal is `FitRule::NoKeyboard`, a `Controls` problem in the
+    target's report, and the answer carries the new code, `SH3027`
+    (`TargetProblem` has no code of its own).
+  - The compile-fail cases are `cargo xtask compile-messages` fixtures
+    (`crates/xtask/compile-messages/`), as the repository has no trybuild.
 
 **Out (do not do):**
 - Removing pad support from any engine screen for games that take a
@@ -137,6 +162,11 @@ its problem code into a new ticket.
 - Snapshot / integration: the Key bindings screen of a no-controller
   game; a Harness test that leaves it with keys only; a `check
   --target` test for the new code.
+
+## Progress
+
+- Orient: read, questions settled, the ticket's text fixed. Next: the ADR.
+- ADR-0246 written. The macro's `optional` flag done (`cargo test -p shuyi --test action_set` passes; two compile-message fixtures, not yet run). Next: `GameData::takes_controller`, `BasicGame::no_controller`, the Key bindings screen.
 
 ## Completion notes
 
