@@ -2583,6 +2583,11 @@ jobs:
       # `ron` and `dlg` block of the build above. Node is on the runner.
       - name: Check the editors' colors
         run: node site/tests/ron-paint.mjs "$RUNNER_TEMP/site"
+      # The site's search (ticket 2893): static/search.js over the build
+      # above's index lists the quick start, a problem code's page and the
+      # input how-to page for the words a reader would type.
+      - name: Check the site's search
+        run: node site/tests/search.mjs "$RUNNER_TEMP/site"
 
   # Fuzz, Mutants and CodeQL on a pull request (and CodeQL on a push), with
   # this run's classifier (ticket 3593, ADR-0188): each ran a `changes` job

@@ -203,6 +203,102 @@ img {
   text-underline-offset: 0.3em;
 }
 
+/* The site's search (ticket 2893): the box at the menu's end, which
+   `search.js` shows, and its results in a list under it. The menu's links
+   keep to the box's side. */
+
+.nav-links {
+  margin-left: auto;
+}
+
+.site-search {
+  position: relative;
+}
+
+.site-search[hidden] {
+  display: none;
+}
+
+.site-search input {
+  width: 11rem;
+  max-width: 100%;
+  min-height: 2rem;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.site-search input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.search-panel {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 0.4rem);
+  right: 0;
+  width: min(26rem, calc(100vw - 2rem));
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: 0.3rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
+}
+
+.search-status {
+  margin: 0;
+  padding: 0.35rem 0.5rem;
+  color: var(--muted);
+}
+
+.search-panel [role="option"] {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: calc(var(--radius) - 4px);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.search-panel [role="option"]:hover,
+.search-panel [role="option"][aria-selected="true"] {
+  background: var(--code-inline-bg);
+}
+
+.search-panel [role="option"][aria-selected="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.search-kind {
+  flex: none;
+  min-width: 6.5em;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+@media (width < 480px) {
+  .site-search {
+    flex: 1 1 100%;
+  }
+
+  .site-search input {
+    width: 100%;
+  }
+
+  .search-panel {
+    left: 0;
+    right: auto;
+  }
+}
+
 main {
   flex: 1 0 auto;
   width: 100%;
