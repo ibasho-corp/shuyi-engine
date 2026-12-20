@@ -180,16 +180,12 @@ wheel scrolls a menu that shows fewer rows than it has, and a list of your own w
 reaches the rules, so a game played with the mouse keeps the same record. It works in
 your desktop build and your web build, and on a touch screen a tap is a click.
 
-The system's cursor follows what the screen shows. On a screen with something to click (it
-recorded a hit area in its last frame, as every engine menu does), the cursor stays shown
-however long the mouse rests, so a player who stops to read a panel still sees it; on a
-screen with none, a stage played with the keys, it hides after two seconds of rest and in
-fullscreen. Over a hit area a click would choose it turns to a hand, and elsewhere it is
-the arrow. A screen asks for another shape for a frame with
-`ctx.set_cursor(CursorShape::Text)` in its update, each frame it wants it: `Text` over a
-text field, `Grab` while something is dragged, `Busy` while it takes no click. The next
-frame without the call is the hand and the arrow again. You write nothing for the hand: a
-painter that records its hit areas has it.
+The system's cursor follows the screen. While a screen has something to click (a hit area
+in its last frame, as every engine menu records), the cursor stays shown however long the
+mouse rests; on a screen with none it hides after two seconds of rest and in fullscreen. It
+is a hand over what a click would choose and an arrow elsewhere, with no code of yours. A
+screen asks for another shape for one frame in its update, each frame it wants it:
+`ctx.set_cursor(CursorShape::Text)` over a text field, `Grab` for a drag, `Busy`.
 
 ### The other buttons, and a shift-click
 
@@ -293,7 +289,7 @@ Harness scripts press the game's default keys by name (`h.keys("Enter Right")`),
 the player bound to an action. A test of rebinding rebinds in the test, then presses the
 new key. `h.click_text("Play")` clicks a menu row by its words, and `h.point(x, y)` and
 `h.click(x, y)` move and click the pointer in console pixels. `h.cursor_shape()` is the
-shape the last frame gave the cursor: `CursorShape::Hand` over a row.
+cursor's shape in the last frame.
 
 ## When it goes wrong
 
