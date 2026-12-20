@@ -87,6 +87,10 @@ Kits built for one kind of game. The default engine's is tactics. These
 answers can share a stage: a strategy game can tell its story as a
 visual novel.
 
+An idle or management game played on panels, with no stage, is planned
+as a kit of the default engine and a template part, not a module
+(tickets 2794 and 3614; [its guide](guides/idle.md)).
+
 | Module | Serves | Status | Tickets |
 | ------ | ------ | ------ | ------- |
 | `shuyi-rts` | real-time strategy: top-down free, isometric | parked | 2705–2720, 2733–2734 |
