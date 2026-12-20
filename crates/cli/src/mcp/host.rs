@@ -124,6 +124,10 @@ impl<'a> Host<'a> {
     /// The reply to `request`.
     pub fn call(&mut self, request: &Request) -> Reply {
         let (op, input) = (request.op, request.input.clone());
+        // The server refused it already; a host checks what it is sent too.
+        if let Some(refused) = super::outputs::refused(op, false, &input) {
+            return Reply::of(refused);
+        }
         match op {
             Op::Start => Reply::of(answered(op, input, |i: StartInput| {
                 self.start(op, i.start, i.session)

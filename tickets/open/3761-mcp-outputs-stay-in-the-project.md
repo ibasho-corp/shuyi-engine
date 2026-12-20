@@ -6,7 +6,7 @@ milestone: MVP
 tier: 1
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -76,24 +76,47 @@ operation, and the CLI keeps paths as given.
 
 None.
 
+## Open questions
+
+- Q1 [technical] Where does the check sit, given that `mcp/host.rs`'s
+  `Host` sees only the calls that run the game, and the server answers
+  `bake`, `sfx`, `export`, `attach` and the rest itself? | default: where
+  a call enters the server, `tools/call` and a task's alike, and in the
+  host too | settled by agent: **In**, the host line
+- Q2 [fact] Which text fields does an operation write, beyond the list
+  above? | default: read each operation's use | settled by doc:
+  `crates/cli/src/mcp/outputs.rs` (`path_fields`): also `run` and
+  `scene`'s `perf_out`, `blender`'s `out` and `patch`'s `file`; and
+  `compare`'s GIF is `clip.out`
+- Q3 [technical] Is `new`'s `dir` checked? | default: no, a fourth role,
+  as a game made beside the session's folder is the tool's use | settled
+  by agent: **In**, the `path_fields` line
+- Q4 [technical] `bake.content` through `inside` would take a `\`, which
+  `content_folder` refused (the game's tool program is built with the
+  path) | default: it still refuses one | settled by agent: **In**, the
+  `content_folder` line
+
 ## Scope
 
 **In:**
 - One function, `contract::paths::inside(given: &str) -> Result<(),
   BadOutput>` (a new module `crates/cli/src/contract/paths.rs`), that
   refuses an empty path, an absolute one (`/x`, `\x`, a drive such as
-  `C:` or `C:/x`, a UNC `\\host\x`), and any `..` part, splitting on
-  both `/` and `\`. Its rules are 2207's `check_path`, with backslashes
+  `C:` or `C:/x`, a UNC `\\host\x`), any `..` part, and an empty,
+  `.` or `:` part, splitting on both `/` and `\`. Its rules are 2207's `check_path`, with backslashes
   read as separators instead of refused (a Windows agent writes them).
-- One table, `path_fields(op: Op) -> &'static [(&'static str,
-  PathRole)]`, that classes **every text input field of every
+- One table, `path_fields(op: Op, session: bool) -> &'static
+  [(&'static str, PathRole)]` (in `crates/cli/src/mcp/outputs.rs`), that classes **every text input field of every
   operation** as `PathRole::Writes` (an output path: checked),
-  `PathRole::Reads` (a path only read) or `PathRole::NotAPath`. The
+  `PathRole::Reads` (a path only read), `PathRole::Makes` (`new`'s
+  `dir`, not checked) or `PathRole::NotAPath`, nested fields by their
+  place (`clip.out`, `start[].flag`). The
   `Writes` rows include at least `clip.out`, `compare.out`, `bake.out`,
   `bake.sheet`, `bake.audio`, `sfx.out`, `sfx.wav`, `attach.screenshot`,
   `attach.perf_follow`, `export.out` and `playtest.history`. The MCP
-  host (`crates/cli/src/mcp/host.rs`) checks each `Writes` field present
-  in a call's input against `inside` before it runs the operation, and
+  server (`tools/call` and a task's call, `crates/cli/src/mcp/server.rs`)
+  and its host (`crates/cli/src/mcp/host.rs`) check each `Writes` field
+  present in a call's input against `inside` before it runs the operation, and
   answers `SH`-coded `WRONG_ARGUMENTS` naming the field and the path.
   Nothing is written or removed.
 - **The guard is per field, from the schemas, not per operation.** A
@@ -106,8 +129,8 @@ None.
   the project it makes; `add` edits the game's own `Cargo.toml`) class
   their fields like the rest, each with a comment.
 - `bake.content_folder`'s check and `inside` become one: `content` is
-  checked by `inside` plus its "is a folder" test, and its message
-  keeps naming the field.
+  checked by `inside` plus its "is a folder" test, and still refuses a
+  `\` (it is written with `/`), and its message keeps naming the field.
 - `access()` (`crates/cli/src/mcp.rs`): every tool that may replace a
   file that is already there is `Access::loses`: `clip`, `compare`,
   `bake` (which also empties its `audio` folder), `sfx` (with `out` or
@@ -188,6 +211,16 @@ None.
 - The class guard of step 3 and its fixture test.
 - Unit (`bake`): `content` still refuses what `content_folder` refused,
   through `inside`.
+
+## Progress
+
+- Steps 1–6 written: `contract/paths.rs`, `mcp/outputs.rs` (table,
+  guard, `refused`), the server's and host's checks, five tools
+  `loses`, the tests (unit, guard and fixture, `tests/it/mcp.rs`,
+  `tests/it/binary.rs`), `docs/contract.md` and the book. Not yet
+  built: the machine ran out of commit charge (rustc: "only metadata
+  stub found for `core`"). Next: build, clippy and test `shuyi-cli`,
+  `gates --fast`, then archive.
 
 ## Completion notes
 
