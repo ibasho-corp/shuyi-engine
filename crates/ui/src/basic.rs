@@ -74,6 +74,8 @@ pub struct BasicData<A: ActionSet, T: Debug + 'static = ()> {
     audio: AudioManifest,
     palette: PaletteDef,
     console: ConsoleSpec,
+    /// Whether the game takes a controller.
+    controller: bool,
     /// The font atlas.
     pub font: FontAtlasDef,
     /// Every picture of the bundle but the font's.
@@ -236,6 +238,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicData<A, T> {
                 audio,
                 palette,
                 console,
+                controller: true,
                 font,
                 images,
                 bundle,
@@ -245,6 +248,16 @@ impl<A: ActionSet, T: Debug + 'static> BasicData<A, T> {
             }),
             _ => Err(errors),
         }
+    }
+
+    /// The same data, of a game that takes no controller
+    /// ([`GameData::takes_controller`]): the engine shows and asks for
+    /// keys only. `BasicGame::no_controller` says it for a game on the
+    /// short path.
+    #[must_use]
+    pub fn no_controller(mut self) -> Self {
+        self.controller = false;
+        self
     }
 
     /// Reads again each of the English, the keymap, the palette and the
@@ -406,6 +419,12 @@ impl<A: ActionSet, T: Debug + 'static> GameData for BasicData<A, T> {
 
     fn console(&self) -> ConsoleSpec {
         self.console
+    }
+
+    /// `true`, unless the game said otherwise
+    /// ([`BasicData::no_controller`]).
+    fn takes_controller(&self) -> bool {
+        self.controller
     }
 }
 

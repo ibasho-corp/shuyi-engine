@@ -795,8 +795,13 @@ impl<G: GameData> Game<G> {
         let hit_at = |x, y| self.buffer.hit_at(x, y);
         let pointer = self.pointer.frame_holding(events, &press_held, hit_at);
         self.ctx.clock_s += f64::from(played);
-        // The pointer never changes the device the help text names.
-        self.ctx.device = self.input.device();
+        // The pointer never changes the device the help text names, and
+        // nor does a controller in a game that takes none.
+        self.ctx.device = if self.ctx.shows_controller() {
+            self.input.device()
+        } else {
+            Device::Keyboard
+        };
         // The debug pause's own actions are the game's, never a screen's.
         let mut actions = self.input.update(dt);
         actions.retain(|&a| !is_pace_action(a));
