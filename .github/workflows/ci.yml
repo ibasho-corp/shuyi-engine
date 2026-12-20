@@ -246,8 +246,8 @@ jobs:
     # `layers`' 20 minutes, with the time of the steps it gained.
     timeout-minutes: 45
     steps:
-      # HEAD^1 for the sound budget's raises: the base a pull request merges
-      # into, and a push's parent.
+      # HEAD^1 for a new game's reading budget: the base a pull request
+      # merges into, and a push's parent.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -305,7 +305,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: cargo xtask lint-copy
       # Moved from `tickets`, whose xtask is the light build (ticket 3963):
-      # these need the engine's crates, and read only code paths.
+      # these need the engine's crates, and read only code paths. A command
+      # that reads docs, tickets or the site's prose can't run here: a
+      # docs-only push reuses this job's result (ticket 4239,
+      # `check-workflows`' rule 5).
       # The lines a game's author owns (ticket 2512): the table in the run's
       # summary, and a failure when a new `blank` game's code is over
       # tools/line-budget.ron's cap, or 10 or more under it.
@@ -319,16 +322,11 @@ jobs:
         run: cargo xtask tutorial-steps --check
       # A new game's rows of the agents' reading budget (ticket 3513): its
       # files are made by `shuyi new`'s plan, from templates/ and skills/.
+      # `--game` alone: the capped files are docs, which `tickets` checks
+      # (ticket 4239).
       - name: Check a new game's reading budget
         if: ${{ !cancelled() }}
-        run: cargo xtask check-context
-      # A limit of the sound gates' budget loosens only with a higher
-      # `version` and a `raises` entry naming two sightings and a ticket
-      # (ticket 3364). HEAD^1 is the base a pull request merges into, and a
-      # push's parent.
-      - name: Check the sound budget's raises
-        if: ${{ !cancelled() }}
-        run: cargo xtask sound-parity budget --base HEAD^1
+        run: cargo xtask check-context --game
       # No two packages build a binary or an example of one name: on
       # Windows their links collide (ticket 2056).
       - name: No two targets of one name
@@ -1056,7 +1054,10 @@ jobs:
   # Nick can scrap the sound replacement in one session at any stage until
   # quad-snd is removed (ADR-0068): this really does it, and builds what is
   # left, so the way back can't rot while nobody is looking. Every push runs
-  # it, as a mention of the chain in any file can break it.
+  # it, as a mention of the chain in any file can break it. What is left's
+  # docs, links, platform facts, skill loaders and mentions are checked in
+  # `tickets`, on every push (ticket 4239): a docs-only push reuses this
+  # job's result.
   sound-give-up:
     name: sound-give-up
     needs: changes
@@ -1095,22 +1096,6 @@ jobs:
         run: |
           cargo test -p shuyi-app -p xtask
           cargo xtask check-layers
-          cargo xtask check-docs
-          cargo xtask check-links
-          pwsh -File scripts/sync-agent-skills.ps1 -Check
-      # Bar the lines `give_up::KEPT` names: `shuyi-app` keeps its feature, doing
-      # nothing, so a game that turned it on still builds, and the API check
-      # holds its name (ADR-0068 §8, ticket 2091), and docs.rs's list is the
-      # API check's (ticket 2872).
-      - name: Nothing of it is left outside the record
-        run: |
-          if git grep -I -E 'sound-parity|sound_parity|sound_probe|sound-probe|SoundProbeBackend|in-house-sound|shuyi-sound|shuyi_sound' \
-            -- . ':!tickets' ':!docs/adr' ':!docs/research' ':!docs/decisions.md' ':!docs/ROADMAP.md' \
-            ':!crates/xtask/tests/fixtures/conflict-pairs.ron' ':!tools/conflict-weights.ron' \
-            | grep -v -x -F               -e 'crates/app/Cargo.toml:in-house-sound = []'               -e 'crates/app/Cargo.toml:features = ["link", "capture", "in-house-sound", "system-languages", "dialogue", "net"]'               -e 'crates/xtask/src/api.rs:            "in-house-sound",'               -e 'crates/xtask/src/api/tests.rs:            "in-house-sound",'               -e 'crates/shuyi/Cargo.toml:in-house-sound = []'               -e 'crates/shuyi/Cargo.toml:    "in-house-sound",'               -e 'crates/xtask/src/modules.rs:    "in-house-sound",'; then
-            echo "::error::Giving up left these behind"
-            exit 1
-          fi
 
   # `shuyi new` (tickets 1129 and 2501): a game made with each short name
   # of the engine's template (templates/shuyi-default), on this checkout of
@@ -2249,9 +2234,12 @@ jobs:
           || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
+      # HEAD^1 for the sound budget's raises: the base a pull request merges
+      # into, and a push's parent.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - run: bash scripts/install-rust.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -2278,6 +2266,14 @@ jobs:
           name: xtask-coverage
           path: xtask.lcov
           if-no-files-found: ignore
+      # A limit of the sound gates' budget loosens only with a higher
+      # `version` and a `raises` entry naming two sightings and a ticket
+      # (ticket 3364). Here, not in `checks`: the ticket is looked for in
+      # tickets/, which a docs-only push changes (ticket 4239). It needs the
+      # engine's build, which `tickets`' light xtask has none of.
+      - name: Check the sound budget's raises
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' }}
+        run: cargo xtask sound-parity budget --base HEAD^1
 
   # The ticket lint, the Markdown links, the pins (`check-pins`), the
   # pinned Rust (`check-toolchain`), the book's dev container
@@ -2455,6 +2451,15 @@ jobs:
       # game's rows need the engine: `checks` counts them.
       - name: Check the agents' reading budget
         run: cargo xtask-process check-context
+      # What the device crates call on each system (ticket 3365, ADR-0202):
+      # its sign-offs and what waits name tickets, so it runs here, apart
+      # from the layers, which `checks` holds (ticket 4239).
+      - name: Check the platform facts
+        run: cargo xtask-process check-platform-facts
+      # The guides against the modules' concerns (ticket 2004): they link
+      # docs and name tickets, so here, apart from the modules (ticket 4239).
+      - name: Check the guides
+        run: cargo xtask-process check-guides
       # A game's Windows checkout of this repository by Cargo adds about 80
       # characters to every path, and libgit2 stops at 260 (ticket 2071).
       - name: Check no tracked path is too long
@@ -2471,6 +2476,37 @@ jobs:
       - run: bash scripts/install-tool.sh typos@1.53.0
       - name: Check spelling
         run: typos
+      # Last: it changes this checkout. What giving up the sound replacement
+      # leaves keeps its docs, links and platform facts (ticket 4239): here,
+      # on every push, not in `sound-give-up`, whose result a docs-only push
+      # reuses. A page linking a file giving up removes passes on the tree
+      # and fails here. The light binary is run as built: giving up edits
+      # xtask's sources, which `cargo run` would build again. `cargo
+      # metadata` resolves the lock again without the chain's crates, as
+      # `sound-give-up`'s build does, before the platform facts read it.
+      - name: Give up the sound replacement, and check the docs of what is left
+        if: ${{ !cancelled() }}
+        run: |
+          cargo xtask-process sound-parity give-up --apply
+          cargo metadata --format-version 1 > /dev/null
+          xtask=target/process/debug/xtask
+          "$xtask" check-docs
+          "$xtask" check-links
+          "$xtask" check-platform-facts
+          pwsh -File scripts/sync-agent-skills.ps1 -Check
+      # Bar the lines `give_up::KEPT` names: `shuyi-app` keeps its feature, doing
+      # nothing, so a game that turned it on still builds, and the API check
+      # holds its name (ADR-0068 §8, ticket 2091), and docs.rs's list is the
+      # API check's (ticket 2872).
+      - name: Nothing of it is left outside the record
+        run: |
+          if git grep -I -E 'sound-parity|sound_parity|sound_probe|sound-probe|SoundProbeBackend|in-house-sound|shuyi-sound|shuyi_sound' \
+            -- . ':!tickets' ':!docs/adr' ':!docs/research' ':!docs/decisions.md' ':!docs/ROADMAP.md' \
+            ':!crates/xtask/tests/fixtures/conflict-pairs.ron' ':!tools/conflict-weights.ron' \
+            | grep -v -x -F               -e 'crates/app/Cargo.toml:in-house-sound = []'               -e 'crates/app/Cargo.toml:features = ["link", "capture", "in-house-sound", "system-languages", "dialogue", "net"]'               -e 'crates/xtask/src/api.rs:            "in-house-sound",'               -e 'crates/xtask/src/api/tests.rs:            "in-house-sound",'               -e 'crates/shuyi/Cargo.toml:in-house-sound = []'               -e 'crates/shuyi/Cargo.toml:    "in-house-sound",'               -e 'crates/xtask/src/modules.rs:    "in-house-sound",'; then
+            echo "::error::Giving up left these behind"
+            exit 1
+          fi
 
   # The website (ticket 2801, ADR-0048): Zola's check of its internal links
   # and anchors (`@/…`; no network), and site/check-build.sh: two base URLs

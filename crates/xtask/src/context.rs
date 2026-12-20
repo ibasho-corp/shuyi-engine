@@ -216,6 +216,31 @@ type Changed<'a> = dyn Fn(&[&str], &dyn Fn(&Budget) -> Option<u64>, u64) -> bool
 
 /// The check on the repository at `root`.
 pub fn run(root: &Path) -> Outcome {
+    run_parts(root, true)
+}
+
+/// A new game's rows alone (`check-context --game`, ticket 4239): its
+/// inputs are [`BUDGET`], `templates/` and `skills/`, all code, so CI's
+/// `checks` job, whose result a docs-only push reuses, may run it. The
+/// capped files and the skill's table are docs: `tickets` checks them on
+/// every push.
+/// The light build counts no game, so it refuses.
+pub fn run_game(root: &Path) -> Outcome {
+    if cfg!(feature = "engine") {
+        return run_parts(root, false);
+    }
+    Outcome {
+        errors: vec![
+            "--game counts a new game, which needs the engine's build: run `cargo xtask \
+             check-context --game`, not `cargo xtask-process`"
+                .to_owned(),
+        ],
+        ..Outcome::default()
+    }
+}
+
+/// The check, with the capped files and the skill's table when `docs`.
+fn run_parts(root: &Path, docs: bool) -> Outcome {
     let mut outcome = Outcome::default();
     let budget = match fs::read_to_string(root.join(BUDGET))
         .map_err(|e| format!("{BUDGET}: {e}"))
@@ -242,9 +267,15 @@ pub fn run(root: &Path) -> Outcome {
     let changed = |paths: &[&str], cap: &dyn Fn(&Budget) -> Option<u64>, now: u64| {
         diff.as_ref().is_some_and(|c| c.touched(paths, cap, now))
     };
-    check_files(root, &budget, &changed, &mut outcome);
+    if docs {
+        check_files(root, &budget, &changed, &mut outcome);
+    } else {
+        outcome
+            .table
+            .push_str("| File | Bytes | Cap | Read by |\n| --- | ---: | ---: | --- |\n");
+    }
     game(root, &budget.game, &changed, &mut outcome);
-    if let Some(error) = skill_table_error(root) {
+    if docs && let Some(error) = skill_table_error(root) {
         outcome.errors.push(error);
     }
     outcome
