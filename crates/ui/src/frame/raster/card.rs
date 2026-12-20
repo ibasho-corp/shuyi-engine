@@ -513,7 +513,7 @@ fn masks(buf: &mut GlyphBuffer, card: ImageId) {
 /// third stands on a `base` 4 pixels above its bottom, so it is drawn as
 /// if that much higher; two (the sixth and the seventeenth) are in band 1,
 /// over all the rest. Every other one is `Solid`, so the order shows. Two
-/// (the fifth and the eleventh) are drawn from a sprite atlas
+/// (the fifth and the eighth, its quarter at (8, 8)) are drawn from a sprite atlas
 /// ([`SORTED_ATLAS_ID`], ADR-0157) holding the test card, keyed as the
 /// others: a painted picture sorts among sprites (ADR-0245).
 fn sorted(buf: &mut GlyphBuffer, card: ImageId) {
@@ -542,7 +542,8 @@ fn sorted(buf: &mut GlyphBuffer, card: ImageId) {
         let quarter = Rect::new(i % 2 * 8, i / 2 % 2 * 8, 8, 8);
         let dest = Rect::new(4 + i * 7, 77 + i * 5 % 4, 16, 16);
         let mut sprite = Sprite::new(card, quarter, dest, Layer::Over);
-        if i % 2 == 1 {
+        let from_atlas = i == 4 || i == 7;
+        if i % 2 == 1 && !from_atlas {
             sprite = sprite.painted(paints[nth(i / 2) % paints.len()]);
         }
         if i % 3 == 0 {
@@ -551,7 +552,7 @@ fn sorted(buf: &mut GlyphBuffer, card: ImageId) {
         if i == 5 || i == 16 {
             sprite.sort = SortKey::band(1);
         }
-        if i == 4 || i == 10 {
+        if from_atlas {
             // The same quarter of the same picture, from the atlas's page.
             let Some(mut painted) = atlas_sprite(&atlas, "card/test", dest, Layer::Over) else {
                 unreachable!("the atlas holds the test card");

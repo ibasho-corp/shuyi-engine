@@ -146,7 +146,7 @@ Done as the ticket says: `PaintedSprite` has a `sort`, `foot`,
 `sorted_by_foot` and `with_sort`, `Item::sort` gives it, and its snapshot
 line ends with ` sort=…`. `frame::atlas::sprite` keeps its signature: its
 result is keyed with those two calls (its rustdoc shows how). Two of the
-render card's sorted sprites (the fifth and the eleventh) are drawn from an
+render card's sorted sprites (the fifth and the eighth, the eighth no longer tinted) are drawn from an
 atlas holding the test card, `card/sorted`. `SortKey::GROUND` (0, equal to
 `DEFAULT`), `UNITS` (100), `EFFECTS` (200) and `UI` (300) are constants.
 The key caps' arrows, the threat tints and both grid looks' cursor marks
