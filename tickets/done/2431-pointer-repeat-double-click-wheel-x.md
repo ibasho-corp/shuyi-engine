@@ -179,6 +179,12 @@ from miniquad 0.4.11's code and the systems' pages
 documentation. No ticket: nothing is known to be wrong, and a wrong sign
 there is a report from a player with that device.
 
+The PR is about 1,000 counted lines against the 700 estimated: the
+tests are over half of it. It would split cleanly at the sideways wheel
+(`WheelX`, `shuyi-app`'s read and the Harness's `wheel_x`), which shares
+no code with the two timings; it stayed one PR as all of it was written
+and tested before the count passed 1,000.
+
 Guides: none, this adds no direction, module or move.
 
 Breaking: shuyi-assets: pack format `VERSION` 33 (the target profile's binary form holds its double click's time and distance): a game re-bakes its packs; a version 32 pack is refused.
