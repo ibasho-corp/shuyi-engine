@@ -571,7 +571,8 @@ fn a_plan_with_no_checks_judges_nothing_and_passes_when_every_try_played() {
         format!(
             "the fake on its stage\n\n{}\nwalk · won 2/2 · turns median 200 · 0.50 s per try\n\
              outcomes: Won 2\nturns: 200–200, mean 200.00\n\
-             turns: 200–200, mean 200.00, total 400\nwon: 1–1, mean 1.00, total 2\n",
+             turns: 200–200, mean 200.00, total 400, p10 200 p50 200 p90 200\n\
+             won: 1–1, mean 1.00, total 2, p10 1 p50 1 p90 1\n",
             outputs[0].report
         )
     );
@@ -739,6 +740,7 @@ fn played(name: &str, summary: &[&str]) -> Played {
         outcomes: BTreeMap::new(),
         turns: None,
         measures: BTreeMap::new(),
+        quantiles: BTreeMap::new(),
         tries: Vec::new(),
     }
 }
@@ -1127,4 +1129,84 @@ fn a_playtest_says_how_many_tries_have_ended_as_they_do() {
     assert_eq!(counts.first(), Some(&(0, Some(6))));
     assert_eq!(counts.last(), Some(&(6, Some(6))));
     assert_eq!(heard.last().unwrap().message, "tries 6/6");
+}
+
+#[test]
+fn each_entrant_reports_its_measures_quantiles() {
+    let answer = playtest(&Fake::default(), &input(10, |_| {}));
+    let output = answer.result.unwrap().remove(0);
+    let walk = &output.entrants[0];
+    // The fake's `walk` takes 200 turns a try, and wins every one.
+    assert_eq!(walk.quantiles["turns"], [200, 200, 200]);
+    assert_eq!(walk.quantiles["won"], [1, 1, 1]);
+    let json = serde_json::to_value(&output).unwrap();
+    assert_eq!(
+        json["entrants"][0]["quantiles"]["turns"],
+        serde_json::json!([200, 200, 200])
+    );
+    assert!(
+        tally_lines(walk, None)
+            .contains("turns: 200–200, mean 200.00, total 2000, p10 200 p50 200 p90 200"),
+        "{}",
+        tally_lines(walk, None)
+    );
+}
+
+#[test]
+fn a_changed_quantile_is_named_in_the_was_line() {
+    let band = shuyi_core::bots::playtest::Band { min: 0, max: 1000 };
+    let with = |value: i64| {
+        let mut output = playtest(&Fake::default(), &input(3, |_| {}))
+            .result
+            .unwrap()
+            .remove(0);
+        let check = Check::quantile("walk", "turns", 90, band);
+        let tries: Vec<Tried> = (0..3)
+            .map(|seed| tried(seed, &[("turns", value)]))
+            .collect();
+        output.report = judge(vec![("walk".to_owned(), tries)], &[check]).unwrap();
+        output.entrants[0].summary.clear();
+        output
+    };
+    let (now, before) = (with(120), with(150));
+    assert_eq!(
+        was(&now, &before, "walk").as_deref(),
+        Some("was p90 of turns 150")
+    );
+    // Unchanged: nothing to say.
+    assert_eq!(was(&now, &with(120), "walk"), None);
+}
+
+#[test]
+fn a_plan_that_keeps_no_commands_keeps_no_record() {
+    let make = |keep: bool| {
+        let play: crate::game::PlayTry = Box::new(|_, seed, turns| {
+            let tried = tried(seed, &[]);
+            let mut one = PlayedTry::new(Tried { turns, ..tried }, 5);
+            one.record = Some(format!("(seed: {seed})"));
+            Ok(one)
+        });
+        let mut plan = PlaytestPlan::new(
+            "p",
+            vec![("a".to_owned(), None)],
+            Box::new(|_| Vec::new()),
+            play,
+        );
+        plan.keep_commands = keep;
+        plan
+    };
+    let tries = Tries::new(2);
+    let kept = |keep: bool| {
+        let mut heard = |_: usize, _: usize| {};
+        play(&make(keep), &[0], &tries, 1, None, &mut heard)
+            .unwrap()
+            .entrants
+            .remove(0)
+            .tries
+    };
+    assert_eq!(kept(true)[0].record.as_deref(), Some("(seed: 0)"));
+    let lean = kept(false);
+    assert_eq!(lean[0].record, None);
+    // The count of commands stays.
+    assert_eq!(lean[0].commands, 5);
 }

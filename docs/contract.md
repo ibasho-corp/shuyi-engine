@@ -663,9 +663,12 @@ band wants, judged with the share's 95% interval (`band 50–75% · 95%
 40–58%`; ✓, ✗ too hard or ⚠ too easy when the whole interval is out, ~
 maybe too hard or ~ maybe too easy when only the share is), compare
 medians between bots, and check that one bot's share is at most so many
-points over another's (a gap, ✓ or ✗, which never fails the run). The
+points over another's (a gap, ✓ or ✗, which never fails the run), and
+check that a measure's `q`-th percentile (nearest rank) is within a band
+(a quantile, which fails the run out of it). The
 tries run on every core, each timed. The report never depends on the
-thread count. It fails only when a bot falls under a check's floor. A
+thread count. It fails only when a bot falls under a check's floor or
+out of a quantile's band. A
 plan with no checks is a plain bot run (the grid template's, one bot): it
 judges nothing, passes when every try played, and its text adds each
 bot's outcomes counted and the spread of its turns and measures after the
@@ -705,14 +708,19 @@ and game options (`<stage>-<entrants joined by +>[-<options>].jsonl` in
 `target/playtest-history/` under the project, or `--history`'s folder),
 and the next run says what the last one found: after each entrant's line
 `· was 47/100 succeed` (its first rate check, else its first summary
-item; `was` in JSON) and a line `previous <date> · commit <hash>`
+item, then each quantile check whose value moved, `· was p90 of turns
+120`; `was` in JSON) and a line `previous <date> · commit <hash>`
 (`previous`). In JSON each entrant has `outcomes` (its tries counted by
 the outcome's name, its `Debug` up to its fields, `unfinished` for those
 the turn limit stopped), `turns` and `measures` (each a `min`, `max`,
-`total` and `mean`), and `tries`: each try's `seed`, `commands` (how
+`total` and `mean`), `quantiles` (each measure's `[p10, p50, p90]` over the
+tries that have it, nearest rank: the value at rank `ceil(q × n / 100)`),
+and `tries`: each try's `seed`, `commands` (how
 many were applied) and `record`, in the game's record format for
 `replay`, left out when the game's plan keeps none. The history keeps no
-try's `commands` or `record`.
+try's `commands` or `record`. A plan that sets `keep_commands` to
+`false` (a try of millions of turns) keeps each try's count of commands
+and no record.
 
 Refuses:
 

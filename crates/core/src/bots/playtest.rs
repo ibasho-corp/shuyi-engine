@@ -65,7 +65,7 @@ use core::ops::Range;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Bot, PlayError, Report, Sides, play_observed};
+use super::{Bot, PlayError, Report, Sides, play_observed, play_observed_lean};
 use crate::rng::SimRng;
 
 mod targets;
@@ -458,6 +458,23 @@ pub enum Check {
         /// points.
         most: u32,
     },
+    /// The `q`-th percentile of `measure` over `entrant`'s tries that have
+    /// it (nearest rank, [`quantile`]) is within `band`, in the measure's
+    /// own units, not percents. No try having the measure fails it. A miss
+    /// blocks the run, as a rate under its floor does: the pacing a
+    /// designer pinned has moved.
+    #[non_exhaustive]
+    Quantile {
+        /// The entrant checked.
+        entrant: String,
+        /// The measure.
+        measure: String,
+        /// The percentile, 1 to 99 (a number outside is taken as the
+        /// nearer end).
+        q: u8,
+        /// The values wanted, both ends inclusive.
+        band: Band,
+    },
 }
 
 impl Check {
@@ -508,6 +525,22 @@ impl Check {
         }
     }
 
+    /// A [`Quantile`](Check::Quantile): the `q`-th percentile of
+    /// `measure` over `entrant`'s tries is within `band`.
+    pub fn quantile(
+        entrant: impl Into<String>,
+        measure: impl Into<String>,
+        q: u8,
+        band: Band,
+    ) -> Self {
+        Check::Quantile {
+            entrant: entrant.into(),
+            measure: measure.into(),
+            q,
+            band,
+        }
+    }
+
     /// The check with its floor `floor`, if it is a rate; any other check
     /// as it was.
     #[must_use]
@@ -532,7 +565,9 @@ impl Check {
     /// play.
     pub fn entrants(&self) -> Vec<&str> {
         match self {
-            Check::Rate { entrant, .. } => alloc::vec![entrant.as_str()],
+            Check::Rate { entrant, .. } | Check::Quantile { entrant, .. } => {
+                alloc::vec![entrant.as_str()]
+            }
             Check::Median { entrant, than, .. } | Check::Gap { entrant, than, .. } => {
                 alloc::vec![entrant.as_str(), than.as_str()]
             }
@@ -544,9 +579,53 @@ impl Check {
         match self {
             Check::Rate { entrant, .. }
             | Check::Median { entrant, .. }
+            | Check::Quantile { entrant, .. }
             | Check::Gap { entrant, .. } => entrant,
         }
     }
+}
+
+/// How a [`Check::Quantile`]'s value compares with its band.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[non_exhaustive]
+pub enum QuantileVerdict {
+    /// In the band (✓).
+    Within,
+    /// Under it (✗).
+    Below,
+    /// Over it (✗).
+    Above,
+    /// No try has the measure (✗).
+    Missing,
+}
+
+/// The `q`-th percentile of `values` by the nearest-rank rule: the value
+/// at rank `ceil(q × n / 100)` (from 1) of the sorted values, in integers.
+/// `q` is held to 1 to 99; `None` for no value.
+pub fn quantile(values: &[i64], q: u8) -> Option<i64> {
+    let mut sorted = values.to_vec();
+    sorted.sort_unstable();
+    let n = sorted.len();
+    let rank = (usize::from(q.clamp(1, 99)) * n).div_ceil(100).max(1);
+    sorted.get(rank.checked_sub(1)?).copied()
+}
+
+/// The p10, p50 and p90 of `values` ([`quantile`]); `None` for no value.
+pub fn quantiles(values: &[i64]) -> Option<[i64; 3]> {
+    Some([
+        quantile(values, 10)?,
+        quantile(values, 50)?,
+        quantile(values, 90)?,
+    ])
+}
+
+/// `measure` over the `tries` that have it.
+fn values_of(tries: &[Tried], measure: &str) -> Vec<i64> {
+    tries
+        .iter()
+        .filter_map(|t| t.measures.get(measure).copied())
+        .collect()
 }
 
 /// How a gap between two entrants' shares compares with its most
@@ -607,6 +686,16 @@ pub enum Found {
         /// How they compare.
         verdict: MedianVerdict,
     },
+    /// A [`Check::Quantile`]'s numbers.
+    Quantile {
+        /// The entrant's value at the percentile, if a try has the
+        /// measure.
+        value: Option<i64>,
+        /// The tries that have the measure.
+        count: u32,
+        /// How the value compares with the band.
+        verdict: QuantileVerdict,
+    },
     /// A [`Check::Gap`]'s numbers.
     Gap {
         /// The entrant's tries that succeeded.
@@ -654,7 +743,8 @@ pub struct PlaytestReport {
     pub entrants: Vec<EntrantTries>,
     /// Every check, in the order given, and what it found.
     pub checks: Vec<Judged>,
-    /// Whether a rate fell under its floor.
+    /// Whether a rate fell under its floor, or a quantile fell out of its
+    /// band.
     pub blocked: bool,
 }
 
@@ -806,6 +896,38 @@ where
     })
 }
 
+/// [`play_try`] keeping no command, only how many were applied: the try
+/// costs no memory for its length, and has no record (a record is made
+/// from the commands). A measure reads the commands through
+/// [`Measure::observe`], not the report's, which is empty here.
+pub fn play_try_lean<S, R: Sides>(
+    stage: &S,
+    entrant: &dyn Entrant<S, R>,
+    seed: u64,
+    turns: u32,
+) -> Result<PlayedTry, PlayError<R>>
+where
+    R::Outcome: fmt::Debug,
+{
+    let mut rules = entrant.start(stage, seed);
+    let mut bots = entrant.bots(seed);
+    let mut by_side: Vec<(R::Side, &mut dyn Bot<R>)> = bots
+        .iter_mut()
+        .map(|(side, bot)| (*side, bot.as_mut() as &mut dyn Bot<R>))
+        .collect();
+    let mut measure = entrant.measure();
+    let (report, commands) = play_observed_lean(&mut rules, &mut by_side, turns, |r, c, e| {
+        measure.observe(r, c, e);
+    })?;
+    let tried = Tried {
+        seed,
+        outcome: report.outcome.as_ref().map(|o| format!("{o:?}")),
+        turns: report.turns,
+        measures: measure.finish(&report, &rules),
+    };
+    Ok(PlayedTry::new(tried, commands))
+}
+
 /// `entrant`'s try of `seed` on `stage`, and the play's report.
 fn tried<S, R: Sides>(
     stage: &S,
@@ -865,6 +987,85 @@ fn succeeded(tries: &[Tried], success: &[Condition]) -> (u32, u32) {
     )
 }
 
+/// What `check` found, `of` giving an entrant's tries.
+fn found<'t>(check: &Check, of: &dyn Fn(&str) -> &'t [Tried]) -> Found {
+    match check {
+        Check::Rate {
+            entrant,
+            success,
+            band,
+            floor,
+        } => {
+            let (successes, count) = succeeded(of(entrant), success);
+            let blocked = floor.is_some_and(|floor| below(successes, count, floor));
+            Found::Rate {
+                successes,
+                count,
+                verdict: band.verdict(successes, count),
+                blocked,
+                interval: Band::interval(successes, count),
+            }
+        }
+        Check::Median {
+            entrant,
+            measure,
+            among,
+            want,
+            than,
+        } => {
+            let median = median_of(of(entrant), measure, among);
+            let other = median_of(of(than), measure, among);
+            let verdict = match (median, other, want) {
+                (Some(m), Some(o), Want::Lower) if m < o => MedianVerdict::Pass,
+                (Some(m), Some(o), Want::Higher) if m > o => MedianVerdict::Pass,
+                (Some(_), Some(_), _) => MedianVerdict::Fail,
+                _ => MedianVerdict::Unknown,
+            };
+            Found::Median {
+                median,
+                than: other,
+                verdict,
+            }
+        }
+        Check::Quantile {
+            entrant,
+            measure,
+            q,
+            band,
+        } => {
+            let values = values_of(of(entrant), measure);
+            let value = quantile(&values, *q);
+            let verdict = match value {
+                None => QuantileVerdict::Missing,
+                Some(v) if v < i64::from(band.min) => QuantileVerdict::Below,
+                Some(v) if v > i64::from(band.max) => QuantileVerdict::Above,
+                Some(_) => QuantileVerdict::Within,
+            };
+            Found::Quantile {
+                value,
+                count: u32::try_from(values.len()).unwrap_or(u32::MAX),
+                verdict,
+            }
+        }
+        Check::Gap {
+            entrant,
+            than,
+            success,
+            most,
+        } => {
+            let (successes, count) = succeeded(of(entrant), success);
+            let (than_successes, than_count) = succeeded(of(than), success);
+            Found::Gap {
+                successes,
+                count,
+                than_successes,
+                than_count,
+                verdict: gap_verdict((successes, count), (than_successes, than_count), *most),
+            }
+        }
+    }
+}
+
 /// The tries of every entrant (its name and its tries, in any seed
 /// order, in any number of parts) judged by `checks`.
 pub fn judge(
@@ -895,74 +1096,25 @@ pub fn judge(
     let checks: Vec<Judged> = checks
         .iter()
         .map(|check| {
-            let found = match check {
-                Check::Rate {
-                    entrant,
-                    success,
-                    band,
-                    floor,
-                } => {
-                    let (successes, count) = succeeded(of(entrant), success);
-                    let blocked = floor.is_some_and(|floor| below(successes, count, floor));
-                    Found::Rate {
-                        successes,
-                        count,
-                        verdict: band.verdict(successes, count),
-                        blocked,
-                        interval: Band::interval(successes, count),
-                    }
-                }
-                Check::Median {
-                    entrant,
-                    measure,
-                    among,
-                    want,
-                    than,
-                } => {
-                    let median = median_of(of(entrant), measure, among);
-                    let other = median_of(of(than), measure, among);
-                    let verdict = match (median, other, want) {
-                        (Some(m), Some(o), Want::Lower) if m < o => MedianVerdict::Pass,
-                        (Some(m), Some(o), Want::Higher) if m > o => MedianVerdict::Pass,
-                        (Some(_), Some(_), _) => MedianVerdict::Fail,
-                        _ => MedianVerdict::Unknown,
-                    };
-                    Found::Median {
-                        median,
-                        than: other,
-                        verdict,
-                    }
-                }
-                Check::Gap {
-                    entrant,
-                    than,
-                    success,
-                    most,
-                } => {
-                    let (successes, count) = succeeded(of(entrant), success);
-                    let (than_successes, than_count) = succeeded(of(than), success);
-                    Found::Gap {
-                        successes,
-                        count,
-                        than_successes,
-                        than_count,
-                        verdict: gap_verdict(
-                            (successes, count),
-                            (than_successes, than_count),
-                            *most,
-                        ),
-                    }
-                }
-            };
+            let found = found(check, &of);
             Judged {
                 check: check.clone(),
                 found,
             }
         })
         .collect();
-    let blocked = checks
-        .iter()
-        .any(|j| matches!(j.found, Found::Rate { blocked: true, .. }));
+    let blocked = checks.iter().any(|j| {
+        matches!(
+            j.found,
+            Found::Rate { blocked: true, .. }
+                | Found::Quantile {
+                    verdict: QuantileVerdict::Below
+                        | QuantileVerdict::Above
+                        | QuantileVerdict::Missing,
+                    ..
+                }
+        )
+    });
     Ok(PlaytestReport {
         entrants,
         checks,
@@ -1006,6 +1158,78 @@ where
 /// `n` or a dash.
 fn or_dash(n: Option<i64>) -> String {
     n.map_or_else(|| "–".to_string(), |n| n.to_string())
+}
+
+/// A [`Check::Median`]'s line: its entrant, measure, the other entrant
+/// and the way wanted, then both medians and the verdict.
+fn median_line(
+    width: usize,
+    (entrant, measure, other, want): (&str, &str, &str, Want),
+    (median, than, verdict): (Option<i64>, Option<i64>, MedianVerdict),
+) -> (String, String) {
+    let mark = match verdict {
+        MedianVerdict::Pass => "✓",
+        MedianVerdict::Fail => "✗",
+        MedianVerdict::Unknown => "–",
+    };
+    let want = match want {
+        Want::Lower => "lower",
+        Want::Higher => "higher",
+    };
+    (
+        format!(
+            "{entrant:<width$} · {measure} median {} ({other} {})",
+            or_dash(median),
+            or_dash(than)
+        ),
+        format!("{want} {mark}"),
+    )
+}
+
+/// A [`Check::Quantile`]'s line: its entrant, measure, percentile and
+/// band, then its value, the tries that have it and its verdict.
+fn quantile_line(
+    width: usize,
+    (entrant, measure, q, band): (&str, &str, u8, Band),
+    (value, count, verdict): (Option<i64>, u32, QuantileVerdict),
+) -> (String, String) {
+    let mark = match verdict {
+        QuantileVerdict::Within => "✓",
+        QuantileVerdict::Below => "✗ under",
+        QuantileVerdict::Above => "✗ over",
+        QuantileVerdict::Missing => "✗ no try has it",
+    };
+    (
+        format!(
+            "{entrant:<width$} · {measure} p{q} {} ({count} tries)",
+            or_dash(value)
+        ),
+        format!("band {}–{}   {mark}", band.min, band.max),
+    )
+}
+
+/// A [`Check::Gap`]'s line: its entrant, the other and its most, then
+/// each side's successes of its tries and the verdict.
+fn gap_line(
+    width: usize,
+    (entrant, other, most): (&str, &str, u32),
+    ((successes, count), (than_successes, than_count), verdict): (
+        (u32, u32),
+        (u32, u32),
+        GapVerdict,
+    ),
+) -> (String, String) {
+    let mark = match verdict {
+        GapVerdict::Within => "✓",
+        GapVerdict::Over => "✗",
+    };
+    (
+        format!(
+            "{entrant:<width$} · {successes}/{count} succeed \
+             ({other} {than_successes}/{than_count})"
+        ),
+        format!("at most {most} points over {mark}"),
+    )
 }
 
 impl PlaytestReport {
@@ -1063,29 +1287,32 @@ impl PlaytestReport {
                     than,
                     verdict,
                 },
-            ) => {
-                let mark = match verdict {
-                    MedianVerdict::Pass => "✓",
-                    MedianVerdict::Fail => "✗",
-                    MedianVerdict::Unknown => "–",
-                };
-                let want = match want {
-                    Want::Lower => "lower",
-                    Want::Higher => "higher",
-                };
-                (
-                    format!(
-                        "{entrant:<width$} · {measure} median {} ({other} {})",
-                        or_dash(*median),
-                        or_dash(*than)
-                    ),
-                    format!("{want} {mark}"),
-                )
-            }
+            ) => median_line(
+                width,
+                (entrant, measure, other, *want),
+                (*median, *than, *verdict),
+            ),
+            (
+                Check::Quantile {
+                    entrant,
+                    measure,
+                    q,
+                    band,
+                },
+                Found::Quantile {
+                    value,
+                    count,
+                    verdict,
+                },
+            ) => quantile_line(
+                width,
+                (entrant, measure, *q, *band),
+                (*value, *count, *verdict),
+            ),
             (
                 Check::Gap {
                     entrant,
-                    than: other,
+                    than,
                     most,
                     ..
                 },
@@ -1096,19 +1323,15 @@ impl PlaytestReport {
                     than_count,
                     verdict,
                 },
-            ) => {
-                let mark = match verdict {
-                    GapVerdict::Within => "✓",
-                    GapVerdict::Over => "✗",
-                };
+            ) => gap_line(
+                width,
+                (entrant, than, *most),
                 (
-                    format!(
-                        "{entrant:<width$} · {successes}/{count} succeed \
-                         ({other} {than_successes}/{than_count})"
-                    ),
-                    format!("at most {most} points over {mark}"),
-                )
-            }
+                    (*successes, *count),
+                    (*than_successes, *than_count),
+                    *verdict,
+                ),
+            ),
             // A check with another check's numbers: only a hand-made report.
             (check, found) => (format!("{check:?}"), format!("{found:?}")),
         }
