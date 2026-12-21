@@ -490,6 +490,9 @@ pub struct Toy {
     /// The layout it uses while the profile in use has none
     /// ([`GameData::default_layout`]): none, so its layout picker opens.
     pub default_layout: Option<Layout>,
+    /// Whether it takes a controller ([`GameData::takes_controller`]): it
+    /// does, until a test says otherwise.
+    pub controller: bool,
     /// The images: [`CARD`] and the grid map's tiles ([`grid::TILES`]).
     pub images: ImageTable,
     /// The text fonts ([`GameData::fonts`]): none, until a test adds one.
@@ -789,6 +792,7 @@ impl Toy {
             applied: Vec::new(),
             old_keys: Vec::new(),
             default_layout: None,
+            controller: true,
             images: ImageTable::new([(CARD, CARD_SIZE), (grid::TILES, grid::TILES_SIZE)].into()),
             fonts: FontTable::new(),
             lights: grid::lights(),
@@ -952,6 +956,10 @@ impl GameData for Toy {
 
     fn console(&self) -> ConsoleSpec {
         ConsoleSpec::text(40, 20)
+    }
+
+    fn takes_controller(&self) -> bool {
+        self.controller
     }
 
     fn fonts(&self) -> &FontTable {

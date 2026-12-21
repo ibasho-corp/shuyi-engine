@@ -26,6 +26,12 @@
 //! screen shows the controller side alone: no switch, and leaving asks
 //! only that every required action has a button.
 //!
+//! In a game that takes no controller ([`GameData::takes_controller`]),
+//! on a platform with a keyboard, the screen shows the keys alone
+//! ([`Ctx::shows_controller`], ADR-0246): no switch and no button slots,
+//! and leaving asks only that every required action has a key. The
+//! controller's saved buttons stay as they were.
+//!
 //! Capture is the one place that reads raw key presses
 //! ([`FrameInput::pressed_chords`]), the keys let go
 //! ([`FrameInput::released_keys`]) and raw button presses
@@ -262,6 +268,10 @@ pub struct KeyBindingsScreen<G: GameData> {
     /// Whether the platform has a keyboard: without one only the
     /// controller side is shown.
     keyboard: Keyboard,
+    /// Whether the controller side is shown at all
+    /// ([`Ctx::shows_controller`]): not in a game that takes no
+    /// controller, where only the keys are.
+    controller: bool,
     /// The layout being edited.
     layout: Layout,
     /// The keymap the screen was opened with: what steers it (`Game` keeps
@@ -327,6 +337,7 @@ impl<G: GameData> Clone for KeyBindingsScreen<G> {
             rows: self.rows.clone(),
             paint: self.paint,
             keyboard: self.keyboard,
+            controller: self.controller,
             layout: self.layout,
             opened_with: self.opened_with.clone(),
             side: self.side,
@@ -355,7 +366,9 @@ impl<G: GameData> KeyBindingsScreen<G> {
     /// first if none is chosen yet), focused on the first action's first
     /// slot, showing the side the player pressed last: the controller's
     /// buttons after a button press, else the keys. With no keyboard
-    /// ([`Keyboard::Absent`]) it shows the controller's alone.
+    /// ([`Keyboard::Absent`]) it shows the controller's alone, and in a
+    /// game that takes no controller the keys alone
+    /// ([`Ctx::shows_controller`]).
     pub fn new(ctx: &Ctx<G>, rows: &'static [KeyRow<G::Action>]) -> Self {
         Self::listing(ctx, Cow::Borrowed(rows))
     }
@@ -375,8 +388,10 @@ impl<G: GameData> KeyBindingsScreen<G> {
     fn listing(ctx: &Ctx<G>, rows: Cow<'static, [KeyRow<G::Action>]>) -> Self {
         // The loader refuses a keymap without layouts.
         let layout = ctx.shown_layout().unwrap_or(Layout::named("none"));
+        let controller = ctx.shows_controller();
         let side = match ctx.device {
             _ if ctx.platform.keyboard == Keyboard::Absent => Side::Controller,
+            _ if !controller => Side::Keyboard,
             Device::Keyboard => Side::Keyboard,
             Device::Pad(_) => Side::Controller,
         };
@@ -384,6 +399,7 @@ impl<G: GameData> KeyBindingsScreen<G> {
             rows,
             paint: glyph::paint,
             keyboard: ctx.platform.keyboard,
+            controller,
             layout,
             opened_with: ctx.keymap.clone(),
             side,
@@ -415,6 +431,19 @@ impl<G: GameData> KeyBindingsScreen<G> {
     /// keyboard, so there is no switch.
     pub fn is_controller_only(&self) -> bool {
         self.keyboard == Keyboard::Absent
+    }
+
+    /// Whether only the keys are shown: the game takes no controller
+    /// ([`Ctx::shows_controller`]), so there is no switch and no button
+    /// slot, and leaving asks for keys only.
+    pub fn is_keyboard_only(&self) -> bool {
+        !self.controller
+    }
+
+    /// Whether the screen has both sides, and so the row that switches
+    /// between them.
+    fn has_switch(&self) -> bool {
+        !self.is_controller_only() && !self.is_keyboard_only()
     }
 
     /// The same screen editing `bindings` instead of the saved ones.
@@ -449,7 +478,7 @@ impl<G: GameData> KeyBindingsScreen<G> {
 
     /// Whether the focus is on the keyboard / controller switch.
     pub fn is_on_switch(&self) -> bool {
-        !self.is_controller_only() && self.row == self.switch_row()
+        self.has_switch() && self.row == self.switch_row()
     }
 
     /// [`row`](Self::row) on Restore defaults, the row after the actions.
@@ -569,7 +598,7 @@ impl<G: GameData> KeyBindingsScreen<G> {
     /// defaults, the switch (unless there is none), and the first action
     /// again.
     fn move_row(&mut self, ctx: &mut Ctx<G>, down: bool) {
-        let rows = self.rows.len() + if self.is_controller_only() { 1 } else { 2 };
+        let rows = self.rows.len() + if self.has_switch() { 2 } else { 1 };
         self.row = if down {
             (self.row + 1) % rows
         } else {
@@ -711,7 +740,7 @@ impl<G: GameData> KeyBindingsScreen<G> {
         let Some(pointer) = pointer else {
             return false;
         };
-        let (n, controller_only) = (self.rows.len(), self.is_controller_only());
+        let (n, has_switch) = (self.rows.len(), self.has_switch());
         // A hit of the table: the row and the slot, or the switch's side.
         let target = |hit: Option<Hit>| {
             let hit = hit.filter(|h| h.widget == WidgetKey::default())?;
@@ -719,7 +748,7 @@ impl<G: GameData> KeyBindingsScreen<G> {
             let fits = match row {
                 _ if row < n => col < SLOTS,
                 _ if row == n => col == 0,
-                _ if row == n + 1 => !controller_only && col < 2,
+                _ if row == n + 1 => has_switch && col < 2,
                 _ => false,
             };
             fits.then_some((row, col))
@@ -926,9 +955,10 @@ impl<G: GameData> KeyBindingsScreen<G> {
     }
 
     /// Cancel: saves and returns `true` if every required action has a key
-    /// and a button (only a button, with no keyboard), on the screen or
-    /// not; otherwise shows the side that lacks one and names the first
-    /// action that does, those on the screen first (the shown side first).
+    /// and a button (only a button, with no keyboard; only a key, in a
+    /// game that takes no controller), on the screen or not; otherwise
+    /// shows the side that lacks one and names the first action that
+    /// does, those on the screen first (the shown side first).
     fn leave(&mut self, ctx: &mut Ctx<G>) -> bool {
         let other = match self.side {
             Side::Keyboard => Side::Controller,
@@ -936,6 +966,8 @@ impl<G: GameData> KeyBindingsScreen<G> {
         };
         let sides = if self.is_controller_only() {
             &[Side::Controller][..]
+        } else if self.is_keyboard_only() {
+            &[Side::Keyboard][..]
         } else {
             &[self.side, other][..]
         };
@@ -1037,7 +1069,7 @@ impl<G: GameData> KeyBindingsScreen<G> {
         let km = ctx.help_keys().of(&self.opened_with);
         KeyBindingsView {
             title: ctx.text(TITLE).to_owned(),
-            switch: (!self.is_controller_only()).then(|| SwitchView {
+            switch: self.has_switch().then(|| SwitchView {
                 keyboard: format!(
                     "{}{SEPARATOR}{}",
                     ctx.text(KEYBOARD_SIDE),

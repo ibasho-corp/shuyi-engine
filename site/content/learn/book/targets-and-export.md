@@ -146,7 +146,9 @@ checks, for each target the game lists, that:
 - every screen's required actions bind to distinct inputs the target has
   ([chapter 4](@/learn/book/actions.md)). A target with no keyboard (a Steam Deck) plays with the
   buttons of the keymap file's table named after it, `targets: { "steam-deck": { … } }`; when the
-  actions don't fit, the screen changes, since the engine never folds actions onto fewer buttons;
+  actions don't fit, the screen changes, since the engine never folds actions onto fewer buttons.
+  A game that takes no controller has no buttons to check, and fails on a target with no
+  keyboard ([`SH3027`](@/learn/errors/sh3027.md));
 - on a one-bit target, every palette role has a pattern;
 - the `app` part keeps its rules, its icon is a square PNG of 512 pixels or more, and the files
   `app-info` writes are up to date. An id under `com.example.` is a warning: two games with it share

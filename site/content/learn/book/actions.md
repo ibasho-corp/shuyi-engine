@@ -164,6 +164,11 @@ slot:
 
 You don't write any of this. It works since your code only ever asked for actions.
 
+A game for keys and the mouse alone says so where it is built, and this screen then shows
+only its keys:
+
+{{ snippet(file="src/actions.rs", anchor="no_controller") }}
+
 ## The mouse and taps
 
 A mouse or a finger points at the engine's menus and screens (the options, the key
@@ -242,7 +247,7 @@ The six moves and a few of the game's own are one macro:
 the engine's menus take them for their own, the four directions repeat while held, and
 plain Escape cancels. Each of yours means nothing to the menus, and repeats while held when
 its line says `: repeat`. Every action must keep a key and a button, and the player can
-rebind each. Its name in the keymap file is the variant's (`Water`), and its label on the
+rebind each. `: optional` lets the player leave one with no key. Its name in the keymap file is the variant's (`Water`), and its label on the
 Key bindings screen is the text key `key_bindings.action.water` (`NextUnit` is
 `key_bindings.action.next_unit`), so the language file gives each its words, and
 `KeyBindingsScreen::all(ctx)` lists every action with no table of rows to write. A game that
@@ -253,9 +258,9 @@ A **macro** is code that writes code: `action_set!` is called with `!`, takes th
 its braces, and puts the enum and its `impl` in their place as if you had typed them.
 {% end %}
 
-The macro writes the common set. A game whose actions don't fit it (one the player can
-leave without a key, two that share one, a Plant the menus take for Confirm) writes the
-long form, the `impl` by hand:
+The macro writes the common set. A game whose actions don't fit it (two that share a key,
+one the player can't rebind, a Plant the menus take for Confirm) writes the long form, the
+`impl` by hand:
 
 {{ snippet(file="src/actions.rs", anchor="action_set") }}
 

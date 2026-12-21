@@ -49,6 +49,16 @@ fn the_standard_files_load_into_the_games_data() {
 }
 
 #[test]
+fn a_game_takes_a_controller_until_it_says_it_takes_none() {
+    let data = Data::load(bundle(GOOD), CONSOLE, NO_OWN).unwrap_or_else(|e| panic!("{e:?}"));
+    assert!(data.takes_controller());
+    let keys_only = data.no_controller();
+    assert!(!keys_only.takes_controller());
+    // Nothing else of the game changes with it.
+    assert_eq!(keys_only.console(), CONSOLE);
+}
+
+#[test]
 fn what_a_game_leaves_out_is_one_palette_and_no_voices() {
     let data = Data::load(bundle(GOOD), CONSOLE, NO_OWN).unwrap_or_else(|e| panic!("{e:?}"));
     assert!(data.theme_def(()).is_none());

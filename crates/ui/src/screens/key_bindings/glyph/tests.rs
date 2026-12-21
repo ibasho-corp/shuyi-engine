@@ -693,6 +693,20 @@ fn the_small_console_snapshot() {
     insta::assert_snapshot!(buf.to_snapshot(&c.palette));
 }
 
+/// ADR-0246: the screen of a game that takes no controller, as its player
+/// sees it: no switch row above the actions, key columns only.
+#[test]
+fn the_snapshot_of_a_game_that_takes_no_controller() {
+    use crate::screens::key_bindings::KeyBindingsScreen;
+    let mut c = ctx();
+    c.game.controller = false;
+    let screen = KeyBindingsScreen::new(&c, &ROWS);
+    let view = screen.view(&c);
+    assert_eq!(view.switch, None);
+    let buf = painted(&c, &view);
+    insta::assert_snapshot!(buf.to_snapshot(&c.palette));
+}
+
 /// [`view`] with its optional rows listed twice more, so the list is
 /// longer than the panel on [`PC`].
 fn long_view() -> KeyBindingsView {

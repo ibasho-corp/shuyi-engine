@@ -138,6 +138,8 @@ pub struct BasicGame<A: ActionSet, T: Debug + 'static = ()> {
     /// The screen over which a lost focus opens the pause menu, if it
     /// names one.
     pause_over: Option<&'static str>,
+    /// Whether it takes a controller.
+    controller: bool,
 }
 
 /// What a game on the short path is painted with: its font and pictures.
@@ -174,6 +176,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
             background: None,
             on_system: None,
             pause_over: None,
+            controller: true,
         }
     }
 
@@ -206,6 +209,21 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     #[must_use]
     pub fn pause_on_focus_lost(mut self, screen: &'static str) -> Self {
         self.pause_over = Some(screen);
+        self
+    }
+
+    /// The same game, taking no controller: one played with a mouse and
+    /// keys alone ([`GameData::takes_controller`], which its data then
+    /// answers `false`). Where the platform has a keyboard, help text
+    /// names keys, the Key bindings screen has no controller side and
+    /// leaving it needs only a key for each required action. `shuyi check
+    /// --target` refuses it a target with no keyboard (`SH3027`). A button
+    /// its keymap file still binds keeps acting.
+    ///
+    /// [`GameData::takes_controller`]: shuyi_ui::GameData::takes_controller
+    #[must_use]
+    pub fn no_controller(mut self) -> Self {
+        self.controller = false;
         self
     }
 
@@ -323,7 +341,12 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
         if let Some(why) = self.unreadable {
             return Err(vec![ContentError::new(self.files.name, why)]);
         }
-        BasicData::load(self.bundle(), self.console, self.own)
+        let data = BasicData::load(self.bundle(), self.console, self.own)?;
+        Ok(if self.controller {
+            data
+        } else {
+            data.no_controller()
+        })
     }
 
     /// Its context, in its keymap file's first layout

@@ -233,7 +233,9 @@ Whether the game's frame at its scale fits a target's display inside its
 safe area, and its smallest text is as tall as the target asks (ADR-0008
 §1; a `fit` scale placed as the window places it, ADR-0140). With the
 game's tools, that each screen's required actions fit the target's inputs
-(ADR-0025), and on a one-bit target that every palette role has patterns
+(ADR-0025; for a game that takes no controller, only that the target has
+a keyboard,
+[ADR-0246](adr/0246-a-game-may-take-no-controller.md)), and on a one-bit target that every palette role has patterns
 and the roles of a `distinct` group stay apart (ADR-0026, each problem
 with its `roles`). On every target, who the game is, `shuyi.ron`'s `app`
 (ADR-0059): its name, id, version, build and storage's name by their
@@ -246,7 +248,9 @@ setting `app.<field>` and the check `app`.
 Answers: each problem with its target, its setting in `shuyi.ron`'s
 `targets` and the numbers. An id under `com.example.` is a warning, and a
 project with no `app` gets a line in `limits` instead; a warning doesn't
-fail it.
+fail it. A failed answer carries the code `SH3027` when a problem is that
+the game takes no controller and the target has no keyboard (the
+problem's setting is `targets."<id>"`), and no code otherwise.
 
 ### `lint`
 

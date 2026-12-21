@@ -816,8 +816,7 @@ impl<G: GameData> Game<G> {
         }
         let pointer = self.pointer_frame(dt, events, &press_held);
         self.ctx.clock_s += f64::from(played);
-        // The pointer never changes the device the help text names.
-        self.ctx.device = self.input.device();
+        self.ctx.device = self.help_device();
         // The debug pause's own actions are the game's, never a screen's.
         let mut actions = self.input.update(dt);
         actions.retain(|&a| !is_pace_action(a));
@@ -1099,6 +1098,17 @@ impl<G: GameData> Game<G> {
     fn open(&mut self, hook: ScreenHook<G>) {
         let screen = (hook.open)(&self.ctx);
         self.stack.apply_in(&mut self.ctx, Transition::Push(screen));
+    }
+
+    /// The device the help text names: the one the player pressed last.
+    /// The pointer never changes it, and nor does a controller in a game
+    /// that takes none ([`Ctx::shows_controller`]).
+    fn help_device(&self) -> Device {
+        if self.ctx.shows_controller() {
+            self.input.device()
+        } else {
+            Device::Keyboard
+        }
     }
 
     /// The actions whose keys or buttons are held, but the debug pause's.

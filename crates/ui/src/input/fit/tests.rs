@@ -354,6 +354,59 @@ fn a_game_is_checked_on_the_table_named_after_the_target() {
     assert_eq!(controls.fit(&profile("steam-deck")), deck);
 }
 
+/// ADR-0246: a game that takes no controller plays with its keys alone.
+/// Its tables of buttons aren't checked, a target with a keyboard passes,
+/// and one without is refused, whatever table the keymap has for it.
+#[test]
+fn a_game_that_takes_no_controller_fits_only_a_target_with_a_keyboard() {
+    // A table that doesn't fit the Playdate: Info is required and unbound.
+    let table = keymap(&[("playdate", layout(&playdate("CrankForward")))]);
+    let taking = GameControls::new(table.clone())
+        .with(ScreenActions::undeclared("title"))
+        .with(battle(&SEVEN));
+    assert!(taking.takes_controller());
+    let keys_only = taking.clone().with_controller(false);
+    assert!(!keys_only.takes_controller());
+    // A keyboard reaches everything, with or without a controller.
+    let desktop = profile("desktop");
+    assert_eq!(rules(&keys_only.fit(&desktop)), [FitRule::Undeclared]);
+    assert_eq!(rules(&taking.fit(&desktop)), [FitRule::Undeclared]);
+    // No keyboard: refused, and the table's own problems aren't listed.
+    for target in ["playdate", "steam-deck"] {
+        let problems = keys_only.fit(&profile(target));
+        assert_eq!(
+            rules(&problems),
+            [FitRule::Undeclared, FitRule::NoKeyboard],
+            "{target}"
+        );
+        let refused = &problems[1];
+        assert!(refused.is_error());
+        assert_eq!(refused.screen, None);
+        assert!(refused.actions.is_empty() && refused.inputs.is_empty());
+        assert_eq!(
+            refused.message,
+            format!(
+                "the game takes no controller, and {target} has no keyboard: nothing there plays it"
+            )
+        );
+    }
+    // The same game taking one is checked on its table, as before.
+    assert_eq!(
+        rules(&taking.fit(&profile("playdate"))),
+        [FitRule::Undeclared, FitRule::Unreachable]
+    );
+    assert_eq!(
+        rules(&taking.fit(&profile("steam-deck"))),
+        [FitRule::Undeclared, FitRule::NoLayout]
+    );
+    // Saying it takes one again puts the check back.
+    let again = keys_only.with_controller(true);
+    assert_eq!(
+        rules(&again.fit(&profile("steam-deck"))),
+        [FitRule::Undeclared, FitRule::NoLayout]
+    );
+}
+
 #[test]
 fn a_screens_actions_are_what_it_declares() {
     let declared = battle(&[Act::Info, Act::Log, Act::Up, Act::Up]);

@@ -190,6 +190,9 @@ pub const BLENDER_FAILED: Code = Code("SH3024");
 pub const MISSING_OUTPUT: Code = Code("SH3025");
 /// `gltf-output`: a glTF a Blender script wrote doesn't read as glTF 2.0.
 pub const GLTF_OUTPUT: Code = Code("SH3026");
+/// `no-keyboard`: `check --target` was asked about a target with no
+/// keyboard, for a game that takes no controller.
+pub const NO_KEYBOARD: Code = Code("SH3027");
 
 /// A code's class: what kind of fix it asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -918,6 +921,15 @@ pub static TABLE: &[Entry] = &[
         "A glTF the Blender script wrote doesn't read as glTF 2.0",
         "export glTF 2.0 (a `.glb`, or a `.gltf` with its buffers), and check the file's name \
          matches what it holds"
+    ),
+    row!(
+        NO_KEYBOARD,
+        "no-keyboard",
+        Operation,
+        "SH3027",
+        "The game takes no controller, and the target has no keyboard",
+        "take the target out of shuyi.ron's `targets`, or let the game take a controller (drop \
+         its `no_controller`) and give the target a table of buttons in the keymap file"
     ),
 ];
 

@@ -146,6 +146,19 @@ pub trait GameData: Debug + Sized + 'static {
         None
     }
 
+    /// Whether the game takes a controller: `true` by default. A game
+    /// played with a mouse and keys alone answers `false` (on the short
+    /// path, `BasicGame::no_controller` says it). Where the platform has a
+    /// keyboard, the engine then shows and asks for keys only
+    /// ([`Ctx::shows_controller`]): help text names keys, the Key bindings
+    /// screen has no controller side and leaving it needs only a key for
+    /// each required action. `shuyi check --target` refuses such a game a
+    /// target with no keyboard. A button the keymap file still binds
+    /// keeps acting: the engine takes nothing away (ADR-0246).
+    fn takes_controller(&self) -> bool {
+        true
+    }
+
     /// Which language a start shows while the player hasn't picked one
     /// ([`Settings::language`] is `None`): by default the game's language
     /// that fits the system's ([`FirstLanguage::System`]). A game that asks
@@ -1173,6 +1186,17 @@ impl<G: GameData> Ctx<G> {
             FirstLanguage::Fixed(code) => code,
             FirstLanguage::Source => source.clone(),
         };
+    }
+
+    /// Whether the engine shows controller buttons and asks for them: not
+    /// for a game that takes no controller
+    /// ([`GameData::takes_controller`]) on a platform with a keyboard.
+    /// With no keyboard ([`Keyboard::Absent`]) the buttons are all the
+    /// player has, so they are shown whatever the game says. While it is
+    /// `false`, [`Game`](crate::Game) keeps [`device`](Self::device) on
+    /// the keyboard, so every help line names keys.
+    pub fn shows_controller(&self) -> bool {
+        self.game.takes_controller() || self.platform.keyboard == Keyboard::Absent
     }
 
     /// What help text names keys from: the active bindings on the device
