@@ -1180,7 +1180,7 @@ fn a_changed_quantile_is_named_in_the_was_line() {
 #[test]
 fn a_plan_that_keeps_no_commands_keeps_no_record() {
     let make = |keep: bool| {
-        let play: crate::game::PlayTry = Box::new(|_, seed, turns| {
+        let each: crate::game::PlayTry = Box::new(|_, seed, turns| {
             let tried = tried(seed, &[]);
             let mut one = PlayedTry::new(Tried { turns, ..tried }, 5);
             one.record = Some(format!("(seed: {seed})"));
@@ -1190,7 +1190,7 @@ fn a_plan_that_keeps_no_commands_keeps_no_record() {
             "p",
             vec![("a".to_owned(), None)],
             Box::new(|_| Vec::new()),
-            play,
+            each,
         );
         plan.keep_commands = keep;
         plan
