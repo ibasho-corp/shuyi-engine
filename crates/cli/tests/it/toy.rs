@@ -655,3 +655,68 @@ fn frame_png_shows_the_lobbys_dissolve_half_way() {
     let png = encode_png(half.image.width, half.image.height, &half.image.rgba).unwrap();
     insta::assert_binary_snapshot!("lobby_dissolve_half_way.png", png);
 }
+
+/// The dot stopped (ticket 4153): its stop asks for a shake and a flash
+/// (`Ctx::shake`, `Ctx::flash`), and `frame-png`, which turns idle motion
+/// on as a platform does, paints the frame moved and veiled. The shake
+/// outlasts the flash, and a second later the frame is still. A golden
+/// sheet of 8 frames 2 frames apart from the stop (`--every 0.033
+/// --count 8 --columns 4`): the flash fading, the `@`'s box shaking (the
+/// `.png` beside the `.snap`).
+#[test]
+fn frame_png_shows_the_dots_stop_shaken_and_flashing() {
+    let options = |extra: &[&str]| {
+        let mut all = vec!["out.png", "--dot", "--keys", "Right"];
+        all.extend_from_slice(extra);
+        frame_png::parse_args(&args(&all), ToyTools.frame_options()).unwrap()
+    };
+    let shot = |extra: &[&str]| {
+        let options = options(extra);
+        ToyTools
+            .frame(&options.game, &options.script, Some(1))
+            .unwrap()
+    };
+    let stopped = shot(&[]);
+    assert_eq!(stopped.shows, "dot");
+    let still = shot(&["--wait", "1"]);
+    // Under the flash every pixel is whiter (the toy's `@`, one shade off
+    // its paper, is lost in it).
+    let red = |image: &Image| image.rgba.chunks(4).map(|p| p[1]).min();
+    assert!(red(&stopped.image) > red(&still.image));
+    // Once the flash has faded, the `@`'s box is still moved by the shake.
+    let (moved, at) = (dot_box(&shot(&["--wait", "0.15"]).image), dot_box(&still.image));
+    assert_ne!(moved, at);
+    assert_eq!(
+        (moved.2 - moved.0, moved.3 - moved.1),
+        (at.2 - at.0, at.3 - at.1),
+        "the same box, moved"
+    );
+    let options = options(&[]);
+    let capture = Capture::new(8).and_then(|c| c.every(2)).unwrap();
+    let shots = ToyTools
+        .frames(&options.game, &options.script, Some(1), capture)
+        .unwrap();
+    assert_eq!(shots[0].image, stopped.image);
+    let sheet = frame_png::sheet::build(&shots, capture.every, Some(4)).unwrap();
+    let png = encode_png(sheet.width, sheet.height, &sheet.rgba).unwrap();
+    insta::assert_binary_snapshot!("dot_stop_shaken_and_flashing.png", png);
+}
+
+/// The box of the pixels of `image` not of its most common colour: the
+/// dot's `@`, `(left, top, right, bottom)`.
+fn dot_box(image: &Image) -> (usize, usize, usize, usize) {
+    let mut counts = std::collections::BTreeMap::<&[u8], usize>::new();
+    for pixel in image.rgba.chunks(4) {
+        *counts.entry(pixel).or_default() += 1;
+    }
+    let ground = counts.iter().max_by_key(|(_, n)| **n).map(|(p, _)| *p);
+    let width = usize::try_from(image.width).unwrap();
+    let mut found = (usize::MAX, usize::MAX, 0, 0);
+    for (i, pixel) in image.rgba.chunks(4).enumerate() {
+        if Some(pixel) != ground {
+            let (x, y) = (i % width, i / width);
+            found = (found.0.min(x), found.1.min(y), found.2.max(x), found.3.max(y));
+        }
+    }
+    found
+}

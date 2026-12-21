@@ -309,3 +309,79 @@ fn a_redraw_drops_the_last_frames_veil_and_note() {
     assert_eq!(game.buffer().veil(), None);
     assert_eq!(game.buffer().transition_note(), None);
 }
+
+/// The frames of [`game`] at `motion`'s player setting, idle motion on,
+/// asking for `look`: after the press, then every 40 ms until it ends.
+fn frames_under(motion: crate::settings::Motion, look: TransitionLook) -> Vec<GlyphBuffer> {
+    let (mut game, _) = game(IdleMotion::On, look);
+    game.ctx_mut()
+        .change_settings(|s| s.motion = motion)
+        .unwrap();
+    game.frame(&[RawInputEvent::Down(Chord::plain(Key::F))], 0.0);
+    let mut frames = vec![game.buffer().clone()];
+    for _ in 0..12 {
+        game.frame(&[], 0.04);
+        frames.push(game.buffer().clone());
+    }
+    frames
+}
+
+#[test]
+fn under_reduced_motion_a_wipe_or_a_dissolve_draws_a_fades_frames() {
+    use crate::frame::transition::Edge;
+    use crate::settings::Motion;
+    let clear = ctx().game.blank_cell(&ctx().palette).bg;
+    let fade = |ms, through| frames_under(Motion::Full, TransitionLook::fade(ms, through));
+    let reduced = |look| frames_under(Motion::Reduced, look);
+    assert_eq!(
+        reduced(TransitionLook::wipe(400, Edge::Left)),
+        fade(400, clear)
+    );
+    assert_eq!(reduced(TransitionLook::dissolve(300)), fade(300, clear));
+    let red = Rgb::new(255, 0, 0);
+    assert_eq!(
+        reduced(TransitionLook::dissolve(300).through(red)),
+        fade(300, red)
+    );
+    // A fade plays as asked, and full motion keeps the wipe.
+    assert_eq!(reduced(FADE), frames_under(Motion::Full, FADE));
+    let wipe = TransitionLook::wipe(400, Edge::Left);
+    assert_ne!(frames_under(Motion::Full, wipe), fade(400, clear));
+}
+
+#[test]
+fn a_flash_shows_in_place_of_a_fades_veil_and_the_frame_shakes() {
+    use crate::frame::flash::Flash;
+    use crate::frame::shake::Shake;
+    let (mut game, _) = game(IdleMotion::On, FADE);
+    game.frame(&[RawInputEvent::Down(Chord::plain(Key::F))], 0.1);
+    let white = Rgb::new(255, 255, 255);
+    game.ctx_mut().flash(Flash::new(white, 200));
+    game.ctx_mut().shake(Shake::new(1000).with_max_px(6));
+    game.redraw();
+    assert!(game.transition().is_some(), "the fade plays on");
+    assert_eq!(game.buffer().veil(), Some(Veil::new(white, 255)));
+    let mut moved = false;
+    for _ in 0..6 {
+        game.frame(&[], 0.034);
+        moved |= game.buffer().shake() != (0, 0);
+    }
+    assert!(moved);
+    // The flash faded, the fade's veil is back; the shake settles.
+    assert_eq!(game.buffer().veil().map(|v| v.color), Some(Rgb::new(0, 0, 0)));
+    game.frame(&[], 1.0);
+    assert_eq!((game.buffer().shake(), game.buffer().veil()), ((0, 0), None));
+}
+
+#[test]
+fn with_idle_motion_off_a_shake_or_a_flash_leaves_no_offset_and_no_veil() {
+    use crate::frame::flash::Flash;
+    use crate::frame::shake::Shake;
+    let (mut game, _) = game(IdleMotion::Off, FADE);
+    let before = game.buffer().clone();
+    game.ctx_mut().shake(Shake::new(1000));
+    game.ctx_mut().flash(Flash::new(Rgb::new(255, 255, 255), 500));
+    game.frame(&[], 0.1);
+    assert_eq!(game.buffer(), &before);
+    assert_eq!((game.buffer().shake(), game.buffer().veil()), ((0, 0), None));
+}

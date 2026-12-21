@@ -53,7 +53,7 @@ use crate::frame_png::{Capture, Painter, Script, Shot, one_bit_picture};
 use crate::game::{GameArg, GameLang, GameOption, GameTools};
 
 /// The toy's own `frame-png` options.
-const OPTIONS: [GameOption; 8] = [
+const OPTIONS: [GameOption; 9] = [
     GameOption {
         flag: "--lobby",
         value: None,
@@ -63,6 +63,11 @@ const OPTIONS: [GameOption; 8] = [
         flag: "--field",
         value: None,
         help: "start on the grid field, under the glyph skin",
+    },
+    GameOption {
+        flag: "--dot",
+        value: None,
+        help: "start on the dot's tick stage, whose stops shake and flash the frame",
     },
     GameOption {
         flag: "--plasma",
@@ -218,6 +223,8 @@ fn game_on(ctx: ToyCtx, options: &[GameArg]) -> Game<Toy> {
     }
     if has("--plasma") {
         toy::plasma::game_on(ctx)
+    } else if has("--dot") {
+        Game::new(ctx, Box::new(toy::tick::DotStage::new()), toy::hooks())
     } else if has("--field") {
         Game::new(ctx, Box::new(toy::grid::Field::glyphs()), toy::hooks())
     } else if has("--lobby") {
@@ -225,6 +232,16 @@ fn game_on(ctx: ToyCtx, options: &[GameArg]) -> Game<Toy> {
     } else {
         toy::game_on(ctx)
     }
+}
+
+/// A Harness of `game` with idle motion on, as on a platform: a screen
+/// transition look (ADR-0230), a shake and a flash play. Every picture
+/// `frame-png` paints of the toy is of one, so a sheet's or a one-bit
+/// target's frames are the single frame's (ticket 4153).
+fn as_on_a_platform(game: Game<Toy>) -> Harness<Toy> {
+    let mut h = Harness::new(game);
+    h.ctx_mut().idle_motion = IdleMotion::On;
+    h
 }
 
 /// The toy game's tools.
@@ -246,9 +263,7 @@ impl GameTools for ToyTools {
         script: &Script,
         scale: Option<u32>,
     ) -> Result<Shot, String> {
-        let mut h = Harness::new(game_on(toy::ctx(), options));
-        // As on a platform: a screen transition look plays (ADR-0230).
-        h.ctx_mut().idle_motion = IdleMotion::On;
+        let mut h = as_on_a_platform(game_on(toy::ctx(), options));
         script.try_play(&mut h)?;
         let painter = painter(&h)?;
         let image = painter.render(h.game().buffer(), scale.unwrap_or(2));
@@ -264,7 +279,7 @@ impl GameTools for ToyTools {
         scale: Option<u32>,
         capture: Capture,
     ) -> Result<Vec<Shot>, String> {
-        let mut h = Harness::new(game_on(toy::ctx(), options));
+        let mut h = as_on_a_platform(game_on(toy::ctx(), options));
         script.try_play(&mut h)?;
         let painter = painter(&h)?;
         let mut shots = Vec::new();
@@ -294,7 +309,7 @@ impl GameTools for ToyTools {
     ) -> Result<Shot, String> {
         let mut ctx = toy::ctx();
         ctx.console = ConsoleSpec::text(50, 15);
-        let mut h = Harness::new(game_on(ctx, options));
+        let mut h = as_on_a_platform(game_on(ctx, options));
         script.try_play(&mut h)?;
         let (atlas, _) = box_atlas()?;
         let bits = one_bit_boxes(&atlas);
