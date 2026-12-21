@@ -41,6 +41,7 @@ use crate::log::{LogCategory, LogLevel};
 use crate::module::{self, Hook, Install, InstalledModule, Module, ModuleError};
 use crate::perf::{self, TagClass};
 use crate::screen::{FrameInput, Screen, ScreenStack, Transition};
+use effects::{Effects, Rules};
 use pads::PadMerge;
 use shuyi_assets::font::CellWidths;
 
@@ -327,6 +328,9 @@ pub struct Game<G: GameData> {
     /// the screens ([`keeps_stack_frame`](Self::keeps_stack_frame)), else
     /// the frame itself is that drawing.
     stack_frame: Option<GlyphBuffer>,
+    /// The frame's shake playing and flash showing ([`Ctx::shake`],
+    /// [`Ctx::flash`]).
+    effects: Effects,
 }
 
 /// A screen transition look playing: the look, the frame shown before it
@@ -406,6 +410,7 @@ impl<G: GameData> Game<G> {
             sounds_held: false,
             look: None,
             stack_frame: None,
+            effects: Effects::default(),
         };
         game.stack.own_top(&mut game.ctx);
         game.redraw();
@@ -1185,10 +1190,26 @@ impl<G: GameData> Game<G> {
     /// so its items are in draw order however they were added. With idle motion off
     /// ([`IdleMotion::Off`]) it is dropped, and a cut stops the look
     /// playing.
+    ///
+    /// The shakes and the flash asked for ([`Ctx::shake`], [`Ctx::flash`])
+    /// start here too, under the player's settings and the
+    /// photosensitivity rules, and after the look is composed the frame
+    /// takes the shake's offset and, while a flash shows, its veil, in
+    /// place of a fade's. With idle motion off they are dropped.
     pub fn redraw(&mut self) {
         if let Some(look) = self.ctx.take_transition_look() {
             self.start_look(look);
         }
+        let now_ms = self.ctx.clock_ms();
+        let settings = self.ctx.settings();
+        let rules = Rules {
+            idle_motion: self.ctx.idle_motion == IdleMotion::On,
+            motion: settings.motion,
+            shake_strength: settings.shake_strength,
+            flashing: settings.flashing,
+        };
+        let (shakes, flash) = (self.ctx.take_shakes(), self.ctx.take_flash());
+        self.effects.play(now_ms, rules, shakes, flash);
         let caps = self.ctx.key_caps();
         let widths = self.frame_widths(caps.as_ref());
         if self.buffer.key_caps() != caps.as_ref() {
@@ -1217,6 +1238,7 @@ impl<G: GameData> Game<G> {
             self.stack_frame = None;
         }
         self.compose_look();
+        self.effects.draw(now_ms, &mut self.buffer);
         for (module, installed) in self.modules.iter().zip(&self.installed) {
             if installed.hooks.contains(&Hook::DrawOver) {
                 module.draw_over(&self.ctx, &mut self.buffer);
@@ -1229,11 +1251,20 @@ impl<G: GameData> Game<G> {
 
     /// Starts playing `look` from the screens' last drawing, or from the
     /// frame the look playing started from: a look replaces the one
-    /// playing. A cut stops it; with idle motion off it is dropped.
+    /// playing. A cut stops it; with idle motion off it is dropped. Under
+    /// [`Motion::Reduced`](crate::settings::Motion::Reduced) a wipe or a
+    /// dissolve plays as a fade of the same length ([`effects::reduced`]),
+    /// through the colour the frame is cleared to unless it names one.
     fn start_look(&mut self, look: TransitionLook) {
         if self.ctx.idle_motion == IdleMotion::Off {
             return;
         }
+        let look = if self.ctx.settings().motion == crate::settings::Motion::Reduced {
+            let clear = self.ctx.game.blank_cell(&self.ctx.palette).bg;
+            effects::reduced(look, clear)
+        } else {
+            look
+        };
         if look.is_cut() {
             self.look = None;
             return;
@@ -1559,6 +1590,7 @@ fn plays_a_loop<V>(manifest: &AudioManifest, request: &AudioRequest<V>) -> bool 
         if manifest.sounds.get(cue).is_some_and(|s| s.looped))
 }
 
+mod effects;
 #[cfg(test)]
 mod key_caps_tests;
 mod pads;

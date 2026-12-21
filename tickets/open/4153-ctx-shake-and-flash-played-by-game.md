@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.5 / gpt-6.1-terra
 effort: high
-status: todo
+status: in-progress
 blocked_by: ["2340"]
 nick_input: none
 completed:
@@ -142,6 +142,14 @@ None.
 - Property: the flash rules over random asks and times.
 - Snapshot / integration: the Harness test reading the `shake` and
   `veil` lines; the picture snapshots.
+
+## Progress
+
+- Steps 2–3: `Ctx::shake`, `Ctx::flash` and their takes; `game/effects.rs`
+  plays them under the rules, `start_look` maps looks under
+  `Motion::Reduced`; unit and property tests pass. Next: the Game-level
+  Reduced test, the toy's dot asking on a stop, the Harness test, the
+  pictures, the docs.
 
 ## Completion notes
 
