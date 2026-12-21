@@ -32,8 +32,10 @@ use crate::debug::gizmo::DebugView;
 use crate::frame::color::{ColorSet, EngineColor, Palette, Rgb};
 use crate::frame::console::ConsoleSpec;
 use crate::frame::draw::{FOCUS_FRAME, FocusRow, PANEL_FRAME, PanelFrame, PanelKind, PanelLook};
+use crate::frame::flash::Flash;
 use crate::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect};
 use crate::frame::key_cap::{KeyCapStyle, KeyCaps};
+use crate::frame::shake::Shake;
 use crate::frame::transition::TransitionLook;
 use crate::frame_cap::{CapRequest, CapStatus, FrameCap, Pacing};
 use crate::input::bindings::{LayoutBindings, PadBindings, PlayerKeys};
@@ -341,7 +343,9 @@ pub enum IdleMotion {
     /// Nothing moves by time alone while a screen is left alone: no
     /// screen transition look plays either
     /// ([`Ctx::transition_look`] is dropped, and every change of screen
-    /// is a cut), so a test reads end states as they are.
+    /// is a cut), nor a shake or a flash ([`Ctx::shake`] and
+    /// [`Ctx::flash`] are dropped), so a test reads end states as they
+    /// are.
     #[default]
     Off,
     /// Decoration moves.
@@ -618,6 +622,12 @@ pub struct Ctx<G: GameData> {
     /// The screen transition look asked for since `Game` last took one
     /// ([`transition_look`](Self::transition_look)).
     transition_look: Option<TransitionLook>,
+    /// The shakes asked for since `Game` last took them
+    /// ([`shake`](Self::shake)).
+    shakes: Vec<Shake>,
+    /// The flash asked for since `Game` last took one
+    /// ([`flash`](Self::flash)).
+    flash: Option<Flash>,
 }
 
 /// Where the layout in use came from ([`Ctx::layout`]).
@@ -693,6 +703,8 @@ impl<G: GameData> Ctx<G> {
             reload_errors: module::ReloadErrors::default(),
             restart: None,
             transition_look: None,
+            shakes: Vec::new(),
+            flash: None,
         };
         if ctx.default_layout().is_some() {
             ctx.resolve_layout();
@@ -959,6 +971,63 @@ impl<G: GameData> Ctx<G> {
     /// one was: it is asked no more.
     pub(crate) fn take_transition_look(&mut self) -> Option<TransitionLook> {
         self.transition_look.take()
+    }
+
+    /// Shakes the whole frame with `shake` (ADR-0230 §3): a screen asks as
+    /// it asks for a sound, on a hit, a fall, a door slammed. The shakes
+    /// asked add up, and [`Game`](crate::Game) plays them from the next
+    /// frame drawn, the frame moved by whole console pixels until the
+    /// trauma has fallen to nothing ([`FrameShake`](crate::frame::shake::FrameShake)).
+    /// The player's settings rule it: each shake's trauma is scaled by
+    /// [`Settings::shake_strength`] (0 asks for none), and under
+    /// [`Motion::Reduced`](crate::settings::Motion::Reduced) nothing
+    /// shakes. With [idle motion](Self::idle_motion) off (every Harness,
+    /// by default) it is dropped. It changes what is painted, never what
+    /// happened.
+    ///
+    /// ```
+    /// use shuyi_ui::frame::shake::Shake;
+    /// let mut ctx = shuyi_ui::toy::ctx();
+    /// // A hit: half the trauma, up to 2 console pixels.
+    /// ctx.shake(Shake::new(500).with_max_px(2));
+    /// ```
+    pub fn shake(&mut self, shake: Shake) {
+        self.shakes.push(shake);
+    }
+
+    /// The shakes asked for ([`shake`](Self::shake)), in order: they are
+    /// asked no more.
+    pub(crate) fn take_shakes(&mut self) -> Vec<Shake> {
+        core::mem::take(&mut self.shakes)
+    }
+
+    /// Flashes the whole frame with `flash`: a veil of its colour over
+    /// everything, fading from its strength to nothing over its time
+    /// ([`Flash::alpha`]). [`Game`](crate::Game) plays it from the next
+    /// frame drawn, in place of a fade's veil, and a newer flash replaces
+    /// the one showing; asked twice before then, the last one plays. The
+    /// photosensitivity rules hold whatever the screen asks: no more than
+    /// [`FLASHES_PER_S`](crate::frame::flash::FLASHES_PER_S) flashes start
+    /// in any one second (one asked sooner is dropped, WCAG 2.3.1), and
+    /// with the player's [`Settings::flashing`] off a flash is at most
+    /// [`GENTLE_FLASH`](crate::frame::flash::GENTLE_FLASH) strong. With
+    /// [idle motion](Self::idle_motion) off it is dropped.
+    ///
+    /// ```
+    /// use shuyi_ui::frame::flash::Flash;
+    /// use shuyi_ui::frame::Rgb;
+    /// let mut ctx = shuyi_ui::toy::ctx();
+    /// // A white flash fading over a fifth of a second.
+    /// ctx.flash(Flash::new(Rgb::new(255, 255, 255), 200));
+    /// ```
+    pub fn flash(&mut self, flash: Flash) {
+        self.flash = Some(flash);
+    }
+
+    /// The flash asked for ([`flash`](Self::flash)), if one was: it is
+    /// asked no more.
+    pub(crate) fn take_flash(&mut self) -> Option<Flash> {
+        self.flash.take()
     }
 
     /// Takes how the asset `id` reloaded (`Hot::refresh`'s answer): a

@@ -130,6 +130,17 @@ pictures drawn over it, cut at the cell's edge. Add `.through(color)` to either 
 go through blank cells of that colour half way, as a fade goes through its colour. The
 new screen's backdrop shows the whole time, so when the backdrop changes too, use a fade.
 
+### Shaking and flashing the frame
+
+A hit can shake the whole frame, and a blast can flash it. A screen asks in `update`, as
+it asks for a sound: `ctx.shake(Shake::new(600))` moves the frame up to 4 pixels and
+settles within a second, and `ctx.flash(Flash::new(white, 150))` covers it in `white`,
+fading over 150 milliseconds. Both are in the prelude, and both are look only: a test
+drops them, and `frame-png` shows them. The player's settings rule them whatever a screen
+asks: the shake strength scales a shake, `Motion::Reduced` shakes nothing (and plays a
+wipe or a dissolve as a fade), flashing off makes a flash a quarter as strong, and no
+more than three flashes start in a second.
+
 ## Asking the screen below
 
 Often a screen wants to ask something and act on the answer: "Leave the garden?". You

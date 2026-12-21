@@ -1,0 +1,6 @@
+---
+source: crates/ui/src/game/onebit_flash_tests.rs
+expression: sheet(&frames)
+extension: png
+snapshot_kind: binary
+---

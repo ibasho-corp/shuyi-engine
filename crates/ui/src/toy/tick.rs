@@ -1,7 +1,9 @@
 //! The toy game's tick stage: core's toy [`Dot`], stepped by
 //! a [`TickDriver`] that records every step, drawn as an `@` (a pixel a
 //! cell, from the console's middle), each stop played as the sound
-//! [`STOP`]. Cancel opens the toy's [`Menu`] over it.
+//! [`STOP`], a shake of the frame and a flash ([`STOP_SHAKE`],
+//! [`STOP_FLASH_MS`]; seen with idle motion on). Cancel opens the toy's
+//! [`Menu`] over it.
 
 use core::any::Any;
 
@@ -11,14 +13,30 @@ use shuyi_core::tick::{TickRecord, TickSim};
 use shuyi_core::toy::{Dot, DotEvent};
 
 use super::{Action, Menu, Toy, ToyCtx};
-use crate::frame::color::EngineColor;
+use crate::frame::color::{EngineColor, Rgb};
+use crate::frame::flash::Flash;
 use crate::frame::glyph_buffer::{Cell, GlyphBuffer};
+use crate::frame::shake::Shake;
 use crate::prelude::*;
 use crate::screen::{FrameInput, Screen, Transition};
 use crate::tick::TickDriver;
 
 /// The sound a stop plays.
 pub const STOP: &str = "stop";
+
+/// The trauma of the shake a stop asks for, in thousandths: a full
+/// one, reaching [`STOP_SHAKE_PX`].
+pub const STOP_SHAKE: u16 = 1000;
+
+/// The most console pixels the shake a stop asks for moves the frame.
+pub const STOP_SHAKE_PX: u8 = 6;
+
+/// How long the flash a stop asks for fades, in milliseconds: white (the
+/// toy's palette is all near one red), at [`STOP_FLASH_STRENGTH`].
+pub const STOP_FLASH_MS: u16 = 120;
+
+/// How strong the flash a stop asks for starts (255 hides the frame).
+pub const STOP_FLASH_STRENGTH: u8 = 160;
 
 /// The seed its record names: the dot has no luck.
 pub const SEED: u64 = 1;
@@ -94,7 +112,14 @@ impl Screen<Toy> for DotStage {
     fn update(&mut self, ctx: &mut ToyCtx, input: &FrameInput<Action>) -> Transition<Toy> {
         for (_, event) in self.driver.update(&mut self.dot, input) {
             match event {
-                DotEvent::Stopped { .. } => ctx.audio.play_sound(STOP),
+                DotEvent::Stopped { .. } => {
+                    ctx.audio.play_sound(STOP);
+                    // As it asks for the sound (ticket 4153).
+                    ctx.shake(Shake::new(STOP_SHAKE).with_max_px(STOP_SHAKE_PX));
+                    let white = Rgb::new(255, 255, 255);
+                    let flash = Flash::new(white, STOP_FLASH_MS).with_strength(STOP_FLASH_STRENGTH);
+                    ctx.flash(flash);
+                }
             }
         }
         if input.actions.contains(&Action::Cancel) {

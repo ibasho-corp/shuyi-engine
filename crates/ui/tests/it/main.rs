@@ -27,6 +27,7 @@ mod scene_camera;
 mod screens;
 mod scripts;
 mod sessions;
+mod shake_flash;
 mod sprites;
 mod text_speed;
 mod tick;
