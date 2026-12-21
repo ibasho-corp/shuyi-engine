@@ -1024,7 +1024,11 @@ fn tickets_ready(root: &Path, command: &str, args: &[String]) -> Option<ExitCode
         }
     }
     let sources = tickets::Sources::new(game_repo.as_deref(), crew_repo.as_deref());
-    let name = if graph { "tickets graph" } else { "tickets ready" };
+    let name = if graph {
+        "tickets graph"
+    } else {
+        "tickets ready"
+    };
     let answer = if graph {
         tickets::graph::run(root, json, &sources)
     } else {

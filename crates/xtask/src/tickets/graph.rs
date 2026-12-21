@@ -352,7 +352,10 @@ mod tests {
         assert_eq!(item.branch.as_deref(), Some("t4063-tickets-graph-for-crew"));
         assert_eq!(item.model.as_deref(), Some("opus-5.5 / gpt-6.2-sol"));
         assert_eq!(item.effort.as_deref(), Some("high"));
-        assert_eq!(branch("tickets\\open\\2100-a-b.md").as_deref(), Some("t2100-a-b"));
+        assert_eq!(
+            branch("tickets\\open\\2100-a-b.md").as_deref(),
+            Some("t2100-a-b")
+        );
         assert_eq!(branch("tickets/open/2100.md"), None);
     }
 
