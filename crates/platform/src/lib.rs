@@ -124,6 +124,8 @@ pub mod prelude {
     pub use shuyi_assets::{Bundle, ContentError, Layer};
     pub use shuyi_core::{Bag, RandomSource};
     pub use shuyi_ui::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect, SortKey};
+    pub use shuyi_ui::frame::flash::Flash;
+    pub use shuyi_ui::frame::shake::Shake;
     pub use shuyi_ui::frame::transition::{Edge, TransitionLook};
     pub use shuyi_ui::frame::{ConsoleSpec, EngineColor, Rgb};
     pub use shuyi_ui::module::{Hook, Install, Module};

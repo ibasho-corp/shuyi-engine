@@ -193,6 +193,11 @@ Deviations:
   `@` is one shade off its paper and vanishes under any veil: the toy's
   flash is white, and the sheet shows the flash fading while the test
   measures the `@`'s box moved by the shake 150 ms in.
+- `Shake` and `Flash` joined `shuyi::prelude`, beside `TransitionLook`
+  and `Edge`: the book and the skill may name only prelude paths
+  (`cargo xtask check-imports`), and a screen asks for them as it asks
+  for a look. The Scope said "no new type"; none is new, two are
+  re-exported.
 - The docs went beside `Ctx::transition_look` in the book's screens
   chapter (*Shaking and flashing the frame*), not the frame chapter,
   which doesn't teach the looks.
@@ -206,8 +211,10 @@ targets itself, which stays its own (Out).
 
 Game: game#0813 (its screen transitions can ask for these with the looks; its battle's own shake stays its own).
 
-No break: two new methods on `Ctx`; the toy's new constants are behind
-its feature.
+No break: two new methods on `Ctx`, two names more in `shuyi::prelude`
+(a game's own `Shake` or `Flash` beside a glob import of the prelude
+still wins, as a glob yields to a named item); the toy's new constants
+are behind its feature.
 
 Behaviour: shuyi-ui: under the player's `Motion::Reduced` a `TransitionLook::Wipe` or `Dissolve` asked for plays as a `Fade` of the same length, through its `through` colour or else the colour the frame is cleared to.
 

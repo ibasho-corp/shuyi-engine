@@ -67,8 +67,8 @@ their steps. Until then, use what is below.
   on and the player's `settings.motion` is `Motion::Full`, not
   `Reduced`. A screen that sways or twinkles on its own checks it first.
 - **Shake and flash.** `ctx.shake(Shake::new(trauma))` and
-  `ctx.flash(Flash::new(color, ms))` (`shuyi::ui::frame::shake`,
-  `::flash`), asked in `update` like a sound, move and veil the whole
+  `ctx.flash(Flash::new(color, ms))` (both in the prelude), asked in
+  `update` like a sound, move and veil the whole
   frame. The engine applies the player's shake strength, `Reduced`
   motion and flashing settings and at most three flashes a second; with
   idle motion off (every test) both are dropped, so read them with
