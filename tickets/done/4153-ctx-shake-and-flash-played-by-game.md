@@ -204,6 +204,8 @@ Searched the game (`gh search code --repo ibasho-corp/visions-of-shuyi
 yet (its game#0813 plans wipes and dissolves) and shakes its battle
 targets itself, which stays its own (Out).
 
+Game: game#0813 (its screen transitions can ask for these with the looks; its battle's own shake stays its own).
+
 No break: two new methods on `Ctx`; the toy's new constants are behind
 its feature.
 
