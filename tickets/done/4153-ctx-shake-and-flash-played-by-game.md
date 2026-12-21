@@ -221,6 +221,6 @@ Behaviour: shuyi-ui: under the player's `Motion::Reduced` a `TransitionLook::Wip
 Book: `site/content/learn/book/games-and-screens.md` (*Shaking and flashing the frame*) and `saves-and-settings.md` name the two calls and the rules.
 Skills: `shuyi-animate` has a *Shake and flash* bullet.
 
-Coordinated: told the one session `tickets peers` listed (3612's); no answer, and its files don't touch these.
+Coordinated: 3612's course conductor (runs 3612, 4050, 4052): no file overlap; 4050 (#1103) shares only `Cargo.lock` (its `shuyi-alloc-count` dev-dependency of core, this PR's `png` of ui), which the PR merged second regenerates when it merges main.
 
 Follow-ups: none
