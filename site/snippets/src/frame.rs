@@ -485,6 +485,8 @@ mod tests {
         );
         let shadow = buf.overlays()[0];
         assert_eq!((shadow.blend, shadow.opacity), (Blend::Multiply, 160));
+        // Along the seed's foot, 2 pixels in from each side, 3 tall.
+        assert_eq!(shadow.rect, Rect::new(10, 21, 12, 3));
     }
 
     #[test]

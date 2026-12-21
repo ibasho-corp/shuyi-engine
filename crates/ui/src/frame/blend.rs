@@ -88,14 +88,11 @@ impl Blend {
     /// One channel of [`mix`](Self::mix).
     #[allow(clippy::cast_possible_truncation)] // each rule is 0..=255
     const fn channel(self, d: u8, s: u8, a: u8) -> u8 {
-        let (d, s, a) = (d as u32, s as u32, a as u32);
+        let (under, over, alpha) = (d as u32, s as u32, a as u32);
         let out = match self {
-            Blend::Add => {
-                let sum = d + mul(s as u8, a as u8) as u32;
-                if sum > 255 { 255 } else { sum }
-            }
-            Blend::Multiply => (d * (65025 - a * (255 - s)) + 32512) / 65025,
-            Blend::Alpha => (s * a + d * (255 - a) + 127) / 255,
+            Blend::Add => return d.saturating_add(mul(s, a)),
+            Blend::Multiply => (under * (65025 - alpha * (255 - over)) + 32512) / 65025,
+            Blend::Alpha => (over * alpha + under * (255 - alpha) + 127) / 255,
         };
         out as u8
     }

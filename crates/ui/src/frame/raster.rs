@@ -206,7 +206,8 @@ impl Painter {
         // Over a scene, a cell in the clear colour must hide it.
         let all_fills = buf.backdrop().is_some();
         self.draw_layers(&mut out, (buf, pictures), (0, 0), s, all_fills);
-        if let Some(veil) = buf.veil().filter(|veil| veil.alpha > 0) {
+        // A veil at alpha 0 leaves every pixel as it was (`Blend::mix`).
+        if let Some(veil) = buf.veil() {
             for y in 0..i64::from(out.height) {
                 for x in 0..i64::from(out.width) {
                     blend(&mut out, x, y, veil.color, veil.alpha);
