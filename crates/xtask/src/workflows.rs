@@ -50,6 +50,12 @@
 //!    and the scripts a `run:` runs by path (ticket 4233), and fails
 //!    `taiki-e/install-action`, whose downloads give up after about 55
 //!    seconds (`scripts/install-tool.sh` installs CI's tools instead).
+//! 10. a long option (`--check`, `--strict`) given to `sha256sum` or one of
+//!     its kin (`md5sum`, `sha1sum`, `sha224sum`, `sha384sum`, `sha512sum`),
+//!     in a `run:` or a script one runs: GNU's take them, and a macOS
+//!     runner's take none, which failed every `test (macos-latest)` job
+//!     (ticket 4243, `workflows/downloads.rs`). A script checks a download
+//!     with `check_sha256` of `scripts/sha256.sh`.
 //!
 //! A file that doesn't parse fails too. Each failure names the file, the
 //! job and the step (rule 4: the job and its need).
