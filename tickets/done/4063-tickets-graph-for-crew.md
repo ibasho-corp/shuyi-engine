@@ -226,9 +226,6 @@ None.
 - On this checkout (2026-12-20): 949 items for 949 files in
   `tickets/open/`, 71 of `Engine: 3D`, `human` 31 `decision`, 27
   `setup`, 19 `sign-off`, as the ticket counted.
-- Deviation: `docs/crew-pins.md`'s *The pin* gains a paragraph saying
-  `graph` waits outside the profile until the pin reads it, so the pin
-  PR that moves past 0.2.0 finds the line to add.
 - Two files with the same id in `tickets/open/` give one item:
   `tickets ready` reads open tickets by id. Such a pair fails the ticket
   lint, so it never reaches `main`.

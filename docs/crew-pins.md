@@ -34,12 +34,6 @@ digits.
   profile: the commands of the engine's that answer Shuyi Crew's questions,
   in the schema the pinned release reads (Shuyi Crew's
   `docs/shuyi-crew-ron.md`).
-  A command the engine answers before the pin reads its field waits
-  outside the profile: `cargo xtask tickets graph --json` (ticket 4063)
-  for Shuyi Crew's `commands.graph`, which 0.2.0 refuses. The pin PR
-  that reaches a release reading it adds
-  `graph: Some("cargo xtask-process tickets graph --json")` to
-  `commands`, as its step 2 says, and drops this line.
 - CI's `crew` job builds the pin and runs it on the profile on every PR
   and on `main`. Red there is the engine's to fix, by moving the pin or
   the profile.
