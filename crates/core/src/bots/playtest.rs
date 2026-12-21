@@ -686,16 +686,6 @@ pub enum Found {
         /// How they compare.
         verdict: MedianVerdict,
     },
-    /// A [`Check::Quantile`]'s numbers.
-    Quantile {
-        /// The entrant's value at the percentile, if a try has the
-        /// measure.
-        value: Option<i64>,
-        /// The tries that have the measure.
-        count: u32,
-        /// How the value compares with the band.
-        verdict: QuantileVerdict,
-    },
     /// A [`Check::Gap`]'s numbers.
     Gap {
         /// The entrant's tries that succeeded.
@@ -708,6 +698,16 @@ pub enum Found {
         than_count: u32,
         /// How the gap compares with its most.
         verdict: GapVerdict,
+    },
+    /// A [`Check::Quantile`]'s numbers.
+    Quantile {
+        /// The entrant's value at the percentile, if a try has the
+        /// measure.
+        value: Option<i64>,
+        /// The tries that have the measure.
+        count: u32,
+        /// How the value compares with the band.
+        verdict: QuantileVerdict,
     },
 }
 

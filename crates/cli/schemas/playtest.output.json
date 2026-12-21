@@ -425,43 +425,6 @@
           ]
         },
         {
-          "description": "A [`Check::Quantile`]'s numbers.",
-          "type": "object",
-          "properties": {
-            "Quantile": {
-              "type": "object",
-              "properties": {
-                "count": {
-                  "description": "The tries that have the measure.",
-                  "type": "integer",
-                  "format": "uint32",
-                  "minimum": 0
-                },
-                "value": {
-                  "description": "The entrant's value at the percentile, if a try has the\nmeasure.",
-                  "type": [
-                    "integer",
-                    "null"
-                  ],
-                  "format": "int64"
-                },
-                "verdict": {
-                  "description": "How the value compares with the band.",
-                  "$ref": "#/$defs/QuantileVerdict"
-                }
-              },
-              "required": [
-                "count",
-                "verdict"
-              ]
-            }
-          },
-          "additionalProperties": false,
-          "required": [
-            "Quantile"
-          ]
-        },
-        {
           "description": "A [`Check::Gap`]'s numbers.",
           "type": "object",
           "properties": {
@@ -509,6 +472,43 @@
           "additionalProperties": false,
           "required": [
             "Gap"
+          ]
+        },
+        {
+          "description": "A [`Check::Quantile`]'s numbers.",
+          "type": "object",
+          "properties": {
+            "Quantile": {
+              "type": "object",
+              "properties": {
+                "count": {
+                  "description": "The tries that have the measure.",
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                },
+                "value": {
+                  "description": "The entrant's value at the percentile, if a try has the\nmeasure.",
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64"
+                },
+                "verdict": {
+                  "description": "How the value compares with the band.",
+                  "$ref": "#/$defs/QuantileVerdict"
+                }
+              },
+              "required": [
+                "count",
+                "verdict"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "Quantile"
           ]
         }
       ]
