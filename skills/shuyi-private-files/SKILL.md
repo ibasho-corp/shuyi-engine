@@ -183,6 +183,14 @@ cargo shuyi check-leaks
   4 words or more as written, or a map row of 12 characters with three
   kinds of tile. A `{token}` splits a line into parts looked for apart.
   `tickets/` isn't searched, but a `README.md` is wherever it is.
+- **Packs and tables.** It reads the string values of every
+  `lang/<tag>/*.ron` pack in the checkout's folders, and of the files
+  `leaks.text` (below) names, and searches for them as for a line: a
+  string's parts between `{placeholders}` by the same rules, named by the
+  file alone.
+- **Copies.** It fails a tracked file byte-equal to a file of the
+  checkout's folders (a bought picture, a table), naming both paths. Files
+  under 256 bytes are skipped; only exact bytes are compared.
 - **Workflows.** It fails a job of `.github/workflows/` that uses the
   private files' action and caches `target/` (a `rust-cache` without
   `cache-targets: false` or `save-if: false`, or another cache of a
@@ -200,7 +208,9 @@ never the text, because CI's logs are public. Fix a quote by reading the
 line from the private files, or by testing made-up ones; never copy it.
 `shuyi.ron`'s `private_assets.leaks` holds its rules, each with a default:
 `phrase` (7), `short` (4), `row` (12), `unsearched` (`["tickets/"]`),
-`action` (`./.github/actions/private-files`), and `uploads`, the
+`action` (`./.github/actions/private-files`), `text` (none: globs, from
+the checkout's root, of a game's own tables, `.ron`, `.json` or `.csv`:
+`text: ["files/data/*.json"]`), and `uploads`, the
 artifacts a job with the private files may upload, a release's package,
 which publishes them inside the program anyway:
 
