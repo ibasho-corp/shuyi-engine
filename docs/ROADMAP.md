@@ -1559,7 +1559,7 @@ the engine's words. None changes what Visions of Shuyi gets.
 | 4051 | A play guide says which ship-bar parts its game has none of, with a reason |
 | 4052 (done) | `check-leaks` searches private language packs and tables, and fails a public file byte-equal to a private one |
 | 4053 | `art-pick` copies a pick from a person's own bought packs into a game's private files |
-| 4054 | `shuyi repos` seeds a private repository that exists with no commit |
+| 4054 (done) | `shuyi repos` seeds a private repository that exists with no commit |
 | 4055 | A new game's first push carries its `Cargo.lock`, so its first CI run passes |
 | 4056 | A new game's `engine-changes` workflow takes the engine's `notify-dependents` dispatch |
 | 4057 | A new game gets the supply-chain checks and one `ci-result` check to require |
