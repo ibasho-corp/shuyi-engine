@@ -132,20 +132,14 @@ new screen's backdrop shows the whole time, so when the backdrop changes too, us
 
 ### Shaking and flashing the frame
 
-A hit can shake the whole frame, and a blast can flash it. Ask in `update`, as you ask for
-a sound: `ctx.shake(Shake::new(600))` adds 600 thousandths of a full shake, which moves the
-frame by up to 4 pixels (`.with_max_px(2)` for less) and settles within a second, and
-`ctx.flash(Flash::new(white, 150))` covers the frame in `white` and fades it out over 150
-milliseconds (`.with_strength(128)` starts it half way). `Shake` and `Flash` are in the
-prelude. Neither changes what happened, only what is painted, and in a test, where nothing
-moves by time alone, both are dropped: `frame-png` shows them.
-
-The player's settings rule both, whatever the screen asks
-([chapter 7](@/learn/book/saves-and-settings.md) names them): the shake strength scales
-every shake, `Motion::Reduced` shakes nothing and plays a wipe or a dissolve as a fade, and
-with flashing off a flash is a quarter as strong. However often a screen asks, no more than
-three flashes start in any one second; one asked sooner is dropped, for players whom
-flashing light can harm.
+A hit can shake the whole frame, and a blast can flash it. A screen asks in `update`, as
+it asks for a sound: `ctx.shake(Shake::new(600))` moves the frame up to 4 pixels and
+settles within a second, and `ctx.flash(Flash::new(white, 150))` covers it in `white`,
+fading over 150 milliseconds. Both are in the prelude, and both are look only: a test
+drops them, and `frame-png` shows them. The player's settings rule them whatever a screen
+asks: the shake strength scales a shake, `Motion::Reduced` shakes nothing (and plays a
+wipe or a dissolve as a fade), flashing off makes a flash a quarter as strong, and no
+more than three flashes start in a second.
 
 ## Asking the screen below
 
