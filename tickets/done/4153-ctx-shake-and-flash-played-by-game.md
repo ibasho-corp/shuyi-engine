@@ -224,6 +224,6 @@ Book: `site/content/learn/book/games-and-screens.md` (*Shaking and flashing the 
 Skills: `shuyi-animate` has a *Shake and flash* bullet.
 
 Coordinated: 3612's course conductor (runs 3612, 4050, 4052): no file overlap; 4050 (#1103) shares only `Cargo.lock` (its `shuyi-alloc-count` dev-dependency of core, this PR's `png` of ui), which the PR merged second regenerates when it merges main.
-Coordinated: 4133 (both add a `mod` line to `crates/ui/tests/it/main.rs`: this ticket's `mod shake_flash;` lands first, and 4133 keeps both lines, in alphabetical order, when it merges main).
+Coordinated: 4133 (both add a `mod` line to `crates/ui/tests/it/main.rs` and a passage to `site/content/learn/book/games-and-screens.md`: this PR lands first and owns the page's `tools/book-budget.ron` row; 4133 keeps both `mod` lines in alphabetical order, adds its own paragraph, and keeps the page under its cap or raises the row with its own reason, when it merges main).
 
 Follow-ups: none
