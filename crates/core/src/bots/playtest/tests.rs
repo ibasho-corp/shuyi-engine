@@ -1358,3 +1358,123 @@ fn a_refusal_built_by_its_constructors_is_the_literal() {
             if entrant == "walk"
     ));
 }
+
+/// 100 tries of seeds 0 to 99, try `i` taking `(i * 37) % 100 + 1` turns
+/// (a shuffle of 1 to 100): the sorted values are 1 to 100.
+fn paced() -> Vec<Tried> {
+    (0..100u64)
+        .map(|i| tried(i, &[("pace", i64::try_from((i * 37) % 100 + 1).unwrap())]))
+        .collect()
+}
+
+#[test]
+fn nearest_rank_quantiles_of_one_two_and_a_hundred_values() {
+    assert_eq!(quantiles(&[]), None);
+    assert_eq!(quantile(&[], 50), None);
+    assert_eq!(quantiles(&[7]), Some([7, 7, 7]));
+    // Rank ceil(0.1 × 2) = 1, ceil(0.5 × 2) = 1, ceil(0.9 × 2) = 2.
+    assert_eq!(quantiles(&[9, 3]), Some([3, 3, 9]));
+    // By hand: the value of rank q for q percent of 1 to 100 is q.
+    let values: Vec<i64> = paced().iter().map(|t| t.measures["pace"]).collect();
+    assert_eq!(quantiles(&values), Some([10, 50, 90]));
+    assert_eq!(quantile(&values, 1), Some(1));
+    assert_eq!(quantile(&values, 99), Some(99));
+    // Out of 1 to 99 is held to the ends.
+    assert_eq!(quantile(&values, 0), Some(1));
+    assert_eq!(quantile(&values, 200), Some(99));
+    // Ranks round up: 25 values, p10 is rank 3.
+    let few: Vec<i64> = (1..=25).collect();
+    assert_eq!(quantile(&few, 10), Some(3));
+}
+
+fn quantile_check(q: u8, min: u32, max: u32) -> Check {
+    Check::quantile("a", "pace", q, Band { min, max })
+}
+
+#[test]
+fn a_quantile_check_fails_out_of_its_band_and_passes_inside_it() {
+    let judged = |check| {
+        let report = judge(vec![("a".to_string(), paced())], &[check]).unwrap();
+        (report.checks[0].found.clone(), report.blocked)
+    };
+    let found = |value, verdict| Found::Quantile {
+        value: Some(value),
+        count: 100,
+        verdict,
+    };
+    assert_eq!(
+        judged(quantile_check(90, 85, 95)),
+        (found(90, QuantileVerdict::Within), false)
+    );
+    // Both ends are inclusive.
+    assert!(!judged(quantile_check(90, 90, 90)).1);
+    assert_eq!(
+        judged(quantile_check(90, 91, 95)),
+        (found(90, QuantileVerdict::Below), true)
+    );
+    assert_eq!(
+        judged(quantile_check(10, 1, 9)),
+        (found(10, QuantileVerdict::Above), true)
+    );
+}
+
+#[test]
+fn a_quantile_check_of_a_measure_no_try_has_fails_saying_so() {
+    let check = Check::quantile("a", "nothing", 50, Band { min: 0, max: 100 });
+    let report = judge(vec![("a".to_string(), paced())], &[check]).unwrap();
+    assert_eq!(
+        report.checks[0].found,
+        Found::Quantile {
+            value: None,
+            count: 0,
+            verdict: QuantileVerdict::Missing
+        }
+    );
+    assert!(report.blocked);
+    assert!(
+        report.brief().contains("no try has it"),
+        "{}",
+        report.brief()
+    );
+}
+
+#[test]
+fn a_quantile_counts_only_the_tries_that_have_the_measure() {
+    let mut tries = paced();
+    tries.extend((100..110).map(|i| tried(i, &[])));
+    let report = judge(
+        vec![("a".to_string(), tries)],
+        &[quantile_check(50, 0, 100)],
+    )
+    .unwrap();
+    let Found::Quantile { value, count, .. } = report.checks[0].found else {
+        panic!("not a quantile")
+    };
+    assert_eq!((value, count), (Some(50), 100));
+}
+
+#[test]
+fn a_quantile_line_names_the_value_and_its_band() {
+    let report = judge(
+        vec![("a".to_string(), paced())],
+        &[quantile_check(90, 85, 95)],
+    )
+    .unwrap();
+    let text = report.brief();
+    assert!(text.contains("pace p90 90 (100 tries)"), "{text}");
+    assert!(text.contains("band 85–95   ✓"), "{text}");
+    assert_eq!(quantile_check(90, 1, 2).entrants(), vec!["a"]);
+}
+
+#[test]
+fn a_lean_try_is_the_try_without_its_commands() {
+    let played = play_try(&(), &STEPPER, 7, 100).unwrap();
+    let lean = play_try_lean(&(), &STEPPER, 7, 100).unwrap();
+    assert_eq!(lean, played);
+    // It keeps no record, though the entrant would make one.
+    let recorded = play_try_lean(&(), &Recorder, 7, 100).unwrap();
+    assert_eq!(recorded.record, None);
+    assert_eq!(recorded.tried, played.tried);
+    let stopped = play_try_lean(&(), &STEPPER, 7, 3).unwrap();
+    assert_eq!((stopped.tried.outcome, stopped.commands), (None, 6));
+}

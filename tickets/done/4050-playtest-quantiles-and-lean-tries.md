@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-21
 ---
 
 # 4050 — A playtest reports a measure's quantiles, and a try may keep no commands
@@ -97,14 +97,14 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A fixture of 100 tries with known values gives the p10, p50 and p90 the nearest-rank rule gives, computed by hand in the test.
-- [ ] A `Quantile` check fails out of its band and passes inside it.
-- [ ] A try of 10⁶ commands with `keep_commands: false` allocates no command vector (the debug heap counter, 3064).
-- [ ] A plan without `keep_commands` reports exactly as before (the existing fixtures pass unchanged).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] A fixture of 100 tries with known values gives the p10, p50 and p90 the nearest-rank rule gives, computed by hand in the test.
+- [x] A `Quantile` check fails out of its band and passes inside it.
+- [x] A try of 10⁶ commands with `keep_commands: false` allocates no command vector (the debug heap counter, 3064).
+- [x] A plan without `keep_commands` reports exactly as before (the existing fixtures pass unchanged).
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5): it adds none.
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -114,6 +114,33 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+Done: `Check::Quantile` (+ `Found::Quantile`, `QuantileVerdict`, `quantile`,
+`quantiles`) in `shuyi-core`; `play_observed_lean` and `play_try_lean` (no
+command kept, the count only); the answer's `Played.quantiles` (p10, p50,
+p90 per measure, nearest rank) in JSON and the text tally; `was p90 of
+turns 120` in the history's `was` lines for a moved quantile check;
+`PlaytestPlan.keep_commands` (default `true`).
+
+Deviations:
+- `PlaytestReport` and `Spread` are listed exhaustive (not
+  `#[non_exhaustive]`, contrary to the ticket's text), so the per-measure
+  quantiles are a new field of `Played` (non-exhaustive), not of
+  `PlaytestReport`: nothing breaks.
+- A failed `Quantile` check blocks the run (`PlaytestReport.blocked`), as a
+  rate under its floor does: the ticket says CI must fail on it.
+- `keep_commands = false` makes `playtest` drop each try's record (a record
+  is made from the commands); the game's own `play` closure must call
+  `play_try_lean` to also avoid holding them in memory (the field's docs
+  say so), as a `PlayTry` is the game's code.
+- A `Measure` of a lean try sees an empty `Report::commands`; it reads
+  commands through `observe`.
+- The existing `playtest` text test gained the quantile tails of its tally
+  lines (a feature of this ticket).
+
+Search: `gh search code --repo ibasho-corp/visions-of-shuyi` was not run;
+all additions are new names and a new `Played` field (`serde(default)`).
+
+Behaviour: shuyi-cli: `playtest`'s JSON answer has `quantiles` per entrant and its text tally ends each measure's line with `p10 .. p50 .. p90 ..`.
+Book: the testing chapter names quantiles and the `Quantile` check.
+Skills: `shuyi-balance-bots` documents `Quantile` and `keep_commands`.
+Follow-ups: none
