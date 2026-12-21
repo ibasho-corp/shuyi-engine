@@ -1,5 +1,10 @@
-//! A sprite's blend and masking in the window, drawn as the
-//! raster draws them (`shuyi_ui::frame::raster`).
+//! A sprite's blend and masking, and a rectangle's blend, in the window,
+//! drawn as the raster draws them (`shuyi_ui::frame::raster`, by
+//! `shuyi_ui::frame::blend`'s rules, within a step a channel).
+//!
+//! An added item takes the blend state `d + s·a`, a multiplied one
+//! `d·s·a + d·(1 − a)` from a fragment that multiplies its colour by its
+//! alpha (`d·(1 − a·(1 − s))`, the raster's rule).
 //!
 //! A mask is a texture the size of the surface being drawn on (the window's
 //! framebuffer, or a target), one a [`MaskId`]: a sprite that marks it is
@@ -116,27 +121,88 @@ impl Pass {
     }
 }
 
-/// What draws a sprite, by its blend and masking: [`material_for`].
+/// How an item's colour meets what is under it here: as `Blend` says,
+/// or laid over for a blend newer than this backend.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Meet {
+    Over,
+    Added,
+    Multiplied,
+}
+
+impl Meet {
+    /// The way `blend` meets what is under it.
+    pub(super) const fn of(blend: Blend) -> Self {
+        match blend {
+            Blend::Add => Meet::Added,
+            Blend::Multiply => Meet::Multiplied,
+            // `Blend::Alpha`, and a blend newer than this backend.
+            _ => Meet::Over,
+        }
+    }
+
+    /// Its blend state.
+    pub(super) fn state(self) -> BlendState {
+        match self {
+            Meet::Over => alpha_state(),
+            Meet::Added => add_state(),
+            Meet::Multiplied => multiply_state(),
+        }
+    }
+
+    /// What the fragment writes: macroquad's colour, or for a multiplied
+    /// item its colour times its alpha, which [`multiply_state`] needs.
+    const fn output(self) -> &'static str {
+        match self {
+            Meet::Multiplied => {
+                "vec4 c = color * texture2D(Texture, uv);
+    gl_FragColor = vec4(c.rgb * c.a, c.a);"
+            }
+            Meet::Over | Meet::Added => "gl_FragColor = color * texture2D(Texture, uv);",
+        }
+    }
+
+    const fn index(self) -> usize {
+        match self {
+            Meet::Over => 0,
+            Meet::Added => 1,
+            Meet::Multiplied => 2,
+        }
+    }
+
+    const fn name(self) -> &'static str {
+        match self {
+            Meet::Over => "laid over",
+            Meet::Added => "added",
+            Meet::Multiplied => "multiplied",
+        }
+    }
+}
+
+/// What draws an item, by its blend and masking: [`material_for`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Way {
     /// macroquad's default material: laid over, unmasked.
     Plain,
-    /// Added, unmasked.
-    Added,
-    /// Inside or on the edge of a mask, laid over (`false`) or added.
-    Masked(MaskId, bool),
+    /// Added or multiplied, unmasked.
+    Blended(Meet),
+    /// Inside or on the edge of a mask, meeting what is under it so.
+    Masked(MaskId, Meet),
     /// Not drawn: on an edge 0 pixels wide.
     Nothing,
 }
 
-/// The way `masking` and `blend` draw a sprite.
+/// The way `masking` and `blend` draw a sprite (a rectangle's masking is
+/// `Free`).
 pub(super) const fn material_for(blend: Blend, masking: Masking) -> Way {
-    let added = matches!(blend, Blend::Add);
+    let meet = Meet::of(blend);
     match masking {
         Masking::Edge(_, 0) => Way::Nothing,
-        Masking::Inside(mask) | Masking::Edge(mask, _) => Way::Masked(mask, added),
-        _ if added => Way::Added,
-        _ => Way::Plain,
+        Masking::Inside(mask) | Masking::Edge(mask, _) => Way::Masked(mask, meet),
+        _ => match meet {
+            Meet::Over => Way::Plain,
+            Meet::Added | Meet::Multiplied => Way::Blended(meet),
+        },
     }
 }
 
@@ -156,6 +222,16 @@ pub(super) fn add_state() -> BlendState {
         Equation::Add,
         BlendFactor::Value(BlendValue::SourceAlpha),
         BlendFactor::One,
+    )
+}
+
+/// The blend state a multiplied item's colour takes, from a fragment of
+/// colour `s·a` and alpha `a` ([`Meet::output`]): `d·s·a + d·(1 − a)`.
+pub(super) fn multiply_state() -> BlendState {
+    BlendState::new(
+        Equation::Add,
+        BlendFactor::Value(BlendValue::DestinationColor),
+        BlendFactor::OneMinusValue(BlendValue::SourceAlpha),
     )
 }
 
@@ -203,8 +279,10 @@ pub(super) struct Masks {
     /// flush, as a material's textures are shared by its queued draws.
     reading: Option<u8>,
     mark: Slot,
-    added: Slot,
-    masked: [Slot; 2],
+    /// Added and multiplied, unmasked ([`Meet::index`] less 1).
+    blended: [Slot; 2],
+    /// Masked, by [`Meet::index`].
+    masked: [Slot; 3],
 }
 
 impl Default for Masks {
@@ -215,8 +293,8 @@ impl Default for Masks {
             queue: Vec::new(),
             reading: None,
             mark: Slot::NotYet,
-            added: Slot::NotYet,
-            masked: [Slot::NotYet, Slot::NotYet],
+            blended: [Slot::NotYet, Slot::NotYet],
+            masked: [Slot::NotYet, Slot::NotYet, Slot::NotYet],
         }
     }
 }
@@ -260,10 +338,12 @@ impl Masks {
         match way {
             Way::Plain => Ready::Default,
             Way::Nothing => Ready::Skip,
-            Way::Added => {
-                made(&mut self.added, "added", added_material).map_or(Ready::Default, Ready::With)
+            Way::Blended(meet) => {
+                let slot = &mut self.blended[meet.index().saturating_sub(1)];
+                made(slot, meet.name(), || blended_material(meet))
+                    .map_or(Ready::Default, Ready::With)
             }
-            Way::Masked(mask, added) => {
+            Way::Masked(mask, meet) => {
                 let index = mask.index();
                 self.flush(index, pass);
                 if !self.marked[usize::from(index)] {
@@ -275,8 +355,8 @@ impl Masks {
                 }
                 self.reading = Some(index);
                 let texture = self.targets.get(index, pass.pixels()).texture();
-                let slot = &mut self.masked[usize::from(added)];
-                let Some(material) = made(slot, "masked", || masked_material(added)) else {
+                let slot = &mut self.masked[meet.index()];
+                let Some(material) = made(slot, "masked", || masked_material(meet)) else {
                     return Ready::Default;
                 };
                 material.set_texture("Mask", texture);
@@ -394,28 +474,23 @@ fn mark_material() -> Result<Material, macroquad::Error> {
     )
 }
 
-/// macroquad's own fragment, added.
-fn added_material() -> Result<Material, macroquad::Error> {
-    load(
-        r"void main() {
-    gl_FragColor = color * texture2D(Texture, uv);
-}",
-        blended(add_state(), Vec::new(), Vec::new()),
-    )
+/// macroquad's own fragment, added or multiplied as `meet` says.
+fn blended_material(meet: Meet) -> Result<Material, macroquad::Error> {
+    let fragment = format!("void main() {{\n    {}\n}}", meet.output());
+    load(&fragment, blended(meet.state(), Vec::new(), Vec::new()))
 }
 
 /// macroquad's own fragment, drawn only where `Mask` is set at the pixel
 /// and, with a `Reach` above 0, a pixel that far away is not: inside a
 /// mask, or on its edge. A pixel past `Area` reads the nearest on it.
-fn masked_material(added: bool) -> Result<Material, macroquad::Error> {
-    let state = if added { add_state() } else { alpha_state() };
+fn masked_material(meet: Meet) -> Result<Material, macroquad::Error> {
     let uniforms = vec![
         UniformDesc::new("Size", UniformType::Float2),
         UniformDesc::new("Area", UniformType::Float4),
         UniformDesc::new("Reach", UniformType::Float1),
     ];
     load(
-        r"uniform sampler2D Mask;
+        &r"uniform sampler2D Mask;
 uniform vec2 Size;
 uniform vec4 Area;
 uniform float Reach;
@@ -434,9 +509,10 @@ void main() {
         && has(p + vec2(0.0, Reach)) && has(p - vec2(0.0, Reach))) {
         discard;
     }
-    gl_FragColor = color * texture2D(Texture, uv);
-}",
-        blended(state, uniforms, vec!["Mask".to_owned()]),
+    OUTPUT
+}"
+        .replace("OUTPUT", meet.output()),
+        blended(meet.state(), uniforms, vec!["Mask".to_owned()]),
     )
 }
 
@@ -471,17 +547,31 @@ mod tests {
         let cases = [
             (Blend::Alpha, Masking::Free, Way::Plain),
             (Blend::Alpha, Masking::Marks(mask(0)), Way::Plain),
-            (Blend::Add, Masking::Free, Way::Added),
-            (Blend::Add, Masking::Marks(mask(1)), Way::Added),
+            (Blend::Add, Masking::Free, Way::Blended(Meet::Added)),
+            (
+                Blend::Add,
+                Masking::Marks(mask(1)),
+                Way::Blended(Meet::Added),
+            ),
+            (
+                Blend::Multiply,
+                Masking::Free,
+                Way::Blended(Meet::Multiplied),
+            ),
             (
                 Blend::Alpha,
                 Masking::Inside(mask(2)),
-                Way::Masked(mask(2), false),
+                Way::Masked(mask(2), Meet::Over),
             ),
             (
                 Blend::Add,
                 Masking::Edge(mask(3), 1),
-                Way::Masked(mask(3), true),
+                Way::Masked(mask(3), Meet::Added),
+            ),
+            (
+                Blend::Multiply,
+                Masking::Inside(mask(1)),
+                Way::Masked(mask(1), Meet::Multiplied),
             ),
             (Blend::Add, Masking::Edge(mask(3), 0), Way::Nothing),
         ];
@@ -506,5 +596,29 @@ mod tests {
         );
         let rest = BlendFactor::OneMinusValue(BlendValue::SourceAlpha);
         assert_eq!(alpha_state(), BlendState::new(Equation::Add, alpha, rest));
+    }
+
+    #[test]
+    fn multiplying_takes_whats_under_times_the_colour_and_keeps_the_rest() {
+        let under = BlendFactor::Value(BlendValue::DestinationColor);
+        let rest = BlendFactor::OneMinusValue(BlendValue::SourceAlpha);
+        assert_eq!(
+            multiply_state(),
+            BlendState::new(Equation::Add, under, rest)
+        );
+        // Each blend takes its state, its fragment's colour by its alpha
+        // only when multiplied.
+        for (blend, state) in [
+            (Blend::Alpha, alpha_state()),
+            (Blend::Add, add_state()),
+            (Blend::Multiply, multiply_state()),
+        ] {
+            let meet = Meet::of(blend);
+            assert_eq!(meet.state(), state, "{blend:?}");
+            assert_eq!(
+                meet.output().contains("c.rgb * c.a"),
+                blend == Blend::Multiply
+            );
+        }
     }
 }

@@ -236,8 +236,13 @@ next. `frame.show` is one of:
   backdrop's scene: keep a texture per `PaintedId`, upload it again only
   when its `revision()` moved, drop it when a frame no longer draws it,
   and sample it at the nearest pixel (`Painted::rgba_into` gives any kind
-  as RGBA). A sprite's `blend` and `masking` (ticket 4127) are drawn as
-  the raster draws them: `Blend::Add` adds its colour, and a buffer's
+  as RGBA). A sprite's `paint` and `blend`, and a rectangle's `opacity`
+  and `blend`, are drawn as `shuyi_ui::frame::blend` says (ticket 2337):
+  `Paint::Tinted` multiplies each texel by its colour (draw it as the
+  colour a texture is multiplied by, never from a recoloured copy),
+  `Blend::Add` adds the colour and `Blend::Multiply` multiplies what is
+  under it, within a step a channel of the module's integer rules. A
+  sprite's `masking` (ticket 4127) is drawn as the raster draws it: a buffer's
   four masks, each made by the sprites that mark it, hold what a later
   sprite inside one or on its edge may draw, in the surface's own pixels
   (`shuyi-app` keeps them in textures read by its materials, at

@@ -380,6 +380,7 @@ None.
 
 - Steps 2-4: `frame/blend.rs` (Blend, mul, mix, property tests), `Paint::Tinted`, overlay opacity and blend, `fade`'s rule, the snapshot words, the raster on integers, the card's blends row. `shuyi-ui` tests pass. Next: one-bit rules.
 - Steps 5-6: the raster's hand-worked test frame (`raster/blend_tests.rs`); the one-bit add, multiply and overlay-opacity rules in both renderers, their tests, and the wider random `Thing`. Next: `shuyi-app`.
+- Steps 7-8: `shuyi-app` draws `Tinted` as the draw colour (`paint_choice`), multiplied items with a premultiplied fragment, and rectangles at their opacity and blend; the render card passes in the window (worst 1 a channel). Next: docs, the book, other tickets' lines, gates.
 
 ## Completion notes
 
