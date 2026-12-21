@@ -2752,6 +2752,7 @@ version = "0.1.0"
 dependencies = [
  "insta",
  "libm",
+ "png 0.18.1",
  "proptest",
  "ron",
  "schemars",

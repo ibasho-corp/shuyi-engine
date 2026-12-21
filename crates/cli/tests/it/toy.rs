@@ -684,7 +684,10 @@ fn frame_png_shows_the_dots_stop_shaken_and_flashing() {
     let red = |image: &Image| image.rgba.chunks(4).map(|p| p[1]).min();
     assert!(red(&stopped.image) > red(&still.image));
     // Once the flash has faded, the `@`'s box is still moved by the shake.
-    let (moved, at) = (dot_box(&shot(&["--wait", "0.15"]).image), dot_box(&still.image));
+    let (moved, at) = (
+        dot_box(&shot(&["--wait", "0.15"]).image),
+        dot_box(&still.image),
+    );
     assert_ne!(moved, at);
     assert_eq!(
         (moved.2 - moved.0, moved.3 - moved.1),
@@ -715,7 +718,12 @@ fn dot_box(image: &Image) -> (usize, usize, usize, usize) {
     for (i, pixel) in image.rgba.chunks(4).enumerate() {
         if Some(pixel) != ground {
             let (x, y) = (i % width, i / width);
-            found = (found.0.min(x), found.1.min(y), found.2.max(x), found.3.max(y));
+            found = (
+                found.0.min(x),
+                found.1.min(y),
+                found.2.max(x),
+                found.3.max(y),
+            );
         }
     }
     found

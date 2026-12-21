@@ -1593,6 +1593,8 @@ fn plays_a_loop<V>(manifest: &AudioManifest, request: &AudioRequest<V>) -> bool 
 mod effects;
 #[cfg(test)]
 mod key_caps_tests;
+#[cfg(test)]
+mod onebit_flash_tests;
 mod pads;
 #[cfg(test)]
 mod restart_tests;

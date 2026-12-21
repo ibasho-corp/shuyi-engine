@@ -368,9 +368,15 @@ fn a_flash_shows_in_place_of_a_fades_veil_and_the_frame_shakes() {
     }
     assert!(moved);
     // The flash faded, the fade's veil is back; the shake settles.
-    assert_eq!(game.buffer().veil().map(|v| v.color), Some(Rgb::new(0, 0, 0)));
+    assert_eq!(
+        game.buffer().veil().map(|v| v.color),
+        Some(Rgb::new(0, 0, 0))
+    );
     game.frame(&[], 1.0);
-    assert_eq!((game.buffer().shake(), game.buffer().veil()), ((0, 0), None));
+    assert_eq!(
+        (game.buffer().shake(), game.buffer().veil()),
+        ((0, 0), None)
+    );
 }
 
 #[test]
@@ -380,8 +386,12 @@ fn with_idle_motion_off_a_shake_or_a_flash_leaves_no_offset_and_no_veil() {
     let (mut game, _) = game(IdleMotion::Off, FADE);
     let before = game.buffer().clone();
     game.ctx_mut().shake(Shake::new(1000));
-    game.ctx_mut().flash(Flash::new(Rgb::new(255, 255, 255), 500));
+    game.ctx_mut()
+        .flash(Flash::new(Rgb::new(255, 255, 255), 500));
     game.frame(&[], 0.1);
     assert_eq!(game.buffer(), &before);
-    assert_eq!((game.buffer().shake(), game.buffer().veil()), ((0, 0), None));
+    assert_eq!(
+        (game.buffer().shake(), game.buffer().veil()),
+        ((0, 0), None)
+    );
 }
