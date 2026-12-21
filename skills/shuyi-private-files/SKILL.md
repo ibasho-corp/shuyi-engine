@@ -244,6 +244,9 @@ the developer's GitHub account: ask the developer before running it, and
 never run it on your own.** With their yes, show them `cargo shuyi repos
 --dry-run`'s plan first, then run it with their answers as flags.
 `--new-keys` replaces the key and its secret: only when they ask.
+A private repository the developer made by hand and left empty is kept: `repos`
+lists it as there and pushes the first commit (the README and the folders) to
+it. One that has commits is never written to.
 
 Who can read the private files: the game's own CI, and so **anyone with
 write access to the game's repository**, since a workflow they push runs
