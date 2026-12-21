@@ -201,8 +201,9 @@ Deviations:
 - The docs went beside `Ctx::transition_look` in the book's screens
   chapter (*Shaking and flashing the frame*), not the frame chapter,
   which doesn't teach the looks. Every chapter was at its word cap, so
-  `tools/book-budget.ron` raises the screens chapter's from 4,200 to
-  4,400, with why on its row.
+  `tools/book-budget.ron` raises the screens chapter's to 4,400, with
+  why on its row; 4133 (#1108, merged first) had raised it from 4,200 to
+  4,300 for its pop-up menu paragraph.
 - 2749, 2738 and 2743 are parked and open: no either-order clause
   applied here; their clauses now say what holds.
 
