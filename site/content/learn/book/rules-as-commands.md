@@ -183,6 +183,12 @@ any repeats, as a puzzle deals its pieces:
 
 {{ snippet(file="src/rules.rs", anchor="luck") }}
 
+A game that skips time, an idle game's hours away or a battle resolved off screen,
+needs many tries at once. `binomial(n, 1, 1000)` counts how many of `n` tries at one in
+a thousand succeed, and `counts(n, &weights, &mut out)` splits `n` tries over outcomes
+by their weights. Up to 256 tries they are a `chance` a try, exact; past that, a million
+tries take fourteen draws, in integers, with the same counts on every machine.
+
 Each helper takes a fixed number of draws, and their values never change in a later
 engine, so a saved game and its replays stay as they were. Never take a simulation's
 luck from the `rand` crate, whose values may change in a minor release.

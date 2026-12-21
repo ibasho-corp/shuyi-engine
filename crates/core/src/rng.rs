@@ -21,7 +21,9 @@
 //! [`RandomSource`]'s helpers give a range, a chance, an index, a pick, a
 //! shuffle and a weighted pick, each from a fixed number of
 //! [`roll_below`](RandomSource::roll_below) draws, never the biased
-//! `next_u32() % n`. A [`Bag`] deals each of its items once before any
+//! `next_u32() % n`; and the count of `n` tries at once
+//! ([`binomial`](RandomSource::binomial)) or `n` tries split over
+//! outcomes ([`counts`](RandomSource::counts)), in a bounded number. A [`Bag`] deals each of its items once before any
 //! repeats. [`mix64`] and [`mix_at`] are `SplitMix64`, for a value that is a
 //! function of a seed and an index with no state.
 //!
@@ -71,6 +73,7 @@ use core::ops::Range;
 use serde::{Deserialize, Serialize};
 
 mod bag;
+mod binomial;
 
 pub use bag::Bag;
 
@@ -176,6 +179,58 @@ pub trait RandomSource {
     {
         let i = weighted(self, || items.iter().map(|(weight, _)| *weight))?;
         items.get(i).map(|(_, item)| item)
+    }
+
+    /// How many of `n` tries at odds `num / den` succeed, in integers and a
+    /// bounded number of draws (ADR-0249).
+    ///
+    /// - Up to 256 tries: one [`chance`](Self::chance)`(num, den)` a try,
+    ///   so the count is exact and equals counting `n` `chance` calls.
+    /// - Above: exactly fourteen `roll_below(1 << 20)` draws, whatever the
+    ///   odds. A count whose variance is at most 4096 is picked from the
+    ///   distribution's own weights (near exact); a larger one from a
+    ///   normal approximation with a skew correction.
+    ///
+    /// No draw when `n` is 0.
+    ///
+    /// ```
+    /// use shuyi_core::{RandomSource, SimRng};
+    ///
+    /// // A million tries at one in a thousand, in fourteen draws.
+    /// let found = SimRng::stream(2026, "away").binomial(1_000_000, 1, 1_000);
+    /// assert!((800..1_200).contains(&found));
+    /// ```
+    ///
+    /// # Panics
+    ///
+    /// When `den` is 0 or `num` is above `den`.
+    fn binomial(&mut self, n: u64, num: u32, den: u32) -> u64 {
+        binomial::binomial(self, n, num, den)
+    }
+
+    /// Splits `n` tries over outcomes by `weights`, writing each outcome's
+    /// count to `out` (a multinomial). One [`binomial`](Self::binomial) a
+    /// weight, in order, at odds `weight / (the weights from it on)`; a
+    /// zero weight gets 0 and no draw, and the last nonzero weight takes
+    /// what is left. The counts sum to `n` unless every weight is 0, when
+    /// `out` is all zeros and nothing is drawn (ADR-0249).
+    ///
+    /// ```
+    /// use shuyi_core::{RandomSource, SimRng};
+    ///
+    /// // A hundred thousand harvests: common, none, rare.
+    /// let mut out = [0; 3];
+    /// SimRng::stream(2026, "harvest").counts(100_000, &[90, 0, 10], &mut out);
+    /// assert_eq!(out.iter().sum::<u64>(), 100_000);
+    /// assert_eq!(out[1], 0);
+    /// ```
+    ///
+    /// # Panics
+    ///
+    /// When `out` and `weights` differ in length, or the weights' total is
+    /// above `u32::MAX`.
+    fn counts(&mut self, n: u64, weights: &[u32], out: &mut [u64]) {
+        binomial::counts(self, n, weights, out);
     }
 }
 
