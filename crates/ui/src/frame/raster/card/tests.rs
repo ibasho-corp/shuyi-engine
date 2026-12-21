@@ -10,7 +10,7 @@ use crate::frame::painted::{PaintedKind, PaintedTable};
 use crate::frame::raster::MISSING_COLOR;
 
 /// Every kind of thing a frame draws, as [`kinds`] names them.
-const ALL: [&str; 25] = [
+const ALL: [&str; 27] = [
     "Item::Rect",
     "Item::Sprite",
     "Item::Painted",
@@ -30,16 +30,18 @@ const ALL: [&str; 25] = [
     "Paint::Solid",
     "Paint::Dimmed",
     "Paint::Shaded",
+    "Paint::Tinted",
     "Blend::Alpha",
     "Blend::Add",
+    "Blend::Multiply",
     "Masking::Free",
     "Masking::Marks",
     "Masking::Inside",
     "Masking::Edge",
 ];
 
-/// What `item` is: its `Item` variant, its `Layer`, a sprite's `Paint` and
-/// a painted picture's kind in `pictures` (or that it is missing). Every
+/// What `item` is: its `Item` variant, its `Layer`, a sprite's `Paint`, a
+/// sprite's or a rectangle's `Blend`, and a painted picture's kind in `pictures` (or that it is missing). Every
 /// `match` here has no `_` arm, so a new variant doesn't compile until it
 /// is named here; then [`ALL`] names it, and the card shows it.
 fn kinds(item: &Item, pictures: &PaintedTable) -> Vec<&'static str> {
@@ -47,19 +49,22 @@ fn kinds(item: &Item, pictures: &PaintedTable) -> Vec<&'static str> {
         Layer::Under => "Layer::Under",
         Layer::Over => "Layer::Over",
     };
+    let blend = |blend| match blend {
+        Blend::Alpha => "Blend::Alpha",
+        Blend::Add => "Blend::Add",
+        Blend::Multiply => "Blend::Multiply",
+    };
     match item {
-        Item::Rect(_) => vec!["Item::Rect", layer],
+        Item::Rect(rect) => vec!["Item::Rect", layer, blend(rect.blend)],
         Item::Sprite(sprite) => {
             let paint = match sprite.paint {
                 Paint::Image => "Paint::Image",
                 Paint::Solid(_) => "Paint::Solid",
                 Paint::Dimmed => "Paint::Dimmed",
                 Paint::Shaded(_) => "Paint::Shaded",
+                Paint::Tinted(_) => "Paint::Tinted",
             };
-            let blend = match sprite.blend {
-                Blend::Alpha => "Blend::Alpha",
-                Blend::Add => "Blend::Add",
-            };
+            let blend = blend(sprite.blend);
             let masking = match sprite.masking {
                 Masking::Free => "Masking::Free",
                 Masking::Marks(_) => "Masking::Marks",

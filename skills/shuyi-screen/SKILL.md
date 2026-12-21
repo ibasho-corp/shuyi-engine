@@ -175,6 +175,16 @@ are in `UI`, so the units stay under them. A unit's hit area takes its
 key too, so a click picks the unit drawn in front:
 `buf.add_hit(Hit::new(rect, widget, n).drawn_as(layer, sprite.sort))`.
 
+One white or grey picture drawn in many colours (a bullet, a pickup, an
+icon by its state, a colour pulse) is one sprite
+`.painted(Paint::Tinted(color))`: each pixel times the colour, free to
+change every frame, where `Paint::Shaded` makes a copy of the image for
+each light. `.blended(Blend::Add)` lights what is under it (fire, sparks,
+a glow) and `.blended(Blend::Multiply)` darkens it (a shadow, a stain).
+A rectangle (`Overlay`) takes `.with_opacity(n)` and `.blended(..)` too.
+A one-bit screen draws an added item's white pixels and a multiplied
+one's black ones only.
+
 When the skin makes the pixels while the game runs (a decoded video
 frame, an emulator's screen, a software renderer's view, a minimap of
 the fog of war, a plasma), paint a picture

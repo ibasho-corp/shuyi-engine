@@ -430,11 +430,11 @@ fn empty_pictures_and_pixels_off_the_picture_are_harmless() {
         rgba: vec![7; 16],
     };
     for (x, y) in [(-1, 0), (0, -1), (2, 0), (0, 2)] {
-        blend(&mut image, x, y, [1.0; 3], 1.0);
+        blend(&mut image, x, y, WHITE, u8::MAX);
     }
     assert_eq!(image.rgba, vec![7; 16]);
     // Texels clamp to the picture's edge.
-    blend(&mut image, 1, 1, [1.0; 3], 1.0);
+    blend(&mut image, 1, 1, WHITE, u8::MAX);
     assert_eq!(texel(&image, 5, 5), [255, 255, 255, 255]);
     assert_eq!(texel(&image, -5, -5), [7; 4]);
     assert_eq!(image.pixel(2, 0), None);

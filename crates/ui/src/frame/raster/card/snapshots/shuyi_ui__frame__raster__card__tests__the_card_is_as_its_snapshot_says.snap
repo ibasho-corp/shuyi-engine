@@ -112,6 +112,14 @@ over  sprite 46,194 32x30  card/test_card.png 0,0 16x16 solid=bright blend=add e
 over  sprite 98,196 24x24  card/test_card.png 0,0 16x16 opacity=0 marks=1
 over  sprite 94,194 32x30  card/test_card.png 0,0 16x16 solid=#f05ac8 inside=1
 over  sprite 94,194 32x30  card/test_card.png 0,0 16x16 solid=#5adcf0 edge=1/2
+over  sprite 134,198 16x16  card/test_card.png 0,0 16x16 tint=#ffa03c
+over  sprite 152,198 16x16  card/test_card.png 0,0 16x16 opacity=128 bright=102 tint=#3cc8ff
+over  sprite 170,198 16x16  card/test_card.png 0,0 16x16 blend=multiply
+over  sprite 188,198 16x16  card/test_card.png 0,0 16x16 opacity=128 solid=#fac83c blend=multiply
+over  sprite 206,198 16x16  card/test_card.png 0,0 16x16 tint=#783cc8 blend=add
+over  226,197 26x10  bright opacity=128
+over  226,209 26x10  bright opacity=128 blend=add
+over  240,196 12x24  #fac83c opacity=128 blend=multiply
 over  painted 26,140 16x16  card/rgba 8x8 rgba r1 89d15defe6ebb86f bright=102
 over  painted 48,140 16x16  card/indexed 8x8 indexed r1 70779cbe868900e0
 over  painted 92,140 16x16  card/masked 8x8 one-bit r2 c20cd8efcf7608a3
@@ -141,6 +149,7 @@ over  sprite 39,78 16x16  card/test_card.png 8,0 8x8 solid=#fac83c sort=1,93,0
 under 4,196 40x20  #783c1e
 under sprite 48,196 16x16  card/test_card.png 0,0 16x16 marks=0
 under sprite 58,204 16x16  card/test_card.png 0,0 16x16 marks=0
+under 132,194 122x28  #5a78a0
 under painted 4,140 16x16  card/rgba 8x8 rgba r1 89d15defe6ebb86f
 under painted 70,140 16x16  card/indexed 8x8 indexed r1 70779cbe868900e0 clip=73,143 9x11
 under painted 114,140 16x16  card/one-bit 16x8 one-bit r1 12fcaa45906de8f8 src=0,0 8x8

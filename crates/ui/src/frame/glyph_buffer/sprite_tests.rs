@@ -755,3 +755,87 @@ fn a_snapshot_names_a_blend_and_a_masking_only_when_set() {
         ]
     );
 }
+
+#[test]
+fn a_tint_multiplies_each_pixel_and_white_leaves_it() {
+    let white = Rgb::new(255, 255, 255);
+    for c in [Rgb::new(0, 0, 0), Rgb::new(12, 200, 99), white] {
+        assert_eq!(Paint::Tinted(white).apply(c), c);
+    }
+    let tint = Rgb::new(255, 128, 0);
+    // The test card's white border tinted is the tint.
+    let border = crate::frame::raster::test_card::BORDER;
+    let border = Rgb::new(border[0], border[1], border[2]);
+    assert_eq!(Paint::Tinted(tint).apply(border), tint);
+    assert_eq!(
+        Paint::Tinted(tint).apply(Rgb::new(200, 200, 200)),
+        Rgb::new(200, 100, 0)
+    );
+}
+
+#[test]
+fn a_fade_leaves_a_multiplied_item_and_darkens_an_added_one() {
+    let mut b = buf(4, 4);
+    b.add_sprite(at(0, 0, 4, 4).blended(Blend::Multiply));
+    b.add_sprite(at(4, 0, 4, 4).blended(Blend::Add));
+    let grey = Rgb::new(200, 200, 200);
+    let rect = |x| Overlay::new(Rect::new(x, 8, 4, 4), grey, Layer::Over);
+    b.add_overlay(rect(0).blended(Blend::Multiply));
+    b.add_overlay(rect(4).blended(Blend::Add).with_opacity(128));
+    b.fade(0.5);
+    let bright: Vec<u8> = b.sprites().iter().map(|s| s.brightness).collect();
+    assert_eq!(bright, [255, 128]);
+    let looks: Vec<(Rgb, u8)> = b.overlays().iter().map(|o| (o.color, o.opacity)).collect();
+    assert_eq!(looks, [(grey, 255), (Rgb::new(100, 100, 100), 128)]);
+}
+
+#[test]
+fn a_snapshot_names_a_tint_and_a_rectangles_opacity_and_blend_only_when_set() {
+    let [a, _] = images();
+    let mut b = buf(4, 4);
+    let sprite = |x| Sprite::new(a, SRC, Rect::new(x, 0, 4, 4), Layer::Over);
+    b.add_sprite(sprite(0).painted(Paint::Tinted(RED)));
+    b.add_sprite(sprite(4).blended(Blend::Multiply));
+    let mut both = sprite(8)
+        .painted(Paint::Tinted(Rgb::new(1, 2, 3)))
+        .blended(Blend::Add);
+    both.clip = Rect::new(8, 0, 2, 4);
+    b.add_sprite(both);
+    let rect = |x| Overlay::new(Rect::new(x, 8, 4, 4), RED, Layer::Under);
+    b.add_overlay(rect(0));
+    b.add_overlay(rect(4).with_opacity(128));
+    b.add_overlay(rect(8).blended(Blend::Add));
+    b.add_overlay(rect(12).blended(Blend::Multiply));
+    b.add_overlay(
+        rect(16)
+            .with_opacity(0)
+            .blended(Blend::Multiply)
+            .with_sort(SortKey::band(1)),
+    );
+    let snapshot = b.to_snapshot(&crate::frame::color::tests::engine_palette());
+    let lines: Vec<&str> = snapshot
+        .lines()
+        .filter(|l| l.starts_with("over") || l.starts_with("under"))
+        .collect();
+    assert_eq!(
+        lines,
+        [
+            "over  sprite 0,0 4x4  a.png 0,0 16x16 tint=#ff0000",
+            "over  sprite 4,0 4x4  a.png 0,0 16x16 blend=multiply",
+            "over  sprite 8,0 4x4  a.png 0,0 16x16 tint=#010203 blend=add clip=8,0 2x4",
+            "under 0,8 4x4  #ff0000",
+            "under 4,8 4x4  #ff0000 opacity=128",
+            "under 8,8 4x4  #ff0000 blend=add",
+            "under 12,8 4x4  #ff0000 blend=multiply",
+            "under 16,8 4x4  #ff0000 opacity=0 blend=multiply sort=1,0,0",
+        ]
+    );
+}
+
+#[test]
+fn a_new_overlay_is_solid_and_laid_over() {
+    let o = Overlay::new(Rect::new(1, 2, 3, 4), RED, Layer::Over);
+    assert_eq!((o.opacity, o.blend), (255, Blend::Alpha));
+    let o = o.with_opacity(7).blended(Blend::Multiply);
+    assert_eq!((o.opacity, o.blend, o.color), (7, Blend::Multiply, RED));
+}

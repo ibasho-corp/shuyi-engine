@@ -10,7 +10,7 @@ use shuyi_assets::image::ImageId;
 
 use super::*;
 use crate::frame::console::ConsoleSpec;
-use crate::frame::glyph_buffer::{Cell, Layer, Overlay, Rect, Sprite};
+use crate::frame::glyph_buffer::{Blend, Cell, Layer, Overlay, Rect, Sprite};
 use crate::prelude::*;
 
 /// A test font of 8 × 16 cells: `X` a 2 × 2 block (columns 3–4, rows
@@ -1204,13 +1204,12 @@ fn a_veil_dithers_only_inside_its_clip() {
 }
 
 #[test]
-fn a_sprite_that_adds_light_or_reads_a_mask_isnt_drawn_and_one_that_makes_one_is() {
-    use crate::frame::glyph_buffer::{Blend, MaskId, Masking};
+fn a_sprite_that_reads_a_mask_isnt_drawn_and_one_that_makes_one_is() {
+    use crate::frame::glyph_buffer::{MaskId, Masking};
     let mask = MaskId::new(0).unwrap();
     let grey = sprite_frame(|s| s.painted(Paint::Solid(c(Swatch::Grey))), false);
     let plain = sprite_frame(|s| s, false);
-    let edits: [fn(Sprite) -> Sprite; 3] = [
-        |s| s.blended(Blend::Add),
+    let edits: [fn(Sprite) -> Sprite; 2] = [
         |s| s.masked(Masking::Inside(MaskId::new(0).unwrap())),
         |s| s.masked(Masking::Edge(MaskId::new(0).unwrap(), 1)),
     ];
@@ -1224,4 +1223,84 @@ fn a_sprite_that_adds_light_or_reads_a_mask_isnt_drawn_and_one_that_makes_one_is
         sprite_frame(|s| s.masked(Masking::Marks(mask)), false),
         plain
     );
+}
+
+/// Added, a sprite draws only its white pixels, and its black ones leave
+/// the cell's grey; multiplied, only its black ones. Tinted, it is its
+/// image, as one-bit has no colours.
+#[test]
+fn an_added_sprite_lightens_and_a_multiplied_one_darkens() {
+    let grey = ["#.#.#.#.", ".#.#.#.#", "#.#.#.#.", ".#.#.#.#"];
+    assert_eq!(sprite_frame(|s| s.blended(Blend::Add), false), {
+        // White over the grey at the picture's white pixels (0, 2 of row 0).
+        ["..#...#.", "...#...#", grey[2], grey[3]]
+    });
+    assert_eq!(
+        sprite_frame(|s| s.blended(Blend::Multiply), false),
+        ["#.###.##", ".###.###", "###.#.#.", "##.#.#.#"]
+    );
+    // Added black, or multiplied white, leaves the frame as it was.
+    let black = |s: Sprite| s.painted(Paint::Solid(c(Swatch::Black)));
+    let white = |s: Sprite| s.painted(Paint::Solid(c(Swatch::White)));
+    assert_eq!(sprite_frame(|s| black(s).blended(Blend::Add), false), grey);
+    assert_eq!(
+        sprite_frame(|s| white(s).blended(Blend::Multiply), false),
+        grey
+    );
+    let tint = Paint::Tinted(Rgb::new(200, 60, 30));
+    assert_eq!(
+        sprite_frame(|s| s.painted(tint), false),
+        sprite_frame(|s| s, false)
+    );
+}
+
+/// A rectangle of `swatch` over a cell of `under`, at `opacity` and
+/// `blend`, in both renderers, which agree.
+fn rect_frame(under: Swatch, swatch: Swatch, (opacity, blend): (u8, Blend)) -> Vec<String> {
+    let mut b = buf(1, 1);
+    b.fill_rect(b.bounds(), Cell::new(' ', c(Swatch::Black), c(under)));
+    let rect = Overlay::new(Rect::new(0, 0, 8, 4), c(swatch), Layer::Over);
+    b.add_overlay(rect.with_opacity(opacity).blended(blend));
+    let fast = draw(&b);
+    let (def, bits) = test_font();
+    let font = Font::new(&def, &bits).unwrap();
+    let mut slow = Box::new([0; FRAME_BYTES]);
+    reference::render(&b, &font, &(), &test_map(), &mut slow);
+    assert_eq!(*fast, *slow);
+    text(&fast, 0, 0, 8, 4)
+}
+
+/// A rectangle at opacity 128 dithers as a sprite at 128 does; added, it
+/// draws only its white pixels, multiplied only its black ones.
+#[test]
+fn a_rectangles_opacity_dithers_and_its_blend_lightens_or_darkens() {
+    let half = rect_frame(Swatch::White, Swatch::Black, (128, Blend::Alpha));
+    for (y, row) in (0..).zip(&half) {
+        for (x, pixel) in (0..).zip(row.chars()) {
+            assert_eq!(pixel == '#', shows(128, x, y), "({x}, {y})");
+        }
+    }
+    let solid = rect_frame(Swatch::White, Swatch::Black, (u8::MAX, Blend::Alpha));
+    assert!(solid.iter().all(|row| row == "########"));
+    let grey = rect_frame(Swatch::Grey, Swatch::Grey, (0, Blend::Alpha));
+    assert_eq!(
+        rect_frame(Swatch::Grey, Swatch::Black, (u8::MAX, Blend::Add)),
+        grey
+    );
+    assert_eq!(
+        rect_frame(Swatch::Grey, Swatch::White, (u8::MAX, Blend::Multiply)),
+        grey
+    );
+    let white = rect_frame(Swatch::Grey, Swatch::White, (u8::MAX, Blend::Add));
+    assert!(white.iter().all(|row| row == "........"));
+    let black = rect_frame(Swatch::Grey, Swatch::Black, (u8::MAX, Blend::Multiply));
+    assert!(black.iter().all(|row| row == "########"));
+    // Added at half: the grey, lightened where it shows.
+    let faint = rect_frame(Swatch::Grey, Swatch::White, (128, Blend::Add));
+    for (y, (row, under)) in (0..).zip(faint.iter().zip(&grey)) {
+        for (x, (pixel, was)) in (0..).zip(row.chars().zip(under.chars())) {
+            let want = if shows(128, x, y) { '.' } else { was };
+            assert_eq!(pixel, want, "({x}, {y})");
+        }
+    }
 }

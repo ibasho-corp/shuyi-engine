@@ -27,10 +27,14 @@
 //! With the `grid` feature, the projection each 2D perspective marker is
 //! drawn by (`perspective`: `Perspective2d`, ADR-0009 §3).
 //!
+//! How an item's colour meets what is under it, in integers the same on
+//! every platform: the blend modes and their rules ([`blend`]).
+//!
 //! The game picks the console's size when it starts; nothing here knows
 //! it.
 
 pub mod atlas;
+pub mod blend;
 pub mod cinema;
 pub mod color;
 pub mod console;

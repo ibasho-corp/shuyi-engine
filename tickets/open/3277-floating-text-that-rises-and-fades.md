@@ -39,8 +39,7 @@ None.
 - **Either order with 2340:** if 2340 is done, its reduced-motion setting sets
   `rise` to 0 and keeps the time; if not, nothing to do (2340 reads
   `FloatingTexts` when it lands).
-- **Either order with 2337:** if 2337 is done, fade by alpha; if not, blink
-  (2337 switches it when it lands).
+- **From 2337 (done):** fade by alpha.
 - The grid template's stage shows one on a hit (the base part's stage, within
   the line cap) and Hello, Grid does too.
 - Scene data: each floating text is in the scene with its text and step.

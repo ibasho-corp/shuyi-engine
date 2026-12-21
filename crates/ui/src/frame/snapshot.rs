@@ -31,14 +31,16 @@
 //! image's path in the asset bundle, and the part of the image shown
 //! (`src`). After that come, only when they aren't the default, ` flip`,
 //! ` opacity=N` (below 255), ` bright=N` (below 255: darkened),
-//! ` solid=colour`, ` dimmed` or
-//! ` shade=grey:red,green,blue` (how its pixels are coloured; a
-//! shade is a light's numbers in thousandths), ` blend=add` (not laid
-//! over what is under it), ` marks=N`, ` inside=N` or ` edge=N/W` (which
+//! ` solid=colour`, ` dimmed`,
+//! ` shade=grey:red,green,blue` or ` tint=colour` (how its pixels are
+//! coloured; a shade is a light's numbers in thousandths), ` blend=add`
+//! or ` blend=multiply` (not laid over what is under it), ` marks=N`, ` inside=N` or ` edge=N/W` (which
 //! mask it makes, or is drawn inside or on the edge of, `W` console pixels
 //! wide), ` clip=x,y wxh` (not all of `dest` is drawn), a half-step nine-slice's
 //! ` band=…` and ` sort=z,y,order` (its [`SortKey`], not the default).
-//! A rectangle's line ends with ` sort=z,y,order` the same way. A painted picture
+//! A rectangle's line is followed, only when they aren't the default, by
+//! ` opacity=N` (below 255), ` blend=add` or ` blend=multiply`, and
+//! ` sort=z,y,order`. A painted picture
 //! (ADR-0078) is `layer  painted x,y wxh  id WxH kind rN hash`: where it is
 //! drawn (`dest`), the picture's id, its size, `rgba`, `indexed` or
 //! `one-bit`, its revision and the FNV hash of its pixels, palette and mask
@@ -114,8 +116,8 @@ use crate::frame::color::{Palette, Rgb};
 use crate::frame::gizmo::{GizmoItem, GizmoShape};
 use crate::frame::glyph_buffer::Cell;
 use crate::frame::glyph_buffer::{
-    Backdrop, BackdropScale, Blend, GlyphBuffer, Item, Masking, Paint, PxRect, SortKey, Sprite,
-    TextRun,
+    Backdrop, BackdropScale, Blend, GlyphBuffer, Item, Masking, Overlay, Paint, PxRect, SortKey,
+    Sprite, TextRun,
 };
 use crate::frame::painted::{PaintedSprite, PaintedTable};
 use crate::frame::text::TextAlign;
@@ -203,8 +205,7 @@ impl GlyphBuffer {
                     }
                 }
                 Item::Rect(o) => {
-                    let sort = sort_part(o.sort);
-                    let _ = writeln!(out, "{layer:<5} {}  {}{sort}", px(o.rect), name(o.color));
+                    let _ = writeln!(out, "{layer:<5} {}", rect_line(o, &name));
                 }
                 Item::Sprite(s) => {
                     let _ = writeln!(out, "{layer:<5} {}", sprite_line(s, &name));
@@ -296,6 +297,20 @@ pub(crate) fn gizmo_line(g: &GizmoItem) -> String {
 }
 
 /// A sprite's snapshot line, after the layer; `name` names a colour.
+/// A rectangle's line, after its layer: where, its colour, then its
+/// opacity, blend and sort key where they aren't the default.
+fn rect_line(o: &Overlay, name: &dyn Fn(Rgb) -> String) -> String {
+    let mut line = format!("{}  {}", px(o.rect), name(o.color));
+    if o.opacity != u8::MAX {
+        let _ = write!(line, " opacity={}", o.opacity);
+    }
+    if o.blend != Blend::Alpha {
+        let _ = write!(line, " blend={}", o.blend.name());
+    }
+    line.push_str(&sort_part(o.sort));
+    line
+}
+
 fn sprite_line(s: &Sprite, name: &dyn Fn(Rgb) -> String) -> String {
     let mut line = format!("sprite {}  {} {}", px(s.dest), s.image.path(), px(s.src));
     if s.flip_x {
@@ -316,6 +331,9 @@ fn sprite_line(s: &Sprite, name: &dyn Fn(Rgb) -> String) -> String {
         Paint::Shaded(light) => {
             let [r, g, b] = light.tint;
             let _ = write!(line, " shade={}:{r},{g},{b}", light.grey);
+        }
+        Paint::Tinted(tint) => {
+            let _ = write!(line, " tint={}", name(tint));
         }
     }
     if s.blend != Blend::Alpha {

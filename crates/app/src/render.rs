@@ -5,9 +5,12 @@
 //! bilinear": a pixel's edge blends over one window pixel at most). The buffer's items are drawn
 //! scaled, in the order they were added: `Under` ones after the cell
 //! backgrounds, `Over` ones after the glyphs. A rectangle is a
-//! solid fill; a sprite is part of an image's texture, or of a
-//! recoloured copy of it when the sprite isn't painted in the image's own
-//! colours. A buffer's backdrop, a second buffer
+//! fill at its opacity; a sprite is part of an image's texture, or of a
+//! recoloured copy of it when the sprite is solid, dimmed or shaded,
+//! drawn multiplied by a colour: a solid paint's, a tinted one's
+//! (`Paint::Tinted` makes no copy), or white, darkened by its
+//! brightness. A rectangle or a sprite added or multiplied takes its
+//! blend's material (`masks`). A buffer's backdrop, a second buffer
 //! panned and zoomed, is drawn the same way inside its window, behind the
 //! console. A wide glyph (its continuation cell after it) is one quad over
 //! both its cells, as the raster paints it. A painted picture (ADR-0078) is
@@ -35,7 +38,7 @@ use shuyi_assets::lighting::Light;
 use shuyi_ui::frame::Rgb;
 use shuyi_ui::frame::console::{ConsoleSpec, Layout, Placement, ScaleMode, frame_of, place};
 use shuyi_ui::frame::glyph_buffer::{
-    Backdrop, BackdropScale, GlyphBuffer, Item, Layer, Paint, Sprite,
+    Backdrop, BackdropScale, GlyphBuffer, Item, Layer, Masking, Overlay, Paint, Sprite,
 };
 use shuyi_ui::frame::painted::{PaintedSprite, PaintedTable};
 
@@ -66,6 +69,23 @@ enum Recolour {
     Dimmed,
     /// Every pixel as it is in a light ([`Paint::Shaded`]).
     Shaded(Light),
+}
+
+/// The recoloured copy a sprite painted `paint` is drawn from (`None`:
+/// the image's own texture), and the colour it is multiplied by, before
+/// its brightness. A tint is that colour: it never makes a copy, so it
+/// costs nothing to change every frame.
+fn paint_choice(paint: Paint) -> (Option<Recolour>, Rgb) {
+    let white = Rgb::new(255, 255, 255);
+    match paint {
+        Paint::Solid(color) => (Some(Recolour::Silhouette), color),
+        Paint::Dimmed => (Some(Recolour::Dimmed), white),
+        Paint::Shaded(light) => (Some(Recolour::Shaded(light)), white),
+        Paint::Tinted(tint) => (None, tint),
+        // `Paint::Image`, and a paint newer than this backend: the
+        // image's own colours.
+        _ => (None, white),
+    }
 }
 
 /// Which solid cells get their background drawn.
@@ -473,7 +493,7 @@ impl Renderer {
                 vec2(visible.w as f32, visible.h as f32) * scale,
             );
             match item {
-                Item::Rect(rect) => draw_rectangle(x, y, size.x, size.y, color(rect.color)),
+                Item::Rect(rect) => self.draw_rect(rect, (x, y, size)),
                 Item::Sprite(sprite) if sprite.band.is_some() => {
                     // Whole physical pixels a console pixel: the placement's
                     // scale.
@@ -535,14 +555,7 @@ impl Renderer {
             draw_rectangle(x, y, size.x, size.y, MISSING_COLOR);
             return;
         }
-        let (recolour, tint) = match sprite.paint {
-            Paint::Solid(color) => (Some(Recolour::Silhouette), color),
-            Paint::Dimmed => (Some(Recolour::Dimmed), Rgb::new(255, 255, 255)),
-            Paint::Shaded(light) => (Some(Recolour::Shaded(light)), Rgb::new(255, 255, 255)),
-            // `Paint::Image`, and a paint newer than this backend: the
-            // image's own colours.
-            _ => (None, Rgb::new(255, 255, 255)),
-        };
+        let (recolour, tint) = paint_choice(sprite.paint);
         let path = sprite.image.path();
         let formats = &self.formats;
         let upload = |bytes: &[u8]| decode(formats, path, bytes).map(|image| texture_of(&image));
@@ -598,6 +611,31 @@ impl Renderer {
             gl_use_default_material();
         }
         self.masks.leave(sprite.masking, texture, (x, y), &params);
+    }
+
+    /// Draws `rect`'s visible part at `(x, y)`, `size` big, in its colour
+    /// at its opacity, meeting what is under it as its blend says.
+    fn draw_rect(&mut self, rect: &Overlay, (x, y, size): (f32, f32, Vec2)) {
+        let way = material_for(rect.blend, Masking::Free);
+        let own = match self.masks.ready(way, &self.pass, 0.0) {
+            Ready::With(material) => {
+                gl_use_material(material);
+                true
+            }
+            // A rectangle is never masked: nothing skips it.
+            Ready::Default | Ready::Skip => false,
+        };
+        let c = rect.color;
+        draw_rectangle(
+            x,
+            y,
+            size.x,
+            size.y,
+            Color::from_rgba(c.r, c.g, c.b, rect.opacity),
+        );
+        if own {
+            gl_use_default_material();
+        }
     }
 
     /// Draws the visible part of `painted` (its `clip`) at `(x, y)`, `size`
@@ -801,6 +839,26 @@ fn source_rect(r: ImageRect) -> Rect {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tint_is_the_draw_colour_and_never_a_recoloured_copy() {
+        let white = Rgb::new(255, 255, 255);
+        for tint in [white, Rgb::new(0, 0, 0), Rgb::new(250, 120, 30)] {
+            assert_eq!(paint_choice(Paint::Tinted(tint)), (None, tint));
+        }
+        assert_eq!(paint_choice(Paint::Image), (None, white));
+        let gold = Rgb::new(250, 200, 60);
+        assert_eq!(
+            paint_choice(Paint::Solid(gold)),
+            (Some(Recolour::Silhouette), gold)
+        );
+        assert_eq!(paint_choice(Paint::Dimmed), (Some(Recolour::Dimmed), white));
+        let light = Light::default();
+        assert_eq!(
+            paint_choice(Paint::Shaded(light)),
+            (Some(Recolour::Shaded(light)), white)
+        );
+    }
 
     /// A fixture of the picture formats' tests, by file name.
     macro_rules! fixture {
