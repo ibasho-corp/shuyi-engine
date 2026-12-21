@@ -70,7 +70,9 @@ outwards:
        `⌊(n + 1)·num/den⌋` (weight `2^32`) down to the last nonzero one,
        then up from the mode plus one; each step's ratio has its two
        factors shifted right together until both fit 64 bits, then the
-       weight is multiplied and divided, rounded down. The first three
+       weight is multiplied and divided, rounded down. Each side stops at
+       its first zero weight, or after 1,024 weights (`WALK_STEPS`); at
+       a variance of 4,096 a side ends in under 450. The first three
        draws are 60 bits `u`; the count is the first in the walk's
        order whose running total passes `⌊u · total / 2^60⌋`.
      - Above it: the normal. With `s` the first twelve draws' sum less

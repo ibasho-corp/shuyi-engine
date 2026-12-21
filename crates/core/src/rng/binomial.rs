@@ -33,6 +33,12 @@ const SUMMED: usize = 12;
 /// normal approximation.
 pub(super) const WALK_VARIANCE: u128 = 4096;
 
+/// The most weights the walk takes on each side of the mode. A variance
+/// of at most [`WALK_VARIANCE`] reaches a zero weight in under 450
+/// (σ ≤ 64, and a weight below `2^-32` of the mode's is about 6.7 σ
+/// out), so the bound only keeps a walk finite whatever its arithmetic.
+const WALK_STEPS: u32 = 1024;
+
 /// The mode's weight in the walk: weights are fixed point with 32
 /// fraction bits.
 const MODE_WEIGHT: u128 = 1 << 32;
@@ -107,11 +113,15 @@ impl Odds {
     /// The weights in the walk's order (the mode, down to the lowest
     /// nonzero, then up from the mode plus one), each with its count, to
     /// `visit` until it returns `true`. The weight past 0 and past `n` is
-    /// 0 (its ratio's numerator is), so each side stops there.
+    /// 0 (its ratio's numerator is), so each side stops there, or after
+    /// [`WALK_STEPS`].
     fn each_weight(&self, mut visit: impl FnMut(u64, u128) -> bool) -> Option<u64> {
         let mode = self.mode();
         let (mut k, mut w) = (mode, MODE_WEIGHT);
-        while w > 0 {
+        for _ in 0..WALK_STEPS {
+            if w == 0 {
+                break;
+            }
             if visit(k, w) {
                 return Some(k);
             }
@@ -119,7 +129,10 @@ impl Odds {
             k = k.saturating_sub(1);
         }
         let (mut k, mut w) = (mode, self.up(MODE_WEIGHT, mode));
-        while w > 0 {
+        for _ in 0..WALK_STEPS {
+            if w == 0 {
+                break;
+            }
             k += 1;
             if visit(k, w) {
                 return Some(k);

@@ -224,6 +224,18 @@ fn the_walk_is_within_its_bound_of_the_exact_distribution() {
         assert!(odds.variance_times_den2() <= WALK_VARIANCE * u128::from(den) * u128::from(den));
         let d = distance(&walked(&odds), &exact(n, num, den));
         assert!(d < 1e-6, "{n} tries at {num}/{den}: distance {d}");
+        // Both sides end on a zero weight, far inside WALK_STEPS.
+        let mode = odds.mode();
+        let (mut below, mut above) = (0u32, 0u32);
+        odds.each_weight(|k, _| {
+            if k > mode {
+                above += 1;
+            } else {
+                below += 1;
+            }
+            false
+        });
+        assert!(below.max(above) < WALK_STEPS / 2, "{below} {above}");
     }
 }
 
