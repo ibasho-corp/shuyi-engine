@@ -106,33 +106,25 @@ impl Odds {
 
     /// The weights in the walk's order (the mode, down to the lowest
     /// nonzero, then up from the mode plus one), each with its count, to
-    /// `visit` until it returns `true`.
+    /// `visit` until it returns `true`. The weight past 0 and past `n` is
+    /// 0 (its ratio's numerator is), so each side stops there.
     fn each_weight(&self, mut visit: impl FnMut(u64, u128) -> bool) -> Option<u64> {
         let mode = self.mode();
         let (mut k, mut w) = (mode, MODE_WEIGHT);
-        loop {
+        while w > 0 {
             if visit(k, w) {
                 return Some(k);
-            }
-            if k == 0 {
-                break;
             }
             w = self.down(w, k);
-            k -= 1;
-            if w == 0 {
-                break;
-            }
+            k = k.saturating_sub(1);
         }
-        let (mut k, mut w) = (mode, MODE_WEIGHT);
-        while k < self.n {
-            w = self.up(w, k);
+        let (mut k, mut w) = (mode, self.up(MODE_WEIGHT, mode));
+        while w > 0 {
             k += 1;
-            if w == 0 {
-                break;
-            }
             if visit(k, w) {
                 return Some(k);
             }
+            w = self.up(w, k);
         }
         None
     }

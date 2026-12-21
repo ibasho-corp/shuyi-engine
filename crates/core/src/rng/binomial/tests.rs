@@ -161,20 +161,22 @@ fn distance(a: &BTreeMap<u64, f64>, b: &BTreeMap<u64, f64>) -> f64 {
 
 /// The odds ADR-0249's tables were measured at: the walk's, from a
 /// variance of 0.99 to 4096, and the normal's, from just past 4096 up.
-const WALKED: [(u64, u32, u32); 6] = [
+const WALKED: [(u64, u32, u32); 7] = [
     (257, 1, 2),
     (1_000, 1, 100),
     (1_000_000, 1, 1_000),
     (1_000_000_000, 1, 1_000_000),
     (16_384, 1, 2),
     (4_100_000, 1, 1_000),
+    (100_000, 7, 1_000),
 ];
-const NORMAL: [(u64, u32, u32); 5] = [
+const NORMAL: [(u64, u32, u32); 6] = [
     (16_390, 1, 2),
     (4_200_000, 1, 1_000),
     (1_000_000, 1, 2),
     (1_000_000, 1, 10),
     (100_000_000, 1, 1_000),
+    (1_000_000, 3, 10),
 ];
 
 #[test]
@@ -296,6 +298,17 @@ fn the_walk_picks_by_its_draws_60_bits_with_each_weight_s_end_its_own() {
 }
 
 #[test]
+fn the_variance_is_counted_in_den_squared() {
+    let var = |n, num, den| Odds { n, num, den }.variance_times_den2();
+    assert_eq!(var(16_384, 1, 2), 16_384);
+    assert_eq!(var(1_000, 3, 10), 21_000);
+    assert_eq!(
+        var(u64::MAX, u32::MAX - 1, u32::MAX),
+        u128::from(u64::MAX) * u128::from(u32::MAX - 1)
+    );
+}
+
+#[test]
 fn the_mode_is_the_most_likely_count() {
     let mode = |n, num, den| Odds { n, num, den }.mode();
     assert_eq!(mode(9, 1, 2), 5);
@@ -317,6 +330,29 @@ fn a_step_of_the_walk_scales_exactly_within_64_bits() {
     // Past 64 bits both shift, and the ratio holds to 2^-63.
     assert_eq!(scale(w, 3 << 90, 4 << 90), 3 << 30);
     assert_eq!(scale(w, (3 << 90) + 1, 1 << 93), 3 << 29);
+    assert_eq!(scale(w, 1 << 127, 1 << 127), w);
+    assert_eq!(scale(w, 3 << 125, 1 << 127), 3 << 30);
+}
+
+#[test]
+fn the_normal_adds_the_means_fraction_the_skew_and_a_half() {
+    let at = |n, num, den| Odds { n, num, den }.normal_at(0, 0);
+    // Z = 0: the count is ⌊n·p − (q − p)/6 + 1/2⌋.
+    assert_eq!(at(10_000, 1, 2), 5_000);
+    assert_eq!(at(10_001, 1, 2), 5_001);
+    // 1,000.6 − 0.8/6 + 0.5 = 1,000.97; without the skew, 1,001.1.
+    assert_eq!(at(10_006, 1, 10), 1_000);
+    assert_eq!(at(10_007, 1, 10), 1_001);
+    // 3,000.6 − 0.4/6 + 0.5 = 3,001.03; with q − p read as 1, 3,000.93.
+    assert_eq!(at(10_002, 3, 10), 3_001);
+    // Z' = 1 − 2/240 at s = UNIFORM: 5,000 + 49.58 + 0.5.
+    let odds = Odds {
+        n: 10_000,
+        num: 1,
+        den: 2,
+    };
+    assert_eq!(odds.normal_at(i128::from(UNIFORM), 0), 5_050);
+    assert_eq!(odds.normal_at(-i128::from(UNIFORM), 0), 4_950);
 }
 
 #[test]
