@@ -213,14 +213,16 @@ and follow the MVP.
       The cache is cleared when it passes 1 024 textures;
     - the part of it under `clip` is drawn at `clip`'s place, tinted for
       brightness and opacity as today.
-  - **Either order with 2337** (tint and blend modes): if 2337 is
-    done, turned sprites take `Paint::Tinted` and `blend` too:
-    `frame-png`'s per-pixel fill goes through `Blend::mix` as `blit`
-    does; the 1-bit path draws `Tinted` as `Image`, `Add` as its white
-    pixels only and `Multiply` as its black pixels only; `shuyi-app`
-    makes its texture without the tint (a `Tinted` paint stays out of
-    the cache key and is the draw colour) and draws it with the blend's
-    material. If not, nothing to do (2337 does it).
+  - **From 2337 (done)** (tint and blend modes): turned sprites take
+    `Paint::Tinted` and `blend` too: the raster's per-pixel fill
+    (`shuyi_ui::frame::raster`) goes through `Blend::mix` as its
+    `blit_as` does, with `s = mul(paint.apply(texel), brightness)` and
+    `a = mul(texel alpha, opacity)`; the 1-bit path draws `Tinted` as
+    `Image`, `Add` as its white pixels only and `Multiply` as its black
+    pixels only (`onebit.rs`'s `meet`); `shuyi-app` makes its texture
+    without the tint (a `Tinted` paint stays out of the cache key and is
+    the draw colour, as `render.rs`'s `paint_choice` gives it) and draws
+    it with the blend's material (`render/masks.rs`, `material_for`).
 - **Either order with 3228** (lights drawn by a shader): if 3228 is
   done, the texture made on the CPU for a turned sprite leaves a
   `Paint::Shaded` light out of its pixels and its cache key, and is

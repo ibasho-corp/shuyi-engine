@@ -100,6 +100,15 @@ None.
     `mediump` in a fragment shader;
   - two uniforms, `grey: Float1` and `tint: Float3`, the light's
     thousandths over 1000;
+  - **From 2337 (done):** 2337's blend materials are in
+    `crates/app/src/render/masks.rs`, each made the first time an item
+    needs it (`made`, a `Slot`; one refused is logged once and its
+    items draw laid over), from its `VERTEX` copy of macroquad's vertex
+    shader and a `HEAD` that asks for `highp` where the GPU has it,
+    else `mediump`. The light material goes beside them, made the same
+    way. `Paint::Shaded`'s doc comment says "`shuyi-app` draws it from a
+    copy of the image made for each light, so a colour that changes
+    every frame uses `Tinted`";
   - the light material keeps 2337's alpha blending. A `Shaded` sprite
     with `Blend::Add` or `Blend::Multiply` takes a recoloured copy, as
     today (it is rare; a material per blend and light would be

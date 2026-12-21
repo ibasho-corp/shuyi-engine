@@ -88,7 +88,9 @@ proptest! {
     ) {
         let (df, sf, af) = (f64::from(d), f64::from(s), f64::from(a));
         let want = (sf * af / 255.0 + df * (255.0 - af) / 255.0).round();
-        prop_assert_eq!(f64::from(Blend::Alpha.mix(grey(d), grey(s), a).r), want);
+        let got = f64::from(Blend::Alpha.mix(grey(d), grey(s), a).r);
+        // Both are whole numbers: a difference under a half is none.
+        prop_assert!((got - want).abs() < 0.5, "{} against {}", got, want);
     }
 
     #[test]

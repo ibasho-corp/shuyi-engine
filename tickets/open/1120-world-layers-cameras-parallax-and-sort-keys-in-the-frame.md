@@ -94,10 +94,10 @@ None. Our game's frames don't change.
     (`glyph_buffer::sort::draw_position`, ADR-0196), which every painter
     reads through `GlyphBuffer::items()`: the frame's
     `Sprite`, with 2335's angle, pivot and flips, and 2336's `Shape`,
-    drawn by the same pixel rules as on the console. **Either order
-    with 2337:** if 2337 is done, they carry its `blend` and draw
-    `Paint::Tinted` as `Sprite` does, through the same code in every
-    painter; if not, 2337 adds them. **From 2334 (done):** a world
+    drawn by the same pixel rules as on the console. **From 2337
+    (done):** they carry its `blend` and draw `Paint::Tinted` as
+    `Sprite` does, through the same code in every painter
+    (`shuyi_ui::frame::blend`'s rules). **From 2334 (done):** a world
     layer also takes text runs (`GlyphBuffer::add_text`), such as names
     over things: a run's sprites placed in world pixels and sorted as
     one item, with its one snapshot line in the layer's list;

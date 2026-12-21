@@ -6,7 +6,8 @@
 //! is, drawn over the running game. And a title drawn as a text run,
 //! off the cells, in a proportional font named by id. And a pond of
 //! overlapping tiles with a glint kept inside its water and light along
-//! its shore, by a mask.
+//! its shore, by a mask. And one white seed picture drawn in each plot's
+//! colour, a spark added over it and a shadow multiplied under it.
 
 use shuyi::assets::font::FontTable;
 use shuyi::assets::image::{ImageId, Picture};
@@ -17,7 +18,7 @@ use shuyi::ui::frame::draw::PanelFrame;
 use shuyi::ui::frame::slice::{Borders, EdgeFill, NineSlice};
 use shuyi::ui::frame::text::{Shadow, TextAlign, TextStyle};
 use shuyi::ui::frame::{
-    Blend, Layer, MaskId, Masking, Paint, Painted, PaintedId, PaintedSprite, Rect, Sprite,
+    Blend, Layer, MaskId, Masking, Overlay, Paint, Painted, PaintedId, PaintedSprite, Rect, Sprite,
     TextRunId,
 };
 
@@ -183,6 +184,31 @@ pub fn paint_pond(
     buf.add_sprite(shore.masked(Masking::Edge(pond, 1)));
 }
 // ANCHOR_END: mask
+
+// ANCHOR: tint
+/// One white `seed` picture (16 × 16) at `at`, drawn in `color`: a soft
+/// shadow multiplied under it, the seed tinted, and `spark` added over it
+/// as light, brighter as `glow` (0 to 255) rises. A tint and a blend cost
+/// nothing to change every frame.
+pub fn paint_seed(
+    seed: ImageId,
+    spark: ImageId,
+    at: Rect,
+    color: Rgb,
+    glow: u8,
+    buf: &mut GlyphBuffer,
+) {
+    let whole = Rect::new(0, 0, 16, 16);
+    let under = Rect::new(at.x + 2, at.y + at.h - 3, at.w - 4, 3);
+    let shadow = Overlay::new(under, Rgb::new(40, 30, 60), Layer::Under);
+    buf.add_overlay(shadow.with_opacity(160).blended(Blend::Multiply));
+    let tinted = Sprite::new(seed, whole, at, Layer::Under).painted(Paint::Tinted(color));
+    buf.add_sprite(tinted);
+    let mut light = Sprite::new(spark, whole, at, Layer::Under).blended(Blend::Add);
+    light.opacity = glow;
+    buf.add_sprite(light);
+}
+// ANCHOR_END: tint
 
 // ANCHOR: text_run
 /// The title's font: its id in the game's font table.
@@ -399,6 +425,34 @@ mod tests {
                 (Masking::Edge(pond, 1), Blend::Add),
             ]
         );
+    }
+
+    #[test]
+    fn a_seed_is_tinted_its_spark_added_and_its_shadow_multiplied() {
+        use shuyi::assets::image::{ImageInfo, ImageTable};
+        let size = ImageInfo::new(16, 16);
+        let table = ImageTable::new([("seed.png", size), ("spark.png", size)].into());
+        let (seed, spark) = (
+            table.id("seed.png").unwrap(),
+            table.id("spark.png").unwrap(),
+        );
+        let mut buf = GlyphBuffer::new(4, 2, Cell::new(' ', Rgb::new(0, 0, 0), Rgb::new(0, 0, 0)));
+        let red = Rgb::new(220, 60, 40);
+        paint_seed(seed, spark, Rect::new(8, 8, 16, 16), red, 90, &mut buf);
+        let looks: Vec<(Paint, Blend, u8)> = buf
+            .sprites()
+            .iter()
+            .map(|s| (s.paint, s.blend, s.opacity))
+            .collect();
+        assert_eq!(
+            looks,
+            [
+                (Paint::Tinted(red), Blend::Alpha, 255),
+                (Paint::Image, Blend::Add, 90)
+            ]
+        );
+        let shadow = buf.overlays()[0];
+        assert_eq!((shadow.blend, shadow.opacity), (Blend::Multiply, 160));
     }
 
     #[test]

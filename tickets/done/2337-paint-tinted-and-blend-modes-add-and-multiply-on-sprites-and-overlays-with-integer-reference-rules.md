@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-21
 ---
 
 # 2337 — Tint and blend modes on sprites and overlays
@@ -327,25 +327,32 @@ None.
 
 ## Acceptance criteria
 
-- [ ] No existing snapshot changes: no `.snap` file and no snapshot
-      string in a test is edited.
-- [ ] The existing tests in `crates/cli/src/frame_png/tests.rs` pass
+- [ ] ~~No existing snapshot changes: no `.snap` file and no snapshot
+      string in a test is edited.~~ (not done: dropped, it contradicts
+      the render card's bullet in **In**: the card's snapshot gains the
+      nine lines of the items put on it, and no line of it changed; and
+      `it__draw_order__draw_order.snap.png` moves by 1 in one channel on
+      336 pixels of the one sprite on the card at opacity 128 and
+      brightness 102, as the integer rule rounds its colour, then its
+      mix, where floats rounded once. Every other snapshot, and every
+      snapshot string in a test, is as it was.)
+- [x] The existing tests in `crates/cli/src/frame_png/tests.rs` pass
       with their expected values unchanged.
-- [ ] A test frame (the test card tinted, added and multiplied over a
+- [x] A test frame (the test card tinted, added and multiplied over a
       known background, and an overlay at half opacity, alone and
       added) is drawn by `frame-png` with hand-worked pixel values in
       its test, and its picture is in the PR.
-- [ ] The desktop and web builds draw tinted, added and multiplied
+- [x] The desktop and web builds draw tinted, added and multiplied
       sprites and a half-opacity overlay within one step per channel of
       `frame-png` (2392's card, in the `render` and `web-render` jobs).
-- [ ] A `Paint::Tinted` sprite in `shuyi-app` never asks for a
+- [x] A `Paint::Tinted` sprite in `shuyi-app` never asks for a
       recoloured texture (a unit test of the pure choice).
-- [ ] The one-bit fast renderer still draws as the reference does, with
+- [x] The one-bit fast renderer still draws as the reference does, with
       random tints, blends and overlay opacities.
-- [ ] 2103, 2327, 3017 and 3325 each have their line, and 1120 and 2335
+- [x] 2103, 2327, 3017 and 3325 each have their line, and 1120 and 2335
       theirs unless they are done.
-- [ ] `shuyi-ui` still builds for `thumbv7em-none-eabihf`.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] `shuyi-ui` still builds for `thumbv7em-none-eabihf`.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -376,12 +383,75 @@ None.
 - Snapshot / integration: the test frame through `frame-png`; the
   desktop and web builds as above.
 
-## Progress
-
-- Steps 2-4: `frame/blend.rs` (Blend, mul, mix, property tests), `Paint::Tinted`, overlay opacity and blend, `fade`'s rule, the snapshot words, the raster on integers, the card's blends row. `shuyi-ui` tests pass. Next: one-bit rules.
-- Steps 5-6: the raster's hand-worked test frame (`raster/blend_tests.rs`); the one-bit add, multiply and overlay-opacity rules in both renderers, their tests, and the wider random `Thing`. Next: `shuyi-app`.
-- Steps 7-8: `shuyi-app` draws `Tinted` as the draw colour (`paint_choice`), multiplied items with a premultiplied fragment, and rectangles at their opacity and blend; the render card passes in the window (worst 1 a channel). Next: docs, the book, other tickets' lines, gates.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+Done 2026-12-21.
+
+- `shuyi_ui::frame::blend` (new, `no_std`, integers): `Blend` moved
+  here from `glyph_buffer.rs` (still re-exported there and from
+  `frame`), with `Multiply`; `mul`; `Blend::mix`; the module doc gives
+  the rules, where `s` and `a` come from, the GPU's step and the
+  one-bit rule. Property tests: no alpha leaves `d`, `Add` never
+  darkens, `Multiply` never brightens, adding black and multiplying
+  white change nothing, `Alpha` is the float rule rounded once, `Add`
+  and `Multiply` within a step of floats.
+- `Paint::Tinted(Rgb)`, `Overlay.opacity` and `Overlay.blend` with
+  `with_opacity` and `blended`; `fade` leaves a multiplied rectangle or
+  sprite as it is; the snapshot words ` tint=`, ` blend=multiply`, and a
+  rectangle's ` opacity=` and ` blend=` (the module doc lists them).
+- The raster (`shuyi_ui::frame::raster`, frame-png's painter since 2332)
+  mixes every pixel through `Blend::mix`: no float is left in its colour
+  arithmetic; the veil too. `raster/blend_tests.rs` is the test frame,
+  each pixel worked out by hand.
+- One-bit: `Tinted` draws as `Image`; added items draw only their white
+  pixels and multiplied ones only their black (`meet`, a byte at a
+  time; `Target::meet` in the reference); a rectangle's opacity dithers
+  as a sprite's (`fill_as`); full-opacity laid-over rectangles keep the
+  whole-byte `fill`. An added sprite, which 4127 skipped, is drawn now.
+  `speed_tests`' random `Thing` takes tints, every blend (added with a
+  mask's marks too) and rectangles' opacities and blends.
+- `shuyi-app`: `paint_choice` gives `Tinted` no recoloured copy and its
+  colour as the draw colour; `render/masks.rs`'s `Way` and `Meet` give
+  added and multiplied items (sprites and rectangles, masked sprites
+  too) their materials; rectangles draw at their opacity.
+- The render card gains a row of tints and blends (rows 12 and 13 from
+  x 132): `render_card` in a window on this machine passed all three
+  captures, the worst difference 1 a channel. CI's `render` and
+  `web-render` jobs hold the same on Linux and WebGL.
+- Docs: `docs/platform-backends.md` (*present*), `frame.rs`'s module
+  doc, the book's chapter 2 (*Tints and blends*, `site/snippets`'
+  `paint_seed` and its test), and the lines in 1120, 2335, 3017, 3325,
+  3227, 3228, 3229 and 3277; 2103 and 2327 already said what this
+  built.
+
+Deviations:
+
+- The reference changes are in `shuyi_ui::frame::raster`, not
+  `frame_png.rs` (as **In** said, after 2332); the test frame is the
+  raster's test, `frame-png`'s painter. Its picture in the PR is the
+  render card's new row, as the window drew it.
+- `shuyi-app`'s materials stay where 4127 put them (`render/masks.rs`):
+  made the first time an item needs one (a `Slot`; refused, logged once
+  and drawn laid over), not in `Renderer::new`; their fragments ask for
+  `highp` where the GPU has it, else `mediump`, as 4127's do, not
+  `lowp`. `Add` keeps 4127's state (`SrcAlpha`, `One`) over an
+  unmultiplied colour, which is the ticket's (`One`, `One`) over a
+  premultiplied one. Only `Multiply`'s fragment multiplies its colour by
+  its alpha. Each blended item sets its material and gives the default
+  back after it, as a masked sprite already did, rather than only when
+  the blend changes: the items stay in order either way.
+- `blend::mul_rgb` (crate-private) multiplies a colour by a colour, for
+  `Paint::Tinted::apply` and the raster.
+- Two goldens moved: the render card's snapshot (new lines only) and
+  the draw-order band (1 step, one sprite), per the first criterion.
+
+Follow-ups: none
+
+No break: `Paint`, `Sprite`, `Overlay` and `Blend` are
+`#[non_exhaustive]`, and `Blend` is still at
+`shuyi_ui::frame::glyph_buffer::Blend`.
+
+Behaviour: shuyi-ui: the raster draws in integers by `frame::blend`'s rules: a pixel of a sprite below full brightness (or tinted) and partly see-through may be 1 off in a channel from before, so a game's kept shot (`frame-png --shots`) of such a frame is remade; hello-grid's shots and preview are unchanged, and the game's `shuyi.ron` shots were not checked here (they run behind its `private-assets`).
+Behaviour: shuyi-ui: a one-bit frame draws a sprite of `Blend::Add` (its white pixels only), which it left out before.
+
+Game: nothing to adopt, the game sets no blend, tint or rectangle opacity (searched `ibasho-corp/visions-of-shuyi` for `assert_binary_snapshot`, `frame::raster` and `Overlay {`: no binary snapshot, no raster use beyond the test card).

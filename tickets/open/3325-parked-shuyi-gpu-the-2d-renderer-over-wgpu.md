@@ -71,8 +71,14 @@ None.
     texture), with an optional clear colour and its quads.
   - `Quad`: destination rectangle in the target's pixels (`f32`), source
     rectangle in the texture's texels, texture, colour (RGBA, multiplied
-    into the texel), `flip_x`, `Blend` (`Over`, `Add`, `Multiply`) and
-    an optional clip rectangle in whole pixels.
+    into the texel), `flip_x`, `Blend` (`shuyi_ui::frame::Blend`:
+    `Alpha`, `Add`, `Multiply`) and an optional clip rectangle in whole
+    pixels.
+  - **From 2337 (done):** the renderer draws a sprite's `Paint::Tinted`
+    (its colour is the quad's, never a recoloured texture) and `blend`,
+    and a rectangle's `opacity` and `blend`, to
+    `shuyi_ui::frame::blend`'s integer rules, within a step a channel,
+    as `shuyi-app` does; 2392's render card holds them.
   - `Gpu::draw(&Frame)` draws a frame and presents it;
     `Gpu::read(target) -> Rgba` reads a target back, top row first.
 - **The batcher:** the frame's quads in order, into one vertex buffer

@@ -78,10 +78,10 @@ painted pictures (`PaintedTextures`, `crates/app/src/painted.rs`): the
 forget path drops them with those, and they are uploaded again from the
 frame's pixels on the next frame. Nothing to pack again.
 
-**Either order with 2337:** if 2337 is done, its two materials are
-programs like macroquad's own, so the plugin replays them with the rest,
-and the render card's blended items are part of the canvas check; if
-not, nothing to do.
+**From 2337 (done):** its blend materials (`crates/app/src/render/masks.rs`:
+added and multiplied, and masked in each blend) are programs like
+macroquad's own, so the plugin replays them with the rest, and the render
+card's blended items are part of the canvas check.
 
 **Either order with 3507:** if 3507 is done, `check.py lose` takes
 `--browser` as the other modes do, and the `web-browsers` job runs

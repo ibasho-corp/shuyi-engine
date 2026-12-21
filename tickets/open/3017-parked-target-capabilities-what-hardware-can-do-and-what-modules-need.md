@@ -251,10 +251,8 @@ the `gba`, `nds` and `dsi` profiles to its targets question as planned,
 with their tickets (3021 for `gba`, 3024 for `nds` and `dsi`). If not,
 2504 calls it and adds them to the JSON when it lands.
 
-**Either order with 2337** (tint and blend modes): if 2337 is done,
-`blend` and the skin's `blend` need are in this PR as above. If not,
-leave both out and add a line to 2337 saying it adds them, with the
-rule in *The check*.
+**From 2337 (done)** (tint and blend modes): `blend` and the skin's
+`blend` need are in this PR as above.
 
 **Either order with 2326** (screen effects on the wgpu renderer,
 parked): if 2326 is done, `Capabilities` gains `shaders: bool` (true

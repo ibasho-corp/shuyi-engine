@@ -69,8 +69,8 @@ Why decide it now:
   in linear light. A white sprite at half opacity over black would come out
   about 188 where the raster has 128: far past the tolerance, on every
   translucent pixel.
-- 2337 (tint and blend modes, todo) writes integer reference rules
-  (`shuyi_ui::frame::blend`, not on main yet). Its Context names
+- 2337 (tint and blend modes, done) wrote integer reference rules
+  (`shuyi_ui::frame::blend`), which the raster draws by. Its Context names
   premultiplied alpha only as a mode Godot has. 2326 and 2328 (screen
   effects and 2D lights, parked) and the smooth 2D research filed in
   this batch (3236) will each need to know the space they blend in.

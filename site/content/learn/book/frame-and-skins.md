@@ -160,15 +160,19 @@ still pictures that play a clip instead, on the scene's `clock_ms`. The
 
 ### Light and masks
 
-A sprite `blended(Blend::Add)` adds its colour to what is under it: light, a glow,
-sparks. A buffer has four masks (`MaskId`): a sprite `masked(Masking::Marks(id))` sets
+`Blend::Add` lights what is under an item, `Blend::Multiply` darkens it, and
+`Paint::Tinted(color)` colours a white picture:
+
+{{ snippet(file="src/frame.rs", anchor="tint") }}
+
+A buffer has four masks (`MaskId`): a sprite `masked(Masking::Marks(id))` sets
 the mask wherever it shows, and a later one is drawn only `Inside(id)`, or only on its
 `Edge(id, width)`, the mask's pixels with one `width` pixels away that it lacks. Water
 made of many overlapping tiles keeps its glint inside and its foam on its shore:
 
 {{ snippet(file="src/frame.rs", anchor="mask") }}
 
-A one-bit screen draws neither light nor what a mask holds.
+A one-bit screen draws nothing a mask holds.
 
 ## The skin
 

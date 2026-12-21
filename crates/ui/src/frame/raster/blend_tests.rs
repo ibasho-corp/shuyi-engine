@@ -32,8 +32,8 @@ fn painter() -> (Painter, ImageId) {
 }
 
 fn at(image: &Image, x: u32, y: u32) -> Rgb {
-    let [r, g, b, _] = image.pixel(x, y).unwrap();
-    Rgb::new(r, g, b)
+    let [red, green, blue, _] = image.pixel(x, y).unwrap();
+    Rgb::new(red, green, blue)
 }
 
 /// The test frame, 8 × 2 cells of `GROUND` (64 × 32 console pixels),
