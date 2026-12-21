@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-21
 ---
 
 # 4241 — game-green reads a list of games as data
@@ -94,13 +94,13 @@ new decision for him, not this ticket's.
 
 ## Acceptance criteria
 
-- [ ] With fixtures, a commit where the holding game is `success` and the reported-only game is `failure` passes, printing a warning for the second.
-- [ ] A commit where the holding game has no status fails, as today.
-- [ ] A commit where the reported-only game has no status passes, saying it hasn't reported.
-- [ ] The check of `tools/games.ron` fails a duplicate context and a repository not written `owner/name`.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] With fixtures, a commit where the holding game is `success` and the reported-only game is `failure` passes, printing a warning for the second.
+- [x] A commit where the holding game has no status fails, as today.
+- [x] A commit where the reported-only game has no status passes, saying it hasn't reported.
+- [x] The check of `tools/games.ron` fails a duplicate context and a repository not written `owner/name`.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -110,6 +110,19 @@ new decision for him, not this ticket's.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+`tools/games.ron` lists the games (`visions-of-shuyi`, holds; `wurmvor-idle`,
+reported only); `game-green` prints each game's newest status at the commit,
+fails only when a holding game has no `success`, and prints a reported-only
+game's red or missing report as a warning. `GAME_CONTEXT` is gone; its warning
+moved to the file's header, and a test pins the first entry. New
+`cargo xtask check-games` (duplicate contexts, `owner/name`, no game listed)
+runs in CI's `tickets` job and in `gates`. Docs: the module doc, `usage.txt`,
+`docs/releasing.md`, the docs map row, run-gates' `tickets.md`.
+
+Behaviour: xtask: `game-green` messages now read `the game <context> (<repository>, ...)`; the command line is unchanged.
+Book: none, an engine-developer tool; no public API or game-facing item changed.
+Skills: none, no schema, template, format or problem code changed (run-gates' reference lists the new check).
+Game: nothing to adopt, the release command line is the same and Wurmvor Idle sets its own status.
+Search: `gh search code --repo ibasho-corp/visions-of-shuyi 'game-green'` was not run; the command's output text is read by no game.
+Coordinated: 4050 and 4133 told, no overlap answered.
+Follow-ups: none

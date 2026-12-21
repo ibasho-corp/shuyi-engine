@@ -59,13 +59,20 @@ its tests pinned to it, and this repository's own CI passed on it.
 1. **The game moves its pin to the release commit**, and its CI passes
    on its `main`. That run sets the commit status `visions-of-shuyi` to
    `success` on the commit here (the game's `engine-status` job,
-   game#1426); a red run sets `failure`.
+   game#1426); a red run sets `failure`. Other games report the same way
+   under their own context, and are printed but never waited for: which
+   games are listed, and which hold a release, is
+   [`tools/games.ron`](../tools/games.ron) (ticket 4241; only Visions of
+   Shuyi holds, Nick's decision of 2026-11-28).
 2. **`cargo xtask game-green <commit>` passes** (a tag or a branch
-   works too). It reads both greens with `gh api`, so `gh` must be
+   works too). It reads the greens with `gh api`, so `gh` must be
    signed in (`gh auth login`, or `GH_TOKEN` in a workflow), with no
    extra scope. It names each:
-   - *the game*: the newest `visions-of-shuyi` status is `success`; with
-     none, move the game's pin there first. Only an account or token
+   - *the games*, each of `tools/games.ron`: the newest status of its
+     context is `success`. A game that holds a release (`visions-of-shuyi`)
+     fails the command with none or a red one: move its pin there first.
+     A game reported only (`wurmvor-idle`) prints a warning for a red or
+     missing report, and the command still passes. Only an account or token
      with write access here can set a status, and the game's token is
      the one set up to; the status links the game's run;
    - *our CI*: the newest push run of `ci.yml` on the commit concluded
