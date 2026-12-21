@@ -244,6 +244,14 @@ Deviations:
 - The ADR's row in the index is written by the adr-index bot on `main`
   after the merge (`write-adr`, step 5): this PR adds the ADR's file
   only.
+- `absorb` copies a picture that differs into the table's own
+  picture (`clone_from`, at a revision past the old one's) and no
+  longer goes through `update`: CI's mutants found its guard made no
+  difference while both paths ended in `update`.
+- The book's page cap in `tools/book-budget.ron` went from 4,500 to
+  4,650 words for the tag's two paragraphs, with its reason on the row;
+  the tag is written in italics in the book, as the revision is, so it
+  has no glossary row.
 - `cargo xtask api` listed the four new methods and changed no file, so
   there was nothing of its to commit.
 
