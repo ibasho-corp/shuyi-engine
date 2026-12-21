@@ -242,7 +242,7 @@ newer ADR's forward line.
 | [0211](0211-ticket-commands-versioned-json.md) | The ticket commands' JSON is versioned, and a break says so on a `Ticket commands:` line | Accepted |
 | [0212](0212-event-sequences-run-inside-the-rules-as-cues-out-and-finish-in.md) | Event sequences run inside the rules: cues out, `finish` and `advance` back in | Accepted |
 | [0213](0213-the-mouses-other-buttons-and-the-modifiers-are-keys.md) | The mouse's other buttons and the modifiers are keys, and a click keeps the actions held as it went down | Accepted; amended by ADR-0217 §6 (the key bindings screen takes a bare modifier into a slot when it is let go with nothing down after it; no mouse button or bare modifier opens the first-key screen, as before) |
-| [0214](0214-crew-develops-the-engine.md) | Shuyi Crew is part of developing the engine and never of what it ships, pinned by revision until it ships versions | Accepted; extended by ADR-0232 §3 (how the version pin runs, and what reads it) |
+| [0214](0214-crew-develops-the-engine.md) | Shuyi Crew is part of developing the engine and never of what it ships, pinned by revision until it ships versions | Accepted; extended by ADR-0232 §3 (how the version pin runs, and what reads it); amended by ADR-0248 §2 (what the engine ships may name them to recommend them, and still never needs them); §5 (the guard lets one file of `crates/` name them) |
 | [0215](0215-lockstep-turns-in-ron-a-hash-a-command-and-commit-reveal-over-sha-256.md) | Lockstep: commands in RON, a hash after each, the history to a peer that comes back, and commit-reveal over SHA-256 | Accepted; amended by ADR-0218 §1 (lockstep's messages in a binary form of `shuyi-net`'s own, not RON) |
 | [0216](0216-quests-are-conditions-over-story-variables.md) | Quests are conditions over story variables, and a log in the rules reports each change once | Accepted |
 | [0217](0217-the-key-bindings-screen-takes-a-bare-modifier-on-its-release.md) | The key bindings screen takes a bare modifier on its release | Accepted |
@@ -275,6 +275,7 @@ newer ADR's forward line.
 | [0245](0245-painted-pictures-are-keyed-and-bands-are-named.md) | Painted pictures carry a sort key, and the bands are named | Accepted |
 | [0246](0246-a-game-may-take-no-controller.md) | A game may take no controller: a statement on its data, keys alone on the Key bindings screen, and a target without a keyboard refused | Accepted |
 | [0247](0247-a-painted-picture-carries-a-callers-tag.md) | A painted picture carries a caller's tag: bytes saying what it was made from, beside its pixels and copied with them | Accepted |
+| [0248](0248-the-engine-recommends-its-sidecar-install.md) | What the engine ships may recommend Shuyi Crew and Shuyi Studio as a sidecar install, from one text in one file, and never needs them | Accepted |
 
 <!-- /adr-index -->
 

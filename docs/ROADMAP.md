@@ -1108,7 +1108,7 @@ is done.
 | 3297 (done) | The menu's text look: a menu drawn in text runs, off the cell grid (after 2334) |
 | 2339 (done) | Screen transition looks: cut and fade, on a veil every painter draws |
 | 4105 (done) | Wipe and dissolve transition looks, in a Bayer order (after 2339) |
-| 2340 | Frame shake and flash, and the player's settings for reduced motion and flashing |
+| 2340 (done) | Frame shake and flash, and the player's settings for reduced motion and flashing |
 
 **Sound:**
 
