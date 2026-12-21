@@ -29,11 +29,12 @@ What the engine is for, the MVP, 1.0 and the end goal.
 - [`D-2026-11-28.31`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star): Shuyi runs no service and pays for nothing on a user's behalf
 - [`D-2026-11-28.32`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star): No telemetry of any kind, not even opt-in.
 - [`D-2026-12-01.6`](decisions.md#2026-12-01-what-10-is-for): 1.0 is for turn-based and grid games drawn as pixel art, and says so.
-- [`D-2026-12-12.2`](decisions.md#2026-12-12-shuyi-crew-is-required-to-develop-the-engine-and-the-game-and-optional-to-use-the-engine): Using the engine never requires it.
+- [`D-2026-12-12.2`](decisions.md#2026-12-12-shuyi-crew-is-required-to-develop-the-engine-and-the-game-and-optional-to-use-the-engine): Using the engine never requires it. (narrowed by [`D-2026-12-20.3`](decisions.md#2026-12-20-shuyi-crew-and-shuyi-studio-are-a-sidecar-install-the-engine-recommends-never-one-it-hands-on))
 - [`D-2026-12-14.5`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): A one-week sprint, 2026-12-15 to 2026-12-21
 - [`D-2026-12-16.2`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): 0.1.0 ships soon, before Shuyi Crew and Shuyi Studio are ready.
 - [`D-2026-12-16.3`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): Genre coverage waits for Shuyi Crew and Shuyi Studio.
 - [`D-2026-12-16.6`](decisions.md#2026-12-16-the-sprints-free-movement-action-kit-and-3d-slice-pause): The sprint's genre lanes are parked.
+- [`D-2026-12-20.1`](decisions.md#2026-12-20-shuyi-crew-and-shuyi-studio-are-a-sidecar-install-the-engine-recommends-never-one-it-hands-on): Shuyi Crew and Shuyi Studio are a sidecar install.
 
 ## game
 
@@ -58,9 +59,9 @@ The engine and Visions of Shuyi.
 - [`D-2026-11-28.19`](decisions.md#2026-11-28-after-trails-a-first-person-online-dungeon-world-signed-in-through-github-or-discord-with-free-text-chat): This does not answer the game's 0053: nothing networked reaches Visions of Shuyi through this decision (ADR-0006 §10).
 - [`D-2026-11-28.45`](decisions.md#2026-11-28-games-show-a-made-with-shuyi-engine-card-unless-they-turn-it-off): Visions of Shuyi shows the card
 - [`D-2026-12-01.5`](decisions.md#2026-12-01-what-10-is-for): Animation clips and animated tiles are in 1.0
-- [`D-2026-12-12.4`](decisions.md#2026-12-12-shuyi-crew-is-required-to-develop-the-engine-and-the-game-and-optional-to-use-the-engine): The game runs the Shuyi Crew its pinned engine pins
 - [`D-2026-12-14.1`](decisions.md#2026-12-14-the-default-sound-waits-for-the-game-sessions-pick-as-before-and-follow-ups-join-the-release-on-their-own): The default sound stays unpublishable on purpose
 - [`D-2026-12-19.2`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): Visions of Shuyi does the CRA's minimal steps, with no lawyer.
+- [`D-2026-12-20.2`](decisions.md#2026-12-20-shuyi-crew-and-shuyi-studio-are-a-sidecar-install-the-engine-recommends-never-one-it-hands-on): Visions of Shuyi pins its own Shuyi Crew.
 
 ## parking
 
@@ -349,6 +350,7 @@ The tools for developers and agents: `shuyi`, its MCP server, the editor.
 - [`D-2026-11-28.33`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star): `shuyi feedback` (3497) writes a local file, and only a person runs it
 - [`D-2026-12-19.5`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): The starter code owes nothing.
 - [`D-2026-12-19.6`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): `shuyi new` asks whether a game shows the made-with card.
+- [`D-2026-12-20.3`](decisions.md#2026-12-20-shuyi-crew-and-shuyi-studio-are-a-sidecar-install-the-engine-recommends-never-one-it-hands-on): The engine recommends them where a developer starts.
 
 ## docs
 
@@ -678,12 +680,14 @@ Shuyi Crew and Shuyi Studio.
 - [`D-2026-12-08.3`](decisions.md#2026-12-08-shuyi-engine-crew-and-studio-are-never-monetized-the-mod-leads-to-an-app-if-billing-allows): Shuyi Crew studies the free tools beside it
 - [`D-2026-12-08.4`](decisions.md#2026-12-08-shuyi-engine-crew-and-studio-are-never-monetized-the-mod-leads-to-an-app-if-billing-allows): The long-horizon eval gains a third arm
 - [`D-2026-12-12.1`](decisions.md#2026-12-12-shuyi-crew-is-required-to-develop-the-engine-and-the-game-and-optional-to-use-the-engine): Developing the engine requires Shuyi Crew
-- [`D-2026-12-12.2`](decisions.md#2026-12-12-shuyi-crew-is-required-to-develop-the-engine-and-the-game-and-optional-to-use-the-engine): Using the engine never requires it.
+- [`D-2026-12-12.2`](decisions.md#2026-12-12-shuyi-crew-is-required-to-develop-the-engine-and-the-game-and-optional-to-use-the-engine): Using the engine never requires it. (narrowed by [`D-2026-12-20.3`](decisions.md#2026-12-20-shuyi-crew-and-shuyi-studio-are-a-sidecar-install-the-engine-recommends-never-one-it-hands-on))
 - [`D-2026-12-12.3`](decisions.md#2026-12-12-shuyi-crew-is-required-to-develop-the-engine-and-the-game-and-optional-to-use-the-engine): The engine pins a Shuyi Crew release
-- [`D-2026-12-12.4`](decisions.md#2026-12-12-shuyi-crew-is-required-to-develop-the-engine-and-the-game-and-optional-to-use-the-engine): The game runs the Shuyi Crew its pinned engine pins
 - [`D-2026-12-12.5`](decisions.md#2026-12-12-shuyi-crew-is-required-to-develop-the-engine-and-the-game-and-optional-to-use-the-engine): What still holds
 - [`D-2026-12-12.6`](decisions.md#2026-12-12-the-engine-pins-shuyi-crew-by-revision-until-it-ships-versions): Now, a revision
 - [`D-2026-12-12.7`](decisions.md#2026-12-12-the-engine-pins-shuyi-crew-by-revision-until-it-ships-versions): Later, a version in `Cargo.toml`
+- [`D-2026-12-20.1`](decisions.md#2026-12-20-shuyi-crew-and-shuyi-studio-are-a-sidecar-install-the-engine-recommends-never-one-it-hands-on): Shuyi Crew and Shuyi Studio are a sidecar install.
+- [`D-2026-12-20.2`](decisions.md#2026-12-20-shuyi-crew-and-shuyi-studio-are-a-sidecar-install-the-engine-recommends-never-one-it-hands-on): Visions of Shuyi pins its own Shuyi Crew.
+- [`D-2026-12-20.3`](decisions.md#2026-12-20-shuyi-crew-and-shuyi-studio-are-a-sidecar-install-the-engine-recommends-never-one-it-hands-on): The engine recommends them where a developer starts.
 
 ## money
 
