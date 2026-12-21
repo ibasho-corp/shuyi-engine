@@ -313,6 +313,8 @@ fn the_book_s_pages_follow_the_readme() {
     let index = &pages[0].1;
     assert!(index.starts_with("+++\ntitle = \"Guides\"\n"), "{index}");
     assert!(index.contains("template = \"guides.html\""), "{index}");
+    // `llms-full.txt` lists the guides rather than holds them.
+    assert!(index.contains("[extra]\nlookup = true\n+++\n"), "{index}");
     assert!(
         index.contains("[Grid](@/learn/book/guides/grid.md)"),
         "{index}"
