@@ -542,41 +542,6 @@ pub enum Thing {
 }
 
 impl Thing {
-    /// Every step's kind.
-    #[cfg(test)]
-    pub const ALL: [Self; 11] = [
-        Self::Git,
-        Self::Hooks,
-        Self::GameRepo,
-        Self::PrivateRepo,
-        Self::PrivateCommit,
-        Self::Pin,
-        Self::Checkout,
-        Self::Key,
-        Self::Ruleset,
-        Self::PinCommit,
-        Self::Push,
-    ];
-
-    /// Whether its step makes a first commit, so that what it finds must
-    /// tell a repository that is there from one that has its commit:
-    /// observed by its branch, never by its existence alone. A new kind
-    /// answers here, and the guard test follows it.
-    #[cfg(test)]
-    pub fn makes_first_commit(self) -> bool {
-        match self {
-            Self::Git | Self::PrivateRepo | Self::PrivateCommit => true,
-            Self::Hooks
-            | Self::GameRepo
-            | Self::Pin
-            | Self::Checkout
-            | Self::Key
-            | Self::Ruleset
-            | Self::PinCommit
-            | Self::Push => false,
-        }
-    }
-
     /// Its id in the report.
     pub fn id(self) -> &'static str {
         match self {

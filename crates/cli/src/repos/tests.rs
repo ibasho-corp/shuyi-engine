@@ -1153,12 +1153,45 @@ fn repos_seeds_an_empty_private_repository_and_pins_its_commit() {
     assert!(again.ok && statuses(&again).iter().all(|(_, s)| *s == Status::There));
 }
 
+/// Every step's kind: a new kind can't pass unlisted.
+const ALL_THINGS: [Thing; 11] = [
+    Thing::Git,
+    Thing::Hooks,
+    Thing::GameRepo,
+    Thing::PrivateRepo,
+    Thing::PrivateCommit,
+    Thing::Pin,
+    Thing::Checkout,
+    Thing::Key,
+    Thing::Ruleset,
+    Thing::PinCommit,
+    Thing::Push,
+];
+
+/// Whether a step of this kind makes a first commit, so that what it finds
+/// must tell a repository that is there from one that has its commit:
+/// observed by its branch, never by its existence alone. A new kind answers
+/// here, and the guard test follows it.
+fn makes_first_commit(thing: Thing) -> bool {
+    match thing {
+        Thing::Git | Thing::PrivateRepo | Thing::PrivateCommit => true,
+        Thing::Hooks
+        | Thing::GameRepo
+        | Thing::Pin
+        | Thing::Checkout
+        | Thing::Key
+        | Thing::Ruleset
+        | Thing::PinCommit
+        | Thing::Push => false,
+    }
+}
+
 #[test]
 fn a_repository_that_makes_a_first_commit_is_observed_by_its_commit_not_its_existence() {
     // `ALL` lists every kind of step: a new kind can't pass unlisted.
-    let ids: std::collections::BTreeSet<&str> = Thing::ALL.iter().map(|t| t.id()).collect();
-    assert_eq!(ids.len(), Thing::ALL.len());
-    for thing in Thing::ALL.into_iter().filter(|t| t.makes_first_commit()) {
+    let ids: std::collections::BTreeSet<&str> = ALL_THINGS.iter().map(|t| t.id()).collect();
+    assert_eq!(ids.len(), ALL_THINGS.len());
+    for thing in ALL_THINGS.into_iter().filter(|t| makes_first_commit(*t)) {
         // The repository is there, without its commit.
         let mut state = everything();
         match thing {
@@ -1170,7 +1203,7 @@ fn a_repository_that_makes_a_first_commit_is_observed_by_its_commit_not_its_exis
         }
         let steps = plan(&inputs(true), &state);
         assert!(
-            steps.iter().any(|s| s.make && s.thing.makes_first_commit()),
+            steps.iter().any(|s| s.make && makes_first_commit(s.thing)),
             "{thing:?}: a repository there with no commit plans no first commit"
         );
     }
