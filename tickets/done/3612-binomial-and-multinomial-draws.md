@@ -127,6 +127,12 @@ None.
   wrong for small means (10⁶ tries at 10⁻⁶), so the ADR adds the walk
   below a variance of 4,096 and the kurtosis correction above it. The
   draws are thirteen, within the ticket's sixteen.
+- From CodeRabbit's review (advice, ADR-0174), all three real and fixed
+  on the branch: σ kept to 63 bits (a floored `isqrt` of σ·den was off
+  by up to 1 % for a σ near 64), the fine draw moved along the kurtosis
+  correction's slope (where it stretches a step, counts between two sums
+  were left out at `n == u64::MAX`), and the book and skill say the
+  256-draw bound is `binomial`'s, not `counts`'.
 - **Deviation:** `counts` also panics when the weights' total is above
   `u32::MAX` (its binomials take `u32` odds), as `weighted_index` refuses
   that total.

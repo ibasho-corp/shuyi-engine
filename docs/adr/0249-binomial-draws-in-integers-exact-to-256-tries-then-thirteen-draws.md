@@ -31,11 +31,15 @@ outwards:
 | 10⁶ at 1/1,000 | 999 | | | 4.7e-9 |
 | 10⁹ at 1/10⁶ | 1,000 | | | 4.3e-9 |
 | 16,384 at 1/2 | 4,096 | | | 8.4e-9 |
-| 16,390 at 1/2 | 4,097 | 5.9e-3 | 1.7e-4 | |
+| 4.1·10⁶ at 1/1,000 | 4,096 | | | 8.4e-9 |
+| 10⁵ at 7/1,000 | 695 | | | 3.7e-9 |
+| 16,390 at 1/2 | 4,097 | 5.9e-3 | 2.2e-4 | |
+| 16,640 at 1/2 | 4,160 | | 2.2e-4 | |
 | 4.2·10⁶ at 1/1,000 | 4,196 | 6.0e-3 | 2.2e-4 | |
-| 10⁶ at 1/2 | 250,000 | 6.0e-3 | 2.7e-4 | |
-| 10⁶ at 1/10 | 90,000 | 6.0e-3 | 2.4e-4 | |
-| 10⁸ at 1/1,000 | 99,900 | 6.0e-3 | 2.4e-4 | |
+| 10⁶ at 1/2 | 250,000 | 6.0e-3 | 2.5e-4 | |
+| 10⁶ at 1/10 | 90,000 | 6.0e-3 | 2.3e-4 | |
+| 10⁶ at 3/10 | 210,000 | | 2.4e-4 | |
+| 10⁸ at 1/1,000 | 99,900 | 6.0e-3 | 2.3e-4 | |
 
 - **A normal from twelve summed uniforms** (the ticket's starting
   point) is off by 6·10⁻³ whatever the variance: the sum of twelve
@@ -77,14 +81,17 @@ outwards:
        order whose running total passes `⌊u · total / 2^60⌋`.
      - Above it: the normal. With `s` the first twelve draws' sum less
        `6·(2^20 − 1)` and `Z = s / 2^20`, the kurtosis correction makes
-       `Z' = Z + (Z³ − 3Z)/240` (rounded to `1/2^20`); the last
-       draw's 20 bits move `Z'` within one step of `1/2^20` (σ/2^40 at
-       most is left between two counts reached: under 0.003 of a count
-       for `n == u64::MAX`); the count
-       is `⌊n·p + Z'·σ + (q − p)(Z'² − 1)/6 + 1/2⌋` (the skew's
+       `Z' = Z + (Z³ − 3Z)/240`, kept in units of `2^-40`; the last
+       draw's 20 bits move `Z'` within the step to the next sum, along
+       that curve's slope `1 + (Z² − 1)/80`, so neighbouring sums' steps
+       meet (σ/2^40 at most between two counts reached: under 0.003 of a
+       count for `n == u64::MAX`); the count is
+       `⌊n·p + Z'·σ + (q − p)(Z'² − 1)/6 + 1/2⌋` (the skew's
        Cornish-Fisher term and the continuity correction), clamped to
-       `0..=n`, with `σ·den = isqrt(n·num·(den − num))`. Every step is
-       `u128` or `i128` arithmetic, below `2^127` for `n == u64::MAX`.
+       `0..=n`, with `σ·den` the integer square root of
+       `n·num·(den − num)` shifted left by an even count to 126 bits, so
+       σ keeps 63 bits however small it is. Every step is `u128` or
+       `i128` arithmetic, below `2^127` for `n == u64::MAX`.
    - `den == 0` or `num > den` panics, naming the odds.
 2. **`RandomSource::counts(n, weights, out)`**, a provided method: zeros
    `out`, then, for each nonzero weight in order but the last nonzero

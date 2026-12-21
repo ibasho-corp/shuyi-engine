@@ -178,23 +178,29 @@ impl Odds {
     /// by `fine / 2^20` of a step (`fine` in `−2^19..2^19`).
     fn normal_at(&self, s: i128, fine: i128) -> u64 {
         let r = i128::from(UNIFORM);
+        let r2 = r * r;
         let den = i128::from(self.den);
-        // The twelve uniforms' sum is a little flatter than a normal (its
-        // excess kurtosis is −0.1): Z + (Z³ − 3Z)/240 undoes it
-        // (Cornish-Fisher), in units of 1 / UNIFORM, rounded.
-        let s = s + (s * s * s - 3 * s * r * r + 120 * r * r).div_euclid(240 * r * r);
-        // σ·den, rounded down.
-        let sd = i128::try_from(self.variance_times_den2().isqrt()).unwrap_or(i128::MAX);
+        // Z' in units of 2^-40 (below 2^43). The twelve uniforms' sum is a
+        // little flatter than a normal (its excess kurtosis is −0.1):
+        // Z + (Z³ − 3Z)/240 undoes it (Cornish-Fisher). `fine` moves it
+        // along that curve's slope, 1 + (Z² − 1)/80, so the steps of two
+        // neighbouring sums meet with no count between them left out.
+        let cubic = ((s * s * s - 3 * s * r2) * r).div_euclid(240 * r2);
+        let slope = (fine * (237 * r2 + 3 * s * s)).div_euclid(240 * r2);
+        let z = s * r + cubic + slope;
+        // σ·den·2^(shift/2), to 63 bits however small σ is.
+        let variance = self.variance_times_den2();
+        let shift = variance.leading_zeros().saturating_sub(2) & !1;
+        let sd = i128::try_from((variance << shift).isqrt()).unwrap_or(i128::MAX);
         let product = u128::from(self.n) * u128::from(self.num);
         let whole = i128::try_from(product / u128::from(self.den)).unwrap_or(i128::MAX);
         let rest = i128::try_from(product % u128::from(self.den)).unwrap_or(0);
-        // Everything past `whole`, over 6·den·UNIFORM².
-        let over = 6 * den * r * r;
-        let skew = den - 2 * i128::from(self.num);
-        // σ · fine / UNIFORM², over the same denominator; below 2^85.
-        let step = 6 * sd * fine;
-        let frac =
-            6 * r * r * rest + 6 * r * s * sd + step + skew * (s * s - r * r) + 3 * den * r * r;
+        // Everything past `whole`, over 6·den·2^40: the mean's fraction,
+        // Z'σ (below 2^109), the skew (q − p)(Z'² − 1)/6 and a half.
+        let over = (6 * den) << 40;
+        let spread = (6 * z * sd) >> (shift / 2);
+        let skew = ((den - 2 * i128::from(self.num)) * (z * z - (1 << 80))) >> 40;
+        let frac = ((6 * rest) << 40) + spread + skew + ((3 * den) << 40);
         let count = whole + frac.div_euclid(over);
         u64::try_from(count.max(0)).unwrap_or(self.n).min(self.n)
     }

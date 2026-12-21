@@ -170,13 +170,14 @@ const WALKED: [(u64, u32, u32); 7] = [
     (4_100_000, 1, 1_000),
     (100_000, 7, 1_000),
 ];
-const NORMAL: [(u64, u32, u32); 6] = [
+const NORMAL: [(u64, u32, u32); 7] = [
     (16_390, 1, 2),
     (4_200_000, 1, 1_000),
     (1_000_000, 1, 2),
     (1_000_000, 1, 10),
     (100_000_000, 1, 1_000),
     (1_000_000, 3, 10),
+    (16_640, 1, 2),
 ];
 
 #[test]
@@ -380,6 +381,13 @@ fn the_fine_draws_reach_between_the_sums_steps() {
     let next = odds.normal_at(1, -(1 << 19));
     assert!(low < high && high <= next, "{low} {high} {next}");
     assert!(high - low > 1_000, "{low} {high}");
+    // Where the kurtosis correction stretches a step (|Z| near 6, a slope
+    // near 1.4), the fine draws still leave no count out between sums.
+    for s in [0, 2_097_161, -4_000_000, 6_000_000, -6_291_450] {
+        let last = odds.normal_at(s, (1 << 19) - 1);
+        let first = odds.normal_at(s + 1, -(1 << 19));
+        assert!(first >= last && first - last <= 1, "{s}: {last} then {first}");
+    }
 }
 
 #[test]
@@ -524,7 +532,7 @@ const GOLDEN_BINOMIAL: [u64; 8] = [
     1_031,
     500_342,
     333_333_722_727,
-    9_223_372_033_097_935_990,
+    9_223_372_033_097_935_026,
     4_294_965_382,
 ];
 const GOLDEN_COUNTS: [u64; 4] = [500_250, 0, 300_130, 199_620];
