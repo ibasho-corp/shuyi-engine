@@ -193,13 +193,15 @@ fn cell_see_through(odds: f64, n: usize) -> impl Strategy<Value = Cell> {
 /// What may be put in a buffer.
 #[derive(Clone, Debug)]
 enum Thing {
-    /// A rectangle in a colour of [`colors`].
-    Rect(Rect, usize, bool),
+    /// A rectangle in a colour of [`colors`], its layer, opacity and
+    /// blend (0 laid over, 1 added, 2 multiplied).
+    Rect(Rect, usize, bool, u8, u8),
     /// A test picture: `src` (inside the picture), `dest`, `clip`,
     /// flipped, opacity, brightness, paint (0 the image, 1 dimmed, 2
-    /// in a colour of [`colors`] after it), the layer, which of
+    /// tinted, 3 in a colour of [`colors`] after it), the layer, which of
     /// [`PICTURES`] it is, and its blend and masking (0 neither, 1 added,
-    /// 2 marks a mask, 3 inside it, 4 on its edge; ticket 4127).
+    /// 2 marks a mask, 3 inside it, 4 on its edge, 5 multiplied, 6 added
+    /// and marks a mask).
     Sprite(Rect, Rect, Rect, bool, u8, u8, usize, bool, usize, u8),
     /// A painted picture (ADR-0078): which of [`PAINTED`] it is, painted
     /// from a seed, then `src`, `dest`, `clip`, brightness and the layer.
@@ -316,7 +318,14 @@ fn thing() -> impl Strategy<Value = Thing> {
 /// A thing in the first `n` of [`colors`] (a painted picture has its own).
 fn thing_in(n: usize) -> impl Strategy<Value = Thing> {
     prop_oneof![
-        (px_rect(420, 260), 0..n, any::<bool>()).prop_map(|(r, c, l)| Thing::Rect(r, c, l)),
+        (
+            px_rect(420, 260),
+            0..n,
+            any::<bool>(),
+            prop_oneof![Just(u8::MAX), any::<u8>()],
+            prop_oneof![Just(0u8), 0..3u8],
+        )
+            .prop_map(|(r, c, l, o, b)| Thing::Rect(r, c, l, o, b)),
         sprite(n),
         painted(),
     ]
@@ -332,10 +341,10 @@ fn sprite(n: usize) -> impl Strategy<Value = Thing> {
                 any::<bool>(),
                 prop_oneof![Just(u8::MAX), any::<u8>()],
                 prop_oneof![Just(u8::MAX), any::<u8>()],
-                0..n + 2,
+                0..n + 3,
                 any::<bool>(),
                 Just(picture),
-                prop_oneof![Just(0u8), 0..5u8],
+                prop_oneof![Just(0u8), 0..7u8],
             )
         })
         .prop_map(|((s, d), c, f, o, b, p, l, picture, how)| {
@@ -348,8 +357,14 @@ impl Thing {
         let colors = colors();
         let layer = |over: bool| if over { Layer::Over } else { Layer::Under };
         match *self {
-            Thing::Rect(rect, color, over) => {
-                buf.add_overlay(Overlay::new(rect, colors[color], layer(over)));
+            Thing::Rect(rect, color, over, opacity, blend) => {
+                let blend = match blend {
+                    1 => Blend::Add,
+                    2 => Blend::Multiply,
+                    _ => Blend::Alpha,
+                };
+                let overlay = Overlay::new(rect, colors[color], layer(over));
+                buf.add_overlay(overlay.with_opacity(opacity).blended(blend));
             }
             Thing::Sprite(
                 src,
@@ -366,7 +381,8 @@ impl Thing {
                 let paint = match paint {
                     0 => Paint::Image,
                     1 => Paint::Dimmed,
-                    i => Paint::Solid(colors[i - 2]),
+                    2 => Paint::Tinted(Rgb::new(200, 120, 40)),
+                    i => Paint::Solid(colors[i - 3]),
                 };
                 let mask = MaskId::new(0).unwrap();
                 let (blend, masking) = match how {
@@ -374,6 +390,8 @@ impl Thing {
                     2 => (Blend::Alpha, Masking::Marks(mask)),
                     3 => (Blend::Alpha, Masking::Inside(mask)),
                     4 => (Blend::Alpha, Masking::Edge(mask, 1)),
+                    5 => (Blend::Multiply, Masking::Free),
+                    6 => (Blend::Add, Masking::Marks(mask)),
                     _ => (Blend::Alpha, Masking::Free),
                 };
                 buf.add_sprite(Sprite {

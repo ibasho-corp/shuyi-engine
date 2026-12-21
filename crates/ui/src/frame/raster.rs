@@ -630,6 +630,8 @@ pub fn compare(window: &Image, reference: &Image, tolerance: Tolerance) -> Compa
 }
 
 #[cfg(test)]
+mod blend_tests;
+#[cfg(test)]
 mod half_tests;
 #[cfg(test)]
 mod mask_tests;

@@ -379,6 +379,7 @@ None.
 ## Progress
 
 - Steps 2-4: `frame/blend.rs` (Blend, mul, mix, property tests), `Paint::Tinted`, overlay opacity and blend, `fade`'s rule, the snapshot words, the raster on integers, the card's blends row. `shuyi-ui` tests pass. Next: one-bit rules.
+- Steps 5-6: the raster's hand-worked test frame (`raster/blend_tests.rs`); the one-bit add, multiply and overlay-opacity rules in both renderers, their tests, and the wider random `Thing`. Next: `shuyi-app`.
 
 ## Completion notes
 

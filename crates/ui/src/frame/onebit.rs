@@ -22,7 +22,11 @@
 //! `Over` items, the [flipping](Shade::flips) rectangles, which flip what
 //! is under them, and last the frame's [`Veil`](crate::frame::Veil): its
 //! colour's shade, as a rectangle's, where a sprite of opacity `alpha`
-//! would show a pixel, so a fade dithers in the order sprites fade in. Pictures are one-bit [`Image`]s (ADR-0026). A painted picture (ADR-0078) is looked up in the
+//! would show a pixel, so a fade dithers in the order sprites fade in.
+//! A sprite or a rectangle [added](Blend::Add) draws only its white
+//! pixels and one [multiplied](Blend::Multiply) only its black ones
+//! ([`blend`](crate::frame::blend)'s one-bit rule); a rectangle's opacity
+//! dithers as a sprite's does. Pictures are one-bit [`Image`]s (ADR-0026). A painted picture (ADR-0078) is looked up in the
 //! frame's table: a one-bit one is drawn as a one-bit sprite, an RGBA or
 //! indexed one dithered as it is drawn ([`dither_row`]). Nothing here
 //! allocates.
@@ -881,7 +885,47 @@ impl Target<'_> {
     }
 }
 
+/// Byte `byte` of the frame with the pixels `drawn` selects drawn white
+/// where `white` has them, black elsewhere, as `blend` says: all of them
+/// laid over, only the white ones added, only the black ones multiplied.
+const fn meet(byte: u8, white: u8, drawn: u8, blend: Blend) -> u8 {
+    match blend {
+        Blend::Add => byte | (white & drawn),
+        Blend::Multiply => byte & (white | !drawn),
+        Blend::Alpha => byte ^ ((byte ^ white) & drawn),
+    }
+}
+
 impl Target<'_> {
+    /// Draws `shade` on the pixels of `rect` inside the clip that a
+    /// sprite of opacity `alpha` shows ([`shows`]), meeting the frame as
+    /// `blend` says ([`meet`]): a rectangle at an opacity or a blend, a
+    /// byte at a time.
+    #[allow(clippy::cast_sign_loss)] // screen bytes
+    fn fill_as(&mut self, rect: Clip, shade: Shade, (alpha, blend): (u8, Blend)) {
+        let r = rect.within(self.clip);
+        if r.is_empty() || alpha == 0 {
+            return;
+        }
+        let (first, last) = ((r.x0 >> 3) as usize, ((r.x1 - 1) >> 3) as usize);
+        let left = u8::MAX >> (r.x0 & 7);
+        let right = u8::MAX << (7 - ((r.x1 - 1) & 7));
+        let rows = &mut self.frame[r.y0 as usize * ROW_BYTES..r.y1 as usize * ROW_BYTES];
+        for (y, row) in (r.y0..).zip(rows.as_chunks_mut::<ROW_BYTES>().0) {
+            let (shown, white) = (shows_byte(alpha, y), shade.row(y));
+            for (column, byte) in row.iter_mut().enumerate().take(last + 1).skip(first) {
+                let mut drawn = shown;
+                if column == first {
+                    drawn &= left;
+                }
+                if column == last {
+                    drawn &= right;
+                }
+                *byte = meet(*byte, white, drawn, blend);
+            }
+        }
+    }
+
     /// Applies `pen` to the pixels of the clip a sprite of opacity `alpha`
     /// shows ([`shows`]): a veil, dithered in the Bayer order. None at
     /// alpha 0, all at 255.
@@ -1044,8 +1088,14 @@ fn draw_items<I: Images, S: Shades>(
         match item {
             Item::Rect(o) => {
                 let shade = look.shades.shape(o.color);
-                if !shade.flips {
-                    target.fill(at.screen(o.rect), Pen::Paint(shade));
+                if shade.flips {
+                    continue;
+                }
+                let rect = at.screen(o.rect);
+                if o.opacity == u8::MAX && o.blend == Blend::Alpha {
+                    target.fill(rect, Pen::Paint(shade));
+                } else {
+                    target.fill_as(rect, shade, (o.opacity, o.blend));
                 }
             }
             // A half-step nine-slice's part, laid out in screen pixels.
@@ -1228,6 +1278,7 @@ struct Placed {
     opacity: u8,
     brightness: u8,
     paint: Paint,
+    blend: Blend,
 }
 
 impl Placed {
@@ -1239,6 +1290,7 @@ impl Placed {
             opacity: s.opacity,
             brightness: s.brightness,
             paint: s.paint,
+            blend: s.blend,
         }
     }
 
@@ -1250,6 +1302,7 @@ impl Placed {
             opacity: u8::MAX,
             brightness: p.brightness,
             paint: Paint::Image,
+            blend: Blend::Alpha,
         }
     }
 }
@@ -1439,11 +1492,11 @@ fn draw_sprite<I: Images, S: Shades>(
     draw_one_bit(target, &placed, &image, at, look.shades, shown);
 }
 
-/// Whether a one-bit frame draws `sprite`: not one that adds light, nor
-/// one drawn inside or on the edge of a mask, which have no
-/// one-bit picture. One that makes a mask is drawn as any sprite is.
-fn drawn_in_one_bit(sprite: &Sprite) -> bool {
-    sprite.blend == Blend::Alpha && matches!(sprite.masking, Masking::Free | Masking::Marks(_))
+/// Whether a one-bit frame draws `sprite`: not one drawn inside or on
+/// the edge of a mask, which have no one-bit picture. One that makes a
+/// mask is drawn as any sprite is.
+const fn drawn_in_one_bit(sprite: &Sprite) -> bool {
+    matches!(sprite.masking, Masking::Free | Masking::Marks(_))
 }
 
 /// Draws a painted picture's item at `at` from the frame's table
@@ -1547,7 +1600,8 @@ fn draw_dithered(
 
 /// Draws the screen pixels `shown` of one-bit `image` placed as `sprite`
 /// at `at` (the body of [`draw_sprite`]), a solid paint in its shade from
-/// `shades`.
+/// `shades`, a tinted one as the image's own pixels, meeting the frame as
+/// its blend says ([`meet`]).
 #[allow(clippy::cast_sign_loss)] // on the screen
 fn draw_one_bit(
     target: &mut Target<'_>,
@@ -1607,9 +1661,9 @@ fn draw_one_bit(
                 (None, Paint::Dimmed) => white | GREY.row(y),
                 (None, _) => white,
             };
-            // The paint's bits where it is drawn, the frame's elsewhere.
+            // The paint's bits where it is drawn, as its blend has them.
             let byte = &mut line[(x >> 3) as usize];
-            *byte ^= (*byte ^ bits) & drawn;
+            *byte = meet(*byte, bits, drawn, sprite.blend);
         }
     }
 }
