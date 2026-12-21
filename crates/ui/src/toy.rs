@@ -57,7 +57,9 @@ use crate::screens::key_bindings::RowGroup::{self, Optional, Required};
 use crate::screens::layout_picker::{self, LayoutPickerScreen, LegendKeys};
 use crate::screens::options::{self, OptionRow, RowAction, RowValue};
 use crate::settings::{FirstLanguage, language_from_text, language_to_text};
-use crate::settings::{GameSettings, Settings, TextSpeed, Volumes, read_old_volumes};
+use crate::settings::{
+    GameSettings, MAX_SHAKE_STRENGTH, Motion, Settings, TextSpeed, Volumes, read_old_volumes,
+};
 use crate::storage::Storage;
 use shuyi_assets::dialogue::{Present, Side};
 
@@ -127,6 +129,9 @@ struct File {
     frame_cap: FrameCap,
     layout: Option<String>,
     language: Option<String>,
+    motion: Motion,
+    shake_strength: u8,
+    flashing: bool,
     #[serde(skip_serializing, deserialize_with = "crate::settings::old_volume")]
     music_volume: Option<u8>,
     #[serde(skip_serializing, deserialize_with = "crate::settings::old_volume")]
@@ -145,6 +150,9 @@ impl Default for File {
             frame_cap: s.frame_cap,
             layout: None,
             language: None,
+            motion: s.motion,
+            shake_strength: s.shake_strength,
+            flashing: s.flashing,
             music_volume: None,
             sound_volume: None,
         }
@@ -167,6 +175,9 @@ impl GameSettings for Prefs {
             frame_cap: s.frame_cap,
             layout: s.layout().map(|l| l.name().to_owned()),
             language: language_to_text(s.language.as_ref()),
+            motion: s.motion,
+            shake_strength: s.shake_strength,
+            flashing: s.flashing,
             music_volume: None,
             sound_volume: None,
         };
@@ -184,6 +195,9 @@ impl GameSettings for Prefs {
         read_old_volumes(&mut s.volumes, file.music_volume, file.sound_volume, None);
         s.frame_cap = file.frame_cap;
         s.language = language_from_text(file.language.as_deref());
+        s.motion = file.motion;
+        s.shake_strength = file.shake_strength.min(MAX_SHAKE_STRENGTH);
+        s.flashing = file.flashing;
         Ok(match file.layout.as_deref().and_then(Layout::from_name) {
             Some(layout) => s.with_layout(layout),
             None => s,
@@ -279,6 +293,9 @@ pub fn option_rows(ctx: &ToyCtx) -> Vec<OptionRow<Toy>> {
         ),
         OptionRow::music_volume(),
         OptionRow::sound_volume(),
+        OptionRow::motion(),
+        OptionRow::shake_strength(),
+        OptionRow::flashing(),
         OptionRow::new(
             "options.row.layout",
             RowValue::Action {

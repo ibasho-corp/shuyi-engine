@@ -18,6 +18,8 @@ const PC: ConsoleSpec = ConsoleSpec::text(100, 32);
 
 /// The place of the music volume among the toy's rows.
 const MUSIC_ROW: usize = 5;
+/// Restore defaults: the last of the toy's rows.
+const RESTORE_ROW: usize = 14;
 
 /// `s` painted on [`PC`].
 fn painted(s: &OptionsScreen, c: &ToyCtx) -> GlyphBuffer {
@@ -154,8 +156,11 @@ fn a_yes_no_question_and_the_volume_box_take_no_pointer() {
     let mut c = ctx();
     let mut s = OptionsScreen::new(toy::option_rows);
     let buf = painted(&s, &c);
-    // Restore defaults, the twelfth row, asks.
-    s.update(&mut c, &pointer(&buf, ROWS, grid_item(11, 0), How::Click));
+    // Restore defaults, the last row, asks.
+    s.update(
+        &mut c,
+        &pointer(&buf, ROWS, grid_item(RESTORE_ROW, 0), How::Click),
+    );
     assert_eq!(s.asking(), Some("options.question.restore"));
     let asked = painted(&s, &c);
     let (px, py) = centre_of(&asked, WidgetKey::default(), Hit::AREA);
@@ -192,7 +197,7 @@ fn a_click_that_opens_a_question_or_a_screen_ends_the_frames_input() {
     let buf = painted(&s, &c);
     // Restore defaults clicked, then Confirm in the same frame: the
     // question stays open, as after a Confirm key.
-    s.update(&mut c, &clicked_row(&buf, 11, &[Action::Confirm]));
+    s.update(&mut c, &clicked_row(&buf, RESTORE_ROW, &[Action::Confirm]));
     assert_eq!(s.asking(), Some("options.question.restore"));
     assert_eq!(s.message(), None);
     // While it is open, a click on a row under it does nothing.
@@ -200,8 +205,8 @@ fn a_click_that_opens_a_question_or_a_screen_ends_the_frames_input() {
     s.update(&mut c, &clicked_row(&buf, 0, &[]));
     assert_eq!(c.settings().text_speed, speed);
     assert_eq!(s.asking(), Some("options.question.restore"));
-    // The Key bindings row, the ninth, opens its screen.
+    // The Key bindings row, the twelfth, opens its screen.
     let mut s = OptionsScreen::new(toy::option_rows);
-    let t = s.update(&mut c, &clicked_row(&buf, 8, &[]));
+    let t = s.update(&mut c, &clicked_row(&buf, 11, &[]));
     assert!(matches!(t, Transition::Push(_)), "{t:?}");
 }

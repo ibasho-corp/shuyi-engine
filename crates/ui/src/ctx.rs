@@ -329,7 +329,13 @@ pub fn named_look<G: GameData>(game: &G, look: PanelLook) -> PanelLook {
 /// The fonts of a game that has none ([`GameData::fonts`]).
 static NO_FONTS: FontTable = FontTable::new();
 
-/// Whether screens show their idle motion ([`Ctx::idle_motion`]).
+/// Whether screens show their idle motion ([`Ctx::idle_motion`]): a
+/// switch the platform turns on, and tests leave off. A screen's idle
+/// decoration reads [`Ctx::shows_idle_motion`], which is off too while the
+/// player's [`Motion`](crate::settings::Motion) is
+/// [`Reduced`](crate::settings::Motion::Reduced). The player's setting
+/// can't write this switch: the platform sets it, and tests rely on it
+/// being off.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum IdleMotion {
     /// Nothing moves by time alone while a screen is left alone: no
@@ -512,7 +518,11 @@ pub struct Ctx<G: GameData> {
     pub debug_view: DebugView,
     /// Whether screens show their idle motion. Off here, so a screen left
     /// alone in a test looks the same a moment later; the platform turns
-    /// it on.
+    /// it on. A screen's idle decoration reads
+    /// [`shows_idle_motion`](Self::shows_idle_motion), which the player's
+    /// [`Motion`](crate::settings::Motion) turns off too: the setting can't
+    /// write this field, which the platform sets and tests rely on being
+    /// off.
     pub idle_motion: IdleMotion,
     /// Sounds and music screens ask for this frame, e.g.
     /// `ctx.audio.play_sound("click")`. `Game` passes them to the
@@ -695,6 +705,14 @@ impl<G: GameData> Ctx<G> {
     fn default_layout(&self) -> Option<Layout> {
         let def = self.game.keymap_def();
         self.game.default_layout().filter(|l| def.has_layout(*l))
+    }
+
+    /// Whether a screen's idle decoration moves: [idle
+    /// motion](Self::idle_motion) is on and the player's
+    /// [`Motion`](crate::settings::Motion) is
+    /// [`Full`](crate::settings::Motion::Full).
+    pub fn shows_idle_motion(&self) -> bool {
+        self.idle_motion == IdleMotion::On && self.settings.motion == crate::settings::Motion::Full
     }
 
     /// Milliseconds the game has been running: [`clock_s`](Self::clock_s)

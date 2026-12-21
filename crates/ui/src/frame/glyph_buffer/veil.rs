@@ -1,8 +1,8 @@
 //! The frame's whole-frame fields (ADR-0230): a [`Veil`] over everything,
-//! and the [`TransitionNote`] the snapshot prints while a look plays. They
-//! are look only: no cell cuts them, every painter draws the veil, and
-//! filling the whole frame with a solid cell (how a frame is cleared)
-//! removes both.
+//! the [`TransitionNote`] the snapshot prints while a look plays, and the
+//! shake's offset. They are look only: no cell cuts them,
+//! every painter draws the veil and the shake, and filling the whole frame
+//! with a solid cell (how a frame is cleared) removes them.
 
 use crate::prelude::*;
 
@@ -61,11 +61,13 @@ impl TransitionNote {
 }
 
 /// A frame's whole-frame fields, kept boxed by the buffer (`None` when
-/// both are), so a frame without them, nearly every frame, stays small.
+/// all are at their defaults), so a frame without them, nearly every
+/// frame, stays small.
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Default)]
 pub(super) struct WholeFrame {
     veil: Option<Veil>,
     note: Option<TransitionNote>,
+    shake: (i32, i32),
 }
 
 impl GlyphBuffer {
@@ -93,6 +95,32 @@ impl GlyphBuffer {
         self.whole.as_deref().and_then(|whole| whole.note)
     }
 
+    /// Moves the whole frame by `(dx, dy)` whole console pixels as it is
+    /// painted: its backdrop, cells and items, never its veil
+    /// ([`shake`](crate::frame::shake)). Every painter draws it so; what
+    /// moves past an edge is cut off or drawn over what is around the
+    /// console, and the edge left bare shows the clear colour. Filling the
+    /// whole buffer with a solid cell sets it back to `(0, 0)`.
+    ///
+    /// ```
+    /// use shuyi_ui::frame::{Cell, GlyphBuffer, Rgb};
+    /// let black = Rgb::new(0, 0, 0);
+    /// let mut buf = GlyphBuffer::new(4, 2, Cell::new(' ', black, black));
+    /// buf.set_shake(3, -1);
+    /// assert_eq!(buf.shake(), (3, -1));
+    /// buf.fill_rect(buf.bounds(), Cell::new(' ', black, black));
+    /// assert_eq!(buf.shake(), (0, 0));
+    /// ```
+    pub fn set_shake(&mut self, dx: i32, dy: i32) {
+        self.change_whole(|whole| whole.shake = (dx, dy));
+    }
+
+    /// How far the whole frame is moved as it is painted, in whole console
+    /// pixels ([`set_shake`](Self::set_shake)): `(0, 0)` unless it shakes.
+    pub fn shake(&self) -> (i32, i32) {
+        self.whole.as_deref().map_or((0, 0), |whole| whole.shake)
+    }
+
     /// Changes the whole-frame fields with `change`, keeping `None` for
     /// none, so two frames without them are equal.
     fn change_whole(&mut self, change: impl FnOnce(&mut WholeFrame)) {
@@ -102,7 +130,7 @@ impl GlyphBuffer {
     }
 
     /// Shows all of `other` in place of this frame (its cells, items,
-    /// backdrop, veil and note), keeping this frame's painted pictures
+    /// backdrop, veil, note and shake), keeping this frame's painted pictures
     /// (with those `other` shows), widths and key caps: a frame kept from
     /// before, shown again in the buffer its owner draws into.
     pub(crate) fn show_frame_of(&mut self, other: &GlyphBuffer) {

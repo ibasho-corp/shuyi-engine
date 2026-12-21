@@ -1,7 +1,8 @@
 //! The player's settings: the engine's (how fast dialogue text is
 //! revealed, whether the game fills the screen, the color theme, the
 //! volume of each sound group ([`Volumes`]), the frame cap, the layout
-//! picked and the language picked) and the game's own
+//! picked, the language picked, and how much the frame moves and flashes:
+//! [`Motion`], the shake strength and flashing) and the game's own
 //! ([`Settings::game`], a [`GameSettings`]). [`Ctx`](crate::Ctx) loads
 //! them with its storage, from one record under [`SETTINGS_KEY`] in the
 //! profile in use, whose form the game decides
@@ -188,6 +189,40 @@ impl TextSpeed {
     }
 }
 
+/// How much the frame moves on its own, as the player set it: a player
+/// who needs less motion picks [`Reduced`](Self::Reduced), and a screen's
+/// idle decoration then holds still
+/// ([`Ctx::shows_idle_motion`](crate::Ctx::shows_idle_motion)), as should
+/// whatever shakes or slides for show.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
+pub enum Motion {
+    /// Everything moves as the game draws it.
+    #[default]
+    Full,
+    /// Less motion: no idle decoration, nothing shaking or sliding for
+    /// show.
+    Reduced,
+}
+
+impl Motion {
+    /// Every choice, the default first.
+    pub const ALL: [Self; 2] = [Self::Full, Self::Reduced];
+
+    /// The key of the name an options screen shows
+    /// ([`Ctx::text`](crate::Ctx::text)).
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Full => "options.value.full",
+            Self::Reduced => "options.value.reduced",
+        }
+    }
+}
+
+/// The strongest shake setting ([`Settings::shake_strength`]), the
+/// default: a frame shakes as the game asks. 0 shakes nothing.
+pub const MAX_SHAKE_STRENGTH: u8 = 100;
+
 /// What the game's sound does while its window has no focus.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[non_exhaustive]
@@ -307,6 +342,9 @@ struct EngineOnly {
     frame_cap: FrameCap,
     layout: Option<String>,
     language: Option<String>,
+    motion: Motion,
+    shake_strength: u8,
+    flashing: bool,
     #[serde(skip_serializing, deserialize_with = "old_volume")]
     music_volume: Option<u8>,
     #[serde(skip_serializing, deserialize_with = "old_volume")]
@@ -331,6 +369,9 @@ impl EngineOnly {
             frame_cap: s.frame_cap,
             layout: s.layout.map(|l| l.name().to_owned()),
             language: language_to_text(s.language.as_ref()),
+            motion: s.motion,
+            shake_strength: s.shake_strength,
+            flashing: s.flashing,
             music_volume: None,
             sound_volume: None,
             voice_volume: None,
@@ -360,6 +401,9 @@ impl GameSettings for () {
             frame_cap: file.frame_cap,
             layout: file.layout.as_deref().and_then(Layout::from_name),
             language: language_from_text(file.language.as_deref()),
+            motion: file.motion,
+            shake_strength: file.shake_strength.min(MAX_SHAKE_STRENGTH),
+            flashing: file.flashing,
             ..Settings::default()
         })
     }
@@ -399,6 +443,18 @@ pub struct Settings<S: GameSettings> {
     /// shows it at once. A language the game has no pack for shows
     /// through its chain ([`Lang::chain`](shuyi_assets::lang::Lang::chain)).
     pub language: Option<LangCode>,
+    /// How much the frame moves on its own ([`Motion`]).
+    pub motion: Motion,
+    /// How strongly the frame shakes, 0 (not at all) to
+    /// [`MAX_SHAKE_STRENGTH`] (as the game asks): a shake's trauma is
+    /// scaled by it, `trauma × shake_strength / 100`
+    /// ([`Shake`](crate::frame::shake::Shake)).
+    pub shake_strength: u8,
+    /// Whether the frame may flash at full strength. Off, a
+    /// [`Flash`](crate::frame::flash::Flash) is at most
+    /// [`GENTLE_FLASH`](crate::frame::flash::GENTLE_FLASH) strong. On or
+    /// off, no more than three flashes start in any one second.
+    pub flashing: bool,
     /// The game's own settings.
     pub game: S,
 }
@@ -414,6 +470,9 @@ impl<S: GameSettings> Default for Settings<S> {
             frame_cap: S::DEFAULT_FRAME_CAP,
             layout: None,
             language: None,
+            motion: Motion::Full,
+            shake_strength: MAX_SHAKE_STRENGTH,
+            flashing: true,
             game: S::default(),
         }
     }
@@ -485,6 +544,9 @@ mod tests {
         assert_eq!(s.frame_cap, FrameCap::Fps(60));
         assert_eq!(s.layout(), None);
         assert_eq!(s.language, None);
+        assert_eq!(s.motion, Motion::Full);
+        assert_eq!(s.shake_strength, 100);
+        assert!(s.flashing);
         assert_eq!(s.game, Prefs::default());
     }
 
@@ -504,6 +566,9 @@ mod tests {
         s.voices = false;
         s.volumes.set(VOICE, 5);
         s.frame_cap = FrameCap::Off;
+        s.motion = Motion::Reduced;
+        s.shake_strength = 0;
+        s.flashing = false;
         s.game.speed = 9;
         assert_eq!(s.layout(), Some(LEFT_HANDED));
         let mut kept = Settings::default().with_layout(LEFT_HANDED);
@@ -728,6 +793,45 @@ mod tests {
             "{text}"
         );
         assert_eq!(super::Settings::from_ron(&text), Ok(s));
+    }
+
+    #[test]
+    fn the_motion_shake_and_flashing_are_saved_and_an_old_save_reads_the_defaults() {
+        let mut toy = Settings::default();
+        toy.motion = Motion::Reduced;
+        toy.shake_strength = 50;
+        toy.flashing = false;
+        let text = toy.to_ron();
+        assert!(
+            text.contains("motion:Reduced,shake_strength:50,flashing:false"),
+            "{text}"
+        );
+        assert_eq!(Settings::from_ron(&text), Ok(toy));
+        let mut engine = super::Settings::<()>::default();
+        engine.motion = Motion::Reduced;
+        engine.shake_strength = 0;
+        engine.flashing = false;
+        let text = engine.to_ron();
+        assert!(
+            text.contains("motion:Reduced,shake_strength:0,flashing:false"),
+            "{text}"
+        );
+        assert_eq!(super::Settings::from_ron(&text), Ok(engine));
+        // Saves from before them read the defaults.
+        let read =
+            |s: Result<Settings, String>| s.map(|s| (s.motion, s.shake_strength, s.flashing));
+        assert_eq!(
+            read(Settings::from_ron("Toy(speed: 1)")),
+            Ok((Motion::Full, 100, true))
+        );
+        let old = super::Settings::<()>::from_ron("(text_speed: Fast)")
+            .map(|s| (s.motion, s.shake_strength, s.flashing));
+        assert_eq!(old, Ok((Motion::Full, 100, true)));
+        // A strength past the most reads as the most.
+        let past = super::Settings::<()>::from_ron("(shake_strength: 250)");
+        assert_eq!(past.map(|s| s.shake_strength), Ok(100));
+        let keys: Vec<_> = Motion::ALL.iter().map(|m| m.key()).collect();
+        assert_eq!(keys, ["options.value.full", "options.value.reduced"]);
     }
 
     #[test]

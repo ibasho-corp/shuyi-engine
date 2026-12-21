@@ -1268,3 +1268,18 @@ fn the_default_look_wears_the_named_frame_and_keeps_one_given() {
     let own = single.with_frame(Some(focus));
     assert_eq!(c.panel_look(PanelKind::Menu, own), own);
 }
+
+#[test]
+fn idle_motion_shows_only_with_the_switch_on_and_the_players_motion_full() {
+    use crate::settings::Motion;
+    let mut seen = Vec::new();
+    for idle in [IdleMotion::Off, IdleMotion::On] {
+        for motion in Motion::ALL {
+            let mut c = crate::toy::ctx();
+            c.idle_motion = idle;
+            let _ = c.preview_settings(|s| s.motion = motion);
+            seen.push(c.shows_idle_motion());
+        }
+    }
+    assert_eq!(seen, [false, false, true, false]);
+}

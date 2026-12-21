@@ -29,7 +29,8 @@
 //! Over everything, a buffer may hold one [`Veil`]: a colour over the
 //! whole frame, which no cell cuts and every painter draws last; and a
 //! [`TransitionNote`] saying which screen transition look it shows
-//! (ADR-0230). Both are look only.
+//! (ADR-0230); and the whole frame may be moved by a shake
+//! ([`GlyphBuffer::set_shake`]). All are look only.
 //!
 //! Text is drawn left to right, one character to a cell, but a wide one
 //! (a Japanese or Chinese character, as the buffer's [`CellWidths`] say)
@@ -2591,11 +2592,12 @@ mod tests {
     }
 
     #[test]
-    fn only_a_solid_fill_of_the_whole_frame_removes_the_veil_and_the_note() {
+    fn only_a_solid_fill_of_the_whole_frame_removes_the_veil_the_note_and_the_shake() {
         let mut b = buf(4, 2);
         let set = |b: &mut GlyphBuffer| {
             b.set_veil(Some(Veil::new(FG, 9)));
             b.set_transition_note(Some(TransitionNote::new("fade", 1)));
+            b.set_shake(-3, 2);
         };
         set(&mut b);
         // A part of the frame, or a see-through fill, keeps them.
@@ -2605,8 +2607,14 @@ mod tests {
         b.fill_rect(b.bounds(), hole);
         assert_eq!(b.veil(), Some(Veil::new(FG, 9)));
         assert_eq!(b.transition_note(), Some(TransitionNote::new("fade", 1)));
+        assert_eq!(b.shake(), (-3, 2));
         b.fill_rect(b.bounds(), Cell::new(' ', FG, BG));
         assert_eq!((b.veil(), b.transition_note()), (None, None));
+        assert_eq!(b.shake(), (0, 0));
+        // A frame shaken back to (0, 0) is a frame never shaken.
+        b.set_shake(1, 1);
+        b.set_shake(0, 0);
+        assert_eq!(b, buf(4, 2));
     }
 
     #[test]

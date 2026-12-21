@@ -92,12 +92,15 @@
 //! `--- veil: colour alpha ---` (the colour as the legend prints it), and
 //! one showing a screen transition look a line
 //! `--- transition: fade 375/1000 ---` (the look's name and how far it is,
-//! [`TransitionNote`](crate::frame::TransitionNote)), in that order, after
-//! the glyph styles and before the backdrop, each only when present:
+//! [`TransitionNote`](crate::frame::TransitionNote)), and one moved by a
+//! shake a line `--- shake: dx,dy ---` (whole console pixels,
+//! [`GlyphBuffer::set_shake`]), in that order, after the glyph styles and
+//! before the backdrop, each only when present:
 //!
 //! ```text
 //! --- veil: black 128 ---
 //! --- transition: fade 375/1000 ---
+//! --- shake: 2,-1 ---
 //! ```
 //!
 //! A see-through cell gets a key of its own, whose legend line
@@ -239,7 +242,8 @@ impl GlyphBuffer {
 }
 
 impl GlyphBuffer {
-    /// The veil's line and the transition note's, each if present.
+    /// The veil's line, the transition note's and the shake's, each if
+    /// present.
     fn whole_frame_lines(&self, out: &mut String, name: &dyn Fn(Rgb) -> String) {
         if let Some(veil) = self.veil() {
             let _ = writeln!(out, "--- veil: {} {} ---", name(veil.color), veil.alpha);
@@ -247,6 +251,10 @@ impl GlyphBuffer {
         if let Some(note) = self.transition_note() {
             let (look, permille) = (note.look, note.permille);
             let _ = writeln!(out, "--- transition: {look} {permille}/1000 ---");
+        }
+        let (dx, dy) = self.shake();
+        if (dx, dy) != (0, 0) {
+            let _ = writeln!(out, "--- shake: {dx},{dy} ---");
         }
     }
 }
@@ -664,10 +672,12 @@ mod tests {
         );
         b.set_veil(Some(Veil::new(Rgb::new(1, 2, 3), 0)));
         b.set_transition_note(Some(TransitionNote::new("fade", 375)));
+        b.set_shake(2, -1);
         let scene = alloc::rc::Rc::new(GlyphBuffer::new(1, 1, Cell::new('s', text, panel)));
         b.set_backdrop(scene, Rect::new(0, 0, 1, 1), (0.0, 0.0), 1);
         let snapshot = b.to_snapshot(&p);
-        let lines = "--- veil: #010203 0 ---\n--- transition: fade 375/1000 ---\n--- backdrop:";
+        let lines = "--- veil: #010203 0 ---\n--- transition: fade 375/1000 ---\n\
+                     --- shake: 2,-1 ---\n--- backdrop:";
         assert!(
             snapshot.starts_with(&format!("{plain}{lines}")),
             "{snapshot}"

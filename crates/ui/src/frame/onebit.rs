@@ -20,7 +20,9 @@
 //! half of a wide one in its own cell: the font's one-bit atlas keeps the
 //! halves as two cells),
 //! `Over` items, the [flipping](Shade::flips) rectangles, which flip what
-//! is under them, and last the frame's [`Veil`](crate::frame::Veil): its
+//! is under them, and last the frame's [`Veil`](crate::frame::Veil), not
+//! moved by the frame's [shake](GlyphBuffer::shake) as all the rest is
+//! (the edge it leaves bare is the white ground): its
 //! colour's shade, as a rectangle's, where a sprite of opacity `alpha`
 //! would show a pixel, so a fade dithers in the order sprites fade in.
 //! A sprite or a rectangle [added](Blend::Add) draws only its white
@@ -479,7 +481,7 @@ pub fn render_marked(
 /// screen where they may differ: around a changed cell (one pixel more
 /// for a glyph's edge), under a changed item (the old and the new one),
 /// the window of a changed backdrop, and a painted item whose picture
-/// changed; the whole screen when the veil changed. The colours are
+/// changed; the whole screen when the veil or the shake changed. The colours are
 /// drawn as `shades` says (as they were for `old`).
 pub fn render_changed(
     old: &GlyphBuffer,
@@ -489,12 +491,12 @@ pub fn render_changed(
     shades: &impl Shades,
     out: &mut Frame,
 ) {
-    if old.spec() != new.spec() || old.veil() != new.veil() {
+    if old.spec() != new.spec() || old.veil() != new.veil() || old.shake() != new.shake() {
         render(new, font, images, shades, out);
         return;
     }
     let mut dirty = Tiles::default();
-    let place = Place::ORIGIN;
+    let place = Place::of(new);
     let reach = Reach::of(new, font, 1);
     let changed = |x: i32, y: i32| old.get(x, y) != new.get(x, y);
     // A continuation draws its first cell's glyph's right half: it is
@@ -614,7 +616,7 @@ fn draw<I: Images, S: Shades>(
     region: Clip,
     mark: &mut impl FnMut(Phase),
 ) {
-    let place = Place::ORIGIN;
+    let place = Place::of(buf);
     if let Some(backdrop) = buf.backdrop() {
         let window = place.screen(backdrop.clip_px());
         let clip = region.within(window);
@@ -707,6 +709,17 @@ impl Place {
         y: 0,
         scale: 1,
     };
+
+    /// Where the screen's own buffer is drawn: from the top-left, moved by
+    /// its [shake](GlyphBuffer::shake).
+    fn of(buf: &GlyphBuffer) -> Self {
+        let (dx, dy) = buf.shake();
+        Self {
+            x: offset(i64::from(dx)),
+            y: offset(i64::from(dy)),
+            ..Self::ORIGIN
+        }
+    }
 
     /// The screen pixels of buffer pixels `r`.
     fn screen(self, r: PxRect) -> Clip {

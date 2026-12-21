@@ -8,6 +8,7 @@ use insta::assert_snapshot;
 use shuyi_core::Pos;
 use shuyi_platform::harness::Harness;
 use shuyi_ui::grid::{GridSkin, MapScene, MapUnit};
+use shuyi_ui::settings::Motion;
 use shuyi_ui::toy::grid::{AREA, Field, GLYPH, MOVE, Piece, SPRITE_WALK};
 use shuyi_ui::toy::{self, Toy};
 use shuyi_ui::{Game, GameHooks, IdleMotion};
@@ -145,6 +146,15 @@ fn the_fields_clock_holds_while_idle_motion_is_off() {
     assert!(clock >= 1000, "{clock}");
     assert_eq!(clock, h.ctx().clock_ms());
     assert_eq!(scene(&h).clock_ms, clock);
+    // With idle motion on and the player's motion reduced, it holds.
+    let mut ctx = toy::ctx();
+    ctx.idle_motion = IdleMotion::On;
+    let _ = ctx.preview_settings(|s| s.motion = Motion::Reduced);
+    let screen = Field::pictures(&ctx);
+    let mut h = Harness::new(Game::new(ctx, Box::new(screen), GameHooks::default()));
+    h.wait(1.0);
+    assert_eq!(field(&h).clock_ms, 0);
+    assert_eq!(scene(&h).clock_ms, 0);
 }
 
 #[test]

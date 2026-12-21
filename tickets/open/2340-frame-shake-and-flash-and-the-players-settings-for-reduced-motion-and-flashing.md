@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.5 / gpt-6.1-terra
 effort: high
-status: todo
+status: in-progress
 blocked_by: ["2339", "4105"]
 nick_input: none
 completed:
@@ -75,6 +75,15 @@ what happened. A screen asks for them as it asks for a sound.
 
 None.
 
+## Open questions
+
+- Q1 [fact] Does the grid template's saved form (`templates/grid/crates/game/src/settings.rs`) still exist? | default: no, templates are data since 2501 | settled by doc: 2501 (`templates/shuyi-default` holds no settings form; the blank game uses `()`)
+- Q2 [fact] Does `frame-png` still paint with its own `Painter::render`? | default: no, it calls the raster's | settled by doc: crates/cli/src/frame_png.rs:796 (2332 moved it into `shuyi_ui::frame::raster`)
+- Q3 [fact] Does the one-bit renderer already flip pixels under a veil whose shade flips? | default: yes | settled by doc: crates/ui/src/frame/onebit.rs:642 and onebit/reference.rs:69 (2339 drew it with `Pen::Flip`)
+- Q4 [fact] Are 2314, 2351 and 2110 done? | default: no, so the `if not` branches hold | settled by doc: 2314, 2351 and 2110 are in `tickets/open/`
+- Q5 [technical] Where do the playing shake and flash live? | default: in `Game`, beside the look playing, with `FrameShake` and the flash's start | settled by agent: Scope, *Asking*
+- Q6 [fact] Does ADR-0230 already name the shake as a whole-frame field? | default: yes | settled by doc: ADR-0230 §3
+
 ## Scope
 
 **In:**
@@ -111,13 +120,11 @@ None.
   three fields, and an old saved form without them reads the defaults
   (`#[serde(default)]`, as today):
   - the toy's (`crates/ui/src/toy.rs`);
-  - the grid template's (`templates/grid/crates/game/src/settings.rs`);
   - the engine's `impl GameSettings for ()` (`crates/ui/src/settings.rs`,
     from 2511, which the blank template uses);
   - `examples/hello-grid/src/settings.rs`.
 
-  The templates aren't formatted by `cargo fmt --all`; CI's template
-  job checks them.
+  (The grid template's form is gone since 2501, Q1.)
 - **`shuyi_ui::frame::shake`** (`crates/ui/src/frame/shake.rs`,
   `no_std`, integers only):
   - `Shake { trauma: u16, max_px: u8 }`, what a screen asks for:
@@ -156,20 +163,20 @@ None.
     console's clear rectangle stays where it is; the layers and the
     backdrop's window move by the offset times the scale. What moves
     past the console's place is drawn over the black around it;
-  - `frame-png` (`Painter::render`, `crates/cli/src/frame_png.rs:437`):
-    the picture keeps its size. The layers and the backdrop's window
+  - `frame-png`, which paints through the raster
+    (`shuyi_ui::frame::raster::Painter::render`, 2332, Q2): the picture
+    keeps its size. The layers and the backdrop's window
     move, what moves past an edge is cut off, and the edge left bare
     stays the clear colour;
   - the one-bit renderer (`onebit.rs` and `onebit/reference.rs`, kept
     equal): drawn at a `Place` moved from `Place::ORIGIN` by whole
     pixels, the edge left bare in the white ground. `render_changed`
     redraws the whole screen when the shake changed;
-  - The move goes in `shuyi_ui::frame::raster` (2332) too.
 - **Flash, on 2339's veil:** while a flash shows, `Game` sets the veil
   to its colour at `Flash::alpha`, in place of any veil 2339's `compose`
   set. A newer flash replaces the one showing.
   - The one-bit renderer, and its reference, draw a veil whose colour's
-    shade flips (`shades.shape(color).flips`, as a rectangle's) by
+    shade flips (2339 already does, Q3: this ticket tests it) (`shades.shape(color).flips`, as a rectangle's) by
     flipping the pixels it covers where `shows(alpha, x, y)`. So a flash
     in that colour shows whatever is under it, as a flipping rectangle
     does today.
@@ -302,7 +309,7 @@ in the Completion notes.
 - [ ] Under `Motion::Reduced` nothing shakes, and a `Wipe` or `Dissolve`
       draws the same frames as a `Fade` of the same length.
 - [ ] `shake_strength` at 0 gives no offset; at 50 it halves the trauma.
-- [ ] The toy, the grid template, the engine's `()` settings and
+- [ ] The toy, the engine's `()` settings and
       hello-grid save the three fields and read them back; a saved form
       without them reads the defaults.
 - [ ] The one-bit renderer and its reference give equal frames with a
@@ -328,6 +335,11 @@ in the Completion notes.
   for a shake and a flash and reads the `shake` and `veil` lines; one
   look test that reads pixels of the moved frame (`AGENTS.md` rule 9);
   the picture snapshots.
+
+## Progress
+
+- Orient: done; ticket fixed for Q1–Q4. Next: settings, rows, saved forms.
+- Steps 2–4: done (settings, rows, saved forms, `shows_idle_motion`, shake.rs, flash.rs, the frame's shake in every painter), tests green; 684 counted lines before step 5, so the size valve holds: step 5 moves to a follow-up. Next: clippy, the follow-up ticket, docs, archive.
 
 ## Completion notes
 
