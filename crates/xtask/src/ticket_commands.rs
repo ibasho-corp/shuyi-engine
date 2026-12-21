@@ -2,7 +2,7 @@
 //! §3 as ADR-0211 amends it): `cargo xtask ticket-commands --write | --check`.
 //!
 //! Each `--json` answer of `tickets ready`, `footprint`, `conflicts`,
-//! `doubt` and `show` is an [`Answer`]: a first field `"schema":
+//! `doubt`, `show` and `graph` is an [`Answer`]: a first field `"schema":
 //! "shuyi-tickets/<command>/v<N>"`, then the command's report. Its JSON
 //! Schema, generated from the report's type, is checked in as
 //! [`DIR`]`/<command>.v<N>.schema.json`; a test fails when the two differ.
@@ -29,7 +29,7 @@ use serde_json::Value;
 
 use crate::contract::compat::{self, Side};
 use crate::docs_rules;
-use crate::tickets::{self, Pr, PrKind, conflicts, doubt, footprint, ready, show};
+use crate::tickets::{self, Pr, PrKind, conflicts, doubt, footprint, graph, ready, show};
 
 /// The folder of the schemas.
 pub const DIR: &str = "tools/ticket-commands";
@@ -74,6 +74,11 @@ impl Report for doubt::Report {
 
 impl Report for show::Item {
     const COMMAND: &'static str = "show";
+    const VERSION: u32 = 1;
+}
+
+impl Report for graph::Report {
+    const COMMAND: &'static str = "graph";
     const VERSION: u32 = 1;
 }
 
@@ -162,6 +167,7 @@ pub fn generated() -> Vec<Generated> {
         generated_of::<conflicts::Report>(),
         generated_of::<doubt::Report>(),
         generated_of::<show::Item>(),
+        generated_of::<graph::Report>(),
     ]
 }
 

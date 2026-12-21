@@ -61,6 +61,7 @@ mod criteria;
 pub mod docs;
 pub mod doubt;
 pub mod footprint;
+pub mod graph;
 mod guard;
 pub(crate) mod marks;
 mod moved;
@@ -194,7 +195,7 @@ impl Folder {
 }
 
 /// The fields pulled out of a ticket's frontmatter that later checks need.
-#[derive(Default)]
+#[derive(Debug, Default, PartialEq, Eq)]
 struct TicketFields {
     id: Option<String>,
     /// The title: the PR's done ticket's is compared with the base's (3554),
@@ -208,6 +209,9 @@ struct TicketFields {
     /// (ticket 2053), and whether a done one needs a `Guard:` line (3574).
     kind: Option<String>,
     effort: Option<String>,
+    /// The `model` pair, as written: how Shuyi Crew's `step` starts the
+    /// ticket (`tickets graph`, ticket 4063).
+    model: Option<String>,
     /// `nick_input`: an open product question needs `decision` (3735).
     nick_input: Option<String>,
     blocked_by: Option<Vec<String>>,
@@ -536,6 +540,7 @@ fn read_fields(map: &serde_norway::Mapping) -> TicketFields {
         completed: scalar_string(map, "completed"),
         kind: scalar_string(map, "type"),
         effort: scalar_string(map, "effort"),
+        model: scalar_string(map, "model"),
         nick_input: scalar_string(map, "nick_input"),
         ..TicketFields::default()
     }

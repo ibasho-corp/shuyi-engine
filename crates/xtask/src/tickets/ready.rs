@@ -30,7 +30,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    Folder, SiblingTickets, Sources, Ticket, is_sibling_id, marks, release, sibling_ticket_ids,
+    Folder, SiblingTickets, Sources, Ticket, TicketFields, is_sibling_id, marks, release,
+    sibling_ticket_ids,
 };
 
 /// One line of the listing.
@@ -49,6 +50,10 @@ pub(super) struct Row<'a> {
     pub rank: Option<u32>,
     /// The line of the first `docs/ROADMAP.md` row naming it.
     pub first_line: Option<usize>,
+    /// Its frontmatter, which `tickets graph` reads apart (ticket 4063).
+    pub fields: &'a TicketFields,
+    /// Its file, from the repository's root (`tickets/open/2100-x.md`).
+    pub path: &'a str,
 }
 
 /// The listing: the ready tickets, those that wait only on game tickets
@@ -171,6 +176,8 @@ pub(super) fn ready<'a>(
             waits,
             rank: ticket.fields.rank,
             first_line: first.get(id).copied(),
+            fields: &ticket.fields,
+            path: &ticket.display_path,
         };
         if row.why.is_none() {
             listing.ready.push(row);
