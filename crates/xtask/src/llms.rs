@@ -13,8 +13,8 @@
 //!   3955), the released versions' copies and the optional reading;
 //! - `llms-full.txt`: every twin in one file, under [`FULL_BUDGET_BYTES`],
 //!   warning within [`FULL_MARGIN_BYTES`] of it; a section with
-//!   `extra.lookup` (the problem codes) is its own page and a list of its
-//!   pages' links; a table's rows whose `New to` cell names only the
+//!   `extra.lookup` (the problem codes, the guides) is its own page and a
+//!   list of its pages' links; a table's rows whose `New to` cell names only the
 //!   newcomers it leaves out go too (the glossary's, ticket 2886);
 //! - the contract's schemas at `/contract/schemas/v<N>/`, with an index.
 //!
