@@ -1572,7 +1572,7 @@ the engine's words. None changes what Visions of Shuyi gets.
 | 4134 | Every engine screen can be used and left with the pointer alone |
 | 4135 | A scroll bar widget: a track, a thumb to drag, arrows that step and a click on the track that pages |
 | 4136 | A text field takes the pointer: a click focuses it and places the caret, a drag selects |
-| 4241 | `game-green` reads a list of games: those whose green holds a release, and those only reported |
+| 4241 (done) | `game-green` reads a list of games: those whose green holds a release, and those only reported |
 
 ### Requests from the game
 
