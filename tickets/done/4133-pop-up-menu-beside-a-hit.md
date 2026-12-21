@@ -109,6 +109,8 @@ Deviations: Q5 (gap) settled as no gap, clamp: a gap of one cell would leave a s
 Game search: nothing in the game uses a `PopupMenu`; the type is new, so nothing there changes.
 
 Follow-ups: none
+Coordinated: 4153 (4153 adds `mod shake_flash;` to `crates/ui/tests/it/main.rs` and a section to `games-and-screens.md`, and lands first; this ticket adds `mod popup;` and one paragraph and keeps both on its merge of main; the page's word cap in `tools/book-budget.ron` is raised again then, if the count needs it)
+Breaking: none, a new widget only.
 Book: the games-and-screens chapter's widgets section gains a paragraph on `PopupMenu`.
 Skills: none, no schema, template, format or problem code changed.
 Contract: none, `PopupMenu` is a widget of `shuyi-ui`; no contract operation or field changed.
