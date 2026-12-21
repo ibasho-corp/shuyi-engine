@@ -1098,7 +1098,7 @@ is done.
 | 3242 | `check --target` compares each target's scale with the game's `DEFAULT_SCALE` (after 2333) |
 | 2335 | Rotated sprites: an angle around a pivot and `flip_y`, with an integer `Angle` in `shuyi-core` |
 | 2336 | Drawn shapes for every game: lines, circles and polygons |
-| 2337 | Tints and blend modes on sprites and overlays |
+| 2337 (done) | Tints and blend modes on sprites and overlays |
 | 2338 (done) | Nine-slice and tiled pictures, and a picture frame for the engine's panels and text boxes |
 | 2224 (done) | Proportional fonts: an ADR for text off the cell grid, a font kind of its own, and BMFont read directly |
 | 3804 (done) | TTF and OTF baked by the font tools: `font-atlas --px` for cells, and `text-font` for proportional fonts (after 2224) |
