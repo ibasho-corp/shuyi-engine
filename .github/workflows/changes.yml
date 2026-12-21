@@ -26,8 +26,10 @@ name: Changes
 #     (`site/tutorial-steps/**`, ticket 2858), the book's exercises
 #     (`site/exercises/**`), the book's game (`site/snippets/**`, a member
 #     of the workspace), the tries' pictures
-#     (`site/static/tutorial-tries/**`) and `site/config.toml` (xtask's
-#     `llms` tests read it).
+#     (`site/static/tutorial-tries/**`), `site/config.toml` (xtask's
+#     `llms` tests read it) and the install scripts
+#     (`site/static/install.sh`, `site/static/install.ps1`: `shuyi-cli`'s
+#     tests hold their last lines to the engine's recommendation, 4062).
 # The rest is docs-only: other `*.md`, `docs/**`, `tickets/**`, `.claude/**`.
 # The rest of `site/` is website-only, neither code nor docs (ticket 3501):
 # its templates, styles, scripts and data are read by the `site` job alone,

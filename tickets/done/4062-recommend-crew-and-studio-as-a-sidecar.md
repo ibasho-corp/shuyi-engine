@@ -251,6 +251,12 @@ tickets it leaves or saying `Follow-ups: none`.)*
   a rewritten section still fails, and a pin moved without a section
   still fails `crew-pin --check`, which holds the last section to the
   pin. Tested in `a_pin_pr_keeps_the_bases_sections_and_moves_from_its_pin`.
+- The copies' test reads `site/static/install.sh` and `install.ps1`,
+  which CI classed as site-only, so a push changing only them would have
+  reused a run that never read them (`ci_reuse`'s guard,
+  `the_paths_the_crates_name_are_code`, failed on it).
+  `scripts/ci-changes.sh` now classes both as `code`, and
+  `.github/workflows/changes.yml`'s comment lists them.
 - The book's quick start went 59 words over its cap of 1,800 with the
   section; `tools/book-budget.ron` raises it to 1,860, its row saying
   why (the decision puts the text where the reader installs).
