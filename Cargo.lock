@@ -2585,6 +2585,7 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+ "shuyi-alloc-count",
  "shuyi-assets",
  "shuyi-core",
 ]

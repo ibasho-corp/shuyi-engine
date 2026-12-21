@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-20
 ---
 
 # 4052 — check-leaks searches private language packs and tables, and flags byte-equal private files
@@ -86,14 +86,14 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A fixture whose public README quotes a string of a private language pack fails, naming the README's line and the pack's file, without quoting the string.
-- [ ] A string from a file named in `leaks.text` is found the same way.
-- [ ] A public file byte-equal to a private picture fails, naming both paths.
-- [ ] A project without `leaks.text` and with no packs gets the same result as before (the existing tests pass unchanged).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] A fixture whose public README quotes a string of a private language pack fails, naming the README's line and the pack's file, without quoting the string.
+- [x] A string from a file named in `leaks.text` is found the same way.
+- [x] A public file byte-equal to a private picture fails, naming both paths.
+- [x] A project without `leaks.text` and with no packs gets the same result as before (the existing tests pass unchanged).
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -103,6 +103,12 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+`check-leaks` reads the string values of every `lang/<tag>/*.ron` pack under the private folders and of the files `private_assets.leaks.text` globs name (RON, JSON, CSV by extension), searched with the `.dlg` phrase rules, named by file alone. A tracked file byte-equal to a private file of the folders fails with both paths (floor `COPY_FLOOR`, 256 bytes). 4012 was open, so the rules went into `check_leaks.rs` as it is; 4012's text already says to carry them over. No deviations. Globs are matched by a small matcher (`*`, `?`, `**`) to avoid a new dependency; a table that doesn't parse is an error naming the file only.
+
+Searched the game: not needed, the change adds checks and a defaulted field; a game with packs or equal copies under its private folders will now fail where it passed (that is the point).
+
+Behaviour: shuyi-cli: `check-leaks` also fails a tracked file that quotes a private language pack's or listed table's string, or is byte-equal to a private file of 256 bytes or more.
+Book: updated, `targets-and-export.md`.
+Skills: updated, `skills/shuyi-private-files/SKILL.md` §6.
+Coordinated: told 3612 and 4050 before the first edit; no overlap.
+Follow-ups: none

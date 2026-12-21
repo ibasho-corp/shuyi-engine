@@ -16,6 +16,7 @@ cargo xtask ci-jobs --check   # each job of ci.yml has a row of tools/ci-jobs.ro
 cargo xtask check-devcontainers   # the book's dev container builds every step of site/tutorial/ and keeps the root's image and setup (ticket 2837); the steps resolve one set of features, native and web (`cargo tree`, ticket 2839)
 cargo xtask check-docs    # every *.md has a row in the docs map, docs/README.md; no two ADRs share a number
 cargo xtask check-platform-facts   # tools/platform-facts.ron: each locked device crate read at its version, each fact's pages and guard, a sign-off's ticket there, what waits naming an open ticket (ticket 3365); apart from check-layers, as it reads tickets/ (ticket 4239)
+cargo xtask check-games   # tools/games.ron, the games `game-green` reads: a context written once, a repository as `owner/name` (ticket 4241)
 cargo xtask check-guides  # docs/guides/ against docs/modules.ron: each answer covered, links and tickets there, the README's list (ticket 2004); apart from check-modules (ticket 4239)
 cargo xtask check-paths   # no tracked path over 150 characters: a game's Windows checkout by Cargo adds about 80 (ticket 2071)
 cargo xtask check-readme  # the README's Rust block is its site/snippets/ anchor, its picture and site links are there, it names no game ADR or ticket, and its block for a coding agent is site/llms-header.md's last paragraph (ticket 2843)

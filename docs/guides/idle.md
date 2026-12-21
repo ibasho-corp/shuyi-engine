@@ -46,7 +46,8 @@ over [`shuyi-core`](../../crates/core/), and keep every number in it:
 - Don't keep a count in the screen: what the player owns is the rules',
   so a save holds it.
 
-**The panels.** The engine's widgets today are `Menu`, `ListCursor`,
+**The panels.** The engine's widgets today are `Menu`, `PopupMenu` (a menu beside an entry
+that flips to stay in the frame), `ListCursor`,
 `Ask`, `NameEntry` and the wrapping and column helpers (the
 `shuyi-screen` skill, *The engine's own screens and widgets*). The rest
 of what a panel game needs is ticketed. Until a ticket lands, the screen
@@ -61,7 +62,6 @@ records a `Hit` for each area the pointer can press:
 | Button and pressable card | 4130 |
 | A slot grid for a long list | 4131 |
 | Pages that swap inside a frame whose side menu and header stay | 4132 |
-| A pop-up menu beside a hit | 4133 |
 | A scroll bar | 4135 |
 | Toasts | 4102 |
 | Floating text that rises and fades | 3277 |

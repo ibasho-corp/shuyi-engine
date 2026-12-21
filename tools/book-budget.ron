@@ -47,7 +47,8 @@ Budget(
         // and sort key on this page: no other chapter draws sprites. A
         // painted picture's tag (4151) is said where the painted picture is.
         (page: "frame-and-skins.md", words: 4650),
-        // Raised from 4,200 (ticket 4153): a shake and a flash are asked for
+        // The pop-up menu (4133) is said where the engine's widgets are, which is this page.
+        // Raised from 4,300 (ticket 4153): a shake and a flash are asked for
         // by a screen as its change's look is, through `ctx`, under the same
         // motion setting: told beside `ctx.transition_look`, not on another page.
         (page: "games-and-screens.md", words: 4400),

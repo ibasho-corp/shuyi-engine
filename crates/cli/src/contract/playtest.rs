@@ -27,7 +27,7 @@ use std::time::{Duration, Instant};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use shuyi_core::bots::playtest::{
-    Check, Found, PlayedTry, PlaytestReport, Tried, Tries, UNFINISHED, judge,
+    Check, Found, PlayedTry, PlaytestReport, Tried, Tries, UNFINISHED, judge, quantiles,
 };
 
 use super::codes::Code;
@@ -133,6 +133,13 @@ pub struct Played {
     /// The game's measures over its tries, by name.
     #[serde(default)]
     pub measures: BTreeMap<String, Spread>,
+    /// Each measure's p10, p50 and p90 over the tries that have it, by the
+    /// nearest-rank rule
+    /// ([`quantile`](shuyi_core::bots::playtest::quantile): the value at rank `ceil(q × n /
+    /// 100)` of the sorted values); a history kept before they were
+    /// measured has none.
+    #[serde(default)]
+    pub quantiles: BTreeMap<String, [i64; 3]>,
     /// Each try's commands and record, in seed order.
     #[serde(default)]
     pub tries: Vec<TryKept>,
@@ -454,10 +461,56 @@ fn was(now: &PlaytestOutput, previous: &PlaytestOutput, name: &str) -> Option<St
                 _ => None,
             })
     };
-    if rate(now).is_some() {
-        return rate(previous).map(|(s, n)| format!("was {s}/{n} succeed"));
+    let mut was = if rate(now).is_some() {
+        rate(previous).map(|(s, n)| format!("was {s}/{n} succeed"))
+    } else {
+        played.summary.first().map(|item| format!("was {item}"))
+    };
+    for change in quantile_changes(now, previous, name) {
+        let item = format!("was {change}");
+        was = Some(match was {
+            Some(head) => format!("{head} · {item}"),
+            None => item,
+        });
     }
-    played.summary.first().map(|item| format!("was {item}"))
+    was
+}
+
+/// What `name`'s quantile checks found in `previous` where `now` found
+/// another value: `p90 of turns 120`, one for each that changed.
+fn quantile_changes(now: &PlaytestOutput, previous: &PlaytestOutput, name: &str) -> Vec<String> {
+    let found = |output: &PlaytestOutput| -> Vec<(String, u8, Option<i64>)> {
+        output
+            .report
+            .checks
+            .iter()
+            .filter_map(|j| match (&j.check, &j.found) {
+                (
+                    Check::Quantile {
+                        entrant,
+                        measure,
+                        q,
+                        ..
+                    },
+                    Found::Quantile { value, .. },
+                ) if entrant == name => Some((measure.clone(), *q, *value)),
+                _ => None,
+            })
+            .collect()
+    };
+    let before = found(previous);
+    found(now)
+        .into_iter()
+        .filter_map(|(measure, q, value)| {
+            let (_, _, was) = before.iter().find(|(m, p, _)| *m == measure && *p == q)?;
+            (*was != value).then(|| format!("p{q} of {measure} {}", or_dash(*was)))
+        })
+        .collect()
+}
+
+/// `n` or a dash.
+fn or_dash(n: Option<i64>) -> String {
+    n.map_or_else(|| "–".to_owned(), |n| n.to_string())
 }
 
 /// Whether `tries` can be played: 1 to [`MAX_TRIES`] of them, each seed
@@ -590,7 +643,18 @@ fn play(
         until,
         heard,
     };
-    played(entrants, chosen, &checks, tries, &*plan.play, on)
+    // A plan that keeps no commands keeps no record either: a record is
+    // made from the commands.
+    let keep = plan.keep_commands;
+    let one = |entrant: usize, seed: u64, turns: u32| {
+        (plan.play)(entrant, seed, turns).map(|mut one| {
+            if !keep {
+                one.record = None;
+            }
+            one
+        })
+    };
+    played(entrants, chosen, &checks, tries, &one, on)
 }
 
 /// How a stage's tries are played: on how many threads, until when, and
@@ -693,6 +757,7 @@ pub(crate) fn played(
                 outcomes: BTreeMap::new(),
                 turns: None,
                 measures: BTreeMap::new(),
+                quantiles: BTreeMap::new(),
                 tries: kept,
             };
             tally(&mut played, &judged.tries);
@@ -728,6 +793,10 @@ fn tally(played: &mut Played, tries: &[Tried]) {
     }
     let turns: Vec<i64> = tries.iter().map(|t| i64::from(t.turns)).collect();
     played.turns = Spread::of(&turns);
+    played.quantiles = measures
+        .iter()
+        .filter_map(|(name, values)| Some(((*name).to_owned(), quantiles(values)?)))
+        .collect();
     played.measures = measures
         .into_iter()
         .filter_map(|(name, values)| Some((name.to_owned(), Spread::of(&values)?)))
@@ -973,6 +1042,7 @@ fn render(outputs: &[PlaytestOutput], brief: bool) -> String {
 /// width given, if one is.
 fn tally_lines(played: &Played, name: Option<(&str, usize)>) -> String {
     let spread = |s: &Spread| format!("{}–{}, mean {:.2}", s.min, s.max, s.mean);
+
     let outcomes: Vec<String> = played
         .outcomes
         .iter()
@@ -983,7 +1053,12 @@ fn tally_lines(played: &Played, name: Option<(&str, usize)>) -> String {
         lines.push(format!("turns: {}", spread(turns)));
     }
     for (measure, s) in &played.measures {
-        lines.push(format!("{measure}: {}, total {}", spread(s), s.total));
+        let mut line = format!("{measure}: {}, total {}", spread(s), s.total);
+        if let Some([p10, p50, p90]) = played.quantiles.get(measure) {
+            // Writing to a `String` can't fail.
+            let _ = write!(line, ", p10 {p10} p50 {p50} p90 {p90}");
+        }
+        lines.push(line);
     }
     let head = name.map(|(name, width)| format!("{name:<width$} · "));
     let mut out = String::new();

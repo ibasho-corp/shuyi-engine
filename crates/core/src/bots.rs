@@ -222,12 +222,57 @@ pub fn play_observed<R: Sides>(
     rules: &mut R,
     bots_by_side: &mut [(R::Side, &mut dyn Bot<R>)],
     limit: u32,
-    mut observe: impl FnMut(&R, &R::Command, &[R::Event]),
+    observe: impl FnMut(&R, &R::Command, &[R::Event]),
 ) -> Result<Report<R>, PlayError<R>>
 where
     R::Command: Clone,
 {
     let mut commands = Vec::new();
+    let (outcome, turns, _) = play_loop(rules, bots_by_side, limit, observe, |c| {
+        commands.push(c.clone());
+    })?;
+    Ok(Report {
+        outcome,
+        turns,
+        commands,
+    })
+}
+
+/// [`play_observed`] keeping no command, only how many were applied (up
+/// to `u32::MAX`): the report's [`commands`](Report::commands) is empty,
+/// and a try of millions of turns costs no memory for its length. A
+/// game's measures read the commands through `observe`, as they do in
+/// [`play_observed`].
+pub fn play_observed_lean<R: Sides>(
+    rules: &mut R,
+    bots_by_side: &mut [(R::Side, &mut dyn Bot<R>)],
+    limit: u32,
+    observe: impl FnMut(&R, &R::Command, &[R::Event]),
+) -> Result<(Report<R>, u32), PlayError<R>> {
+    let (outcome, turns, count) = play_loop(rules, bots_by_side, limit, observe, |_| {})?;
+    let report = Report {
+        outcome,
+        turns,
+        commands: Vec::new(),
+    };
+    Ok((report, count))
+}
+
+/// How a play ended: the outcome, the turn it stopped on, how many
+/// commands were applied.
+type Played<R> = (Option<<R as TurnRules>::Outcome>, u32, u32);
+
+/// The play both [`play_observed`] and [`play_observed_lean`] are: the
+/// outcome, the turn it stopped on and how many commands were applied;
+/// `keep` hears each one.
+fn play_loop<R: Sides>(
+    rules: &mut R,
+    bots_by_side: &mut [(R::Side, &mut dyn Bot<R>)],
+    limit: u32,
+    mut observe: impl FnMut(&R, &R::Command, &[R::Event]),
+    mut keep: impl FnMut(&R::Command),
+) -> Result<Played<R>, PlayError<R>> {
+    let mut count = 0u32;
     while rules.outcome().is_none() && rules.turn() <= limit {
         let side = rules.side_to_move();
         let Some((_, bot)) = bots_by_side.iter_mut().find(|(s, _)| *s == side) else {
@@ -237,7 +282,8 @@ where
         match rules.apply(&command) {
             Ok(events) => {
                 observe(rules, &command, &events);
-                commands.push(command);
+                keep(&command);
+                count = count.saturating_add(1);
             }
             Err(error) => {
                 return Err(PlayError {
@@ -249,11 +295,7 @@ where
             }
         }
     }
-    Ok(Report {
-        outcome: rules.outcome(),
-        turns: rules.turn(),
-        commands,
-    })
+    Ok((rules.outcome(), rules.turn(), count))
 }
 
 /// A bot that picks one of [`TurnRules::legal_commands`] at random, from

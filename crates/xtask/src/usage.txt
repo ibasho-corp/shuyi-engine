@@ -748,13 +748,22 @@ cargo xtask ticket-commands --check [--base <rev>] [--pr-branch <branch>] [--pr-
     with no break fails. With --pr-branch (CI) a missing line fails;
     otherwise it warns (docs/ticket-commands.md).
 
+== check-games | you
+cargo xtask check-games
+    CI's tickets job runs this, and the full `gates`.
+    Check tools/games.ron, the list of games `game-green` reads (ticket
+    4241): at least one game, a context written once and without spaces,
+    a repository written `owner/name` once.
+
 == game-green | you
 cargo xtask game-green <commit> [--repo <owner>/<name>]
     Whether <commit> (a commit, a tag or a branch, resolved first) may be
-    released: pass only when both are green on it. The game's
-    report: the newest `visions-of-shuyi` commit status, which Visions of
-    Shuyi sets when its CI passes at a pin on this commit, is
-    `success`. Our CI: the newest push run of ci.yml on it concluded
+    released: pass only when both are green on it. The games' reports
+    (tools/games.ron): for each game, the newest commit status of its
+    context, which the game sets when its CI passes at a pin on this
+    commit, is `success`. A game that holds a release (Visions of Shuyi)
+    must be; one reported only (Wurmvor Idle) is printed, its red or
+    missing report a warning that fails nothing. Our CI: the newest push run of ci.yml on it concluded
     `success`; a cancelled, skipped or failed run fails with its
     `gh run rerun` command. Reads <owner>/<name> (by default
     ibasho-corp/shuyi-engine) with `gh api`, GET only: `gh` must be signed

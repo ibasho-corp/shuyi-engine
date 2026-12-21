@@ -50,6 +50,13 @@ pub struct Repo {
     pub files: BTreeMap<String, String>,
 }
 
+impl Repo {
+    /// Whether it has no commit: GitHub answers 409 for its branches.
+    pub fn is_empty(&self) -> bool {
+        self.branches.is_empty() && self.main.is_none()
+    }
+}
+
 /// The machine, the game's folder and GitHub.
 pub struct Fake {
     /// Programs that aren't installed.
@@ -168,6 +175,8 @@ impl Fake {
             ("git", args) if at_root => self.git_here(args),
             // The private repository's first commit, in its own folder.
             ("git", ["init" | "add" | "commit", ..]) => ok(""),
+            // ... pushed to a repository that is there and empty.
+            ("git", ["push", "--quiet", url, "main"]) => self.push_first(url, &call.dir),
             ("ssh-keygen", [.., "-C", comment, "-f", file]) => {
                 self.next_key += 1;
                 let n = self.next_key;
@@ -215,7 +224,11 @@ impl Fake {
         let json = match rest {
             [] => json!({ "permissions": { "admin": repo.admin }, "private": repo.private }),
             ["branches", branch] => {
-                if !repo.branches.iter().any(|b| b == branch) {
+                if repo.is_empty() {
+                    return empty();
+                }
+                let main = *branch == "main" && repo.main.is_some();
+                if !main && !repo.branches.iter().any(|b| b == branch) {
                     return not_found();
                 }
                 json!({ "name": branch })
@@ -251,9 +264,12 @@ impl Fake {
             .strip_prefix("repos/")
             .and_then(|p| p.strip_suffix("/commits/main"))
             .and_then(|p| self.repos.get(p));
-        match repo.and_then(|r| r.main.clone()) {
-            Some(sha) => ok(&format!("{sha}\n")),
+        match repo {
             None => not_found(),
+            Some(r) => match &r.main {
+                Some(sha) => ok(&format!("{sha}\n")),
+                None => empty(),
+            },
         }
     }
 
@@ -317,6 +333,20 @@ impl Fake {
             self.origin = Some(format!("https://github.com/{path}.git"));
         }
         ok(&format!("https://github.com/{path}\n"))
+    }
+
+    fn push_first(&mut self, url: &str, dir: &Path) -> Ran {
+        let Some(path) = super::Slug::of_url(url).map(|s| s.path()) else {
+            return failed("fatal: not a repository");
+        };
+        let sha = format!("{:0>40}", self.repos.len() + 1);
+        let Some(repo) = self.repos.get_mut(&path) else {
+            return failed("remote: Repository not found.");
+        };
+        repo.branches.push("main".to_owned());
+        repo.main = Some(sha);
+        files_in(dir, "", &mut repo.files);
+        ok("")
     }
 
     fn git_here(&mut self, args: &[&str]) -> Ran {
@@ -440,6 +470,10 @@ fn failed(stderr: &str) -> Ran {
 
 fn not_found() -> Ran {
     failed("gh: Not Found (HTTP 404)")
+}
+
+fn empty() -> Ran {
+    failed("gh: Git Repository is empty. (HTTP 409)")
 }
 
 fn refused() -> Ran {

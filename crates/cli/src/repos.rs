@@ -469,6 +469,9 @@ pub struct PrivateRepo {
     pub keys: Vec<DeployKey>,
     /// Whether it has the ruleset [`RULESET`].
     pub ruleset: bool,
+    /// Whether its `main` has a commit: a repository made by hand with
+    /// `gh repo create` is there, and empty.
+    pub seeded: bool,
 }
 
 /// The pin file.
@@ -521,6 +524,9 @@ pub enum Thing {
     GameRepo,
     /// The private repository, with its first commit.
     PrivateRepo,
+    /// The first commit of a private repository that is there and empty,
+    /// pushed to it.
+    PrivateCommit,
     /// The pin file, at the private repository's `main`.
     Pin,
     /// The checkout of the private files.
@@ -543,6 +549,7 @@ impl Thing {
             Self::Hooks => "hooks",
             Self::GameRepo => "game-repository",
             Self::PrivateRepo => "private-repository",
+            Self::PrivateCommit => "private-first-commit",
             Self::Pin => "pin",
             Self::Checkout => "checkout",
             Self::Key => "builds-key",
@@ -585,6 +592,11 @@ pub fn plan(inputs: &Inputs, state: &State) -> Vec<Step> {
     if inputs.private.is_some() {
         let private = state.private_repo.as_ref();
         steps.push(Step::new(Thing::PrivateRepo, private.is_none()));
+        // A repository that is there without a commit gets its first one
+        // pushed; one made here already has it.
+        if private.is_some_and(|p| !p.seeded) {
+            steps.push(Step::new(Thing::PrivateCommit, true));
+        }
         steps.push(Step::new(Thing::Pin, state.pin == Pin::Missing));
         steps.push(Step::new(Thing::Checkout, !state.checkout));
         let old = keys_titled(state, &Use::Builds.title(&inputs.game.name));
@@ -1076,6 +1088,10 @@ fn observe_private(
     if !repo_there(host, root, repo)? {
         return Ok(None);
     }
+    // An empty repository has no branch: GitHub answers 409, as `gh_get`
+    // reads it.
+    let branch = format!("repos/{}/branches/main", repo.path());
+    let seeded = matches!(gh_get(host, root, &branch)?, Got::Json(_));
     let keys = deploy_keys(host, root, repo)?;
     // A private repository of a free personal account has no rulesets:
     // GitHub refuses to list them.
@@ -1086,7 +1102,11 @@ fn observe_private(
             .is_some_and(|list| list.iter().any(|r| r["name"] == RULESET)),
         Ok(Got::Missing) | Err(_) => false,
     };
-    Ok(Some(PrivateRepo { keys, ruleset }))
+    Ok(Some(PrivateRepo {
+        keys,
+        ruleset,
+        seeded,
+    }))
 }
 
 /// Looks, with read-only calls only, at the tools, the game's folder and
@@ -1368,10 +1388,18 @@ fn about(step: &Step, inputs: &Inputs, state: &State, rules: Option<&PrivateAsse
         Thing::PrivateRepo => {
             let visibility = private.map_or("private", |p| p.visibility.name());
             let folders = private.map_or_default(|p| p.folders.join(", "));
+            if !step.make {
+                return format!("{private_url} ({visibility}), as it is");
+            }
             format!(
                 "{private_url} ({visibility}), its README and files/ ({folders}), docs/, library/"
             )
         }
+        Thing::PrivateCommit => format!(
+            "{private_url} is there and empty: its README and files/ ({}), docs/, library/ as \
+             its first commit",
+            private.map_or_default(|p| p.folders.join(", "))
+        ),
         Thing::Pin => format!("{pin_file} names a commit of {private_url}"),
         Thing::Checkout => format!(
             "the private files checked out in {}/",
@@ -1466,6 +1494,7 @@ fn make(ctx: &mut Ctx, step: &Step) -> Result<Option<String>, Failure> {
         Thing::Hooks => ctx.git("setting git's hooks", &["config", "core.hooksPath", HOOKS])?,
         Thing::GameRepo => make_game_repo(ctx)?,
         Thing::PrivateRepo => make_private_repo(ctx)?,
+        Thing::PrivateCommit => push_private_commit(ctx)?,
         Thing::Pin => make_pin(ctx)?,
         Thing::Checkout => {
             let (private, rules) = ctx.private()?;
@@ -1538,7 +1567,9 @@ fn make_game_repo(ctx: &mut Ctx) -> Result<(), Failure> {
     .map(drop)
 }
 
-fn make_private_repo(ctx: &mut Ctx) -> Result<(), Failure> {
+/// The private repository's first commit, made in a temporary folder:
+/// its folder, and the name the game goes by.
+fn private_first_commit(ctx: &mut Ctx) -> Result<(TempDir, Private, String), Failure> {
     let (private, _) = ctx.private()?;
     let private = private.clone();
     let name = ctx
@@ -1571,6 +1602,27 @@ fn make_private_repo(ctx: &mut Ctx) -> Result<(), Failure> {
         "the private repository's first commit",
         &["commit", "--quiet", "-m", "First commit"],
     )?;
+    Ok((temp, private, name))
+}
+
+/// Pushes the first commit to the private repository that is there and
+/// empty, through the host, as `gh repo create` would have.
+fn push_private_commit(ctx: &mut Ctx) -> Result<(), Failure> {
+    let (temp, private, _) = private_first_commit(ctx)?;
+    let url = format!("{}.git", private.repo.url());
+    must(
+        ctx.host,
+        "pushing the private repository's first commit",
+        "git",
+        &["push", "--quiet", &url, "main"],
+        temp.path(),
+    )
+    .map(drop)
+}
+
+fn make_private_repo(ctx: &mut Ctx) -> Result<(), Failure> {
+    let (temp, private, name) = private_first_commit(ctx)?;
+    let dir = temp.path();
     let visibility = format!("--{}", private.visibility.name());
     let description = format!("Private files of {name}. Must stay private.");
     let ran = run(
