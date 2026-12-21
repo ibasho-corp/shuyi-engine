@@ -1568,7 +1568,7 @@ the engine's words. None changes what Visions of Shuyi gets.
 | 4130 | A button widget, a pressable card widget, and a menu item that shows a picture |
 | 4131 | A slot grid widget for long lists of one-cell entries |
 | 4132 | `PageHost`: pages swap inside a screen whose side menu and header stay |
-| 4133 | A pop-up menu opens beside a hit or the pointer |
+| 4133 (done) | A pop-up menu opens beside a hit or the pointer |
 | 4134 | Every engine screen can be used and left with the pointer alone |
 | 4135 | A scroll bar widget: a track, a thumb to drag, arrows that step and a click on the track that pages |
 | 4136 | A text field takes the pointer: a click focuses it and places the caret, a drag selects |
