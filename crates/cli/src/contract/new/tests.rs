@@ -977,13 +977,17 @@ fn what_new_made_reads_for_people() {
         skills: vec!["shuyi-gates".into(), "shuyi-test".into()],
         command: "shuyi new g --no-input --name Game".into(),
     };
+    let said = text(&out);
+    let (made, after) = said.split_once("\n\n").unwrap();
     assert_eq!(
-        text(&out),
+        made,
         "new: Game (game) in g, 2 file(s), from shuyi-default: base, stage\n\
          modules on: shuyi-physics\nskills: shuyi-gates, shuyi-test\nwritten over: README.md\n  \
          Cargo.toml\n  README.md\nthe same game again, with no question:\n  shuyi new g \
-         --no-input --name Game\n"
+         --no-input --name Game"
     );
+    // It ends with the recommendation, after a blank line.
+    assert_eq!(after, crate::contract::doctor::sidecar::RECOMMENDATION);
 }
 
 #[test]

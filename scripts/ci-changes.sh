@@ -41,12 +41,13 @@ ci_classify() {
     esac
     # The `code` class holds what `shuyi`'s build embeds (site/content/learn/,
     # site/data/how-do-i.toml) and the other files the tests of every crate but xtask
-    # read (ticket 4236): a reused run's code jobs depend on them. xtask's
+    # read (ticket 4236; the install scripts, which shuyi-cli's sidecar test
+    # holds to its text, 4062): a reused run's code jobs depend on them. xtask's
     # tests read the whole tree, so they run on every push in `xtask-tests`,
     # never reused; ci_reuse.rs's guard holds both.
     local class
     case "$path" in
-      crates/*|templates/*|examples/*|skills/*|docs/contract.md|docs/modules.md|docs/modules.ron|docs/guides/*|README.md|THIRD_PARTY_ASSETS.md|.claude/settings.json|site/content/learn/*|site/data/how-do-i.toml|site/tutorial/*|site/tutorial-steps/*|site/exercises/*|site/snippets/*|site/static/tutorial-tries/*|site/config.toml) class=code; code=true ;;
+      crates/*|templates/*|examples/*|skills/*|docs/contract.md|docs/modules.md|docs/modules.ron|docs/guides/*|README.md|THIRD_PARTY_ASSETS.md|.claude/settings.json|site/content/learn/*|site/data/how-do-i.toml|site/tutorial/*|site/tutorial-steps/*|site/exercises/*|site/snippets/*|site/static/tutorial-tries/*|site/static/install.sh|site/static/install.ps1|site/config.toml) class=code; code=true ;;
       *.md|docs/*|tickets/*|.claude/*) class=docs ;;
       site/*) class=site ;;
       *) class=code; code=true ;;

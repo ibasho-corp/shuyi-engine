@@ -7,7 +7,9 @@
 //!
 //! - a crate a game builds on (every one of `crates/` but
 //!   [`DEVELOPMENT`]), or a template `shuyi new` writes, names Shuyi Crew
-//!   or Shuyi Studio ([`SHIPPED`]);
+//!   or Shuyi Studio ([`SHIPPED`]), but in the one file that recommends
+//!   them ([`RECOMMENDS`]): the engine names them to recommend them as a
+//!   sidecar install, and never needs them (ticket 4062, ADR-0248);
 //! - a skill of the pack names them in a sentence that doesn't open with
 //!   the condition for each one it names ("If Shuyi Crew is installed,"),
 //!   or that goes on to what to do without them ([`OPTIONAL_ONLY`]): a
@@ -45,6 +47,13 @@ const SHIPPED: &[(&str, &str, Scope)] = &[
 /// The folders of [`SHIPPED`] that are the engine's development, not what it
 /// ships, and may name them.
 const DEVELOPMENT: &[&str] = &["crates/xtask"];
+
+/// The files of [`SHIPPED`] that may name them, each exactly, to recommend
+/// them as a sidecar install (ADR-0248): the text `shuyi new` ends with,
+/// which the install scripts and the install docs copy, and `doctor`'s
+/// optional row of it, with their tests. Any other file of a shipped folder
+/// that names them still fails, the same crate's included.
+const RECOMMENDS: &[&str] = &["crates/cli/src/contract/doctor/sidecar.rs"];
 
 /// The skill pack, which a game's developer installs: a step there is one
 /// every game's session follows.
@@ -102,6 +111,9 @@ pub fn run(root: &Path) -> Vec<String> {
     for (path, why, scope) in SHIPPED {
         let walk = files_under(&root.join(path), *scope, &pruned);
         for (file, text) in texts(walk, &mut errors) {
+            if RECOMMENDS.contains(&shown(root, &file).as_str()) {
+                continue;
+            }
             for (line, _) in lines_naming(&text) {
                 errors.push(format!(
                     "{}:{line}: names Shuyi Crew or Shuyi Studio, and {why}: using the \
@@ -710,6 +722,37 @@ mod tests {
             found[3].starts_with("templates/grid/README.md:1: "),
             "{found:?}"
         );
+    }
+
+    /// The one file that recommends them may name them; the same text
+    /// anywhere else in a shipped crate or a template still fails, a file
+    /// beside it and its crate's other files included (ADR-0248).
+    #[test]
+    fn only_the_recommendation_may_name_them() {
+        let text = "pub const RECOMMENDATION: &str = \"use Shuyi Crew and Shuyi Studio: \
+                    cargo install shuyi-crew\";\n";
+        let found = errors(
+            "recommends",
+            &[
+                ("crates/cli/src/contract/doctor/sidecar.rs", text),
+                ("crates/cli/src/contract/doctor/sidecar/tests.rs", text),
+                ("crates/cli/src/contract/new.rs", text),
+                ("crates/app/src/contract/doctor/sidecar.rs", text),
+                ("templates/shuyi-default/README.md", text),
+            ],
+        );
+        let files: Vec<&str> = found.iter().map(|e| e.split(':').next().unwrap()).collect();
+        assert_eq!(
+            files,
+            [
+                "crates/app/src/contract/doctor/sidecar.rs",
+                "crates/cli/src/contract/doctor/sidecar/tests.rs",
+                "crates/cli/src/contract/new.rs",
+                "templates/shuyi-default/README.md",
+            ],
+            "{found:?}"
+        );
+        assert_eq!(RECOMMENDS, ["crates/cli/src/contract/doctor/sidecar.rs"]);
     }
 
     #[test]

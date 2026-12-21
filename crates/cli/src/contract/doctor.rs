@@ -11,7 +11,9 @@
 //! installed Qwen3-TTS, which only `voice make` needs, and on Windows whether its
 //! `target/` carries NTFS compression, which the `post-checkout` hook
 //! gives a new worktree. `doctor` only reads that attribute: it never
-//! compresses anything.
+//! compresses anything. Its last optional check is the sidecar install the
+//! engine recommends, found with its version or recommended with its
+//! commands (the module `sidecar`, ADR-0248).
 //! Each check says what it found and, if it failed, how to fix it (its
 //! help): on Linux, the install command for the distribution's package
 //! manager (`/etc/os-release`), and `scripts/setup-linux.sh`, which
@@ -38,6 +40,7 @@ use crate::git_hooks::{self, Found, HOOKS};
 pub(crate) mod install;
 pub(crate) mod linux;
 pub(crate) mod setup;
+pub(crate) mod sidecar;
 
 /// The web build's target.
 pub const WASM_TARGET: &str = "wasm32-unknown-unknown";
@@ -513,6 +516,7 @@ pub fn checks(probe: &dyn Probe) -> DoctorOutput {
     let windows = host.as_deref().is_some_and(|h| h.contains("-windows-"));
     checks.extend(worktree_checks(probe, windows));
     checks.push(voice_check(probe, super::voice::qwen::home().as_deref()));
+    checks.push(sidecar::check(probe));
     install::fill(probe, host.as_deref(), &mut checks);
     DoctorOutput { host, checks }
 }
@@ -834,7 +838,8 @@ mod tests {
                 ("gh", false),
                 ("ssh-keygen", false),
                 ("blender", false),
-                ("voice-model", false)
+                ("voice-model", false),
+                (sidecar::CHECK, false)
             ]
         );
         let said = text(&output);
@@ -869,14 +874,15 @@ mod tests {
             (gh.ok, gh.found.as_deref()),
             (true, Some("gh version 2.103.0 (2026-10-21)"))
         );
-        // Only the voice model, which no fake machine installs, fails.
+        // Only the voice model, which no fake machine installs, and the
+        // recommended sidecar, fail.
         let failed: Vec<&str> = found
             .checks
             .iter()
             .filter(|c| !c.ok)
             .map(|c| c.name.as_str())
             .collect();
-        assert_eq!(failed, ["voice-model"]);
+        assert_eq!(failed, ["voice-model", sidecar::CHECK]);
         // The machine's own ssh-keygen starts or not; a program that
         // isn't there never does.
         assert!(!ThisMachine.starts("no-such-program-anywhere", &[]));
@@ -1085,7 +1091,14 @@ wasm32-unknown-unknown
             .collect();
         assert_eq!(
             names,
-            ["gh", "ssh-keygen", "blender", "git-hooks", "voice-model"]
+            [
+                "gh",
+                "ssh-keygen",
+                "blender",
+                "git-hooks",
+                "voice-model",
+                sidecar::CHECK
+            ]
         );
         // An attribute it can't read says nothing.
         let unread = in_a_checkout().folder("D:/games/moon/target", None);

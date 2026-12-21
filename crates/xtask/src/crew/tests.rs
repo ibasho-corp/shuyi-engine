@@ -428,6 +428,24 @@ fn a_pin_prs_other_files_are_fixes_its_rows_name() {
         "crates/xtask/src/tickets/ready.rs",
     ];
     assert_eq!(pin_pr(&named), none);
+    // A pin PR that only rewords the words above the moves adds no move,
+    // which another PR may do, but a pin PR may not.
+    let reworded = BASELINE.replace("| x | y |", "| x | z |");
+    fs::write(scratch.join(LEDGER), &reworded).expect("ledger");
+    let errors = check_pin_pr(&scratch, "baseline", "53803847", &files(&[LEDGER]), AT_BASE);
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.contains("a Crew pin PR adds its move's")),
+        "{errors:?}"
+    );
+    fs::write(
+        scratch.join(LEDGER),
+        moved(
+            "fixed: `crates/xtask/src/tickets/ready.rs` prints the none line alone; adopt → 3777",
+        ),
+    )
+    .expect("ledger");
     let errors = pin_pr(&[MANIFEST, "crates/a.rs"]);
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert!(errors[0].contains("`crates/a.rs`"), "{errors:?}");
@@ -452,7 +470,12 @@ fn a_pin_pr_keeps_the_bases_sections_and_moves_from_its_pin() {
     let head = moved("fixed: x");
     assert_eq!(ledger::check_kept(BASELINE, &head, &tickets), none);
     assert_eq!(ledger::check_kept("# no section\n", &head, &tickets), none);
-    // A section of the base rewritten.
+    // Only the words above the moves changed: no pin moved, nothing to add.
+    let reworded = BASELINE.replace("| x | y |", "| x | z |");
+    assert_eq!(ledger::check_kept(BASELINE, &reworded, &tickets), none);
+    // A section of the base rewritten, with none added or with one.
+    let words = BASELINE.replace("The first pin.", "Another first pin.");
+    assert_ne!(ledger::check_kept(BASELINE, &words, &tickets), none);
     let rewritten = head.replace("baseline → 53803847", "baseline → 5380384a");
     assert_ne!(ledger::check_kept(BASELINE, &rewritten, &tickets), none);
     // A move from another pin than the base's.

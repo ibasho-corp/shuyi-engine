@@ -11,9 +11,13 @@ is the ledger of that pin: one section per move, newest last.
 `shuyi-crew`, one release of crates.io required exactly
 (`shuyi-crew = { version = "=0.1.0", default-features = false }`), and
 [`Cargo.lock`](../Cargo.lock) holds that release, its `[[package]]`
-named `shuyi-crew`. Projects that pin the engine read it there to run
-the same Shuyi Crew, so where it is and its form are a promise: a change
-to either is a `Breaking:` line. `cargo xtask check-siblings` fails any
+named `shuyi-crew`. The pin is the engine's alone: no project reads its
+Shuyi Crew from it, so where it is and its form promise nothing to
+anyone, and a change to either is no `Breaking:` line. A project that
+uses Shuyi Crew installs it itself and pins its own release
+([decision of 2026-12-20](decisions.md#2026-12-20-shuyi-crew-and-shuyi-studio-are-a-sidecar-install-the-engine-recommends-never-one-it-hands-on),
+[ADR-0248](adr/0248-the-engine-recommends-its-sidecar-install.md)); the
+engine only recommends it. `cargo xtask check-siblings` fails any
 other manifest naming `shuyi-crew` or `shuyi-crew-plan`, the root's
 included, and a requirement in `xtask`'s that isn't one exact release
 from crates.io. `cargo deny check` reads Shuyi Crew's dependencies and
@@ -63,9 +67,10 @@ Crew pin PR*:
    ticket (`tickets/README.md`, *Pull requests*); the section's heading
    says `#0` until the PR has its number.
 
-Any PR that changes this ledger, a pin PR or a ticket's that moves the
-pin, keeps every section `main` has as it was written and adds one, from
-`main`'s pin. A pin PR changes no file beside the manifest, the lock,
+Any PR that changes this ledger keeps every section `main` has as it
+was written. One that moves the pin, a pin PR or a ticket's, adds one
+section, from `main`'s pin; one that only changes the words above the
+sections adds none. A pin PR changes no file beside the manifest, the lock,
 the profile and this ledger but one a `fixed:` row of its section names
 whole in backticks, or a new ticket a row adopts, adds nothing to the
 public API, breaks no ticket command, and leaves behind no docs home a
