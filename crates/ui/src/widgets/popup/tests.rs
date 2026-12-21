@@ -1,5 +1,5 @@
 //! The pop-up menu: its placement at each edge and corner, its answers and
-//! its glyph look (ticket 4133).
+//! its glyph look.
 
 use super::*;
 use crate::frame::color::EngineColor;
@@ -200,4 +200,31 @@ fn a_popup_flipped_at_the_bottom_right_corner_snapshot() {
     };
     glyph::paint(&ctx, &view, &mut buf);
     insta::assert_snapshot!(buf.to_snapshot(&ctx.palette));
+}
+
+#[test]
+fn an_anchor_is_the_cells_it_touches() {
+    let cell = (8, 16);
+    // Exactly one cell.
+    assert_eq!(
+        glyph::cells(Rect::new(8, 16, 8, 16), cell),
+        Rect::new(1, 1, 1, 1)
+    );
+    // Across a cell border each way: two by two.
+    assert_eq!(
+        glyph::cells(Rect::new(5, 10, 10, 20), cell),
+        Rect::new(0, 0, 2, 2)
+    );
+    // A pixel (the pointer) is one cell, also left of the frame.
+    assert_eq!(
+        glyph::cells(Rect::new(-1, 0, 1, 1), cell),
+        Rect::new(-1, 0, 1, 1)
+    );
+}
+
+#[test]
+fn it_holds_its_items_in_order() {
+    let p = popup();
+    let values: Vec<u8> = p.items().iter().map(|i| i.value).collect();
+    assert_eq!(values, [0, 1, 2]);
 }

@@ -11,7 +11,7 @@ use crate::frame::glyph_buffer::{GlyphBuffer, Rect};
 use crate::widgets::menu::glyph as menu;
 
 /// The anchor `px` in whole cells of `cell` pixels: the cells it touches.
-fn cells(px: Rect, (cw, ch): (i32, i32)) -> Rect {
+pub(super) fn cells(px: Rect, (cw, ch): (i32, i32)) -> Rect {
     let (cw, ch) = (cw.max(1), ch.max(1));
     let x0 = px.x.div_euclid(cw);
     let y0 = px.y.div_euclid(ch);

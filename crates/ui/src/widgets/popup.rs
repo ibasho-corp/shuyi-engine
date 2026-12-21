@@ -1,6 +1,6 @@
 //! A pop-up menu: a short [`Menu`] that opens beside an anchor (the entry
 //! that was clicked, or the pointer), flips to stay in the frame, and
-//! closes by a choice, Cancel or a click outside it (ticket 4133).
+//! closes by a choice, Cancel or a click outside it.
 //!
 //! A game opens it from its own action, a right-click bound to one or a
 //! key on the focused entry, so it is never pointer-only (ADR-0134 §7):
