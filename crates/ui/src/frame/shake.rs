@@ -108,20 +108,9 @@ impl FrameShake {
     pub fn advance(&mut self, now_ms: u64) {
         let elapsed = now_ms.saturating_sub(self.now_ms);
         self.now_ms = now_ms;
-        if self.trauma == 0 {
-            self.carry = 0;
-            return;
-        }
-        let owed = elapsed
-            .saturating_mul(u64::from(SHAKE_DECAY_PER_S))
-            .saturating_add(u64::from(self.carry));
-        let lost = owed / 1000;
-        self.carry = u32::try_from(owed % 1000).unwrap_or(0);
-        let left = u64::from(self.trauma).saturating_sub(lost);
-        self.trauma = u16::try_from(left).unwrap_or(0);
+        (self.trauma, self.carry) = decay(self.trauma, self.carry, elapsed, SHAKE_DECAY_PER_S);
         if self.trauma == 0 {
             self.max_px = 0;
-            self.carry = 0;
         }
     }
 
@@ -149,6 +138,26 @@ impl FrameShake {
         };
         (axis(0), axis(1))
     }
+}
+
+/// `trauma` and `carry` (what the decay owes below one thousandth, in
+/// thousandths of one) after `elapsed_ms` at `per_s` thousandths a
+/// second, in whole milliseconds, never below 0: at no trauma, no carry.
+fn decay(trauma: u16, carry: u32, elapsed_ms: u64, per_s: u32) -> (u16, u32) {
+    if trauma == 0 {
+        return (0, 0);
+    }
+    let owed = elapsed_ms
+        .saturating_mul(u64::from(per_s))
+        .saturating_add(u64::from(carry));
+    let left = u64::from(trauma).saturating_sub(owed / 1000);
+    let left = u16::try_from(left).unwrap_or(0);
+    let carry = if left == 0 {
+        0
+    } else {
+        u32::try_from(owed % 1000).unwrap_or(0)
+    };
+    (left, carry)
 }
 
 #[cfg(test)]

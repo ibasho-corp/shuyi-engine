@@ -987,3 +987,29 @@ fn a_shaken_frame_moves_its_pixels_and_keeps_its_size() {
     let veiled = painter.render(&buf, 2);
     assert!(veiled.rgba.chunks(4).all(|p| p == [0, 0, 0, 255]));
 }
+
+/// A shake moves a backdrop's window and its scene with the cells over
+/// it: the shaken picture is the still one moved, the bare edge clear.
+#[test]
+fn a_shake_moves_the_backdrop_with_the_cells() {
+    let (painter, _) = painter(false);
+    let mut buf = backdrop_frame((2.0, 1.0));
+    for scale in [1, 2] {
+        let still = painter.render(&buf, scale);
+        buf.set_shake(3, 2);
+        let moved = painter.render(&buf, scale);
+        buf.set_shake(0, 0);
+        let (dx, dy) = (3 * scale, 2 * scale);
+        let Rgb { r, g, b } = CLEAR;
+        for y in 0..still.height {
+            for x in 0..still.width {
+                let want = if x < dx || y < dy {
+                    [r, g, b, 255]
+                } else {
+                    pixel(&still, x - dx, y - dy)
+                };
+                assert_eq!(pixel(&moved, x, y), want, "scale {scale}: {x},{y}");
+            }
+        }
+    }
+}

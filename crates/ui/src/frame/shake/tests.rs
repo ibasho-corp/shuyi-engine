@@ -38,12 +38,36 @@ fn trauma_falls_a_thousandth_a_millisecond_and_a_full_shake_ends_after_a_second(
 }
 
 #[test]
+fn a_decay_slower_than_a_thousandth_a_millisecond_carries_what_it_owes() {
+    // 300 a second: 0.3 a millisecond, so the first three lose nothing
+    // and the fourth one.
+    let step = |(trauma, carry)| decay(trauma, carry, 1, 300);
+    let mut at = (10, 0);
+    let seen: Vec<_> = (0..4)
+        .map(|_| {
+            at = step(at);
+            at
+        })
+        .collect();
+    assert_eq!(seen, [(10, 300), (10, 600), (10, 900), (9, 200)]);
+    assert_eq!(decay(10, 0, 1000, 300), (0, 0), "no carry once at 0");
+    assert_eq!(decay(5, 400, 0, 300), (5, 400), "no time, nothing lost");
+    assert_eq!(decay(0, 999, 50, 300), (0, 0));
+}
+
+#[test]
 fn the_reach_is_the_largest_asked_until_the_trauma_is_0() {
     let mut s = shaking(0, &[Shake::new(1000).with_max_px(8), Shake::new(1)]);
-    s.advance(1);
-    assert!(s.offset().0.abs() <= 8);
+    // While trauma is left, the reach stays: some offset passes 4 pixels.
+    let far = (1..300).step_by(11).any(|ms| {
+        s.advance(ms);
+        s.offset().0.abs().max(s.offset().1.abs()) > 4
+    });
+    assert!(far);
     s.advance(2000);
     s.add(Shake::new(1000).with_max_px(1));
+    let (dx, dy) = s.offset();
+    assert!(dx.abs() <= 1 && dy.abs() <= 1, "{dx},{dy}");
     // The old reach went with the trauma.
     for ms in (2000..2400).step_by(7) {
         s.advance(ms);
