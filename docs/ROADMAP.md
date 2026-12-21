@@ -418,7 +418,8 @@ The orchestrator is **Shuyi Crew** and the harness mod **Shuyi Studio**,
 both in `ibasho-corp/shuyi-crew`; ADR-0187's design is built there, and
 the engine plans no `crates/work` and no `shuyi work` subcommand.
 Since 2026-12-12 developing the engine requires Shuyi Crew, while
-nothing a game gets from the engine names or needs it
+nothing a game gets from the engine needs it (since 2026-12-20 the
+engine recommends it as a sidecar install, [ADR-0248](adr/0248-the-engine-recommends-its-sidecar-install.md))
 ([decision](decisions.md#2026-12-12-shuyi-crew-is-required-to-develop-the-engine-and-the-game-and-optional-to-use-the-engine),
 [ADR-0214](adr/0214-crew-develops-the-engine.md)): the engine's gates, CI,
 hooks and `.claude/skills/` may run it, an engine ticket may wait on a

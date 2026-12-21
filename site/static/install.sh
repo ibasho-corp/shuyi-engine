@@ -12,7 +12,8 @@
 # that of --version), checks it against the release's SHA256SUMS and
 # refuses it on a mismatch, then puts `shuyi` in ~/.cargo/bin if that
 # folder exists, else in ~/.local/bin. No sudo. Then it says what to run
-# next: `shuyi setup`, which installs what a game builds with.
+# next: `shuyi setup`, which installs what a game builds with, and the
+# sidecar install the engine recommends.
 #
 # SHUYI_INSTALL_FROM, a folder or a URL holding the archives and
 # SHA256SUMS, replaces the release's address: the engine's CI tests this
@@ -199,3 +200,12 @@ say "next, install what a game builds with (Rust, a C linker, the system's libra
 say "  shuyi setup --yes"
 say "then make a game:"
 say "  shuyi new my-game --template blank"
+# What the engine recommends beside it, never needs: a copy of
+# RECOMMENDATION in crates/cli/src/contract/doctor/sidecar.rs, whose test
+# holds it equal.
+say "For best results, use Shuyi Crew and Shuyi Studio beside the engine."
+say "Shuyi Crew runs many coding agents on one game at once, and Shuyi Studio"
+say "makes Claude Code one pane for that work. Each is its own install, and"
+say "no game needs them:"
+say "  cargo install shuyi-crew --locked"
+say "  claude plugin install shuyi-studio --marketplace ibasho-corp/shuyi-crew"

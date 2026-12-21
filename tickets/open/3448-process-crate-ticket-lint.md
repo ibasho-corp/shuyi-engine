@@ -73,11 +73,11 @@ allocator (`new_id: Some("cargo xtask next-id ticket {block}")`), so the
 engine uses one of them today. Moving the engine's `next-id` into this
 crate for games would add a fourth home for the same job. Since
 2026-12-12 developing the engine and the game requires Shuyi Crew, and
-the game runs the Shuyi Crew its engine pins (`docs/decisions.md`,
-*2026-12-12: Shuyi Crew is required to develop the engine and the game,
-and optional to use the engine*). So a game reserves ids through Shuyi
-Crew's `id`, and `next-id` stays out of this crate. What the engine
-ships never names Shuyi Crew (`AGENTS.md`, *Sibling repositories*),
+the game pins its own Shuyi Crew (`D-2026-12-20.2`, which revised the
+decision of 2026-12-12 that it ran the one its engine pins). So a game
+reserves ids through Shuyi Crew's `id`, and `next-id` stays out of this
+crate. What the engine
+ships never needs Shuyi Crew (`AGENTS.md`, *Sibling repositories*),
 which is one more reason it can't carry a `next-id` that calls it.
 
 **A light crate, not `shuyi-cli`.** The game's process crate was split

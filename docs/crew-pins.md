@@ -11,9 +11,13 @@ is the ledger of that pin: one section per move, newest last.
 `shuyi-crew`, one release of crates.io required exactly
 (`shuyi-crew = { version = "=0.1.0", default-features = false }`), and
 [`Cargo.lock`](../Cargo.lock) holds that release, its `[[package]]`
-named `shuyi-crew`. Projects that pin the engine read it there to run
-the same Shuyi Crew, so where it is and its form are a promise: a change
-to either is a `Breaking:` line. `cargo xtask check-siblings` fails any
+named `shuyi-crew`. The pin is the engine's alone: no project reads its
+Shuyi Crew from it, so where it is and its form promise nothing to
+anyone, and a change to either is no `Breaking:` line. A project that
+uses Shuyi Crew installs it itself and pins its own release
+([decision of 2026-12-20](decisions.md#2026-12-20-shuyi-crew-and-shuyi-studio-are-a-sidecar-install-the-engine-recommends-never-one-it-hands-on),
+[ADR-0248](adr/0248-the-engine-recommends-its-sidecar-install.md)); the
+engine only recommends it. `cargo xtask check-siblings` fails any
 other manifest naming `shuyi-crew` or `shuyi-crew-plan`, the root's
 included, and a requirement in `xtask`'s that isn't one exact release
 from crates.io. `cargo deny check` reads Shuyi Crew's dependencies and

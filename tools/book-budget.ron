@@ -48,7 +48,10 @@ Budget(
         // painted picture's tag (4151) is said where the painted picture is.
         (page: "frame-and-skins.md", words: 4650),
         (page: "games-and-screens.md", words: 4200),
-        (page: "quick-start.md", words: 1800),
+        // Its install section recommends the sidecar install, Shuyi Crew and
+        // Shuyi Studio, with their commands (4062, D-2026-12-20.3): the
+        // decision puts it where the reader installs, which is this page.
+        (page: "quick-start.md", words: 1860),
         (page: "rules-as-commands.md", words: 3200),
         (page: "saves-and-settings.md", words: 2300),
         (page: "targets-and-export.md", words: 7300),

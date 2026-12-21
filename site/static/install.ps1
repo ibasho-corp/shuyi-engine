@@ -11,7 +11,8 @@
 # it against the release's SHA256SUMS and refuses it on a mismatch, then
 # puts shuyi.exe in %USERPROFILE%\.cargo\bin if that folder exists, else in
 # %LOCALAPPDATA%\shuyi\bin. No administrator. Then it says what to run
-# next: `shuyi setup`, which installs what a game builds with.
+# next: `shuyi setup`, which installs what a game builds with, and the
+# sidecar install the engine recommends.
 #
 # SHUYI_INSTALL_FROM, a folder or a URL holding the archive and SHA256SUMS,
 # replaces the release's address: the engine's CI tests this script with it.
@@ -155,6 +156,15 @@ function Install-Shuyi([string]$Version) {
         Write-Host 'shuyi-install:   shuyi setup --yes'
         Write-Host 'shuyi-install: then make a game:'
         Write-Host 'shuyi-install:   shuyi new my-game --template blank'
+        # What the engine recommends beside it, never needs: a copy of
+        # RECOMMENDATION in crates/cli/src/contract/doctor/sidecar.rs, whose
+        # test holds it equal.
+        Write-Host 'shuyi-install: For best results, use Shuyi Crew and Shuyi Studio beside the engine.'
+        Write-Host 'shuyi-install: Shuyi Crew runs many coding agents on one game at once, and Shuyi Studio'
+        Write-Host 'shuyi-install: makes Claude Code one pane for that work. Each is its own install, and'
+        Write-Host 'shuyi-install: no game needs them:'
+        Write-Host 'shuyi-install:   cargo install shuyi-crew --locked'
+        Write-Host 'shuyi-install:   claude plugin install shuyi-studio --marketplace ibasho-corp/shuyi-crew'
     } finally {
         Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
     }

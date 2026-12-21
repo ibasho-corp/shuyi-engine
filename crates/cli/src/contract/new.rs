@@ -783,7 +783,8 @@ pub fn parse_args(args: &[String]) -> Result<NewInput, String> {
     Ok(input)
 }
 
-/// What `new` made, for people.
+/// What `new` made, for people, then the sidecar install the engine
+/// recommends.
 pub fn text(output: &NewOutput) -> String {
     let mut out = format!(
         "new: {} ({}) in {}, {} file(s), from {}: {}\n",
@@ -812,6 +813,10 @@ pub fn text(output: &NewOutput) -> String {
         "the same game again, with no question:\n  {}",
         output.command
     );
+    // What the engine recommends beside it, for people only: `--json` and
+    // the MCP server's answer carry no such field (ADR-0248).
+    out.push('\n');
+    out.push_str(super::doctor::sidecar::RECOMMENDATION);
     out
 }
 

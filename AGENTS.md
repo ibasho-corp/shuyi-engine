@@ -151,7 +151,7 @@ to use it** ([decision of 2026-12-12](docs/decisions.md#2026-12-12-shuyi-crew-is
 [ADR-0214](docs/adr/0214-crew-develops-the-engine.md)): the engine's
 gates, CI, hooks and workflows may run it, pinned
 ([`docs/crew-pins.md`](docs/crew-pins.md)), but nothing the engine ships
-names or needs it; `cargo xtask check-siblings` holds the shipped side.
+needs it (ADR-0248); `cargo xtask check-siblings` holds the shipped side.
 Rule 12 is about other people's projects: a ticket may wait on one of
 Shuyi Crew's.
 

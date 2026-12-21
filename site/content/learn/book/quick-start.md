@@ -135,6 +135,19 @@ shuyi doctor
 `shuyi doctor` checks what a game needs, and says how to install each piece it
 finds missing; `shuyi setup` installs them.
 
+### Shuyi Crew and Shuyi Studio
+
+For best results, use Shuyi Crew and Shuyi Studio beside the engine. Shuyi Crew
+runs many coding agents on one game at once, and Shuyi Studio makes Claude Code
+one pane for that work. Each is its own install, and no game needs them:
+
+```bash
+cargo install shuyi-crew --locked
+claude plugin install shuyi-studio --marketplace ibasho-corp/shuyi-crew
+```
+
+Both live in [their own repository](https://github.com/ibasho-corp/shuyi-crew).
+
 ## Make a game
 
 ```bash
