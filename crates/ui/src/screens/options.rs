@@ -57,7 +57,7 @@ use crate::frame::hit::{Hit, WidgetKey, grid_cell};
 use crate::input::fixed::{TextKey, text_key};
 use crate::input::pointer::PointerInput;
 use crate::screen::{FrameInput, Screen, Transition};
-use crate::settings::{GameSettings, MAX_VOLUME, TextSpeed};
+use crate::settings::{GameSettings, MAX_SHAKE_STRENGTH, MAX_VOLUME, Motion, TextSpeed};
 use crate::widgets::{Ask, ListCursor};
 
 /// Text key ([`Ctx::text`]) of the screen title.
@@ -521,6 +521,50 @@ impl<G: GameData> OptionRow<G> {
             RowValue::Volume {
                 get: |ctx| ctx.volume(VOICE),
                 set: |ctx, v| ctx.preview_volume(VOICE, v),
+            },
+        )
+    }
+
+    /// How much the frame moves on its own ([`Motion`], in the settings):
+    /// Full or Reduced.
+    pub fn motion() -> Self {
+        Self::new(
+            "options.row.motion",
+            RowValue::choice(
+                |_| Motion::ALL.map(Motion::key).to_vec(),
+                |ctx| {
+                    let motion = ctx.settings().motion;
+                    Motion::ALL.iter().position(|&m| m == motion).unwrap_or(0)
+                },
+                |ctx, i| {
+                    let motion = Motion::ALL.get(i).copied();
+                    ctx.preview_settings(|s| s.motion = motion.unwrap_or(s.motion))
+                },
+            ),
+        )
+    }
+
+    /// How strongly the frame shakes, 0 to
+    /// [`MAX_SHAKE_STRENGTH`] (in the settings): a slider, as a volume's.
+    pub fn shake_strength() -> Self {
+        Self::new(
+            "options.row.shake_strength",
+            RowValue::Volume {
+                get: |ctx| ctx.settings().shake_strength,
+                set: |ctx, v| {
+                    ctx.preview_settings(|s| s.shake_strength = v.min(MAX_SHAKE_STRENGTH))
+                },
+            },
+        )
+    }
+
+    /// Whether the frame may flash at full strength (in the settings).
+    pub fn flashing() -> Self {
+        Self::new(
+            "options.row.flashing",
+            RowValue::Toggle {
+                get: |ctx| ctx.settings().flashing,
+                set: |ctx, on| ctx.preview_settings(|s| s.flashing = on),
             },
         )
     }

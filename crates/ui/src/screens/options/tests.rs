@@ -23,7 +23,7 @@ type OptionsScreen = super::OptionsScreen<Toy>;
 type FrameInput = crate::screen::FrameInput<Action>;
 
 /// The rows' keys, top to bottom (without the toy's level).
-const ROWS: [&str; 12] = [
+const ROWS: [&str; 15] = [
     "options.row.text_speed",
     "toy.speed",
     "options.row.fullscreen",
@@ -31,6 +31,9 @@ const ROWS: [&str; 12] = [
     "options.row.theme",
     "options.row.music_volume",
     "options.row.sound_volume",
+    "options.row.motion",
+    "options.row.shake_strength",
+    "options.row.flashing",
     "options.row.layout",
     "options.row.key_bindings",
     "options.row.language",
@@ -358,6 +361,9 @@ fn rows_show_their_values() {
             "Day*",
             "<97/100>",
             "<97/100>",
+            "Full*",
+            "<100/100>",
+            "On*",
             "Right-handed",
             "",
             "English*",
@@ -386,6 +392,9 @@ fn rows_show_their_values() {
             "Night*",
             "<0/100>",
             "<100/100>",
+            "Full*",
+            "<100/100>",
+            "On*",
             "Left-handed",
             "",
             "English*",
@@ -405,7 +414,7 @@ fn rows_show_their_values() {
     assert_eq!(OptionsScreen::value(&c, &empty), ValueView::None);
     // Before a layout is chosen, the layout row shows nothing.
     let c = toy::first_launch();
-    assert_eq!(shown(&c)[7], "");
+    assert_eq!(shown(&c)[10], "");
 }
 
 /// The language row offers the languages by their own names, the debug
@@ -1211,4 +1220,41 @@ fn a_question_is_its_key_and_what_a_yes_does() {
     let mut c = ctx();
     assert_eq!(question.key, "options.ask");
     assert_eq!((question.yes)(&mut c), "options.done");
+}
+
+#[test]
+fn the_motion_shake_and_flashing_rows_step_and_toggle() {
+    use crate::settings::Motion;
+    let mut c = ctx();
+    let read = |c: &Ctx| {
+        let s = c.settings();
+        (s.motion, s.shake_strength, s.flashing)
+    };
+    assert_eq!(read(&c), (Motion::Full, 100, true));
+    let mut s = screen().focused_on("options.row.motion");
+    press(&mut s, &mut c, &[Action::CursorRight]);
+    assert_eq!(read(&c).0, Motion::Reduced);
+    press(&mut s, &mut c, &[Action::CursorRight]);
+    assert_eq!(read(&c).0, Motion::Reduced, "it stops at the end");
+    press(&mut s, &mut c, &[Action::Confirm]);
+    assert_eq!(read(&c).0, Motion::Full, "Confirm goes round");
+    let mut s = s.focused_on("options.row.shake_strength");
+    press(&mut s, &mut c, &[Action::CursorLeft, Action::CursorLeft]);
+    assert_eq!(read(&c).1, 100 - 2 * VOLUME_STEP);
+    let mut s = s.focused_on("options.row.flashing");
+    press(&mut s, &mut c, &[Action::CursorLeft]);
+    assert!(!read(&c).2);
+    press(&mut s, &mut c, &[Action::Confirm]);
+    assert!(read(&c).2);
+    // Their names, as the screen shows them.
+    let shown = |c: &Ctx, key| {
+        let row = s.rows(c).into_iter().find(|r| r.key == key);
+        row.map(|row| OptionsScreen::value(c, &row))
+    };
+    let text = |text: &str| ValueView::Text {
+        text: text.into(),
+        adjustable: true,
+    };
+    assert_eq!(shown(&c, "options.row.motion"), Some(text("Full")));
+    assert_eq!(shown(&c, "options.row.flashing"), Some(text("On")));
 }

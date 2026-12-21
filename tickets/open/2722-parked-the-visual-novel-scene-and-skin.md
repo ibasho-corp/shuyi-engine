@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2721", "2109", "2338", "2340"]
+blocked_by: ["2721", "2109", "2338", "2340", "4153"]
 nick_input: none
 completed:
 ---
@@ -131,7 +131,7 @@ None.
     and the reveal still wraps once, on the full text; with no font,
     cells as above;
   - transitions as the scene says. `shake` and `flash` are not painted
-    by the skin: `VnStage` asks the frame for them through 2340's
+    by the skin: `VnStage` asks the frame for them through 4153's
     `Ctx::shake` and `Ctx::flash` when `on_events` starts them, so they
     follow the player's motion, shake and flashing settings and every
     painter (the one-bit one included) draws them. A `fade` of the
@@ -198,7 +198,7 @@ None.
 - [ ] Each transition kind's progress runs from 0 to 1000 over its
       duration, whatever its ease, and `instant` jumps it to 1000.
 - [ ] With idle motion on, a `shake` and a `flash` reach the frame
-      through 2340's `Ctx::shake` and `Ctx::flash` (its `shake` and
+      through 4153's `Ctx::shake` and `Ctx::flash` (its `shake` and
       `veil` snapshot lines); with idle motion off the presenter is
       `instant`.
 - [ ] One look test reads the frame's cells and sprite items for a line

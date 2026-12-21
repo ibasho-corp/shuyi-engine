@@ -11,13 +11,13 @@ expression: h.snapshot()
 │   Colors                    Day      │
 │   Music volume              █████████▒
 │   Sound volume              █████████▒
+│   Motion                    Full     │
+│   Screen shake              ██████████
+│   Flashing                  On       │
 │                                      │
 │   Layout                    Right-hand
 │   Key bindings                       │
-│   Language                ◄ Debug ►  │
-│   Locked                    -        │
-│                                      │
-│   Restore defaults                   │
+│   Language                ◄ Debug ►  ▼
 └──────────────────────────────────────┘
                                         
                                         
@@ -35,10 +35,10 @@ accccccccccccccccccccccccccccccccccccccc
 acccccccccccccccccccccccccccccccccccccca
 accccccccccccccccccccccccccccccccccccccc
 acccccccccccccccccccccccccccccccccccccca
+acccccccccccccccccccccccccccccccccccccca
+accccccccccccccccccccccccccccccccccccccc
+acccccccccccccccccccccccccccccccccccccca
 accddddddddddcccccccccccccccecbbbbbcecca
-acccccccccccccccccccccccccccccccccccccca
-acccccccccccccccccccccccccccccccccccccca
-acccccccccccccccccccccccccccccccccccccca
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ffffffffffffffffffffffffffffffffffffffff
 ffffffffffffffffffffffffffffffffffffffff

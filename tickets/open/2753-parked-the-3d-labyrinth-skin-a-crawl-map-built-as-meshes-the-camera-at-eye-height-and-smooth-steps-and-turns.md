@@ -28,8 +28,8 @@ It builds on 2742 (the view and the explorer), 3102 (glTF meshes and
 materials), 3103 (the 3D view and the software rasterizer for
 `frame-png`), 3104 (the GPU painter) and 2109 (tweens).
 
-**Either order with 2340:** if 2340 is done, reduced motion makes
-steps and turns instant. If not, 2340 wires it when it lands.
+**From 2340 (done):** steps and turns are instant while the player's
+`Settings::motion` is `Motion::Reduced`.
 
 **Either order with 2743:** if 2743 is done, the glide reads its
 `motion_ms` in `crawl.ron`. If not, add `motion_ms` to `crawl.ron`

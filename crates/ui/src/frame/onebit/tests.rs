@@ -1304,3 +1304,60 @@ fn a_rectangles_opacity_dithers_and_its_blend_lightens_or_darkens() {
         }
     }
 }
+
+/// A frame of white cells with a black block at cell `(1, 1)`, shaken by
+/// `(dx, dy)` pixels.
+fn shaken(dx: i32, dy: i32) -> GlyphBuffer {
+    let mut b = buf(50, 15);
+    b.set(1, 1, Cell::new(' ', c(Swatch::Black), c(Swatch::Black)));
+    b.set_shake(dx, dy);
+    b
+}
+
+/// A shaken frame is drawn moved by whole pixels, the edge it leaves bare
+/// in the white ground, alike in both renderers, under an invert veil too.
+#[test]
+fn a_shaken_frame_moves_alike_in_both_renderers() {
+    use crate::frame::Veil;
+    let (atlas, bits) = test_font();
+    let font = Font::new(&atlas, &bits).unwrap();
+    // The block at (8, 16) moves to (5, 18); the frame's first two rows
+    // are left white.
+    let moved = draw(&shaken(-3, 2));
+    let (line, block) = ("..........", ".########.");
+    assert_eq!(text(&moved, 4, 17, 10, 3), [line, block, block]);
+    assert_eq!(text(&moved, 4, 33, 10, 3), [block, line, line]);
+    assert_eq!(text(&moved, 0, 0, 50, 2), [".".repeat(50), ".".repeat(50)]);
+    for (dx, dy) in [(0, 0), (-3, 2), (5, -7), (400, 0)] {
+        for veil in [None, Some(Veil::new(c(Swatch::Invert), 128))] {
+            let mut b = shaken(dx, dy);
+            b.set_veil(veil);
+            let mut slow = Box::new([0u8; FRAME_BYTES]);
+            reference::render(&b, &font, &(), &test_map(), &mut slow);
+            assert_eq!(*draw(&b), *slow, "{dx},{dy} {veil:?}");
+        }
+    }
+    // A full invert veil flips every pixel of the moved frame.
+    let mut b = shaken(-3, 2);
+    b.set_veil(Some(Veil::new(c(Swatch::Invert), 255)));
+    let flipped = draw(&b);
+    let (line, block) = ("##########", "#........#");
+    assert_eq!(text(&flipped, 4, 33, 10, 3), [block, line, line]);
+}
+
+/// A frame whose shake changed is drawn again whole; one with the same
+/// shake only where it changed, moved alike.
+#[test]
+fn a_changed_shake_redraws_the_whole_screen() {
+    let (atlas, bits) = test_font();
+    let font = Font::new(&atlas, &bits).unwrap();
+    let old = shaken(0, 0);
+    let new = shaken(3, -1);
+    let mut frame = draw(&old);
+    render_changed(&old, &new, &font, &(), &test_map(), &mut frame);
+    assert_eq!(*frame, *draw(&new));
+    let mut changed = new.clone();
+    changed.set(4, 2, Cell::new('X', c(Swatch::Black), c(Swatch::White)));
+    render_changed(&new, &changed, &font, &(), &test_map(), &mut frame);
+    assert_eq!(*frame, *draw(&changed));
+}

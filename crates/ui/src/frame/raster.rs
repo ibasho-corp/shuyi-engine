@@ -191,7 +191,10 @@ impl Painter {
     /// Draws `buf` with each console pixel `scale` × `scale` pixels big.
     /// With a backdrop: the clear colour, the scene inside its
     /// window, then the console over it, as in `app`. Its veil last, over
-    /// everything (a backdrop's scene's own isn't drawn).
+    /// everything (a backdrop's scene's own isn't drawn). A
+    /// [shake](GlyphBuffer::shake) moves the backdrop's window and the
+    /// layers, not the veil: the picture keeps its size, what moves past
+    /// an edge is cut off, and the edge left bare is the clear colour.
     pub fn render(&self, buf: &GlyphBuffer, scale: u32) -> Image {
         let s = i64::from(scale);
         let spec = buf.spec();
@@ -200,12 +203,15 @@ impl Painter {
         let height = u32::try_from(i64::from(buf.height()) * cell_h).unwrap_or(0);
         let mut out = Image::filled(width, height, self.clear);
         let pictures = buf.pictures();
+        // A shake moves all but the veil; what goes past an edge is cut off.
+        let (dx, dy) = buf.shake();
+        let corner = (i64::from(dx) * s, i64::from(dy) * s);
         if let Some(backdrop) = buf.backdrop() {
-            self.draw_backdrop(&mut out, backdrop, pictures, scale);
+            self.draw_backdrop(&mut out, backdrop, pictures, (scale, corner));
         }
         // Over a scene, a cell in the clear colour must hide it.
         let all_fills = buf.backdrop().is_some();
-        self.draw_layers(&mut out, (buf, pictures), (0, 0), s, all_fills);
+        self.draw_layers(&mut out, (buf, pictures), corner, s, all_fills);
         // A veil at alpha 0 leaves every pixel as it was (`Blend::mix`).
         if let Some(veil) = buf.veil() {
             for y in 0..i64::from(out.height) {
@@ -218,7 +224,8 @@ impl Painter {
     }
 
     /// Draws `backdrop`'s scene in its window of `out`: every scene pixel
-    /// `zoom × scale` pixels big, placed by [`Backdrop::scene_offset`].
+    /// `zoom × scale` pixels big, placed by [`Backdrop::scene_offset`],
+    /// the window moved by `shake` pixels.
     /// The scene is drawn into a picture the size of the window, which
     /// clips it, and that is copied in. Its painted items show the frame's
     /// `pictures`.
@@ -232,7 +239,7 @@ impl Painter {
         out: &mut Image,
         backdrop: &Backdrop,
         pictures: &PaintedTable,
-        scale: u32,
+        (scale, shake): (u32, (i64, i64)),
     ) {
         let s = i64::from(scale);
         let clip = backdrop.clip_px();
@@ -249,7 +256,10 @@ impl Painter {
             scene_px,
             false,
         );
-        let (left, top) = (i64::from(clip.x) * s, i64::from(clip.y) * s);
+        let (left, top) = (
+            i64::from(clip.x) * s + shake.0,
+            i64::from(clip.y) * s + shake.1,
+        );
         let (width, height) = (i64::from(clip.w) * s, i64::from(clip.h) * s);
         for y in 0..height {
             for x in 0..width {

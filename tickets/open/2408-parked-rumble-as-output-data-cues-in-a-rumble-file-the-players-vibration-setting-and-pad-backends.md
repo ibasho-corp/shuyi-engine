@@ -331,8 +331,9 @@ if he wants rumble in the game.
   `RowValue::Volume` over it; `FrameOutput::vibration` goes beside
   `gains`; and each saved form keeps saving `vibration` beside
   `volumes`.
-- **Either order with 2340:** each adds settings and rows to the
-  options screen. Whichever lands second follows the first's shape.
+- **From 2340 (done):** it added `Settings::motion`, `shake_strength`
+  and `flashing` with their rows and saved fields; the vibration
+  setting follows that shape.
 - **Either order with 2351:** if the engine has built-in English for its
   own text keys, `options.row.vibration` goes there too.
 - **What changes for the game:** additive. `Settings` and `Ctx` gain

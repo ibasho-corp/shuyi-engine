@@ -15,7 +15,8 @@
 //! proportional font ([`text`], drawn as a [`TextRun`] by
 //! [`GlyphBuffer::add_text`]); and the screen transition looks a game
 //! changes screens with, composed from the last frame ([`transition`],
-//! ADR-0230), over a [`Veil`].
+//! ADR-0230), over a [`Veil`]; and the whole frame's [`shake`] and
+//! [`flash`].
 //!
 //! The drawing helpers skins share ([`draw`]): [`GlyphBuffer::panel`] (a
 //! box with a title in its border), [`GlyphBuffer::meter`] (a bar that
@@ -39,6 +40,7 @@ pub mod cinema;
 pub mod color;
 pub mod console;
 pub mod draw;
+pub mod flash;
 pub mod gizmo;
 pub mod glyph_buffer;
 pub mod hit;
@@ -52,6 +54,7 @@ pub mod perspective;
 pub mod portrait;
 #[cfg(any(test, feature = "raster"))]
 pub mod raster;
+pub mod shake;
 pub mod shape;
 pub mod slice;
 pub mod snapshot;

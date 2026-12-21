@@ -36,9 +36,8 @@ None.
   the finished ones;
 - fading: with 2337's tints, the alpha steps down; without them (and on
   one-bit targets), the text blinks off in the last quarter;
-- **Either order with 2340:** if 2340 is done, its reduced-motion setting sets
-  `rise` to 0 and keeps the time; if not, nothing to do (2340 reads
-  `FloatingTexts` when it lands).
+- **From 2340 (done):** the player's `Settings::motion` at
+  `Motion::Reduced` sets `rise` to 0 and keeps the time.
 - **From 2337 (done):** fade by alpha.
 - The grid template's stage shows one on a hit (the base part's stage, within
   the line cap) and Hello, Grid does too.

@@ -18,7 +18,6 @@ use shuyi_assets::tileset::{
 use shuyi_core::{Dir, Grid as Map, Pos, Reach, StateHash, TerrainId, reachable};
 
 use super::{Action, Toy, ToyCtx};
-use crate::IdleMotion;
 use crate::debug::Gizmos;
 #[cfg(feature = "cinematic")]
 use crate::debug::{CameraLayout, SceneCameraScreen};
@@ -662,8 +661,8 @@ impl Screen<Toy> for Field {
     fn update(&mut self, ctx: &mut ToyCtx, input: &FrameInput<Action>) -> Transition<Toy> {
         let dt = input.dt();
         self.cursor.tick(dt);
-        // Decoration holds still while idle motion is off (`MapScene::clock_ms`).
-        if ctx.idle_motion == IdleMotion::On {
+        // Decoration holds still while idle motion doesn't show (`MapScene::clock_ms`).
+        if ctx.shows_idle_motion() {
             self.clock_ms = ctx.clock_ms();
         }
         if let Some(walk) = &mut self.walking {

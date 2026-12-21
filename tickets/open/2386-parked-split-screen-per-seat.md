@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.5 / gpt-6.2-sol
 effort: xhigh
 status: todo
-blocked_by: ["1120", "2385", "2406", "2339", "2340", "2018", "2392"]
+blocked_by: ["1120", "2385", "2406", "2339", "2340", "4153", "2018", "2392"]
 nick_input: none
 completed:
 ---
@@ -107,7 +107,7 @@ None. Unparking is Nick's call, as for every parked ticket.
   - **A flash in one view**: `SplitScreen::flash(seat, Flash)` (2340's
     `Flash`) shows on that seat's view only: the veil (2339) drawn
     clipped to the view's rectangle, by every painter. The player's
-    flashing settings and 2340's photosensitivity rules apply to it as
+    flashing settings and 4153's photosensitivity rules apply to it as
     to a whole-frame flash: a flash in one view counts toward the same
     limits, so four views flashing in turn don't pass what one may.
     1120's shake per camera already moves one view only.

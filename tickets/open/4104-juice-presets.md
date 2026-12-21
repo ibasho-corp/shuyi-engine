@@ -7,7 +7,7 @@ tier: 2
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
-blocked_by: ["2340", "2103"]
+blocked_by: ["2340", "4153", "2103"]
 nick_input: none
 completed:
 ---
@@ -18,7 +18,7 @@ completed:
 
 Part of the sprint of 2026-12-15 (`docs/ROADMAP.md`, *The sprint of 2026-12-15*; [decision of 2026-12-14](../../docs/decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished)).
 
-The pieces of game feel land in the sprint: shake and flash (2340),
+The pieces of game feel land in the sprint: shake and flash (2340, 4153),
 particles (2103), hit-stop (2123), sound presets. Without one call that
 combines them, agents skip the feel, or hand-roll shakes and flashes
 that ignore the player's settings.

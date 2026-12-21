@@ -43,9 +43,11 @@ pub fn render_marked(
         frame: out,
         clip: Clip::SCREEN,
     };
+    // Moved by the shake; the edge it leaves bare stays the white ground.
+    let (dx, dy) = buf.shake();
     let place = Place {
-        x: 0,
-        y: 0,
+        x: i64::from(dx),
+        y: i64::from(dy),
         scale: 1,
     };
     if let Some(backdrop) = buf.backdrop() {

@@ -97,6 +97,20 @@ enum Fills {
     All,
 }
 
+/// `fit` moved by a frame's shake of `(dx, dy)` console pixels: `scale`
+/// physical pixels each. A shake is a few pixels and a scale small: past
+/// `i16` and `u16` they are held there.
+fn shaken(fit: &Layout, (dx, dy): (i32, i32)) -> Layout {
+    let scale = f32::from(u16::try_from(fit.scale).unwrap_or(u16::MAX));
+    let px =
+        |d: i32| f32::from(i16::try_from(d).unwrap_or(if d < 0 { i16::MIN } else { i16::MAX }));
+    Layout {
+        offset_x: fit.offset_x + px(dx) * scale,
+        offset_y: fit.offset_y + px(dy) * scale,
+        ..*fit
+    }
+}
+
 /// Draws glyph buffers with a font atlas texture.
 pub struct Renderer {
     texture: Texture2D,
@@ -278,7 +292,8 @@ impl Renderer {
     /// Draws `buf` with its top-left corner and scale `fit` (in physical
     /// pixels), on `surface`: the clear colour, the backdrop, the layers,
     /// and last the frame's veil, one rectangle over the console in its
-    /// colour at `alpha / 255` (ADR-0230).
+    /// colour at `alpha / 255` (ADR-0230). The backdrop and the layers are
+    /// moved by the frame's [shake](GlyphBuffer::shake), times the scale.
     /// `dpi` turns physical pixels into the camera's units.
     fn draw_frame(&mut self, buf: &GlyphBuffer, fit: &Layout, dpi: f32, surface: Surface<'_>) {
         #[allow(clippy::cast_precision_loss)] // scale is small
@@ -292,8 +307,12 @@ impl Renderer {
             color(self.clear),
         );
         let pictures = buf.pictures();
+        // A shake moves the backdrop's window and the layers, not the clear
+        // rectangle or the veil: what moves past the console is drawn over
+        // the black around it.
+        let shaken = shaken(fit, buf.shake());
         if let Some(backdrop) = buf.backdrop() {
-            self.draw_backdrop(backdrop, pictures, fit, surface);
+            self.draw_backdrop(backdrop, pictures, &shaken, surface);
         }
         // Over a scene, a cell in the clear colour must hide it.
         let fills = if buf.backdrop().is_some() {
@@ -301,7 +320,8 @@ impl Renderer {
         } else {
             Fills::NotClear
         };
-        self.draw_layers((buf, pictures), (offset_x, offset_y), (scale, dpi), fills);
+        let corner = (shaken.offset_x / dpi, shaken.offset_y / dpi);
+        self.draw_layers((buf, pictures), corner, (scale, dpi), fills);
         if let Some(veil) = buf.veil().filter(|veil| veil.alpha > 0) {
             let c = veil.color;
             draw_rectangle(

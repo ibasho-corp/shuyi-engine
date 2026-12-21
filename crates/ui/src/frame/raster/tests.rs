@@ -954,3 +954,62 @@ fn a_panel_framed_with_the_test_card_shows_its_corners_at_the_panels() {
         assert_eq!(image.pixel(x, y), Some(want), "({x}, {y})");
     }
 }
+
+/// A shaken frame is painted moved by whole console pixels times the
+/// scale: the picture keeps its size, what moves past an edge is cut off,
+/// the edge left bare is the clear colour, and the veil isn't moved.
+#[test]
+fn a_shaken_frame_moves_its_pixels_and_keeps_its_size() {
+    use crate::frame::Veil;
+    let (red, white) = (Rgb::new(255, 0, 0), Rgb::new(255, 255, 255));
+    let (painter, _) = painter(false);
+    let mut buf = GlyphBuffer::new(2, 1, Cell::new(' ', white, white));
+    buf.set(0, 0, Cell::new(' ', red, red));
+    let still = painter.render(&buf, 2);
+    buf.set_shake(1, 1);
+    let moved = painter.render(&buf, 2);
+    let (w, h) = (still.width, still.height);
+    assert_eq!((moved.width, moved.height), (w, h));
+    let Rgb { r, g, b } = CLEAR;
+    for y in 0..h {
+        for x in 0..w {
+            let want = if x < 2 || y < 2 {
+                [r, g, b, 255]
+            } else {
+                pixel(&still, x - 2, y - 2)
+            };
+            assert_eq!(pixel(&moved, x, y), want, "{x},{y}");
+        }
+    }
+    assert_eq!(pixel(&moved, 2, 2), [255, 0, 0, 255]);
+    // The veil covers the whole picture, the bare edge too.
+    buf.set_veil(Some(Veil::new(Rgb::new(0, 0, 0), 255)));
+    let veiled = painter.render(&buf, 2);
+    assert!(veiled.rgba.chunks(4).all(|p| p == [0, 0, 0, 255]));
+}
+
+/// A shake moves a backdrop's window and its scene with the cells over
+/// it: the shaken picture is the still one moved, the bare edge clear.
+#[test]
+fn a_shake_moves_the_backdrop_with_the_cells() {
+    let (painter, _) = painter(false);
+    let mut buf = backdrop_frame((2.0, 1.0));
+    for scale in [1, 2] {
+        let still = painter.render(&buf, scale);
+        buf.set_shake(3, 2);
+        let moved = painter.render(&buf, scale);
+        buf.set_shake(0, 0);
+        let (dx, dy) = (3 * scale, 2 * scale);
+        let Rgb { r, g, b } = CLEAR;
+        for y in 0..still.height {
+            for x in 0..still.width {
+                let want = if x < dx || y < dy {
+                    [r, g, b, 255]
+                } else {
+                    pixel(&still, x - dx, y - dy)
+                };
+                assert_eq!(pixel(&moved, x, y), want, "scale {scale}: {x},{y}");
+            }
+        }
+    }
+}
