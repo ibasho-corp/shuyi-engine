@@ -67,9 +67,10 @@ Crew pin PR*:
    ticket (`tickets/README.md`, *Pull requests*); the section's heading
    says `#0` until the PR has its number.
 
-Any PR that changes this ledger, a pin PR or a ticket's that moves the
-pin, keeps every section `main` has as it was written and adds one, from
-`main`'s pin. A pin PR changes no file beside the manifest, the lock,
+Any PR that changes this ledger keeps every section `main` has as it
+was written. One that moves the pin, a pin PR or a ticket's, adds one
+section, from `main`'s pin; one that only changes the words above the
+sections adds none. A pin PR changes no file beside the manifest, the lock,
 the profile and this ledger but one a `fixed:` row of its section names
 whole in backticks, or a new ticket a row adopts, adds nothing to the
 public API, breaks no ticket command, and leaves behind no docs home a

@@ -374,8 +374,10 @@ pub fn check_ledger_kept(root: &Path, changed: &[String], at_base: AtBase<'_>) -
 
 /// The errors of a `Crew pin: <from> → <to>` PR on the repository at
 /// `root`, which `changed` these files; `at_base` reads a file as the base
-/// has it. The ledger's last section is that move ([`check_ledger_kept`]
-/// holds the rest), and each file but [`PIN_FILES`] is a fix one of its
+/// has it. The ledger's last section is that move, added by this PR: an
+/// edit of the words above the moves alone, which [`check_ledger_kept`]
+/// lets another PR make, is no move. [`check_ledger_kept`] holds the rest,
+/// and each file but [`PIN_FILES`] is a fix one of its
 /// `fixed:` rows names in backticks, or the ticket a row adopts, new in
 /// this PR: the PR carries nothing a ticket should.
 pub fn check_pin_pr(
@@ -393,6 +395,22 @@ pub fn check_pin_pr(
         .into_iter()
         .map(|e| format!("{LEDGER}: {e}"))
         .collect();
+    match at_base(LEDGER) {
+        Ok(Some(base)) => {
+            let (before, _) = ledger::parse(&base);
+            let (after, _) = ledger::parse(&text);
+            if !before.is_empty() && after.len() != before.len() + 1 {
+                errors.push(format!(
+                    "{LEDGER}: the base has {} sections and this has {}: a Crew pin PR adds \
+                     its move's",
+                    before.len(),
+                    after.len()
+                ));
+            }
+        }
+        Ok(None) => {}
+        Err(e) => errors.push(format!("{LEDGER}: the base's ledger couldn't be read: {e}")),
+    }
     let fixed = ledger::fixed_paths(&text);
     let adopted = ledger::adopted(&text);
     // The ticket an `adopt → NNNN` row names, `tickets/open/NNNN-….md`,

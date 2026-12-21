@@ -9,7 +9,7 @@
   `crates/cli/src/contract/doctor.rs`, `crates/cli/src/contract/new.rs`,
   `crates/xtask/src/siblings.rs`, `site/static/install.sh`,
   `site/static/install.ps1`, `docs/crew-pins.md`,
-  `crates/xtask/src/crew/ledger.rs`
+  `crates/xtask/src/crew/ledger.rs`, `crates/xtask/src/crew.rs`
 
 ## Context
 
@@ -96,7 +96,8 @@ lint read any edit of that file as a pin move, which must add a section;
 it now lets a PR that keeps every section and adds none change the words
 above them (`check_kept` in `crates/xtask/src/crew/ledger.rs`). A pin
 moved without its section still fails, as the ledger's last section is
-held to the pin.
+held to the pin, and a `Crew pin:` PR must add its own section
+(`check_pin_pr` in `crates/xtask/src/crew.rs`).
 
 ## Consequences
 

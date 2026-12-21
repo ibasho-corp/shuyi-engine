@@ -428,6 +428,24 @@ fn a_pin_prs_other_files_are_fixes_its_rows_name() {
         "crates/xtask/src/tickets/ready.rs",
     ];
     assert_eq!(pin_pr(&named), none);
+    // A pin PR that only rewords the words above the moves adds no move,
+    // which another PR may do, but a pin PR may not.
+    let reworded = BASELINE.replace("| x | y |", "| x | z |");
+    fs::write(scratch.join(LEDGER), &reworded).expect("ledger");
+    let errors = check_pin_pr(&scratch, "baseline", "53803847", &files(&[LEDGER]), AT_BASE);
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.contains("a Crew pin PR adds its move's")),
+        "{errors:?}"
+    );
+    fs::write(
+        scratch.join(LEDGER),
+        moved(
+            "fixed: `crates/xtask/src/tickets/ready.rs` prints the none line alone; adopt → 3777",
+        ),
+    )
+    .expect("ledger");
     let errors = pin_pr(&[MANIFEST, "crates/a.rs"]);
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert!(errors[0].contains("`crates/a.rs`"), "{errors:?}");

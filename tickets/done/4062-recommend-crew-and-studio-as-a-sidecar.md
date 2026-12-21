@@ -248,9 +248,12 @@ tickets it leaves or saying `Follow-ups: none`.)*
   has 3: a pin PR adds one"), so step 8 couldn't pass it. `check_kept`
   in `crates/xtask/src/crew/ledger.rs` now passes a ledger that keeps
   every section and adds none (only the words above the moves changed);
-  a rewritten section still fails, and a pin moved without a section
-  still fails `crew-pin --check`, which holds the last section to the
-  pin. Tested in `a_pin_pr_keeps_the_bases_sections_and_moves_from_its_pin`.
+  a rewritten section still fails, a pin moved without a section still
+  fails `crew-pin --check`, which holds the last section to the pin, and
+  a `Crew pin:` PR must add its own section (`check_pin_pr`, as
+  CodeRabbit's review asked). Tested in
+  `a_pin_pr_keeps_the_bases_sections_and_moves_from_its_pin` and
+  `a_pin_prs_other_files_are_fixes_its_rows_name`.
 - The copies' test reads `site/static/install.sh` and `install.ps1`,
   which CI classed as site-only, so a push changing only them would have
   reused a run that never read them (`ci_reuse`'s guard,
