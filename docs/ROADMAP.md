@@ -1557,7 +1557,7 @@ the engine's words. None changes what Visions of Shuyi gets.
 | 3853 | A RON data file writes a row once over a list, its strings filled per entry, with problems on the template's line |
 | 4050 | A playtest reports a measure's p10, p50 and p90 and checks a quantile, and a try may keep no commands |
 | 4051 | A play guide says which ship-bar parts its game has none of, with a reason |
-| 4052 | `check-leaks` searches private language packs and tables, and fails a public file byte-equal to a private one |
+| 4052 (done) | `check-leaks` searches private language packs and tables, and fails a public file byte-equal to a private one |
 | 4053 | `art-pick` copies a pick from a person's own bought packs into a game's private files |
 | 4054 | `shuyi repos` seeds a private repository that exists with no commit |
 | 4055 | A new game's first push carries its `Cargo.lock`, so its first CI run passes |
