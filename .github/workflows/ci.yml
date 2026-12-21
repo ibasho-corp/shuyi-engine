@@ -2456,6 +2456,10 @@ jobs:
       # from the layers, which `checks` holds (ticket 4239).
       - name: Check the platform facts
         run: cargo xtask-process check-platform-facts
+      # The games that report their CI at a pin (ticket 4241): the list
+      # `game-green` reads, tools/games.ron.
+      - name: Check the games list
+        run: cargo xtask-process check-games
       # The guides against the modules' concerns (ticket 2004): they link
       # docs and name tickets, so here, apart from the modules (ticket 4239).
       - name: Check the guides

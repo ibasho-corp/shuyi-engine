@@ -28,6 +28,7 @@
 //! - `cargo xtask check-no-std`
 //! - `cargo xtask check-layers`
 //! - `cargo xtask check-platform-facts`
+//! - `cargo xtask check-games`
 //! - `cargo xtask check-imports`
 //! - `cargo xtask lint-copy`
 //! - `cargo xtask check-siblings`
@@ -314,6 +315,7 @@ fn check(name: &str) -> Option<Check> {
         "check-no-std" => no_std::run,
         "check-layers" => layers::run,
         "check-platform-facts" => platform_facts::run_repo,
+        "check-games" => game_green::check,
         "lint-copy" => lint_copy::run,
         "check-siblings" => siblings::run,
         "check-bpy" => no_bpy::run,
@@ -379,7 +381,7 @@ fn light_command(name: &str) -> Option<Command> {
         "pr-body" => pr_body,
         "docs-rules" => docs_rules,
         "ticket-commands" => ticket_commands_command,
-        "game-green" => |_, rest| game_green(rest),
+        "game-green" => |root, rest| game_green(root, rest),
         "ci-jobs" => ci_jobs_command,
         "flaky" => flaky_command,
         "changelog" => changelog,
@@ -1456,17 +1458,21 @@ fn crew(root: &Path, command: &str, args: &[String]) -> ExitCode {
     }
 }
 
-fn game_green(args: &[String]) -> ExitCode {
+fn game_green(root: &Path, args: &[String]) -> ExitCode {
     let Some(options) = game_green::Options::parse(args) else {
         return usage_error(DONT_FIT);
     };
-    let outcome = game_green::run(&options, &game_green::gh_api);
+    let games = match game_green::read_games(root) {
+        Ok(games) => games,
+        Err(e) => return report("game-green", &[e], &[]),
+    };
+    let outcome = game_green::run(&options, &games, &game_green::gh_api);
     let mut stdout = std::io::stdout().lock();
     for note in &outcome.notes {
         // A line that can't be printed leaves the verdict as it is.
         let _ = writeln!(stdout, "{note}");
     }
-    report("game-green", &outcome.errors, &[])
+    report("game-green", &outcome.errors, &outcome.warnings)
 }
 
 fn pr_size(root: &Path, args: &[String]) -> ExitCode {

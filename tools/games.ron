@@ -1,0 +1,32 @@
+// The games that report their CI at the engine commit they pin (ticket 4241,
+// ticket 3551, decision of 2026-11-28, `D-2026-11-28.5`). `cargo xtask
+// game-green` reads it, and `cargo xtask check-games` checks it (CI's `tickets`
+// job): a context is written once, a repository as `owner/name`.
+//
+// - `context`: the commit status the game sets on the engine commit it pins, here
+//   in this repository, when its CI on its `main` is done: `success` when green,
+//   `failure` otherwise. The game sets it, not this repository (its
+//   `engine-status` job, Visions of Shuyi's written by game#1426). Renaming a
+//   context here without the game is a release that never passes, for a game that
+//   holds one.
+// - `repository`: the game's own, `owner/name`, named in messages. The statuses
+//   are read on this repository.
+// - `holds`: whether a release waits for the game. A game that holds fails
+//   `game-green` when its newest report isn't `success` or is missing; one that
+//   doesn't is printed, a red or missing report as a warning, and never fails
+//   it. Which games hold a release is Nick's decision: only Visions of Shuyi
+//   does (2026-11-28). The first entry is the one the tests pin.
+(
+    games: [
+        (
+            context: "visions-of-shuyi",
+            repository: "ibasho-corp/visions-of-shuyi",
+            holds: true,
+        ),
+        (
+            context: "wurmvor-idle",
+            repository: "ibasho-corp/wurmvor-idle",
+            holds: false,
+        ),
+    ],
+)

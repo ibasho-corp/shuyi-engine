@@ -3,9 +3,11 @@
 //!
 //! A release waits for two greens on the exact commit it tags:
 //!
-//! - **the game's report**: Visions of Shuyi, pinned to that commit,
-//!   passed its CI on its `main` and set the commit status
-//!   [`GAME_CONTEXT`] to `success` here (game#1426);
+//! - **the games' reports** (`tools/games.ron`, ticket 4241): each game that
+//!   pins that commit and passed its CI on its `main` sets its commit status
+//!   (its `context`) to `success` here (Visions of Shuyi's, game#1426). A game
+//!   that `holds` a release must have reported `success`; one that doesn't is
+//!   printed, its red or missing report a warning that never fails;
 //! - **this repository's own CI**: the newest push run of `ci.yml` on
 //!   that commit concluded `success`. `main` has no required checks day
 //!   to day, so only a release needs a green `main`.
@@ -14,24 +16,113 @@
 //! auth login`, or `GH_TOKEN` in a workflow), and the reads need no
 //! scope beyond reading a public repository.
 //!
-//! The game's report is trusted as far as who can set a commit status
+//! A game's report is trusted as far as who can set a commit status
 //! here: only an account or token with write access to this repository
-//! can, and the game's is the only one set up to (game#1426's token).
+//! can, and each game's is the only one set up to (game#1426's token).
 //! Its `target_url`, the game's run, is printed for a person to open.
 //!
 //! The reading of the answers is apart from the
 //! calls ([`read_statuses`], [`read_runs`]), so the tests feed them
 //! fixtures.
 
+use std::collections::BTreeSet;
+use std::fs;
+use std::path::Path;
+
 use serde::Deserialize;
 
-/// The commit status the game sets on the engine commit it pins, when its
-/// CI on its `main` is done: `success` when green, `failure` otherwise. The
-/// game sets it, not this repository: its `engine-status` job in its
-/// `ci.yml`, written by game#1426
-/// (`github.com/ibasho-corp/visions-of-shuyi/blob/main/tickets/done/1426-the-engine-hears-when-the-game-is-green-at-its-pin.md`).
-/// Renaming it here without the game is a release that never passes.
-pub const GAME_CONTEXT: &str = "visions-of-shuyi";
+/// Where the games are, from the repository's root.
+pub const GAMES: &str = "tools/games.ron";
+
+/// The games file.
+#[derive(Debug, Deserialize)]
+pub struct Games {
+    /// Each game that reports, the first being Visions of Shuyi.
+    pub games: Vec<Game>,
+}
+
+/// One game that reports its CI at the engine commit it pins.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Game {
+    /// The commit status it sets.
+    pub context: String,
+    /// Its repository, `owner/name`.
+    pub repository: String,
+    /// Whether a release waits for it.
+    pub holds: bool,
+}
+
+/// The games in `text`, the contents of [`GAMES`].
+///
+/// # Errors
+///
+/// RON that isn't the games file.
+pub fn parse_games(text: &str) -> Result<Vec<Game>, String> {
+    ron::from_str::<Games>(text)
+        .map(|file| file.games)
+        .map_err(|e| format!("{GAMES}: {e}"))
+}
+
+/// The games of the repository at `root`.
+pub fn read_games(root: &Path) -> Result<Vec<Game>, String> {
+    fs::read_to_string(root.join(GAMES))
+        .map_err(|e| format!("{GAMES}: {e}"))
+        .and_then(|text| parse_games(&text))
+}
+
+/// `cargo xtask check-games`: what is wrong with [`GAMES`], one line each: it
+/// doesn't read, lists no game, a context empty, with a space or written twice,
+/// or a repository not written `owner/name` or written twice.
+pub fn check(root: &Path) -> Vec<String> {
+    let games = match read_games(root) {
+        Ok(games) => games,
+        Err(e) => return vec![e],
+    };
+    check_games(&games)
+}
+
+/// [`check`] over the games read.
+fn check_games(games: &[Game]) -> Vec<String> {
+    let mut errors = Vec::new();
+    if games.is_empty() {
+        errors.push(format!("{GAMES}: no game listed"));
+    }
+    let mut contexts = BTreeSet::new();
+    let mut repositories = BTreeSet::new();
+    for game in games {
+        let context = &game.context;
+        if context.is_empty() || context.contains(char::is_whitespace) {
+            errors.push(format!(
+                "{GAMES}: context `{context}` isn't a name without spaces"
+            ));
+        }
+        if !contexts.insert(context.as_str()) {
+            errors.push(format!("{GAMES}: context `{context}` is written twice"));
+        }
+        if !is_repo(&game.repository) {
+            errors.push(format!(
+                "{GAMES}: repository `{}` of `{context}` isn't `owner/name`",
+                game.repository
+            ));
+        } else if !repositories.insert(game.repository.as_str()) {
+            errors.push(format!(
+                "{GAMES}: repository `{}` is written twice",
+                game.repository
+            ));
+        }
+    }
+    errors
+}
+
+/// Whether `text` is `<owner>/<name>`.
+fn is_repo(text: &str) -> bool {
+    text.split_once('/').is_some_and(|(owner, name)| {
+        !owner.is_empty()
+            && !name.is_empty()
+            && !name.contains('/')
+            && !text.contains(char::is_whitespace)
+    })
+}
 
 /// The repository read when `--repo` isn't given.
 pub const DEFAULT_REPO: &str = "ibasho-corp/shuyi-engine";
@@ -65,8 +156,7 @@ impl Options {
             }
         }
         let repo = repo.unwrap_or_else(|| DEFAULT_REPO.to_owned());
-        let (owner, name) = repo.split_once('/')?;
-        if owner.is_empty() || name.is_empty() || name.contains('/') {
+        if !is_repo(&repo) {
             return None;
         }
         Some(Self {
@@ -126,37 +216,65 @@ pub enum Read {
     AllPages,
 }
 
-/// The game's verdict from the commit's statuses (`json`, every page of
-/// GitHub's list, [`Read::AllPages`]):
-/// `Ok` with the line to print when the newest [`GAME_CONTEXT`] status is
-/// `success`, `Err` naming why not.
-///
-/// # Errors
-///
-/// No such status, a newest one that isn't `success`, or JSON that isn't
-/// pages of statuses.
-pub fn read_statuses(json: &str, commit: &str) -> Result<String, String> {
-    let pages: Vec<Vec<Status>> = serde_json::from_str(json)
-        .map_err(|e| format!("the game: the statuses of {commit} don't read: {e}"))?;
+/// The games' verdicts from the commit's statuses (`json`, every page of
+/// GitHub's list, [`Read::AllPages`]), for each of `games`: a game whose newest
+/// status is `success` is a note; one that isn't, or has none, is an error if
+/// it `holds` a release, and a warning if not. JSON that isn't pages of
+/// statuses is an error.
+pub fn read_statuses(json: &str, commit: &str, games: &[Game]) -> Outcome {
+    let mut outcome = Outcome::default();
+    let pages: Vec<Vec<Status>> = match serde_json::from_str(json) {
+        Ok(pages) => pages,
+        Err(e) => {
+            outcome.errors.push(format!(
+                "the games: the statuses of {commit} don't read: {e}"
+            ));
+            return outcome;
+        }
+    };
+    for game in games {
+        match read_game(&pages, game, commit) {
+            Ok(line) => outcome.notes.push(line),
+            Err(line) if game.holds => outcome.errors.push(line),
+            Err(line) => outcome.warnings.push(line),
+        }
+    }
+    outcome
+}
+
+/// One game's verdict from the statuses: `Ok` with the line to print when its
+/// newest status is `success`, `Err` naming why not.
+fn read_game(pages: &[Vec<Status>], game: &Game, commit: &str) -> Result<String, String> {
+    let Game {
+        context,
+        repository,
+        holds,
+    } = game;
+    let kind = if *holds {
+        "holds a release"
+    } else {
+        "reported only"
+    };
     let Some(status) = newest(
-        pages.iter().flatten().filter(|s| s.context == GAME_CONTEXT),
+        pages.iter().flatten().filter(|s| &s.context == context),
         |s| &s.created_at,
     ) else {
         return Err(format!(
-            "the game: the game hasn't reported on this commit ({commit}, no `{GAME_CONTEXT}` \
-             status): move its pin here and let its CI pass"
+            "the game {context} ({repository}, {kind}): it hasn't reported on this commit \
+             ({commit}, no `{context}` status): move its pin here and let its CI pass"
         ));
     };
     let run = status.target_url.as_deref().unwrap_or("no run named");
     if status.state == "success" {
         Ok(format!(
-            "the game: green at {commit}, reported {} ({run})",
+            "the game {context} ({repository}, {kind}): green at {commit}, reported {} ({run})",
             status.created_at
         ))
     } else {
         Err(format!(
-            "the game: its newest report on {commit} is `{}`, of {} ({run}): fix the game's \
-             CI at this pin, or release a commit it is green on",
+            "the game {context} ({repository}, {kind}): its newest report on {commit} is \
+             `{}`, of {} ({run}): fix the game's CI at this pin, or release a commit it is \
+             green on",
             status.state, status.created_at
         ))
     }
@@ -223,12 +341,19 @@ pub struct Outcome {
     pub notes: Vec<String>,
     /// Each check's failure.
     pub errors: Vec<String>,
+    /// What is printed and fails nothing: a reported-only game's red or
+    /// missing report.
+    pub warnings: Vec<String>,
 }
 
-/// Resolves the reference, then reads both checks through `gh`, which
-/// takes the API path a `gh api` GET takes, and how much to read, and
-/// answers its body.
-pub fn run(options: &Options, gh: &dyn Fn(&str, Read) -> Result<String, String>) -> Outcome {
+/// Resolves the reference, then reads the games' reports and this
+/// repository's CI through `gh`, which takes the API path a `gh api` GET
+/// takes, and how much to read, and answers its body.
+pub fn run(
+    options: &Options,
+    games: &[Game],
+    gh: &dyn Fn(&str, Read) -> Result<String, String>,
+) -> Outcome {
     let repo = &options.repo;
     let reference = &options.reference;
     let mut outcome = Outcome::default();
@@ -249,23 +374,26 @@ pub fn run(options: &Options, gh: &dyn Fn(&str, Read) -> Result<String, String>)
     if &commit != reference {
         outcome.notes.push(format!("{reference} is {commit}"));
     }
-    let checks = [
-        gh(
-            &format!("repos/{repo}/commits/{commit}/statuses?per_page=100"),
-            Read::AllPages,
-        )
-        .and_then(|body| read_statuses(&body, &commit)),
-        gh(
-            &format!("repos/{repo}/actions/runs?head_sha={commit}&event=push&per_page=100"),
-            Read::AllPages,
-        )
-        .and_then(|body| read_runs(&body, &commit, repo)),
-    ];
-    for check in checks {
-        match check {
-            Ok(line) => outcome.notes.push(line),
-            Err(e) => outcome.errors.push(e),
+    match gh(
+        &format!("repos/{repo}/commits/{commit}/statuses?per_page=100"),
+        Read::AllPages,
+    ) {
+        Ok(body) => {
+            let read = read_statuses(&body, &commit, games);
+            outcome.notes.extend(read.notes);
+            outcome.warnings.extend(read.warnings);
+            outcome.errors.extend(read.errors);
         }
+        Err(e) => outcome.errors.push(e),
+    }
+    match gh(
+        &format!("repos/{repo}/actions/runs?head_sha={commit}&event=push&per_page=100"),
+        Read::AllPages,
+    )
+    .and_then(|body| read_runs(&body, &commit, repo))
+    {
+        Ok(line) => outcome.notes.push(line),
+        Err(e) => outcome.errors.push(e),
     }
     outcome
 }
@@ -362,29 +490,132 @@ mod tests {
         )
     }
 
-    #[test]
-    fn the_context_is_the_one_the_game_sets() {
-        // game#1426's completion notes: context `visions-of-shuyi`.
-        assert_eq!(GAME_CONTEXT, "visions-of-shuyi");
+    const HOLDING: &str = "visions-of-shuyi";
+    const REPORTED: &str = "wurmvor-idle";
+
+    fn game(context: &str, holds: bool) -> Game {
+        Game {
+            context: context.to_owned(),
+            repository: format!("owner/{context}"),
+            holds,
+        }
+    }
+
+    /// The two games of `tools/games.ron`.
+    fn games() -> Vec<Game> {
+        vec![game(HOLDING, true), game(REPORTED, false)]
+    }
+
+    fn read(json: &str) -> Outcome {
+        read_statuses(json, SHA, &games())
     }
 
     #[test]
-    fn no_status_says_the_game_hasnt_reported() {
-        let error = read_statuses("[]", SHA).unwrap_err();
+    fn the_list_starts_with_the_game_that_holds_a_release() {
+        // game#1426's completion notes: context `visions-of-shuyi`. The file's
+        // header: renaming it without the game is a release that never passes.
+        let text = fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../..")
+                .join(GAMES),
+        )
+        .unwrap();
+        let games = parse_games(&text).unwrap();
+        assert_eq!(games[0].context, "visions-of-shuyi");
+        assert!(games[0].holds);
+        assert_eq!(games[0].repository, "ibasho-corp/visions-of-shuyi");
+        let reported: Vec<_> = games.iter().filter(|g| !g.holds).collect();
+        assert_eq!(
+            reported.len(),
+            1,
+            "only Visions of Shuyi holds (2026-11-28)"
+        );
+        assert_eq!(reported[0].context, "wurmvor-idle");
+        assert_eq!(check_games(&games), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_holding_green_and_a_reported_red_pass_with_a_warning() {
+        let json = statuses(&[
+            status(HOLDING, "success", "2026-12-01T07:00:00Z"),
+            status(REPORTED, "failure", "2026-12-01T08:00:00Z"),
+        ]);
+        let outcome = read(&json);
+        assert!(outcome.errors.is_empty(), "{:?}", outcome.errors);
+        assert_eq!(outcome.notes.len(), 1);
+        assert!(outcome.notes[0].contains("green at"), "{:?}", outcome.notes);
+        assert_eq!(outcome.warnings.len(), 1);
         assert!(
-            error.contains("the game hasn't reported on this commit"),
+            outcome.warnings[0].contains("`failure`"),
+            "{:?}",
+            outcome.warnings
+        );
+        assert!(
+            outcome.warnings[0].contains("wurmvor-idle"),
+            "{:?}",
+            outcome.warnings
+        );
+    }
+
+    #[test]
+    fn a_holding_game_with_no_status_fails() {
+        let json = statuses(&[status(REPORTED, "success", "2026-12-01T07:00:00Z")]);
+        let outcome = read(&json);
+        assert_eq!(outcome.errors.len(), 1, "{:?}", outcome.errors);
+        let error = &outcome.errors[0];
+        assert!(
+            error.contains("it hasn't reported on this commit"),
             "{error}"
         );
         assert!(
             error.contains("move its pin here and let its CI pass"),
             "{error}"
         );
+        assert!(error.contains(HOLDING), "{error}");
+        assert_eq!(read("[]").errors.len(), 1);
+    }
+
+    #[test]
+    fn a_reported_only_game_with_no_status_passes_saying_so() {
+        let json = statuses(&[status(HOLDING, "success", "2026-12-01T07:00:00Z")]);
+        let outcome = read(&json);
+        assert!(outcome.errors.is_empty(), "{:?}", outcome.errors);
+        assert_eq!(outcome.warnings.len(), 1);
+        assert!(
+            outcome.warnings[0].contains("it hasn't reported on this commit"),
+            "{:?}",
+            outcome.warnings
+        );
+        assert!(outcome.warnings[0].contains("reported only"));
+    }
+
+    #[test]
+    fn both_green_pass_with_no_warning() {
+        let json = statuses(&[
+            status(HOLDING, "success", "2026-12-01T07:00:00Z"),
+            status(REPORTED, "success", "2026-12-01T07:00:00Z"),
+        ]);
+        let outcome = read(&json);
+        assert!(outcome.errors.is_empty() && outcome.warnings.is_empty());
+        assert_eq!(outcome.notes.len(), 2);
+    }
+
+    #[test]
+    fn a_holding_red_fails_whatever_the_reported_game_says() {
+        let json = statuses(&[
+            status(HOLDING, "failure", "2026-12-01T07:00:00Z"),
+            status(REPORTED, "success", "2026-12-01T07:00:00Z"),
+        ]);
+        let outcome = read(&json);
+        assert_eq!(outcome.errors.len(), 1);
+        assert!(outcome.errors[0].contains("`failure`"));
+        assert_eq!(outcome.warnings, Vec::<String>::new());
     }
 
     #[test]
     fn a_success_passes_with_its_date_and_run() {
-        let json = statuses(&[status(GAME_CONTEXT, "success", "2026-12-01T06:56:22Z")]);
-        let line = read_statuses(&json, SHA).unwrap();
+        let json = statuses(&[status(HOLDING, "success", "2026-12-01T06:56:22Z")]);
+        let line = &read(&json).notes[0];
         assert!(line.contains("2026-12-01T06:56:22Z"), "{line}");
         assert!(line.contains("actions/runs/2026-12-01T06:56:22Z"), "{line}");
     }
@@ -392,10 +623,10 @@ mod tests {
     #[test]
     fn a_newer_failure_over_an_older_success_fails() {
         let json = statuses(&[
-            status(GAME_CONTEXT, "failure", "2026-12-01T08:00:00Z"),
-            status(GAME_CONTEXT, "success", "2026-12-01T07:00:00Z"),
+            status(HOLDING, "failure", "2026-12-01T08:00:00Z"),
+            status(HOLDING, "success", "2026-12-01T07:00:00Z"),
         ]);
-        let error = read_statuses(&json, SHA).unwrap_err();
+        let error = &read(&json).errors[0];
         assert!(error.contains("`failure`"), "{error}");
         assert!(
             error.contains("actions/runs/2026-12-01T08:00:00Z"),
@@ -406,17 +637,17 @@ mod tests {
     #[test]
     fn the_newest_wins_whatever_the_order_listed() {
         let json = statuses(&[
-            status(GAME_CONTEXT, "success", "2026-12-01T07:00:00Z"),
-            status(GAME_CONTEXT, "failure", "2026-12-01T08:00:00Z"),
+            status(HOLDING, "success", "2026-12-01T07:00:00Z"),
+            status(HOLDING, "failure", "2026-12-01T08:00:00Z"),
         ]);
-        assert!(read_statuses(&json, SHA).is_err());
+        assert_eq!(read(&json).errors.len(), 1);
     }
 
     #[test]
     fn pending_and_error_fail_naming_the_state() {
         for state in ["pending", "error"] {
-            let json = statuses(&[status(GAME_CONTEXT, state, "2026-12-01T07:00:00Z")]);
-            let error = read_statuses(&json, SHA).unwrap_err();
+            let json = statuses(&[status(HOLDING, state, "2026-12-01T07:00:00Z")]);
+            let error = &read(&json).errors[0];
             assert!(error.contains(&format!("`{state}`")), "{error}");
         }
     }
@@ -424,8 +655,17 @@ mod tests {
     #[test]
     fn another_context_only_is_no_report() {
         let json = statuses(&[status("some-other-game", "success", "2026-12-01T07:00:00Z")]);
-        let error = read_statuses(&json, SHA).unwrap_err();
-        assert!(error.contains("the game hasn't reported"), "{error}");
+        assert!(read(&json).errors[0].contains("it hasn't reported"));
+    }
+
+    #[test]
+    fn statuses_that_dont_read_fail() {
+        let outcome = read("{}");
+        assert!(
+            outcome.errors[0].contains("don't read"),
+            "{:?}",
+            outcome.errors
+        );
     }
 
     #[test]
@@ -442,9 +682,48 @@ mod tests {
         let json = format!(
             "[[{}],[{}]]",
             others.join(","),
-            status(GAME_CONTEXT, "success", "2026-12-01T07:00:00Z")
+            status(HOLDING, "success", "2026-12-01T07:00:00Z")
         );
-        assert!(read_statuses(&json, SHA).is_ok());
+        assert_eq!(read(&json).errors, Vec::<String>::new());
+    }
+
+    #[test]
+    fn the_list_check_fails_a_duplicate_context_and_a_bad_repository() {
+        let ok = vec![game("a", true), game("b", false)];
+        assert_eq!(check_games(&ok), Vec::<String>::new());
+        let twice = vec![game("a", true), game("a", false)];
+        let errors = check_games(&twice);
+        assert!(
+            errors
+                .iter()
+                .any(|e| e.contains("context `a` is written twice")),
+            "{errors:?}"
+        );
+        for repository in ["nobody", "a/b/c", "/b", "a/", "a b/c", ""] {
+            let mut bad = game("a", true);
+            bad.repository = repository.to_owned();
+            let errors = check_games(&[bad]);
+            assert!(
+                errors.iter().any(|e| e.contains("isn't `owner/name`")),
+                "{repository}: {errors:?}"
+            );
+        }
+        let mut same = vec![game("a", true), game("b", false)];
+        same[1].repository = same[0].repository.clone();
+        assert!(check_games(&same)[0].contains("is written twice"));
+        assert!(
+            check_games(&[])
+                .iter()
+                .any(|e| e.contains("no game listed"))
+        );
+        assert!(check_games(&[game("has space", true)])[0].contains("isn't a name"));
+        assert!(parse_games("(games: [(context: \"a\")])").is_err());
+    }
+
+    #[test]
+    fn the_games_file_of_the_repository_passes_its_check() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        assert_eq!(check(&root), Vec::<String>::new());
     }
 
     #[test]
@@ -579,13 +858,13 @@ mod tests {
     fn a_tag_resolves_to_its_commit_and_both_greens_pass() {
         let gh = fake(answers_for(
             "v0.1.0",
-            statuses(&[status(GAME_CONTEXT, "success", "2026-12-01T07:00:00Z")]),
+            statuses(&[status(HOLDING, "success", "2026-12-01T07:00:00Z")]),
             runs(&[ci_run(7, CI_WORKFLOW, "success", "2026-12-01T07:00:00Z")]),
         ));
-        let outcome = run(&options("v0.1.0"), &gh);
+        let outcome = run(&options("v0.1.0"), &games(), &gh);
         assert!(outcome.errors.is_empty(), "{:?}", outcome.errors);
         assert_eq!(outcome.notes[0], format!("v0.1.0 is {SHA}"));
-        assert!(outcome.notes[1].starts_with("the game: green"));
+        assert!(outcome.notes[1].starts_with("the game visions-of-shuyi"));
         assert!(outcome.notes[2].starts_with("our CI: green"));
     }
 
@@ -593,12 +872,12 @@ mod tests {
     fn one_red_check_fails_and_both_are_named() {
         let gh = fake(answers_for(
             SHA,
-            statuses(&[status(GAME_CONTEXT, "success", "2026-12-01T07:00:00Z")]),
+            statuses(&[status(HOLDING, "success", "2026-12-01T07:00:00Z")]),
             runs(&[ci_run(7, CI_WORKFLOW, "cancelled", "2026-12-01T07:00:00Z")]),
         ));
-        let outcome = run(&options(SHA), &gh);
+        let outcome = run(&options(SHA), &games(), &gh);
         assert_eq!(outcome.notes.len(), 1, "{:?}", outcome.notes);
-        assert!(outcome.notes[0].starts_with("the game: green"));
+        assert!(outcome.notes[0].starts_with("the game visions-of-shuyi"));
         assert_eq!(outcome.errors.len(), 1);
         assert!(outcome.errors[0].starts_with("our CI:"));
     }
@@ -610,10 +889,10 @@ mod tests {
         assert_eq!(path_part("a?b%c d"), "a%3Fb%25c%20d");
         let gh = fake(answers_for(
             "release#candidate",
-            statuses(&[status(GAME_CONTEXT, "success", "2026-12-01T07:00:00Z")]),
+            statuses(&[status(HOLDING, "success", "2026-12-01T07:00:00Z")]),
             runs(&[ci_run(7, CI_WORKFLOW, "success", "2026-12-01T07:00:00Z")]),
         ));
-        let outcome = run(&options("release#candidate"), &gh);
+        let outcome = run(&options("release#candidate"), &games(), &gh);
         assert!(outcome.errors.is_empty(), "{:?}", outcome.errors);
         assert_eq!(outcome.notes[0], format!("release#candidate is {SHA}"));
     }
@@ -621,7 +900,7 @@ mod tests {
     #[test]
     fn a_reference_that_names_nothing_fails() {
         let gh = fake(Vec::new());
-        let outcome = run(&options("v9.9.9"), &gh);
+        let outcome = run(&options("v9.9.9"), &games(), &gh);
         assert!(outcome.errors[0].contains("v9.9.9 doesn't name a commit"));
     }
 
