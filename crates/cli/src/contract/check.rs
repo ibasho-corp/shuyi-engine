@@ -27,6 +27,7 @@ use serde::{Deserialize, Serialize};
 use shuyi_assets::ContentError;
 use shuyi_assets::font;
 use shuyi_assets::target::Color;
+use shuyi_ui::input::fit::{Controls, FitRule};
 
 use super::codes::Code;
 use super::target::{self, Level, TargetReport};
@@ -169,6 +170,38 @@ fn undrawn(game: &dyn GameTools) -> Result<Option<Vec<ContentError>>, (Code, Str
     Ok(Some(font::undrawn(&atlas, &lang.lang)))
 }
 
+/// The controls `game`'s tools give, for the check of each target's
+/// inputs; none, with a line in `limits`, when there are no tools or they
+/// offer none. Controls that don't load refuse the whole check, with
+/// their code and why.
+fn controls_of(
+    game: Option<&dyn GameTools>,
+    limits: &mut Vec<String>,
+) -> Result<Option<Box<dyn Controls>>, (Code, String)> {
+    match game.map(GameTools::controls) {
+        Some(Some(Ok(controls))) => Ok(Some(controls)),
+        Some(Some(Err(e))) => {
+            let error = format!("the game's controls don't load: {e}");
+            Err((code_of(&e), error))
+        }
+        Some(None) => {
+            limits.push(
+                "the controls aren't checked: the game's tools don't offer them \
+                 (GameTools::controls)"
+                    .to_owned(),
+            );
+            Ok(None)
+        }
+        None => {
+            limits.push(format!(
+                "the controls aren't checked: they need the game's tools, and {FILE} names no \
+                 game tool program (`game`)"
+            ));
+            Ok(None)
+        }
+    }
+}
+
 /// `check --target`: how the game of `config` (the project at `root`)
 /// fits the targets `input` asks for; its controls and a one-bit target's
 /// patterns too with its tools, `game`.
@@ -187,27 +220,12 @@ pub fn targets(
     };
     let mut reports = Vec::new();
     let mut limits = Vec::new();
-    let controls = match game.map(GameTools::controls) {
-        Some(Some(Ok(controls))) => Some(controls),
-        Some(Some(Err(e))) => {
-            let error = format!("the game's controls don't load: {e}");
-            return Answer::failed(Op::Check, code_of(&e), error);
-        }
-        Some(None) => {
-            limits.push(
-                "the controls aren't checked: the game's tools don't offer them \
-                 (GameTools::controls)"
-                    .to_owned(),
-            );
-            None
-        }
-        None => {
-            limits.push(format!(
-                "the controls aren't checked: they need the game's tools, and {FILE} names no \
-                 game tool program (`game`)"
-            ));
-            None
-        }
+    // Whether a target was refused for having no keyboard, in a game that
+    // takes no controller: the answer then carries that problem's code.
+    let mut no_keyboard = false;
+    let controls = match controls_of(game, &mut limits) {
+        Ok(controls) => controls,
+        Err((code, why)) => return Answer::failed(Op::Check, code, why),
     };
     let app = config
         .app
@@ -225,7 +243,9 @@ pub fn targets(
         }
         let mut problems = target::check_target(id, setting, &profile.profile);
         if let Some(controls) = &controls {
-            problems.extend(target::controls(id, controls.fit(&profile.profile)));
+            let found = controls.fit(&profile.profile);
+            no_keyboard |= found.iter().any(|p| p.rule == FitRule::NoKeyboard);
+            problems.extend(target::controls(id, found));
         }
         if profile.profile.display.color == Color::OneBit {
             match game.map(|game| game.one_bit(id)) {
@@ -270,7 +290,12 @@ pub fn targets(
         warnings: Vec::new(),
         targets: reports,
     };
-    Answer::new(Op::Check, ok, output, limits)
+    let answer = Answer::new(Op::Check, ok, output, limits);
+    if no_keyboard {
+        answer.with_code(codes::NO_KEYBOARD)
+    } else {
+        answer
+    }
 }
 
 /// `check`'s arguments (`--json` taken out): none, `--baked`, or
@@ -901,6 +926,79 @@ mod tests {
             answer.error.as_deref(),
             Some("the game's controls don't load: keymap.ron: bad")
         );
+    }
+
+    /// ADR-0246: a game that takes no controller is refused a target with
+    /// no keyboard, by a code of its own; a target with one passes.
+    #[test]
+    fn a_game_that_takes_no_controller_is_refused_a_target_with_no_keyboard() {
+        let config = crate::project::Config::parse(
+            r#"(targets: {
+    "playdate": (frame: (400, 240), scale: integer, text_px: 16),
+    "desktop": (frame: (400, 240), scale: integer, text_px: 16),
+})"#,
+        )
+        .unwrap();
+        let root = Path::new(".");
+        let game = Fake {
+            controls: Some(Ok(())),
+            no_controller: true,
+            ..Fake::default()
+        };
+        let refused = targets(&config, root, &on("playdate"), Some(&game));
+        assert!(!refused.ok);
+        assert_eq!(refused.code.as_deref(), Some("SH3027"));
+        assert_eq!(refused.code.as_deref(), Some(codes::NO_KEYBOARD.0));
+        assert_eq!(
+            refused.help.as_deref(),
+            codes::help_of("SH3027"),
+            "the code's own help"
+        );
+        // The problem is in the target's report, about the target itself.
+        let out = refused.result.as_ref().unwrap();
+        let error = out.targets[0].problems.last().unwrap();
+        assert_eq!(
+            (error.level, error.check, error.setting.as_str()),
+            (Level::Error, TargetCheck::Controls, "targets.\"playdate\"")
+        );
+        assert!(
+            text(out).contains(
+                "  error: playdate: targets.\"playdate\": the game takes no controller, and \
+                 playdate has no keyboard: nothing there plays it"
+            ),
+            "{}",
+            text(out)
+        );
+        // For people: the report, then the code with its title and help.
+        let said = refused.to_text(text);
+        assert!(
+            said.contains(
+                "check: error[SH3027]: The game takes no controller, and the target has no \
+                 keyboard"
+            ),
+            "{said}"
+        );
+        // A target with a keyboard passes, with no code.
+        let desktop = targets(&config, root, &on("desktop"), Some(&game));
+        assert!(desktop.ok, "{:?}", desktop.result);
+        assert_eq!(desktop.code, None);
+        // Asked about both, the answer fails by the code, and each target
+        // has its own report.
+        let all = targets(&config, root, &on("all"), Some(&game));
+        assert!(!all.ok);
+        assert_eq!(all.code.as_deref(), Some("SH3027"));
+        let out = all.result.as_ref().unwrap();
+        assert!(!out.targets[0].failed(), "desktop");
+        assert!(out.targets[1].failed(), "playdate");
+        // The same game taking a controller fails as before, with no code:
+        // its keymap has no table for the Playdate.
+        let taking = Fake {
+            controls: Some(Ok(())),
+            ..Fake::default()
+        };
+        let answer = targets(&config, root, &on("playdate"), Some(&taking));
+        assert!(!answer.ok);
+        assert_eq!(answer.code, None);
     }
 
     /// A skin of three teams, two of them on one pattern, and text in a

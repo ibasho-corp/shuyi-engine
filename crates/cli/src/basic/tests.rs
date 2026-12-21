@@ -206,6 +206,37 @@ fn the_controls_are_the_keymap_and_the_first_screen() {
     assert!(tools(BROKEN).controls().is_some_and(|c| c.is_err()));
 }
 
+/// ADR-0246: the tools tell the check what the game says of controllers.
+/// A game that takes none passes a target with a keyboard and is refused
+/// one without, though its keymap has buttons.
+#[test]
+fn the_controls_say_whether_the_game_takes_a_controller() {
+    use shuyi_ui::input::fit::FitRule;
+    let profiles = crate::contract::target::engine_profiles().unwrap_or_else(|e| panic!("{e:?}"));
+    let files = Layer::table("files", GOOD);
+    let app = shuyi_platform::AppInfo::new("Demo", "com.example.demo", "0.1.0");
+    let game = BasicGame::<UiAction>::new(app, files, |_| Box::new(Hello));
+    let fit = |game: BasicGame<UiAction>, target: &str| -> Vec<FitRule> {
+        BasicTools::new(game)
+            .controls()
+            .unwrap_or_else(|| panic!("no controls"))
+            .unwrap_or_else(|e| panic!("{e}"))
+            .fit(&profiles[target].profile)
+            .iter()
+            .map(|p| p.rule)
+            .collect()
+    };
+    assert_eq!(fit(game.no_controller(), "desktop"), []);
+    assert_eq!(fit(game.no_controller(), "web"), []);
+    assert_eq!(fit(game.no_controller(), "playdate"), [FitRule::NoKeyboard]);
+    assert_eq!(
+        fit(game.no_controller(), "steam-deck"),
+        [FitRule::NoKeyboard]
+    );
+    // The same game taking one: the Deck needs a table of buttons.
+    assert_eq!(fit(game, "steam-deck"), [FitRule::NoLayout]);
+}
+
 #[test]
 fn a_session_recorded_from_the_real_start_plays_through_the_tools() {
     let tools = tools(GOOD);

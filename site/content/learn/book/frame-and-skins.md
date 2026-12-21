@@ -333,6 +333,23 @@ picture's revision, not its pixels:
 
 {{ snippet(file="src/frame.rs", anchor="test_plasma") }}
 
+The plasma is cheap to paint, so it's painted at every frame. A picture
+that is costly to paint gets a *tag* instead: a few bytes that say what
+it was made from. `tagged_or_insert_with` gives back the frame's picture
+when its tag is the one you ask for, and only otherwise runs your code
+to paint a new one. A minimap of the rooms the player has seen is made
+from the level and those rooms, so they are its tag:
+
+{{ snippet(file="src/frame.rs", anchor="minimap") }}
+
+The tag isn't drawn, a snapshot doesn't show it, and it goes with the
+picture wherever a frame is copied. Put in it everything the picture
+depends on, as bytes and not a hash of them: two inputs with one hash
+would leave an old picture on screen. The test reads the revision and
+the tag:
+
+{{ snippet(file="src/frame.rs", anchor="test_minimap") }}
+
 A **sprite atlas** is many small pictures packed onto a few big ones, its
 *pages*, so the graphics card holds one picture for many sprites. A file
 `atlas.ron` beside your sprites packs every picture of their folder as the

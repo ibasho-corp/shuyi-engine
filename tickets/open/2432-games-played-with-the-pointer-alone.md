@@ -111,13 +111,33 @@ None.
   keymap field, no `shuyi.ron` field.
 - The ADR, the `shuyi-input` skill, the book's input chapter and
   `docs/contract.md`'s `check --target` section.
-- **Either order with 2429:** if 2429 is done, `POINTER_ONLY` makes its
-  `CONTROLLER` read as false (a provided `GameData::takes_controller()`,
-  `CONTROLLER && !POINTER_ONLY`, read where 2429 reads `CONTROLLER`),
-  and the new ADR amends 2429's too; if not, build `POINTER_ONLY` alone,
-  and the Key bindings screen hides its controller side under it, as it
-  does with no keyboard (`Keyboard::Absent`); 2429 then reads the
-  statement when it lands.
+- **From 2429 (done):** a game that takes no controller says so with a
+  provided method, `GameData::takes_controller(&self) -> bool` (`true`
+  by default), not a constant `CONTROLLER`
+  ([ADR-0246](../../docs/adr/0246-a-game-may-take-no-controller.md)): a
+  game on the short path (`shuyi new --template blank`) has the engine's
+  `BasicData` for its data and can't override a constant of a trait it
+  doesn't implement, so it says `BasicGame::no_controller()`
+  (`BasicData::no_controller`, `crates/ui/src/basic.rs`,
+  `crates/platform/src/basic.rs`). The same holds for this ticket's
+  statement: a constant `POINTER_ONLY` can't be stated on the short
+  path, so build it as 2429 built its own, a provided method with
+  `BasicData`'s and `BasicGame`'s builders, and re-settle Q1 and
+  *Settled when written*'s first point so. Under the pointer-only
+  statement the game takes no controller either. The engine reads that
+  at two places, which this ticket changes, and its ADR amends ADR-0246:
+  - `Ctx::shows_controller()` (`crates/ui/src/ctx.rs`), the one fact the
+    screens read: `Game` keeps `Ctx::device` on the keyboard while it is
+    false, and the Key bindings screen shows its keys alone
+    (`KeyBindingsScreen::is_keyboard_only`);
+  - `GameControls::with_controller` (`crates/ui/src/input/fit.rs`),
+    which the tools call with the game's answer
+    (`BasicTools::controls`, `crates/cli/src/basic.rs`):
+    `GameControls::fit` then checks no buttons and returns early, with
+    `FitRule::NoKeyboard` on a target that has no keyboard (the answer's
+    code `SH3027`). A pointer-only game must not be refused for the
+    keyboard it doesn't need: `FitRule::NoPointer` takes that rule's
+    place there.
 - **Either order with 3614:** if 3614 is done, its guide
   (`docs/guides/idle.md`) says how a game states `POINTER_ONLY`; if not,
   nothing to do (3614 writes that line when it lands).

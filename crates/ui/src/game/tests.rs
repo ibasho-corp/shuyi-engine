@@ -442,6 +442,35 @@ fn the_context_knows_the_device_pressed_last() {
     assert_eq!(game.ctx().device, Device::Pad(PadKind::Nintendo));
 }
 
+/// ADR-0246: in a game that takes no controller the device stays the
+/// keyboard whatever is pressed, so help text names keys; the button
+/// still acts. On a platform with no keyboard the buttons are shown.
+#[test]
+fn in_a_game_that_takes_no_controller_the_device_stays_the_keyboard() {
+    let mut keys_only = ctx();
+    keys_only.game.controller = false;
+    let mut game = home(keys_only);
+    assert!(!game.ctx().shows_controller());
+    // The engine takes nothing away: the button the keymap binds acts.
+    assert!(!pad_tap(&mut game, Button::South));
+    assert_eq!(game.screens(), ["home", "menu"]);
+    assert_eq!(game.ctx().device, Device::Keyboard);
+    assert_eq!(game.ctx().help_keys().device(), Device::Keyboard);
+    // The same press in a game that takes one names the controller.
+    let mut game = home(ctx());
+    assert!(game.ctx().shows_controller());
+    pad_tap(&mut game, Button::South);
+    assert_eq!(game.ctx().device, Device::Pad(PadKind::Xbox));
+    // With no keyboard the buttons are all the player has.
+    let mut no_keys = ctx();
+    no_keys.game.controller = false;
+    no_keys.platform.keyboard = crate::Keyboard::Absent;
+    let mut game = home(no_keys);
+    assert!(game.ctx().shows_controller());
+    pad_tap(&mut game, Button::South);
+    assert_eq!(game.ctx().device, Device::Pad(PadKind::Xbox));
+}
+
 /// A key or a button press ends the wait for one; a release doesn't, and
 /// a game started without the wait never waits.
 #[test]

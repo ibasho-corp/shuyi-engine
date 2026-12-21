@@ -32,7 +32,7 @@ pub(crate) fn look(_: &Toy) -> Look<'_> {
 }
 
 /// A start of a game at `first`, with no first press to wait for.
-fn start_at(first: impl FnOnce() -> Box<dyn Screen<Toy>> + 'static) -> Start<Toy> {
+pub(crate) fn start_at(first: impl FnOnce() -> Box<dyn Screen<Toy>> + 'static) -> Start<Toy> {
     Start::new(Card::text("Toy"), look, move |setup| {
         Ok(Game::new(setup.ctx(toy::ctx()), first(), toy::hooks()))
     })

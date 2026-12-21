@@ -1,7 +1,7 @@
 //! The Harness's pointer: a test moves it, clicks (with the right button,
-//! or with a key held: ADR-0213), turns the wheel and clicks a menu row by
-//! its words, each step a frame of [`FRAME_DT`], as [`Harness::keys`]
-//! presses keys.
+//! or with a key held: ADR-0213), double-clicks, holds a press, turns the
+//! wheel either way and clicks a menu row by its words, each step a frame
+//! of [`FRAME_DT`], as [`Harness::keys`] presses keys.
 
 use crate::alloc_prelude::*;
 
@@ -63,6 +63,37 @@ impl<G: GameData> Harness<G> {
     /// frame.
     pub fn wheel(&mut self, notches: i32) -> &mut Self {
         self.frame(&[RawInputEvent::Wheel(notches)], FRAME_DT)
+    }
+
+    /// Turns the wheel `notches` sideways (positive to the right) in one
+    /// frame: [`RawInputEvent::WheelX`].
+    pub fn wheel_x(&mut self, notches: i32) -> &mut Self {
+        self.frame(&[RawInputEvent::WheelX(notches)], FRAME_DT)
+    }
+
+    /// Double-clicks the console pixel `(x, y)`: two [`click`](Self::click)s
+    /// there, four frames, so the second press comes two frames after the
+    /// first and its frame has
+    /// [`PointerInput::double_clicked`](shuyi_ui::input::PointerInput::double_clicked)
+    /// when both land on one hit area.
+    pub fn double_click(&mut self, x: i32, y: i32) -> &mut Self {
+        self.click(x, y).click(x, y)
+    }
+
+    /// Holds a press on the console pixel `(x, y)` for `seconds` of
+    /// frames, as [`hold`](Self::hold) holds a key:
+    /// [`point`](Self::point) there when the pointer is elsewhere, the
+    /// press in the first of those frames, then the release in one more.
+    /// Held over a hit area, it repeats
+    /// ([`PointerInput::repeats`](shuyi_ui::input::PointerInput::repeats))
+    /// at the keymap's repeat: with the default, first 300 ms after the
+    /// press's frame, then every 55 ms.
+    pub fn hold_at(&mut self, x: i32, y: i32, seconds: f32) -> &mut Self {
+        if self.pointer != Some((x, y)) {
+            self.point(x, y);
+        }
+        self.advance(&[RawInputEvent::PointerDown], seconds);
+        self.frame(&[RawInputEvent::PointerUp], FRAME_DT)
     }
 
     /// The pointer leaves the frame, in one frame.

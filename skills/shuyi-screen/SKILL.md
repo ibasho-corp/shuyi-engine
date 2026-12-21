@@ -205,6 +205,14 @@ it draws it; a one-bit picture shows as it is. Tests read the view; the
 snapshot lists the picture as one line with its revision and a hash of
 its pixels, so a test sees that it changed without reading it.
 
+A picture that is costly to make isn't made just to compare it: tag it
+with the bytes it was made from, and ask for the picture of those
+bytes. `buf.pictures_mut().tagged_or_insert_with(MINIMAP, &made_from,
+|| paint(..))` returns the table's picture when its tag is `made_from`
+and runs the closure only otherwise (an empty tag always runs it). The
+tag (`Painted::tag`) is copied with the picture, isn't in the snapshot,
+and holds the inputs themselves, not a hash of them.
+
 ### A frame shown small
 
 To show a whole frame the game builds (a picture-in-picture of the

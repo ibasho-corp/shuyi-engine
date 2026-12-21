@@ -2,7 +2,8 @@
 //! the engine's six moves and the game's own, with their `ActionSet` impl
 //! written for them (ADR-0237). The impl by hand stays the long form, for
 //! a set the macro doesn't write: actions that share a key, that the
-//! player can't rebind, or that the six aren't part of.
+//! player can't rebind, or that the six aren't part of. An action the
+//! player may leave with no key is the macro's `optional` flag (ADR-0246).
 
 /// A game's action set: `UiAction`'s six moves (`Up`, `Down`, `Left`,
 /// `Right`, `Confirm`, `Cancel`), then the game's own actions, as an enum
@@ -16,15 +17,19 @@
 ///         Undo: repeat,
 ///         /// Look at the whole level.
 ///         Overview,
+///         /// Show or hide the grid's lines: a shortcut a player may
+///         /// leave with no key.
+///         ToggleGrid: optional,
 ///     }
 /// }
 ///
 /// use shuyi::prelude::{ActionSet, UiAction};
 ///
-/// assert_eq!(Action::ALL.len(), 8);
+/// assert_eq!(Action::ALL.len(), 9);
 /// assert_eq!(Action::from_name("Undo"), Some(Action::Undo));
 /// assert_eq!(Action::for_ui(UiAction::Cancel), Some(Action::Cancel));
 /// assert!(Action::Undo.is_repeatable() && !Action::Overview.is_repeatable());
+/// assert!(Action::Overview.is_required() && !Action::ToggleGrid.is_required());
 /// assert_eq!(Action::Overview.label_key(), Some("key_bindings.action.overview"));
 /// ```
 ///
@@ -40,10 +45,14 @@
 /// - for the six, what `UiAction` says: `ui` is the move itself, the four
 ///   directions repeat while held, and plain `Escape` cancels
 ///   (`fixed_keys`);
-/// - for the game's: `ui` is `None`, and an action repeats while held when
-///   its line says `: repeat`;
-/// - every action is required and rebindable, in one `Group` (`()`), and
-///   its `label_key` is `key_bindings.action.<its name in snake case>`
+/// - for the game's: `ui` is `None`, and an action's line may end in its
+///   flags. `: repeat` repeats it while held. `: optional` lets the
+///   player leave it with no key (and no button): the Key bindings screen
+///   lists it under its *Optional* heading and never holds the player for
+///   it. `: optional repeat` is both, in that order;
+/// - every action without `optional` is required, the six among them;
+///   every action is rebindable, in one `Group` (`()`), and its
+///   `label_key` is `key_bindings.action.<its name in snake case>`
 ///   (`key_bindings.action.undo`), which the Key bindings screen's
 ///   `KeyBindingsScreen::all` reads.
 ///
@@ -59,24 +68,44 @@
 /// version, or writes the impl by hand.
 #[macro_export]
 macro_rules! action_set {
-    // The one flag of an action: whether it repeats while held.
+    // An action's flags, read twice. Whether it repeats while held: this
+    // reading refuses what is no flag.
     (@repeat) => {
         false
     };
     (@repeat repeat) => {
         true
     };
-    (@repeat $other:ident) => {
+    (@repeat optional) => {
+        false
+    };
+    (@repeat optional repeat) => {
+        true
+    };
+    (@repeat $($other:ident)+) => {
         ::core::compile_error!(::core::concat!(
             "`",
-            ::core::stringify!($other),
-            "` is no flag of an action in `action_set!`: write `repeat` (it repeats while held), or nothing"
+            ::core::stringify!($($other)+),
+            "` is no flag of an action in `action_set!`: write `repeat` (it repeats while held), `optional` (the player may leave it with no key), `optional repeat` (both, in that order), or nothing"
         ))
     };
+    // Whether it must keep a key: all but `optional` and `optional
+    // repeat`. What is no flag counts as required here, so it is refused
+    // once, above.
+    (@required optional) => {
+        false
+    };
+    (@required optional repeat) => {
+        false
+    };
+    (@required $($other:ident)*) => {
+        true
+    };
     // The enum and its impl, from every action: its attributes, its name,
-    // what it is to the engine's widgets and whether it repeats.
+    // what it is to the engine's widgets, whether it repeats and whether
+    // it must keep a key.
     (@build [$(#[$meta:meta])*] [$vis:vis] $name:ident [$(
-        [$(#[$vmeta:meta])*] $variant:ident, $ui:expr, $repeat:expr;
+        [$(#[$vmeta:meta])*] $variant:ident, $ui:expr, $repeat:expr, $required:expr;
     )*]) => {
         $(#[$meta])*
         #[derive(
@@ -111,10 +140,12 @@ macro_rules! action_set {
                 }
             }
 
-            /// Every action must keep a key: the game can't be played
-            /// without one.
+            /// Every action must keep a key, but those written
+            /// `optional`: the game can be played without them.
             fn is_required(self) -> bool {
-                true
+                match self {
+                    $(Self::$variant => $required,)*
+                }
             }
 
             fn is_rebindable(self) -> bool {
@@ -155,27 +186,28 @@ macro_rules! action_set {
         $vis:vis enum $name:ident : UiAction + {
             $(
                 $(#[$vmeta:meta])*
-                $variant:ident $(: $flag:ident)?
+                $variant:ident $(: $($flag:ident)+)?
             ),* $(,)?
         }
     ) => {
         $crate::action_set! {
             @build [$(#[$meta])*] [$vis] $name [
                 [#[doc = "Move up: a menu's focus, a cursor (the engine's `UiAction::Up`). Repeats while held."]]
-                Up, ::core::option::Option::Some($crate::assets::keymap::UiAction::Up), true;
+                Up, ::core::option::Option::Some($crate::assets::keymap::UiAction::Up), true, true;
                 [#[doc = "Move down (`UiAction::Down`). Repeats while held."]]
-                Down, ::core::option::Option::Some($crate::assets::keymap::UiAction::Down), true;
+                Down, ::core::option::Option::Some($crate::assets::keymap::UiAction::Down), true, true;
                 [#[doc = "Move left (`UiAction::Left`). Repeats while held."]]
-                Left, ::core::option::Option::Some($crate::assets::keymap::UiAction::Left), true;
+                Left, ::core::option::Option::Some($crate::assets::keymap::UiAction::Left), true, true;
                 [#[doc = "Move right (`UiAction::Right`). Repeats while held."]]
-                Right, ::core::option::Option::Some($crate::assets::keymap::UiAction::Right), true;
+                Right, ::core::option::Option::Some($crate::assets::keymap::UiAction::Right), true, true;
                 [#[doc = "Confirm, choose (`UiAction::Confirm`)."]]
-                Confirm, ::core::option::Option::Some($crate::assets::keymap::UiAction::Confirm), false;
+                Confirm, ::core::option::Option::Some($crate::assets::keymap::UiAction::Confirm), false, true;
                 [#[doc = "Cancel, go back (`UiAction::Cancel`); plain Escape too, which no player can rebind."]]
-                Cancel, ::core::option::Option::Some($crate::assets::keymap::UiAction::Cancel), false;
+                Cancel, ::core::option::Option::Some($crate::assets::keymap::UiAction::Cancel), false, true;
                 $(
                     [$(#[$vmeta])*] $variant, ::core::option::Option::None,
-                    $crate::action_set!(@repeat $($flag)?);
+                    $crate::action_set!(@repeat $($($flag)+)?),
+                    $crate::action_set!(@required $($($flag)+)?);
                 )*
             ]
         }

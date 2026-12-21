@@ -1099,6 +1099,95 @@ fn with_no_keyboard_only_the_controller_side_shows() {
     assert_eq!(s.side(), Side::Keyboard);
 }
 
+/// ADR-0246: in a game that takes no controller the screen is the keys
+/// alone: no switch (up from the first row is Restore defaults), no button
+/// slot, and a missing button never blocks leaving.
+#[test]
+fn in_a_game_that_takes_no_controller_only_the_keys_show() {
+    let mut c = ctx();
+    c.game.controller = false;
+    assert!(!c.shows_controller());
+    // No required action has a button: the game binds none.
+    let mut none = c.pad_bindings();
+    for &(action, ..) in &KEY_ROWS {
+        for slot in 0..SLOTS {
+            none.clear(action, slot);
+        }
+    }
+    c.set_pad_bindings(none.clone()).unwrap();
+    let mut s = screen(&c);
+    assert!(s.is_keyboard_only() && !s.is_controller_only());
+    assert_eq!(s.side(), Side::Keyboard);
+    let view = s.view(&c);
+    assert_eq!(view.switch, None);
+    assert_eq!(view.groups[0].heading, "Must have a key");
+    assert_eq!(view.columns, ["Key 1", "Key 2", "Key 3"]);
+    // Up from the first row is Restore defaults: there is no switch.
+    s.update(&mut c, &act(&[CursorUp]));
+    assert!(!s.is_on_switch());
+    assert_eq!(s.focus(), None, "Restore defaults");
+    s.update(&mut c, &act(&[CursorDown]));
+    assert_eq!(s.focus(), Some((CursorUp, 0)));
+    // Left and right move between slots, never to a controller side.
+    s.update(&mut c, &act(&[CursorRight, CursorRight, CursorRight]));
+    assert_eq!(s.side(), Side::Keyboard);
+    // A key is bound as ever, and leaving needs keys only.
+    bind(&mut s, &mut c, Info, 1, "F9");
+    let t = s.update(&mut c, &act(&[Cancel]));
+    assert_eq!(format!("{t:?}"), "Pop");
+    assert_eq!(c.keymap.action(chord("F9")), Some(Info));
+    // The buttons are left as they were.
+    assert_eq!(c.pad_bindings(), none);
+}
+
+/// ADR-0246: such a game's player is still held while a required action
+/// has no key, and the same bindings hold a game that takes a controller
+/// for its missing buttons.
+#[test]
+fn a_game_that_takes_no_controller_still_needs_a_key_for_each_required_action() {
+    let mut c = ctx();
+    c.game.controller = false;
+    let mut none = c.pad_bindings();
+    for &(action, ..) in &KEY_ROWS {
+        for slot in 0..SLOTS {
+            none.clear(action, slot);
+        }
+    }
+    c.set_pad_bindings(none).unwrap();
+    let mut s = screen(&c);
+    focus_on(&mut s, &mut c, Cancel, 0);
+    s.update(&mut c, &press("Delete"));
+    let t = s.update(&mut c, &act(&[Cancel]));
+    assert_eq!(format!("{t:?}"), "None");
+    assert_eq!(s.side(), Side::Keyboard);
+    assert_eq!(s.message(), Some("Give Cancel a key first"));
+    // The same bindings in a game that takes one: the buttons are asked for.
+    c.game.controller = true;
+    let mut s = screen(&c);
+    assert!(!s.is_keyboard_only() && s.view(&c).switch.is_some());
+    let t = s.update(&mut c, &act(&[Cancel]));
+    assert_eq!(format!("{t:?}"), "None");
+    assert_eq!(s.side(), Side::Controller);
+    assert_eq!(s.message(), Some("Give Cursor up a button first"));
+}
+
+/// ADR-0246: the screen opens on the keys whatever was pressed last, and
+/// a platform with no keyboard shows the buttons whatever the game says.
+#[test]
+fn a_game_that_takes_no_controller_opens_on_the_keys_unless_there_are_none() {
+    let mut c = pad_ctx();
+    c.game.controller = false;
+    let s = KeyBindingsScreen::new(&c, &KEY_ROWS);
+    assert_eq!(s.side(), Side::Keyboard);
+    assert!(s.is_keyboard_only());
+    c.platform.keyboard = Keyboard::Absent;
+    assert!(c.shows_controller());
+    let s = KeyBindingsScreen::new(&c, &KEY_ROWS);
+    assert_eq!(s.side(), Side::Controller);
+    assert!(s.is_controller_only() && !s.is_keyboard_only());
+    assert_eq!(s.view(&c).switch, None);
+}
+
 /// Ticket 1045: a game's own painter paints the same view instead.
 #[test]
 fn a_game_may_paint_the_view_its_own_way() {

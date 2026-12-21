@@ -939,6 +939,8 @@ fn a_game_that_leaves_the_defaults_has_no_debug_language_voices_or_old_keys() {
     let found = bare.keys_before_profiles();
     assert!(found.is_empty(), "{found:?}");
     assert_eq!(bare.old_layout_key(), None);
+    // It takes a controller: a game says when it doesn't.
+    assert!(bare.takes_controller());
     // No fonts, and the same empty table every time: nothing is made.
     assert_eq!(bare.fonts(), &FontTable::new());
     assert!(core::ptr::eq(bare.fonts(), bare.fonts()));

@@ -294,6 +294,9 @@ pub struct Fake {
     /// target's, and a title screen that declares nothing), or why they
     /// don't load; `None`: it doesn't offer them.
     pub controls: Option<Result<(), String>>,
+    /// Whether the game whose controls it offers takes no controller
+    /// (`GameData::takes_controller` is `false`); it takes one by default.
+    pub no_controller: bool,
     /// Its one-bit skin, or why it doesn't load; `None`: it doesn't offer
     /// one.
     pub one_bit: Option<Result<OneBitSkin, String>>,
@@ -331,6 +334,7 @@ impl Default for Fake {
             wrote: Arc::new(Mutex::new(Vec::new())),
             sources: Some(SOURCES),
             controls: None,
+            no_controller: false,
             one_bit: None,
             lang: Ok(Lang::default()),
             font_atlas: Some(Ok(FontAtlasDef::default())),
@@ -640,9 +644,10 @@ impl GameTools for Fake {
             return Some(Err(e));
         }
         let title = ScreenActions::<Action>::undeclared("title");
-        Some(Ok(Box::new(
-            GameControls::new(KeymapDef::default()).with(title),
-        )))
+        let game = GameControls::new(KeymapDef::default())
+            .with(title)
+            .with_controller(!self.no_controller);
+        Some(Ok(Box::new(game)))
     }
 
     fn one_bit(&self, _target: &str) -> Option<Result<OneBitSkin, String>> {

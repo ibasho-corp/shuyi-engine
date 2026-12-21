@@ -60,9 +60,10 @@ None.
 - The Harness: `click_text_field(at)` is not needed; the existing
   `click`, `point` and `hold` drive it.
 - New fields are additive on `#[non_exhaustive]` types (ADR-0039).
-- **Either order with 2431:** if 2431 is done, a double click selects
-  the word under the pointer (`PointerInput::double_clicked`); if not,
-  nothing to do (2431 adds the word selection when it lands).
+- **From 2431 (done):** a double click selects the word under the
+  pointer: `PointerInput::double_clicked` is the hit area both presses
+  are on, set on the second press's frame. The Harness's
+  `double_click(x, y)` drives it.
 - **Either order with 3230:** if 3230 is done, the field's pointer
   input comes through `WidgetInput`'s pointer; if not, through the
   field's own `point`, and 3230 carries it onto the contract.

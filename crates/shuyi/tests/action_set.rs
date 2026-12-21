@@ -34,6 +34,20 @@ shuyi::action_set! {
     }
 }
 
+shuyi::action_set! {
+    /// One action of each form of the flags (ADR-0246).
+    enum Flags: UiAction + {
+        /// No flag: required, pressed once.
+        Plain,
+        /// Repeats while held.
+        Held: repeat,
+        /// The player may leave it with no key.
+        Spare: optional,
+        /// Both.
+        SpareHeld: optional repeat,
+    }
+}
+
 /// The box pusher's `Action` as `site/tutorial/10-ship` wrote it by hand
 /// before the macro (2026-12-16), its impl unchanged.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -214,6 +228,26 @@ fn the_macro_writes_the_six_and_none_one_or_three_of_a_games_own() {
     ]);
     // The enum's own attributes come through.
     assert_eq!(Three::default(), Three::EndTurn);
+}
+
+#[test]
+fn an_optional_action_is_not_required_and_every_other_one_stays_so() {
+    let flags = |a: Flags| (a.is_repeatable(), a.is_required());
+    assert_eq!(flags(Flags::Plain), (false, true));
+    assert_eq!(flags(Flags::Held), (true, true));
+    assert_eq!(flags(Flags::Spare), (false, false));
+    assert_eq!(flags(Flags::SpareHeld), (true, false));
+    // The six stay required, and an optional action is as rebindable and
+    // as labelled as any other.
+    let (six, own) = Flags::ALL.split_at(UiAction::ALL.len());
+    assert!(six.iter().all(|a| a.is_required()));
+    assert_eq!(own.len(), 4);
+    assert!(Flags::ALL.iter().all(|a| a.is_rebindable()));
+    assert_eq!(
+        Flags::SpareHeld.label_key(),
+        Some("key_bindings.action.spare_held")
+    );
+    assert_eq!(Flags::from_name("Spare"), Some(Flags::Spare));
 }
 
 /// The box pusher's files the Key bindings screen reads.

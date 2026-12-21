@@ -1536,9 +1536,9 @@ the engine's words. None changes what Visions of Shuyi gets.
 
 | Ticket | What |
 | --- | --- |
-| 2429 | A game may take no controller, and `action_set!` marks an action optional |
+| 2429 (done) | A game may take no controller, and `action_set!` marks an action optional |
 | 2430 (done) | The cursor stays shown on a screen the pointer plays, and turns to a hand over what can be clicked |
-| 2431 | A held pointer press repeats, a double click is reported, and the sideways wheel is read |
+| 2431 (done) | A held pointer press repeats, a double click is reported, and the sideways wheel is read |
 | 2432 | A game may be played with the pointer alone: it says so, its actions need no key, and `check --target` asks the target for a pointer |
 | 2894 (done) | A game played on panels, with no stage or map, gets a direction: a `kind` answer and a guide |
 | 3386 | A running game is told the wall time it did not step: a suspend, and a frame too late to catch up |

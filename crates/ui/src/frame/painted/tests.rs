@@ -344,3 +344,193 @@ fn its_debug_text_names_it_without_its_pixels() {
     assert!(text.len() < 60, "{text}");
     assert_eq!(ID.to_string(), "plasma");
 }
+
+#[test]
+fn a_tagged_picture_answers_its_tag_and_an_untagged_one_none() {
+    let picture = Painted::rgba(2, 2).tagged(b"a");
+    assert_eq!(picture.tag(), b"a");
+    assert_eq!(Painted::rgba(2, 2).tag(), b"");
+    // An empty tag takes it off, and a tag has no longest length.
+    assert_eq!(picture.tagged(b"").tag(), b"");
+    let long = vec![7; 1000];
+    assert_eq!(Painted::one_bit(1, 1).tagged(&long).tag(), &long[..]);
+}
+
+#[test]
+fn setting_a_tag_leaves_the_revision_and_the_fingerprint() {
+    let mut picture = Painted::rgba(2, 2);
+    picture.pixels_mut()[0] = 3;
+    let before = (picture.revision(), picture.fingerprint());
+    let untagged = picture.clone();
+    picture.set_tag(b"level 3");
+    assert_eq!((picture.revision(), picture.fingerprint()), before);
+    assert_eq!(picture.tag(), b"level 3");
+    // The same look, and another picture: the tag is part of equality.
+    assert!(picture.same_look(&untagged));
+    assert_ne!(picture, untagged);
+    picture.set_tag(b"");
+    assert_eq!(picture, untagged);
+}
+
+#[test]
+fn a_tagged_picture_is_made_again_only_for_another_tag() {
+    let mut table = PaintedTable::default();
+    let mut made = 0;
+    let mut ask = |table: &mut PaintedTable, tag: &[u8]| {
+        let picture = table.tagged_or_insert_with(ID, tag, || {
+            made += 1;
+            // A tag the maker set is replaced by the one asked for.
+            Painted::rgba(2, 2).tagged(b"the maker's")
+        });
+        (picture.revision(), picture.tag().to_vec())
+    };
+    assert_eq!(ask(&mut table, b"a"), (0, b"a".to_vec()));
+    assert_eq!(ask(&mut table, b"a"), (0, b"a".to_vec()));
+    // Another tag: made again, at a revision past the old one's.
+    assert_eq!(ask(&mut table, b"b"), (1, b"b".to_vec()));
+    // A tag that only starts the same is another tag.
+    assert_eq!(ask(&mut table, b"bb"), (2, b"bb".to_vec()));
+    assert_eq!(made, 3);
+    // The picture kept is the table's own, pixels written since included.
+    table.get_mut(ID).unwrap().pixels_mut()[0] = 9;
+    let kept = table.tagged_or_insert_with(ID, b"bb", || panic!("made twice"));
+    assert_eq!((kept.revision(), kept.pixels()[0]), (3, 9));
+}
+
+#[test]
+fn an_empty_tag_matches_nothing() {
+    let mut table = PaintedTable::default();
+    let mut made = 0;
+    let mut paint = || {
+        made += 1;
+        Painted::rgba(1, 1)
+    };
+    for revision in 0..3 {
+        let picture = table.tagged_or_insert_with(ID, b"", &mut paint);
+        assert_eq!(picture.revision(), revision);
+        assert_eq!(picture.tag(), b"");
+    }
+    // Over a picture put in with no tag, any tag makes it again.
+    table.insert(ID, Painted::rgba(4, 4));
+    let picture = table.tagged_or_insert_with(ID, b"a", &mut paint);
+    assert_eq!((picture.size(), picture.tag()), ((1, 1), &b"a"[..]));
+    assert_eq!(made, 4);
+    // `insert` keeps the new picture's own tag.
+    let put = table.insert(ID, Painted::rgba(4, 4).tagged(b"mine"));
+    assert_eq!(put.tag(), b"mine");
+    table.tagged_or_insert_with(ID, b"mine", || panic!("made twice"));
+}
+
+#[test]
+fn updating_with_the_same_look_and_another_tag_takes_the_tag_only() {
+    let mut table = PaintedTable::default();
+    let grey = |tag: &[u8]| {
+        let mut picture = Painted::rgba(1, 1).tagged(tag);
+        picture.pixels_mut()[0] = 128;
+        picture
+    };
+    table.update(ID, grey(b"noon"));
+    let at = table.get(ID).unwrap().pixels().as_ptr();
+    let kept = table.update(ID, grey(b"dusk"));
+    assert_eq!((kept.revision(), kept.tag()), (1, &b"dusk"[..]));
+    // The table's own pixels, not the incoming picture's.
+    assert_eq!(kept.pixels().as_ptr(), at);
+    // An untagged one of the same look takes the tag off.
+    assert_eq!(table.update(ID, grey(b"")).tag(), b"");
+    // One that differs replaces it, tag and all.
+    let mut other = grey(b"night");
+    other.pixels_mut()[0] = 0;
+    let replaced = table.update(ID, other);
+    assert_eq!((replaced.revision(), replaced.tag()), (2, &b"night"[..]));
+}
+
+#[test]
+fn absorbing_the_same_look_and_another_tag_takes_the_tag_only() {
+    let mut table = PaintedTable::default();
+    table.absorb(ID, &Painted::rgba(1, 1).tagged(b"a"));
+    assert_eq!(table.get(ID).map(Painted::tag), Some(&b"a"[..]));
+    table.absorb(ID, &Painted::rgba(1, 1).tagged(b"b"));
+    let now = table.get(ID).unwrap();
+    assert_eq!((now.revision(), now.tag()), (0, &b"b"[..]));
+    let mut other = Painted::rgba(1, 1).tagged(b"c");
+    other.pixels_mut()[0] = 1;
+    table.absorb(ID, &other);
+    let now = table.get(ID).unwrap();
+    assert_eq!((now.revision(), now.tag()), (1, &b"c"[..]));
+}
+
+#[test]
+fn clone_from_copies_a_longer_and_a_shorter_tag() {
+    let source = Painted::rgba(1, 1).tagged(b"four");
+    for old in [&b"longer than four"[..], b"no", b"", b"same"] {
+        let mut picture = Painted::rgba(1, 1).tagged(old);
+        picture.clone_from(&source);
+        assert_eq!(picture, source, "over {old:?}");
+        assert_eq!(picture.tag(), b"four");
+    }
+    // As long: the tag's memory is kept.
+    let mut picture = Painted::rgba(1, 1).tagged(b"same");
+    let at = picture.tag().as_ptr();
+    picture.clone_from(&source);
+    assert_eq!(picture.tag().as_ptr(), at);
+    assert_eq!(source.clone().tag(), b"four");
+    // A table's copy brings each picture's tag too.
+    let mut from = PaintedTable::default();
+    from.insert(ID, source);
+    let mut into = PaintedTable::default();
+    into.insert(ID, Painted::rgba(1, 1).tagged(b"old"));
+    into.clone_from(&from);
+    assert_eq!(into, from);
+    assert_eq!(from.clone().get(ID).map(Painted::tag), Some(&b"four"[..]));
+}
+
+/// A buffer whose picture [`ID`], one grey pixel, is tagged `tag` and
+/// shown.
+fn tagged_part(tag: &[u8]) -> GlyphBuffer {
+    let mut part = buf();
+    part.pictures_mut()
+        .tagged_or_insert_with(ID, tag, || Painted::rgba(1, 1));
+    let one = Rect::new(0, 0, 1, 1);
+    part.add_painted(PaintedSprite::new(ID, one, one, Layer::Over));
+    part
+}
+
+fn tag_in(frame: &GlyphBuffer) -> Option<&[u8]> {
+    frame.pictures().get(ID).map(Painted::tag)
+}
+
+#[test]
+fn a_blit_a_backdrop_and_a_copy_bring_a_pictures_tag() {
+    let mut frame = buf();
+    frame.blit(&tagged_part(b"a"), 0, 0);
+    assert_eq!(tag_in(&frame), Some(&b"a"[..]));
+    // Made again from other inputs with the same pixels: the tag still
+    // arrives, and nothing is uploaded.
+    frame.blit(&tagged_part(b"b"), 0, 0);
+    assert_eq!(tag_in(&frame), Some(&b"b"[..]));
+    assert_eq!(frame.pictures().get(ID).map(Painted::revision), Some(0));
+
+    let mut behind = buf();
+    behind.set_backdrop(
+        Rc::new(tagged_part(b"scene")),
+        behind.bounds(),
+        (0.0, 0.0),
+        1,
+    );
+    assert_eq!(tag_in(&behind), Some(&b"scene"[..]));
+
+    let mut copy = buf();
+    copy.pictures_mut()
+        .insert(ID, Painted::rgba(1, 1).tagged(b"an older, longer tag"));
+    copy.clone_from(&frame);
+    assert_eq!(tag_in(&copy), Some(&b"b"[..]));
+    assert_eq!(tag_in(&frame.clone()), Some(&b"b"[..]));
+}
+
+#[test]
+fn its_debug_text_shows_a_tags_length_only_when_it_has_one() {
+    let plain = format!("{:?}", Painted::rgba(2, 2));
+    assert!(plain.ends_with(')') && !plain.contains("tag"), "{plain}");
+    let tagged = format!("{:?}", Painted::rgba(2, 2).tagged(b"level 3"));
+    assert_eq!(tagged, format!("{} tag=7B)", &plain[..plain.len() - 1]));
+}

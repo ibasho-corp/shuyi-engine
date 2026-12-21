@@ -8,6 +8,7 @@ use shuyi::prelude::*;
 use shuyi::ui::input::help_keys::key_name;
 
 use crate::Data;
+use crate::assets::Plan;
 
 // ANCHOR: key_name
 /// "Enter plants", or whichever key the player put on Confirm: text built
@@ -36,11 +37,20 @@ shuyi::action_set! {
     pub enum FarmAction: UiAction + {
         /// Water the plot, again and again while the key is held.
         Water: repeat,
-        /// Look at the whole garden.
-        Overview,
+        /// Look at the whole garden: a shortcut, which the player may
+        /// leave with no key.
+        Overview: optional,
     }
 }
 // ANCHOR_END: action_set_macro
+
+// ANCHOR: no_controller
+/// Moon Garden for a keyboard and a mouse alone: the same game, saying
+/// that it takes no controller.
+pub fn keys_only_game() -> BasicGame<UiAction, Plan> {
+    crate::game().no_controller()
+}
+// ANCHOR_END: no_controller
 
 // ANCHOR: action_set
 /// The actions of a garden game that needs more than the six moves: a
@@ -124,7 +134,6 @@ mod tests {
     use shuyi::prelude::{Bundle, Layer};
 
     use super::*;
-    use crate::assets::Plan;
     use crate::game;
 
     #[test]
@@ -168,6 +177,7 @@ mod tests {
             ]
         );
         assert!(FarmAction::Water.is_repeatable() && !FarmAction::Overview.is_repeatable());
+        assert!(FarmAction::Water.is_required() && !FarmAction::Overview.is_required());
         assert_eq!(
             FarmAction::for_ui(UiAction::Cancel),
             Some(FarmAction::Cancel)
@@ -177,6 +187,14 @@ mod tests {
             FarmAction::Overview.label_key(),
             Some("key_bindings.action.overview")
         );
+    }
+
+    #[test]
+    fn a_game_that_takes_no_controller_shows_its_keys_alone() {
+        let h = keys_only_game().harness();
+        assert!(!h.ctx().game.takes_controller() && !h.ctx().shows_controller());
+        let taking = game().harness();
+        assert!(taking.ctx().shows_controller());
     }
 
     #[test]

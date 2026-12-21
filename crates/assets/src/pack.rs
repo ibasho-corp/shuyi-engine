@@ -113,10 +113,11 @@ pub const MAGIC: [u8; 8] = *b"SHUYIPAK";
 /// proportional font kind (ADR-0178), version 29's dialogue file its
 /// name and story variables (ADR-0184), version 30's language pack
 /// its name grid's pages (`LangInfo::name_grid`), version 31's keymap
-/// its layer buttons (`KeymapDef::layer_buttons`), and version 32's
+/// its layer buttons (`KeymapDef::layer_buttons`), version 32's
 /// proportional font its outline pages
-/// (`ProportionalFont::outline_pages`).
-pub const VERSION: u32 = 32;
+/// (`ProportionalFont::outline_pages`), and version 33's target profile
+/// its double click's time and distance (`Input::double_click_ms`).
+pub const VERSION: u32 = 33;
 
 /// The bytes a baked file in a pack starts with.
 pub const BAKED_MAGIC: [u8; 8] = *b"SHUYIBKD";

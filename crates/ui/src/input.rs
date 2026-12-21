@@ -59,7 +59,7 @@ pub use frame::{FrameInput, frame_seconds};
 pub use help_keys::{ARROWS, HelpKeys};
 pub use keymap::{ChordWait, Keymap};
 pub use pad::{ButtonSet, PadId, PadKind, PadState, Pads};
-pub use pointer::{ActionBits, CursorShape, Pointer, PointerInput};
+pub use pointer::{ActionBits, CursorShape, DoubleClick, Pointer, PointerInput, PointerTiming};
 pub use shuyi_assets::keymap::{
     ActionSet, Bindings, Button, ButtonChord, Chord, ChordDef, CrankDef, Key, KeymapDef,
     LAYOUT_NAME_MAX, Layout, LayoutKeys, PadKeys, RepeatDef, SLOTS, StickDef, UiAction,
