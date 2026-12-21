@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -375,6 +375,10 @@ None.
     property, with the wider `Thing`).
 - Snapshot / integration: the test frame through `frame-png`; the
   desktop and web builds as above.
+
+## Progress
+
+- Steps 2-4: `frame/blend.rs` (Blend, mul, mix, property tests), `Paint::Tinted`, overlay opacity and blend, `fade`'s rule, the snapshot words, the raster on integers, the card's blends row. `shuyi-ui` tests pass. Next: one-bit rules.
 
 ## Completion notes
 

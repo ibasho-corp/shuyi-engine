@@ -14,7 +14,10 @@
 //! - rectangles and sprites in both layers; sprites in every [`Paint`], at
 //!   opacity 255 and 128, at brightness 255 and 102, mirrored, cut by
 //!   their `clip`, and one whose image is missing;
-//! - sprites added to what is under them ([`Blend::Add`]), and two
+//! - sprites tinted ([`Paint::Tinted`]), added to what is under them
+//!   ([`Blend::Add`]) and multiplied by it ([`Blend::Multiply`]), and
+//!   rectangles at half opacity, alone, added and multiplied (rows 12 and
+//!   13, from x 132); and two
 //!   masks: one made by overlapping sprites `Under`, with a sprite inside
 //!   it and one on its edge `Over`, and one made at opacity 0 (rows 12
 //!   and 13); the backdrop's scene has a mask of its own;
@@ -304,6 +307,7 @@ fn frame(card: ImageId, missing: ImageId, font_page: ImageId) -> GlyphBuffer {
     sprites(&mut buf, card, missing);
     sorted(&mut buf, card);
     masks(&mut buf, card);
+    blends(&mut buf, card);
     painted(&mut buf);
     atlas_sprites(&mut buf);
     text_run(&mut buf, font_page);
@@ -503,6 +507,59 @@ fn masks(buf: &mut GlyphBuffer, card: ImageId) {
         Paint::Solid(Rgb::new(90, 220, 240)),
         Masking::Edge(mask(1), 2),
     ));
+}
+
+/// Tints and blends, in rows 12 and 13 from x 132 (y 192 to 224), over
+/// a slate rectangle `Under`, the test card each time:
+///
+/// - x 134 and 152: tinted orange, and tinted sky blue at opacity 128 and
+///   brightness 102;
+/// - x 170 and 188: multiplied, and gold multiplied at opacity 128;
+/// - x 206: tinted violet and added;
+/// - x 226 to 252: white rectangles at opacity 128, laid over and added,
+///   and a gold one multiplied at opacity 128 over both.
+fn blends(buf: &mut GlyphBuffer, card: ImageId) {
+    let full = Rect::new(0, 0, 16, 16);
+    let at = |x: i32| Rect::new(x, 198, 16, 16);
+    let slate = Rgb::new(90, 120, 160);
+    buf.add_overlay(Overlay::new(
+        Rect::new(132, 194, 122, 28),
+        slate,
+        Layer::Under,
+    ));
+    let sprite = |x: i32, paint, blend| {
+        Sprite::new(card, full, at(x), Layer::Over)
+            .painted(paint)
+            .blended(blend)
+    };
+    buf.add_sprite(sprite(
+        134,
+        Paint::Tinted(Rgb::new(255, 160, 60)),
+        Blend::Alpha,
+    ));
+    let mut faint = sprite(152, Paint::Tinted(Rgb::new(60, 200, 255)), Blend::Alpha);
+    faint.opacity = 128;
+    faint.brightness = 102;
+    buf.add_sprite(faint);
+    buf.add_sprite(sprite(170, Paint::Image, Blend::Multiply));
+    let mut shadow = sprite(188, Paint::Solid(Rgb::new(250, 200, 60)), Blend::Multiply);
+    shadow.opacity = 128;
+    buf.add_sprite(shadow);
+    buf.add_sprite(sprite(
+        206,
+        Paint::Tinted(Rgb::new(120, 60, 200)),
+        Blend::Add,
+    ));
+    let white = Rgb::new(255, 255, 255);
+    let half = |x: i32, y: i32| Overlay::new(Rect::new(x, y, 26, 10), white, Layer::Over);
+    buf.add_overlay(half(226, 197).with_opacity(128));
+    buf.add_overlay(half(226, 209).with_opacity(128).blended(Blend::Add));
+    let gold = Overlay::new(
+        Rect::new(240, 196, 12, 24),
+        Rgb::new(250, 200, 60),
+        Layer::Over,
+    );
+    buf.add_overlay(gold.with_opacity(128).blended(Blend::Multiply));
 }
 
 /// The sorted sprites (ADR-0196): twenty, `Over`, from y 77 to 95

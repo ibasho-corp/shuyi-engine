@@ -288,16 +288,23 @@ pub struct Overlay {
     pub layer: Layer,
     /// Where it is drawn among the items of its layer.
     pub sort: SortKey,
+    /// 255 = solid; lower lets what is under it show through.
+    pub opacity: u8,
+    /// How it meets what is under it.
+    pub blend: Blend,
 }
 
 impl Overlay {
-    /// Builds an overlay with the [default](SortKey::DEFAULT) sort key.
+    /// Builds a solid overlay, laid over what is under it, with the
+    /// [default](SortKey::DEFAULT) sort key.
     pub const fn new(rect: PxRect, color: Rgb, layer: Layer) -> Self {
         Self {
             rect,
             color,
             layer,
             sort: SortKey::DEFAULT,
+            opacity: u8::MAX,
+            blend: Blend::Alpha,
         }
     }
 
@@ -305,6 +312,19 @@ impl Overlay {
     #[must_use]
     pub const fn with_sort(self, sort: SortKey) -> Self {
         Self { sort, ..self }
+    }
+
+    /// This overlay at `opacity` (255 = solid).
+    #[must_use]
+    pub const fn with_opacity(self, opacity: u8) -> Self {
+        Self { opacity, ..self }
+    }
+
+    /// This overlay meeting what is under it as `blend`: a glow added, a
+    /// shadow multiplied.
+    #[must_use]
+    pub const fn blended(self, blend: Blend) -> Self {
+        Self { blend, ..self }
     }
 }
 
@@ -325,8 +345,18 @@ pub enum Paint {
     /// acted).
     Dimmed,
     /// Each pixel as it is in this light: the ground of a map
-    /// at dusk.
+    /// at dusk. `shuyi-app` draws it from a copy of the image made for
+    /// each light, so a colour that changes every frame uses
+    /// [`Tinted`](Self::Tinted).
     Shaded(Light),
+    /// Each pixel multiplied by this colour, channel by channel
+    /// ([`blend::mul`](crate::frame::blend::mul)): white leaves the image
+    /// as it is, and one white or grey picture is drawn in any colour (a
+    /// bullet, a pickup, an icon by its state). Godot's `modulate`, Bevy's
+    /// `Sprite::color`. A backend draws it as the colour it multiplies a
+    /// texture by, so it costs nothing to change every frame (a colour
+    /// pulse).
+    Tinted(Rgb),
 }
 
 impl Paint {
@@ -338,35 +368,14 @@ impl Paint {
             Paint::Solid(color) => color,
             Paint::Dimmed => rgb.dimmed(),
             Paint::Shaded(light) => light.apply([rgb.r, rgb.g, rgb.b]).into(),
+            Paint::Tinted(tint) => crate::frame::blend::mul_rgb(rgb, tint),
         }
     }
 }
 
-/// How a [`Sprite`]'s pixels meet what is already drawn under them.
-///
-/// Kind 6 of ADR-0039: more blends may come (2337), so a `match` on it has
-/// a `_` arm.
-#[derive(Copy, Clone, PartialEq, Eq, Debug, Hash, Default)]
-#[non_exhaustive]
-pub enum Blend {
-    /// Laid over what is under it, as see-through as its alpha.
-    #[default]
-    Alpha,
-    /// Added to what is under it, each channel `d + s·a` up to full: it
-    /// only brightens (light, a glow, sparks). `s` is the pixel's colour
-    /// after its paint and brightness, `a` its alpha times the opacity.
-    Add,
-}
-
-impl Blend {
-    /// Lowercase name, as in snapshots.
-    pub const fn name(self) -> &'static str {
-        match self {
-            Blend::Alpha => "alpha",
-            Blend::Add => "add",
-        }
-    }
-}
+/// How an item's pixels meet what is already drawn under them, by
+/// [`blend`](crate::frame::blend)'s rules.
+pub use crate::frame::blend::Blend;
 
 /// One of a buffer's masks ([`Masking`]): a number below
 /// [`COUNT`](Self::COUNT).
@@ -1842,7 +1851,9 @@ impl GlyphBuffer {
     /// is, 0 = black; clamped, and not a number counts as 1): every cell's
     /// colours, every rectangle's colour, every sprite's `brightness`, and
     /// the backdrop's scene the same way. Unlike [`dim`](Self::dim) it
-    /// leaves nothing out.
+    /// leaves nothing out, but for a rectangle or a sprite of
+    /// [`Blend::Multiply`]: it only darkens what is under it, which is
+    /// darkened already, and darkening it too would darken twice.
     pub fn fade(&mut self, brightness: f32) {
         let brightness = if brightness.is_nan() {
             1.0
@@ -1855,6 +1866,15 @@ impl GlyphBuffer {
         self.dim(self.bounds(), brightness);
         for item in &mut self.items {
             match item {
+                // What is under a multiplied item is darkened already.
+                Item::Rect(Overlay {
+                    blend: Blend::Multiply,
+                    ..
+                })
+                | Item::Sprite(Sprite {
+                    blend: Blend::Multiply,
+                    ..
+                }) => {}
                 Item::Rect(Overlay { color, .. }) | Item::Gizmo(GizmoItem { color, .. }) => {
                     *color = color.scale(brightness);
                 }

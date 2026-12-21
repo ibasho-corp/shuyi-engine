@@ -482,7 +482,7 @@ fn draw_one_bit(
     let (dest_w, dest_h) = (i64::from(dest.w), i64::from(dest.h));
     let solid = match sprite.paint {
         Paint::Solid(color) => Some(shades.shape(color)),
-        Paint::Image | Paint::Dimmed | Paint::Shaded(_) => None,
+        Paint::Image | Paint::Dimmed | Paint::Shaded(_) | Paint::Tinted(_) => None,
     };
     for y in shown.y0..shown.y1 {
         let dy = (y - at.y).div_euclid(at.scale) - i64::from(dest.y);

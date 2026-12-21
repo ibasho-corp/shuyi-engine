@@ -20,9 +20,10 @@
 //! drawn twice as big and every second pixel kept); and after all that,
 //! the frame's [`Veil`](crate::frame::Veil), every pixel blended with its
 //! colour at `alpha / 255`. Textures are
-//! sampled at the nearest pixel and blended over what is beneath with
-//! their alpha, as the GPU does; a sprite of `Blend::Add` adds its colour
-//! instead, and one of a `Masking` draws where its buffer's masks say:
+//! sampled at the nearest pixel, as the GPU does, and every pixel meets
+//! what is beneath it by [`blend`](crate::frame::blend)'s integer rules:
+//! laid over with its alpha, or added or multiplied as a sprite's or a
+//! rectangle's [`Blend`] says. A sprite of a `Masking` draws where its buffer's masks say:
 //! four flags a pixel of the picture each buffer draws into, its own. [`one_bit_picture`] paints a one-bit
 //! frame black and white, and [`test_card`] is a generated test image for
 //! sprite items. [`card`] is the render card: one frame with every kind of
@@ -40,6 +41,7 @@ use shuyi_assets::image::{ImageId, ImageRect};
 
 use crate::prelude::*;
 
+use crate::frame::blend::{mul, mul_rgb};
 use crate::frame::color::Rgb;
 use crate::frame::glyph_buffer::{
     Backdrop, BackdropScale, Blend, GlyphBuffer, Item, Layer, Masking, Paint, PxRect, Rect, Sprite,
@@ -70,7 +72,7 @@ pub fn one_bit_picture(frame: &Frame, scale: u32) -> Image {
                 .zip(at(y))
                 .is_some_and(|(x, y)| onebit::is_white(frame, x, y))
             {
-                blend(&mut image, x, y, [1.0; 3], 1.0);
+                blend(&mut image, x, y, WHITE, u8::MAX);
             }
         }
     }
@@ -110,18 +112,19 @@ fn texel(image: &Image, x: i64, y: i64) -> [u8; 4] {
     ]
 }
 
-/// Blends `color` with alpha `alpha` (0 to 1) over the pixel of `image`
-/// at `(x, y)`, as the GPU does: in floats, rounded once. Off the picture
-/// it does nothing.
-fn blend(image: &mut Image, x: i64, y: i64, color: [f32; 3], alpha: f32) {
+/// White, the colour a texture is multiplied by to stay as it is.
+const WHITE: Rgb = Rgb::new(255, 255, 255);
+
+/// Lays `color` with alpha `alpha` over the pixel of `image` at `(x, y)`
+/// ([`Blend::Alpha`]). Off the picture it does nothing.
+fn blend(image: &mut Image, x: i64, y: i64, color: Rgb, alpha: u8) {
     mix(image, (x, y), color, alpha, Blend::Alpha);
 }
 
-/// `color` with alpha `alpha` (0 to 1) meeting the pixel of `image` at
-/// `(x, y)` as `how` says: laid over it ([`blend`]) or added to it, each
-/// channel `d + s·a` up to full. In floats, rounded once; off the picture
-/// it does nothing.
-fn mix(image: &mut Image, (x, y): (i64, i64), color: [f32; 3], alpha: f32, how: Blend) {
+/// `color` with alpha `alpha` meeting the pixel of `image` at `(x, y)` as
+/// `how` says ([`Blend::mix`]: in integers, rounded once). Off the
+/// picture it does nothing.
+fn mix(image: &mut Image, (x, y): (i64, i64), color: Rgb, alpha: u8, how: Blend) {
     let (Ok(x), Ok(y)) = (u32::try_from(x), u32::try_from(y)) else {
         return;
     };
@@ -129,31 +132,29 @@ fn mix(image: &mut Image, (x, y): (i64, i64), color: [f32; 3], alpha: f32, how: 
         return;
     }
     let i = (y as usize * image.width as usize + x as usize) * 4;
-    for (c, &src) in color.iter().enumerate() {
-        let dst = f32::from(image.rgba[i + c]) / 255.0;
-        let out = match how {
-            Blend::Add => dst + src * alpha,
-            _ => src * alpha + dst * (1.0 - alpha),
-        };
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // 0..=255
-        let byte = (out * 255.0).round().clamp(0.0, 255.0) as u8;
-        image.rgba[i + c] = byte;
-    }
-    image.rgba[i + 3] = 255;
+    let under = Rgb::new(image.rgba[i], image.rgba[i + 1], image.rgba[i + 2]);
+    let Rgb { r, g, b } = how.mix(under, color, alpha);
+    image.rgba[i..i + 4].copy_from_slice(&[r, g, b, 255]);
 }
 
 /// Fills `(x, y, w, h)` of `image` with `color`, solid.
-fn fill(image: &mut Image, (x, y, w, h): (i64, i64, i64, i64), color: Rgb) {
-    for py in y..y + h {
-        for px in x..x + w {
-            blend(image, px, py, unit(color), 1.0);
-        }
-    }
+fn fill(image: &mut Image, rect: (i64, i64, i64, i64), color: Rgb) {
+    fill_as(image, rect, color, (u8::MAX, Blend::Alpha));
 }
 
-/// `c` as floats from 0 to 1.
-fn unit(c: Rgb) -> [f32; 3] {
-    [c.r, c.g, c.b].map(|v| f32::from(v) / 255.0)
+/// Fills `(x, y, w, h)` of `image` with `color` at `alpha`, meeting what
+/// is under it as `how` says: a rectangle's opacity and blend.
+fn fill_as(
+    image: &mut Image,
+    (x, y, w, h): (i64, i64, i64, i64),
+    color: Rgb,
+    (alpha, how): (u8, Blend),
+) {
+    for py in y..y + h {
+        for px in x..x + w {
+            mix(image, (px, py), color, alpha, how);
+        }
+    }
 }
 
 /// The font atlas and images, decoded, ready to render any number of
@@ -206,10 +207,9 @@ impl Painter {
         let all_fills = buf.backdrop().is_some();
         self.draw_layers(&mut out, (buf, pictures), (0, 0), s, all_fills);
         if let Some(veil) = buf.veil().filter(|veil| veil.alpha > 0) {
-            let alpha = f32::from(veil.alpha) / 255.0;
             for y in 0..i64::from(out.height) {
                 for x in 0..i64::from(out.width) {
-                    blend(&mut out, x, y, unit(veil.color), alpha);
+                    blend(&mut out, x, y, veil.color, veil.alpha);
                 }
             }
         }
@@ -253,7 +253,7 @@ impl Painter {
         for y in 0..height {
             for x in 0..width {
                 let [r, g, b, _] = texel(&window, x * step, y * step);
-                blend(out, left + x, top + y, unit(Rgb::new(r, g, b)), 1.0);
+                blend(out, left + x, top + y, Rgb::new(r, g, b), u8::MAX);
             }
         }
     }
@@ -305,7 +305,6 @@ impl Painter {
             let (rect, strikes) = self
                 .atlas
                 .bold_strikes(cell.glyph, rect, style.bold && !wide);
-            let fg = unit(fg);
             #[allow(clippy::cast_precision_loss)] // atlas coordinates are small
             let src = [rect.x, rect.y, rect.w, rect.h].map(|v| v as f32);
             let (x, y) = at(cx, cy);
@@ -318,7 +317,7 @@ impl Painter {
                     (x + strike * px, y, cell_w * cells, cell_h),
                     false,
                     Paint::Image,
-                    [fg[0], fg[1], fg[2], 1.0],
+                    (fg, u8::MAX),
                 );
             }
         }
@@ -346,7 +345,12 @@ impl Painter {
                 )
             };
             match item {
-                Item::Rect(rect) => fill(out, to_px(rect.rect), rect.color),
+                Item::Rect(rect) => fill_as(
+                    out,
+                    to_px(rect.rect),
+                    rect.color,
+                    (rect.opacity, rect.blend),
+                ),
                 // In screen pixels: a half-step nine-slice's part is laid
                 // out there, any other sprite only scaled.
                 Item::Sprite(sprite) => {
@@ -380,9 +384,8 @@ impl Painter {
             fill(out, dest, MISSING_COLOR);
             return;
         };
-        let opacity = f32::from(sprite.opacity) / 255.0;
         // Darker as the sprite's brightness has it (game ADR-0075).
-        let bright = f32::from(sprite.brightness) / 255.0;
+        let bright = sprite.brightness;
         let src = sprite.clipped_src();
         let how = How {
             blend: sprite.blend,
@@ -396,7 +399,7 @@ impl Painter {
             src,
             dest,
             (sprite.flip_x, sprite.paint),
-            [bright, bright, bright, opacity],
+            (Rgb::new(bright, bright, bright), sprite.opacity),
             Some(how),
         );
     }
@@ -438,7 +441,7 @@ fn draw_painted(
         fill(out, dest, MISSING_COLOR);
         return;
     };
-    let bright = f32::from(painted.brightness) / 255.0;
+    let bright = painted.brightness;
     blit(
         out,
         &of_painted(picture),
@@ -446,14 +449,15 @@ fn draw_painted(
         dest,
         false,
         Paint::Image,
-        [bright, bright, bright, 1.0],
+        (Rgb::new(bright, bright, bright), u8::MAX),
     );
 }
 
 /// Stretches the `src` part of `image` (`[x, y, w, h]` in image pixels)
 /// over `dest` in `out`, mirrored if `flip_x`, each texel coloured as
-/// `paint`, multiplied by `tint` (RGBA, 0 to 1) and blended with the
-/// result's alpha. Each pixel takes the texel under its centre, as nearest
+/// `paint`, then multiplied by `tint`'s colour, and laid over with its
+/// alpha times `tint`'s opacity ([`blend::mul`](crate::frame::blend::mul)
+/// each). Each pixel takes the texel under its centre, as nearest
 /// sampling does.
 fn blit(
     out: &mut Image,
@@ -462,7 +466,7 @@ fn blit(
     dest: (i64, i64, i64, i64),
     flip_x: bool,
     paint: Paint,
-    tint: [f32; 4],
+    tint: (Rgb, u8),
 ) {
     blit_as(out, image, src, dest, (flip_x, paint), tint, None);
 }
@@ -485,7 +489,7 @@ fn blit_as(
     src: [f32; 4],
     (left, top, width, height): (i64, i64, i64, i64),
     (flip_x, paint): (bool, Paint),
-    tint: [f32; 4],
+    (tint, opacity): (Rgb, u8),
     mut how: Option<How<'_>>,
 ) {
     let [src_x, src_y, src_w, src_h] = src;
@@ -500,9 +504,8 @@ fn blit_as(
             };
             #[allow(clippy::cast_possible_truncation)] // floored image coordinates
             let texel = texel(image, tex_x.floor() as i64, tex_y.floor() as i64);
-            let [red, green, blue] = unit(paint.apply(Rgb::new(texel[0], texel[1], texel[2])));
-            let color = [red * tint[0], green * tint[1], blue * tint[2]];
-            let alpha = f32::from(texel[3]) / 255.0;
+            let color = mul_rgb(paint.apply(Rgb::new(texel[0], texel[1], texel[2])), tint);
+            let alpha = mul(texel[3], opacity);
             let at = (left + dx, top + dy);
             let meet = match &mut how {
                 Some(how) => {
@@ -514,7 +517,7 @@ fn blit_as(
                 }
                 None => Blend::Alpha,
             };
-            mix(out, at, color, alpha * tint[3], meet);
+            mix(out, at, color, alpha, meet);
         }
     }
 }

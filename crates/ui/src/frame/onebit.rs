@@ -1565,7 +1565,7 @@ fn draw_one_bit(
     let (src_h, dest_h) = (i64::from(src.h), i64::from(dest.h));
     let solid = match sprite.paint {
         Paint::Solid(color) => Some(shades.shape(color)),
-        Paint::Image | Paint::Dimmed | Paint::Shaded(_) => None,
+        Paint::Image | Paint::Dimmed | Paint::Shaded(_) | Paint::Tinted(_) => None,
     };
     let opacity = [0, 1, 2, 3].map(|y| shows_byte(sprite.opacity, y));
     let brightness = [0, 1, 2, 3].map(|y| shows_byte(sprite.brightness, y));
