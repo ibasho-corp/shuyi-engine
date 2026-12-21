@@ -386,7 +386,10 @@ fn the_fine_draws_reach_between_the_sums_steps() {
     for s in [0, 2_097_161, -4_000_000, 6_000_000, -6_291_450] {
         let last = odds.normal_at(s, (1 << 19) - 1);
         let first = odds.normal_at(s + 1, -(1 << 19));
-        assert!(first >= last && first - last <= 1, "{s}: {last} then {first}");
+        assert!(
+            first >= last && first - last <= 1,
+            "{s}: {last} then {first}"
+        );
     }
 }
 
