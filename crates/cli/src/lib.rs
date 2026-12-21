@@ -98,6 +98,8 @@ mod test_exe_guard;
 pub(crate) mod test_port;
 #[cfg(test)]
 mod test_port_guard;
+#[cfg(test)]
+mod test_port_tests;
 
 use std::path::{Path, PathBuf};
 
