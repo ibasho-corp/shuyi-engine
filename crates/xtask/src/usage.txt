@@ -55,6 +55,15 @@ cargo xtask tickets ready [--all] [--json] [--game-repo <path>] [--crew-repo <pa
     open tickets with what each waits for. --json answers
     the same as JSON, versioned (docs/ticket-commands.md).
 
+== tickets graph | you
+cargo xtask tickets graph [--json] [--game-repo <path>] [--crew-repo <path>]
+    Print every open ticket, ready or not, one a line: its id, its
+    milestone, then what holds it (the tickets it waits for, parked, in
+    progress, a need of Nick's) or `ready`. In `tickets ready`'s order,
+    ready ones first. --json answers Shuyi Crew's graph (each ticket's
+    milestone, waits, `nick_input`, park, reason, branch, model and
+    effort), versioned (docs/ticket-commands.md).
+
 == tickets footprint | you
 cargo xtask tickets footprint <NNNN> [--json]
     Print the files, folders and shared resources (tools/resources.ron)

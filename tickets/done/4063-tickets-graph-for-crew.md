@@ -5,10 +5,10 @@ type: infra
 milestone: After MVP
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-20
 ---
 
 # 4063 — Shuyi Crew's course gets the engine's ticket graph
@@ -180,28 +180,28 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `cargo xtask tickets graph --json` prints one JSON object whose
+- [x] `cargo xtask tickets graph --json` prints one JSON object whose
       `schema` is `shuyi-tickets/graph/v1` and whose `items` holds one
       entry per file in `tickets/open/`, no other.
-- [ ] A ticket blocked by an open engine ticket and by a done one has
+- [x] A ticket blocked by an open engine ticket and by a done one has
       only the open one in `waits_for`; a parked ticket has `parked:
       true`; a `nick_input: sign-off` ticket has `human: "sign-off"`; a
       `status: in-progress` ticket with nothing to wait for has
       `reason: "in progress"`; a ticket with `nick_input: none` has no
       `human`.
-- [ ] Each item's `branch` is `t<id>-<slug>` from its file name, and its
+- [x] Each item's `branch` is `t<id>-<slug>` from its file name, and its
       `model` and `effort` are its front matter's.
-- [ ] `tools/ticket-commands/graph.v1.schema.json` exists, and
+- [x] `tools/ticket-commands/graph.v1.schema.json` exists, and
       `cargo xtask ticket-commands --check` passes.
-- [ ] `docs/ticket-commands.md` lists `tickets graph --json`.
-- [ ] Either the profile names `graph` and CI's `crew` job passes with
+- [x] `docs/ticket-commands.md` lists `tickets graph --json`.
+- [x] Either the profile names `graph` and CI's `crew` job passes with
       it, or the completion notes say the pin doesn't read it yet and
       the `Crew pin:` PR adds it.
-- [ ] By hand, Shuyi Crew's `main` starts a course on `Engine: 3D` in
+- [x] By hand, Shuyi Crew's `main` starts a course on `Engine: 3D` in
       this checkout (step 6), written in the completion notes.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -215,3 +215,48 @@ None.
 - The schema test `ticket_commands` already runs for every `Report`.
 
 ## Completion notes
+
+- `cargo xtask tickets graph [--json] [--game-repo <path>] [--crew-repo
+  <path>]` (`crates/xtask/src/tickets/graph.rs`) reads `tickets ready
+  --all`'s listing, each ticket once: ready, then the unread, then the
+  rest. `Row` keeps the ticket's frontmatter and path so the wait, the
+  park and the reason come apart; `ready`'s text and JSON don't change.
+  `TicketFields` gains `model`, read as written. `reason` is `ready`'s
+  own why, given only when the ticket is neither parked nor waiting.
+- On this checkout (2026-12-20): 949 items for 949 files in
+  `tickets/open/`, 71 of `Engine: 3D`, `human` 31 `decision`, 27
+  `setup`, 19 `sign-off`, as the ticket counted.
+- Deviation: `docs/crew-pins.md`'s *The pin* gains a paragraph saying
+  `graph` waits outside the profile until the pin reads it, so the pin
+  PR that moves past 0.2.0 finds the line to add.
+- Two files with the same id in `tickets/open/` give one item:
+  `tickets ready` reads open tickets by id. Such a pair fails the ticket
+  lint, so it never reaches `main`.
+- Profile: the pinned Shuyi Crew, 0.2.0, is still its newest release
+  (`gh api repos/ibasho-corp/shuyi-crew/releases/latest`: `v0.2.0`), and
+  its reader denies `commands.graph`, so `shuyi-crew.ron` is unchanged.
+  The `Crew pin:` PR that moves the pin to a release reading
+  `commands.graph` (crew#0073's 0.3.0) adds
+  `graph: Some("cargo xtask-process tickets graph --json")`, as its
+  step 2 writes the profile as the new release reads it.
+- By hand (step 6), on this branch at its first commit, with Shuyi
+  Crew's `main` (`52ce0920`) built and the profile line in locally
+  only: `shuyi-crew course "Engine: 3D" --ack R37` printed course E39 on
+  `Engine: 3D`, 109 items (its 71 and the tickets they wait on), nothing
+  off it run (no `--fill`), then ten waves: wave 1 runs 1123, 2335, 2337, 2340, 2721,
+  3079 and 3807, holds 2363, 3227 and 3238 at the cap of 8 and 1119,
+  3017 and 3101 as parked; waves 2 to 10 hold the rest on their
+  blockers (wave 10: 3156, after 2122, 3115 and 3155); `parked in it (a
+  question to the user: only they unpark one): 1119, 3017, 3101, 1122,
+  3102, 1120, 3103`.
+- Book: none, `cargo xtask` is the engine's own tooling, not a game's
+  API; its readers' page is `docs/ticket-commands.md`.
+- Skills: none, the new schema is a ticket command's, which no shipped
+  skill reads; `docs/ticket-commands.md` is its home.
+- No ticket command breaks: `graph` v1 is a new command, and
+  `ready.v1` is unchanged.
+- No break: `xtask` is not published, and no public item changed.
+- Game: nothing to adopt, the command is the engine's tooling for its
+  own tickets.
+
+Follow-ups: none

@@ -18,6 +18,7 @@ Run them from the engine's checkout, at the revision the tool pins.
 | `cargo xtask tickets footprint <NNNN> --json` | one ticket id, open or done | the files, folders and shared resources the ticket will likely touch, each with why | [`footprint.v1`](../tools/ticket-commands/footprint.v1.schema.json) |
 | `cargo xtask tickets conflicts <NNNN> <MMMM>… --json` | two ids or more, or one with `--open` (each open PR too) | each pair: together or apart, its score and why, and whether an `apart` is trusted | [`conflicts.v1`](../tools/ticket-commands/conflicts.v1.schema.json) |
 | `cargo xtask tickets doubt [<NNNN>…] --json` | none (every open ticket), or the ids a doubt must name | where the open tickets' graph is probably wrong | [`doubt.v1`](../tools/ticket-commands/doubt.v1.schema.json) |
+| `cargo xtask tickets graph --json` | `[--game-repo <path>] [--crew-repo <path>]` | every open ticket, ready or not: its milestone, what it waits for, what it needs of Nick, whether it is parked, and how a worker starts it | [`graph.v1`](../tools/ticket-commands/graph.v1.schema.json) |
 | `cargo xtask tickets show <NNNN> --json` | one ticket id, open or done | the ticket as a work item: its title, the sections a worker reads, its acceptance criteria | [`show.v1`](../tools/ticket-commands/show.v1.schema.json) |
 | `cargo xtask charter` | none | the standing rules every ticket keeps, short enough for each context pack | none: text, below |
 | `cargo xtask outline [<path>…]` | paths, or with none, one a line on stdin | each file's items or headings with their line ranges | none: text, below |
@@ -56,6 +57,23 @@ always written; any other may be absent. Warnings go to stderr, as
   `acceptance` (each box of `## Acceptance criteria`, its words after the
   box, a criterion's lines joined by one space). An unknown id exits 1,
   naming it. Shuyi Crew's `context.item` runs it.
+- **`graph`**: Shuyi Crew's `shuyi-crew/graph/v1` (its
+  `docs/shuyi-crew-ron.md`, *The graph JSON, version 1*), with `schema`
+  beside it: `items`, every file of `tickets/open/` once, in `ready`'s
+  order (the ready ones first, then the rest). Each item's `id`;
+  `title` and `milestone`, the front matter's as written (`Engine: 3D`);
+  `waits_for`, the ids it still waits for as `ready --all` reads them
+  (a sibling's that couldn't be read stays, with `ready`'s warning on
+  stderr); `human`, its `nick_input` unless `none` (`decision`,
+  `setup`, `sign-off`); `parked`, `true` for a `Parked:` title;
+  `reason`, for a ticket neither parked nor waiting, as `ready` words it
+  (`in progress`, `status: blocked`, the lint's failure); `branch`,
+  `t<id>-<slug>` from its file's name; `model` and `effort`, the front
+  matter's. A field with no value is absent, and `agents` is never
+  written. Shuyi Crew's `commands.graph` runs it (`course`, and `plan`,
+  `status` and `land` when the profile names it); the profile names it
+  once the pinned Shuyi Crew reads `commands.graph`
+  ([`crew-pins.md`](crew-pins.md)).
 
 Each schema's descriptions say what a field means.
 

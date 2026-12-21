@@ -6,6 +6,7 @@
 //! - `cargo xtask ticket-lint [--pr-branch <branch>] [--pr-head-repo <owner>/<repo>] [--pr-title <title>] [--base <rev>] [--game-repo <path>] [--crew-repo <path>] [--wip]`
 //! - `cargo xtask roadmap [--check | --untouched <base-ref>]`
 //! - `cargo xtask tickets ready [--all] [--json] [--game-repo <path>] [--crew-repo <path>]`
+//! - `cargo xtask tickets graph [--json] [--game-repo <path>] [--crew-repo <path>]`
 //! - `cargo xtask tickets footprint <NNNN> [--json]`
 //! - `cargo xtask tickets conflicts <NNNN> <MMMM>... [--open] [--json]`
 //! - `cargo xtask tickets doubt [<NNNN>...] [--json]`
@@ -881,8 +882,8 @@ fn tickets_command(root: &Path, args: &[String]) -> ExitCode {
     if command == "peers" {
         return tickets_peers(root, rest);
     }
-    if command == "ready" {
-        return tickets_ready(root, rest).unwrap_or_else(usage);
+    if command == "ready" || command == "graph" {
+        return tickets_ready(root, command, rest).unwrap_or_else(usage);
     }
     if command == "docs" {
         return tickets_docs(root, rest).unwrap_or_else(usage);
@@ -1003,9 +1004,11 @@ fn tickets_peers(root: &Path, args: &[String]) -> ExitCode {
 }
 
 /// `tickets ready [--all] [--json] [--game-repo <path>] [--crew-repo
-/// <path>]` (tickets 3514, 3770, 3771); `None` on arguments it doesn't
+/// <path>]` (tickets 3514, 3770, 3771), and `tickets graph [--json]` with
+/// the same repositories (ticket 4063); `None` on arguments it doesn't
 /// take.
-fn tickets_ready(root: &Path, args: &[String]) -> Option<ExitCode> {
+fn tickets_ready(root: &Path, command: &str, args: &[String]) -> Option<ExitCode> {
+    let graph = command == "graph";
     let mut all = false;
     let mut json = false;
     let mut game_repo = None;
@@ -1013,7 +1016,7 @@ fn tickets_ready(root: &Path, args: &[String]) -> Option<ExitCode> {
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         match arg.as_str() {
-            "--all" => all = true,
+            "--all" if !graph => all = true,
             "--json" => json = true,
             "--game-repo" => game_repo = Some(PathBuf::from(rest.next()?)),
             "--crew-repo" => crew_repo = Some(PathBuf::from(rest.next()?)),
@@ -1021,16 +1024,22 @@ fn tickets_ready(root: &Path, args: &[String]) -> Option<ExitCode> {
         }
     }
     let sources = tickets::Sources::new(game_repo.as_deref(), crew_repo.as_deref());
-    Some(match tickets::ready::run(root, all, json, &sources) {
+    let name = if graph { "tickets graph" } else { "tickets ready" };
+    let answer = if graph {
+        tickets::graph::run(root, json, &sources)
+    } else {
+        tickets::ready::run(root, all, json, &sources)
+    };
+    Some(match answer {
         Ok((out, unread)) => match std::io::stdout().write_all(out.as_bytes()) {
             Ok(()) if !unread.is_empty() => {
                 eprint!("\n{unread}");
                 ExitCode::SUCCESS
             }
             Ok(()) => ExitCode::SUCCESS,
-            Err(e) => report("tickets ready", &[format!("stdout: {e}")], &[]),
+            Err(e) => report(name, &[format!("stdout: {e}")], &[]),
         },
-        Err(e) => report("tickets ready", &[e], &[]),
+        Err(e) => report(name, &[e], &[]),
     })
 }
 
