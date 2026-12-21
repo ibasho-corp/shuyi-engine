@@ -24,6 +24,16 @@
 //! of its source: the output never quotes the line itself, as CI's logs are
 //! public.
 //!
+//! **Packs and tables.** The string values of every `lang/<tag>/*.ron` pack
+//! under the folders, and of the files [`Leaks::text`] globs name (RON,
+//! JSON, CSV, by extension), are searched as the lines of a script are
+//! (a string's parts between `{placeholders}`, each by the rules above); a
+//! quote is named by the file alone.
+//!
+//! **Copies.** A tracked file byte-equal to a file under the folders fails,
+//! both paths named, unless it is under [`COPY_FLOOR`] bytes. Only exact
+//! bytes are compared.
+//!
 //! **Workflows.** A job of `.github/workflows/*.yml` with a step that uses
 //! the private files' action ([`Leaks::action`]) builds with them, so its
 //! builds embed them, and a fork's pull request can restore its base
@@ -123,6 +133,29 @@ impl Sources {
             )?;
         }
         files.sort();
+        let prefix = format!("{}/", private.checkout);
+        let mut tables = BTreeSet::new();
+        for (shown, _) in &files {
+            if is_pack(shown) {
+                tables.insert(shown.clone());
+            }
+        }
+        if !private.leaks.text.is_empty() {
+            let mut all = Vec::new();
+            files_under(&root.join(&private.checkout), &private.checkout, &mut all)?;
+            for (shown, _) in all {
+                let inside = shown.strip_prefix(&prefix).unwrap_or(&shown);
+                if !inside.starts_with(".git/")
+                    && private
+                        .leaks
+                        .text
+                        .iter()
+                        .any(|glob| glob_matches(glob, inside))
+                {
+                    tables.insert(shown);
+                }
+            }
+        }
         for (shown, path) in files {
             if !has_extension(&shown, &["dlg", "map"]) {
                 continue;
@@ -133,6 +166,11 @@ impl Sources {
             } else {
                 sources.add_map(&shown, &text);
             }
+        }
+        for shown in tables {
+            let path = root.join(&shown);
+            let text = fs::read_to_string(&path).map_err(|e| format!("can't read {shown}: {e}"))?;
+            sources.add_table(&shown, &text)?;
         }
         Ok(sources)
     }
@@ -145,22 +183,53 @@ impl Sources {
             said_in(scene, &mut said);
         }
         for (line, text) in said {
-            let from = format!("{shown}:{line}");
-            for part in parts(text) {
-                let words = words(part);
-                if words.len() >= self.phrase {
-                    for run in words.windows(self.phrase) {
-                        self.phrases
-                            .entry(run.to_vec())
-                            .or_insert_with(|| from.clone());
-                    }
-                } else if words.len() >= self.short {
-                    self.shorts
-                        .entry(part.trim().to_owned())
-                        .or_insert_with(|| from.clone());
+            self.add_string(&format!("{shown}:{line}"), text);
+        }
+    }
+
+    /// Adds one string, looked for as a script's line is, from `from`.
+    pub fn add_string(&mut self, from: &str, text: &str) {
+        for part in parts(text) {
+            let words = words(part);
+            if words.len() >= self.phrase {
+                for run in words.windows(self.phrase) {
+                    self.phrases
+                        .entry(run.to_vec())
+                        .or_insert_with(|| from.to_owned());
                 }
+            } else if words.len() >= self.short {
+                self.shorts
+                    .entry(part.trim().to_owned())
+                    .or_insert_with(|| from.to_owned());
             }
         }
+    }
+
+    /// Adds the string values of the table `text` (RON, JSON or CSV, as
+    /// `shown`'s extension says), each from `shown`. Keys are not added.
+    pub fn add_table(&mut self, shown: &str, text: &str) -> Result<(), String> {
+        let mut strings = Vec::new();
+        if has_extension(shown, &["ron"]) {
+            let value: ron::Value =
+                ron::from_str(text).map_err(|_| format!("can't read {shown}: not a RON file"))?;
+            ron_strings(&value, &mut strings);
+        } else if has_extension(shown, &["json"]) {
+            let value: serde_json::Value = serde_json::from_str(text)
+                .map_err(|_| format!("can't read {shown}: not a JSON file"))?;
+            json_strings(&value, &mut strings);
+        } else if has_extension(shown, &["csv"]) {
+            for line in text.lines() {
+                strings.extend(csv_fields(line));
+            }
+        } else {
+            return Err(format!(
+                "can't read {shown}: `leaks.text` reads .ron, .json and .csv files"
+            ));
+        }
+        for string in &strings {
+            self.add_string(shown, string);
+        }
+        Ok(())
     }
 
     /// Adds the rows of the map `text`, shown as `shown`: the lines after
@@ -211,6 +280,134 @@ impl Sources {
         found.sort();
         found
     }
+}
+
+/// Whether `shown` is a language pack: a `.ron` file in `lang/<tag>/`.
+fn is_pack(shown: &str) -> bool {
+    let parts: Vec<&str> = shown.split('/').collect();
+    has_extension(shown, &["ron"]) && parts.len() >= 3 && parts[parts.len() - 3] == "lang"
+}
+
+/// Whether `path` matches `glob`: `*` any run within a folder's name, `?`
+/// one character, `**` any folders.
+pub fn glob_matches(glob: &str, path: &str) -> bool {
+    fn segment(glob: &[char], name: &[char]) -> bool {
+        match glob.split_first() {
+            None => name.is_empty(),
+            Some(('*', rest)) => (0..=name.len()).any(|n| segment(rest, &name[n..])),
+            Some(('?', rest)) => !name.is_empty() && segment(rest, &name[1..]),
+            Some((c, rest)) => name.first() == Some(c) && segment(rest, &name[1..]),
+        }
+    }
+    fn folders(glob: &[&str], path: &[&str]) -> bool {
+        match glob.split_first() {
+            None => path.is_empty(),
+            Some((&"**", rest)) => (0..=path.len()).any(|n| folders(rest, &path[n..])),
+            Some((first, rest)) => path.split_first().is_some_and(|(name, tail)| {
+                let g: Vec<char> = first.chars().collect();
+                let n: Vec<char> = name.chars().collect();
+                segment(&g, &n) && folders(rest, tail)
+            }),
+        }
+    }
+    let glob: Vec<&str> = glob.split('/').collect();
+    let path: Vec<&str> = path.split('/').collect();
+    folders(&glob, &path)
+}
+
+/// The string values of `value`, nested at any depth.
+fn ron_strings(value: &ron::Value, out: &mut Vec<String>) {
+    match value {
+        ron::Value::String(text) => out.push(text.clone()),
+        ron::Value::Seq(items) => items.iter().for_each(|v| ron_strings(v, out)),
+        ron::Value::Map(map) => map.values().for_each(|v| ron_strings(v, out)),
+        ron::Value::Option(Some(inner)) => ron_strings(inner, out),
+        _ => {}
+    }
+}
+
+/// The string values of `value`, nested at any depth.
+fn json_strings(value: &serde_json::Value, out: &mut Vec<String>) {
+    match value {
+        serde_json::Value::String(text) => out.push(text.clone()),
+        serde_json::Value::Array(items) => items.iter().for_each(|v| json_strings(v, out)),
+        serde_json::Value::Object(map) => map.values().for_each(|v| json_strings(v, out)),
+        _ => {}
+    }
+}
+
+/// The fields of one CSV line, a quoted field's quotes removed.
+fn csv_fields(line: &str) -> Vec<String> {
+    let mut fields = Vec::new();
+    let mut field = String::new();
+    let mut quoted = false;
+    let mut chars = line.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '"' if quoted && chars.peek() == Some(&'"') => {
+                field.push('"');
+                chars.next();
+            }
+            '"' => quoted = !quoted,
+            ',' if !quoted => fields.push(std::mem::take(&mut field)),
+            _ => field.push(c),
+        }
+    }
+    fields.push(field);
+    fields
+}
+
+/// The smallest private file the hash check looks at, in bytes: an empty
+/// file or a one-line license is boilerplate that matches by chance.
+pub const COPY_FLOOR: u64 = 256;
+
+/// Each tracked file of `tracked` that is byte-equal to a file under the
+/// private checkout's folders, as `path is byte-equal to source`: both
+/// paths, never content. Files under [`COPY_FLOOR`] bytes are skipped.
+pub fn copies(
+    root: &Path,
+    tracked: &[String],
+    private: &PrivateAssets,
+) -> Result<Vec<String>, String> {
+    let mut files = Vec::new();
+    for folder in &private.folders {
+        let shown = format!("{}/{folder}", private.checkout);
+        files_under(
+            &root.join(&private.checkout).join(folder),
+            &shown,
+            &mut files,
+        )?;
+    }
+    let mut by_size: BTreeMap<u64, Vec<(String, std::path::PathBuf)>> = BTreeMap::new();
+    for (shown, path) in files {
+        let size = fs::metadata(&path)
+            .map_err(|e| format!("can't read {shown}: {e}"))?
+            .len();
+        if size >= COPY_FLOOR {
+            by_size.entry(size).or_default().push((shown, path));
+        }
+    }
+    let prefix = format!("{}/", private.checkout);
+    let mut found = Vec::new();
+    for path in tracked {
+        if path.starts_with(&prefix) {
+            continue;
+        }
+        let full = root.join(path);
+        let Some(same_size) = fs::metadata(&full)
+            .ok()
+            .and_then(|meta| by_size.get(&meta.len()))
+        else {
+            continue;
+        };
+        let Ok(bytes) = fs::read(&full) else { continue };
+        for (shown, theirs) in same_size {
+            if fs::read(theirs).is_ok_and(|other| other == bytes) {
+                found.push(format!("{path} is byte-equal to {shown}"));
+            }
+        }
+    }
+    Ok(found)
 }
 
 /// Each line of `scene` that puts text on screen, with the line of the file
@@ -590,6 +787,19 @@ pub fn run(root: &Path, private: &PrivateAssets) -> Result<bool, String> {
             );
             problems.extend(found);
         }
+    }
+    let copied = copies(root, &tracked(root)?, private)?;
+    if copied.is_empty() {
+        println!("check-leaks: no tracked file is byte-equal to a private file");
+    } else {
+        eprintln!(
+            "check-leaks: {} tracked file(s) copy a private file whole:",
+            copied.len()
+        );
+        for copy in &copied {
+            eprintln!("  {copy}");
+        }
+        problems.extend(copied);
     }
     let Workflows {
         files,

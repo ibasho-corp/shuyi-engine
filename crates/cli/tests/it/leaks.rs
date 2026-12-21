@@ -167,3 +167,51 @@ fn without_private_assets_there_is_nothing_to_do() {
     assert_eq!(output.status.code(), Some(2));
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_pack_string_a_table_string_and_a_copied_picture_fail_by_place_only() {
+    let project = PROJECT.replace(
+        "folders: [\"files\", \"docs\"],",
+        "folders: [\"files\", \"docs\"],\n        leaks: (text: [\"files/tables/*.json\"]),",
+    );
+    let picture = "sprite-bytes ".repeat(40);
+    let dir = repository(
+        "leaks-packs",
+        &[
+            ("shuyi.ron", &project),
+            (
+                "private/files/lang/en/ui.ron",
+                "{\"a.one\": \"The ferryman counts every coin twice before he poles away.\"}",
+            ),
+            (
+                "private/files/tables/cards.json",
+                "[{\"text\": \"Wolves gather where the old road meets the frozen river.\"}]",
+            ),
+            ("private/files/art/sheet.png", &picture),
+            (
+                "README.md",
+                "# A game\n\nthe ferryman counts every coin twice before he poles away\n",
+            ),
+            (
+                "docs/cards.md",
+                "wolves gather where the old road meets the frozen river\n",
+            ),
+            ("assets/sheet.png", &picture),
+        ],
+    );
+    let output = shuyi(&dir, &["check-leaks"]);
+    let (out, err) = said(&output);
+    assert_eq!(output.status.code(), Some(1), "{out}{err}");
+    for line in [
+        "\n  README.md:3 quotes private/files/lang/en/ui.ron\n",
+        "\n  docs/cards.md:1 quotes private/files/tables/cards.json\n",
+        "\n  assets/sheet.png is byte-equal to private/files/art/sheet.png\n",
+    ] {
+        assert!(err.contains(line), "{line}: {err}");
+    }
+    for word in ["ferryman", "wolves", "sprite-bytes"] {
+        let all = format!("{out}{err}").to_lowercase();
+        assert!(!all.contains(word), "{word}: {out}{err}");
+    }
+    fs::remove_dir_all(&dir).unwrap();
+}

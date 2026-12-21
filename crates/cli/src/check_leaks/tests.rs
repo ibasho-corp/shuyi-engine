@@ -253,6 +253,106 @@ fn the_sources_are_every_script_and_map_under_the_checkouts_folders() {
     fs::remove_dir_all(&root).unwrap();
 }
 
+const PACK: &str = r#"[(key: "a.one", source: "One", text: "Un"),
+(key: "a.two", source: "x", text: "The miller grinds the winter flour at {n:count} stones before dawn.")]"#;
+
+#[test]
+fn a_packs_nested_strings_and_a_tables_are_read_and_a_key_is_not() {
+    let root = folder(
+        "tables",
+        &[
+            ("private/files/lang/en/ui.ron", PACK),
+            (
+                "private/files/data/cards.json",
+                r#"{"cards": [{"name": "Ember", "flavor": "A spark remembers the whole forest it came from."}]}"#,
+            ),
+            (
+                "private/files/data/items.csv",
+                "id,text\n1,\"The brass key turns slowly, then the door gives way.\"\n",
+            ),
+            (
+                "private/files/data/skipped.txt",
+                "Not named by any glob in the rules at all, so never read.",
+            ),
+            (
+                "README.md",
+                "x\nthe miller grinds the winter flour at\na spark remembers the whole forest it came from\nthe brass key turns slowly, then the door gives way\nnot named by any glob in the rules at all so never read\n",
+            ),
+        ],
+    );
+    let mut with = private();
+    with.leaks.text = vec!["files/data/*.json".to_owned(), "**/items.csv".to_owned()];
+    let sources = Sources::read(&root, &with).unwrap();
+    let tracked = ["README.md".to_owned()];
+    assert_eq!(
+        quotes(&root, &tracked, &sources),
+        [
+            "README.md:2 quotes private/files/lang/en/ui.ron",
+            "README.md:3 quotes private/files/data/cards.json",
+            "README.md:4 quotes private/files/data/items.csv",
+        ]
+    );
+    // Without the globs the tables aren't read, the pack still is.
+    let plain = Sources::read(&root, &private()).unwrap();
+    assert_eq!(
+        quotes(&root, &tracked, &plain),
+        ["README.md:2 quotes private/files/lang/en/ui.ron"]
+    );
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn a_table_that_does_not_read_is_an_error_naming_the_file_only() {
+    let root = folder(
+        "badtable",
+        &[("private/files/data/t.json", "{ oops secret")],
+    );
+    let mut with = private();
+    with.leaks.text = vec!["files/data/*".to_owned()];
+    let error = Sources::read(&root, &with).unwrap_err();
+    assert_eq!(
+        error,
+        "can't read private/files/data/t.json: not a JSON file"
+    );
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn globs_match_a_name_within_a_folder_and_stars_across_folders() {
+    assert!(glob_matches("files/*.json", "files/a.json"));
+    assert!(!glob_matches("files/*.json", "files/x/a.json"));
+    assert!(glob_matches("**/a.csv", "a.csv"));
+    assert!(glob_matches("**/a.csv", "x/y/a.csv"));
+    assert!(glob_matches("files/**", "files/x/y.ron"));
+    assert!(glob_matches("f?les/a.*", "files/a.ron"));
+    assert!(!glob_matches("files/a.ron", "files/b.ron"));
+}
+
+#[test]
+fn a_byte_equal_copy_fails_by_both_paths_but_not_under_the_floor() {
+    let big = "p".repeat(300);
+    let small = "tiny license";
+    let root = folder(
+        "copies",
+        &[
+            ("private/files/art/sheet.png", &big),
+            ("private/files/LICENSE", small),
+            ("private/files/art/other.png", &"q".repeat(300)),
+            ("assets/sheet_copy.png", &big),
+            ("assets/different.png", &"r".repeat(300)),
+            ("LICENSE", small),
+        ],
+    );
+    let tracked: Vec<String> = ["assets/sheet_copy.png", "assets/different.png", "LICENSE"]
+        .map(str::to_owned)
+        .to_vec();
+    assert_eq!(
+        copies(&root, &tracked, &private()).unwrap(),
+        ["assets/sheet_copy.png is byte-equal to private/files/art/sheet.png"]
+    );
+    fs::remove_dir_all(&root).unwrap();
+}
+
 const HEAD: &str = "name: Made up\non:\n  push:\njobs:\n";
 
 /// A job with the private files and `steps` after them.

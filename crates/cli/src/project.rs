@@ -909,6 +909,11 @@ pub struct Leaks {
     /// a step that uses it checks them out. The template's,
     /// `./.github/actions/private-files`, by default.
     pub action: String,
+    /// Globs, relative to the private checkout, of the data tables whose
+    /// string values are looked for like a script's lines (RON, JSON, CSV,
+    /// by extension); the `lang/<tag>/*.ron` packs are read without being
+    /// listed. `*` is within a folder, `**` any folders. None by default.
+    pub text: Vec<String>,
 }
 
 impl Default for Leaks {
@@ -920,6 +925,7 @@ impl Default for Leaks {
             unsearched: vec!["tickets/".to_owned()],
             uploads: Vec::new(),
             action: "./.github/actions/private-files".to_owned(),
+            text: Vec::new(),
         }
     }
 }
