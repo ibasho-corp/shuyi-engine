@@ -1,0 +1,94 @@
+---
+id: "4065"
+title: "shuyi monkey also reports dead actions and silent cues: an action that changes nothing on a screen that lists it, and a cue played that names no sound or a silent one"
+type: feature
+milestone: After MVP
+tier: 2
+model: sonnet-5.5 / gpt-6.1-terra
+effort: medium
+status: todo
+blocked_by: ["3479"]
+nick_input: none
+completed:
+touches: ["crates/cli/src/contract", "docs/contract.md"]
+---
+
+# 4065 — shuyi monkey also reports dead actions and silent cues
+
+## Context
+
+The research of 2026-12-21 (ticket 2934,
+[`docs/research/2934-ai-engines-december-2026.md`](../../docs/research/2934-ai-engines-december-2026.md),
+gap 5) found that Talos Engine's `critic.play` walks a game with the
+real controller and reports, beside stuck players and soft locks, **dead
+controls** and **silent audio**
+(`https://docs.talosengine.ai/latest/api/tools/index.html`).
+
+`shuyi monkey` (ticket 3479) plays random actions through every screen
+and reports crashes, error lines and stuck screens, each shrunk to a
+short script. A stuck screen is one that ignores every action. It
+doesn't find the smaller faults: one action a screen offers that never
+does anything there, or a sound the game asks for and never makes.
+3482 (what no playtest try reached, and where tries stalled) and 3485
+(the playtest-agent skill) are about the game's goals, not its controls.
+
+## Nick input
+
+None.
+
+## Scope
+
+**In:**
+- Two new kinds of finding in `monkey`'s answer, beside 3479's:
+  - `dead_action`: on a screen whose help or action list names an
+    action (what 3479's step 1 reads, `Session::actions()`), the action
+    was pressed at least 5 times across the run and the screen's
+    snapshot and the scene's data never changed after it. The finding
+    names the screen and the action, with a shrunk script that presses
+    it.
+  - `silent_cue`: an event the run logged that plays a cue, where the
+    cue names no sound in the game's `audio.ron`, or names a sound whose
+    decoded samples are all zero. It names the cue, the screen and the
+    step.
+- A screen may say an action is meant to do nothing there (a list
+  `quiet_actions` in `play.ron`'s monkey section, or 3479's options
+  file if it adds one): those aren't reported.
+- Both are warnings: they don't fail the run unless `--strict`.
+
+**Out (do not do):**
+- Judging whether a sound is too quiet, or whether music fits: only
+  none and all-zero.
+- Changing how 3479 picks actions or shrinks scripts.
+
+## Implementation steps
+
+1. Read 3479's `monkey` code once it is done, and its per-step record.
+2. Track, per screen and action, the presses and whether any changed
+   the snapshot or the scene's data.
+3. Read the run's events for cue plays, and resolve each through the
+   game's audio table (`audio.ron` as `bake` reads it) to its sound and
+   samples.
+4. Shrink a `dead_action` as 3479 shrinks a stuck screen.
+5. `--strict`, `quiet_actions`, the answer's fields and the text form.
+6. `docs/contract.md`'s `monkey` section.
+
+## Acceptance criteria
+
+- [ ] A test game with a screen whose help lists `Confirm` that does
+  nothing reports one `dead_action` naming that screen and `Confirm`.
+- [ ] Listing it in `quiet_actions` silences it.
+- [ ] A cue whose sound file is all zero samples, and a cue naming no
+  sound, each report one `silent_cue`.
+- [ ] The run stays ok without `--strict` and fails with it.
+- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+
+## Tests required
+
+- Integration: the two test games above, headless.
+- Property: a game where every action changes the scene reports no
+  `dead_action` over any seed.
+
+## Completion notes
