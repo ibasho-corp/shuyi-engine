@@ -452,7 +452,12 @@ fn a_pin_pr_keeps_the_bases_sections_and_moves_from_its_pin() {
     let head = moved("fixed: x");
     assert_eq!(ledger::check_kept(BASELINE, &head, &tickets), none);
     assert_eq!(ledger::check_kept("# no section\n", &head, &tickets), none);
-    // A section of the base rewritten.
+    // Only the words above the moves changed: no pin moved, nothing to add.
+    let reworded = BASELINE.replace("| x | y |", "| x | z |");
+    assert_eq!(ledger::check_kept(BASELINE, &reworded, &tickets), none);
+    // A section of the base rewritten, with none added or with one.
+    let words = BASELINE.replace("The first pin.", "Another first pin.");
+    assert_ne!(ledger::check_kept(BASELINE, &words, &tickets), none);
     let rewritten = head.replace("baseline → 53803847", "baseline → 5380384a");
     assert_ne!(ledger::check_kept(BASELINE, &rewritten, &tickets), none);
     // A move from another pin than the base's.

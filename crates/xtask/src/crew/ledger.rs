@@ -307,7 +307,10 @@ pub fn adopted(text: &str) -> Vec<String> {
 /// `base`: every section of the base is kept as it was, and one is added,
 /// moving the pin from where the base's last section left it, each ticket
 /// it adopts an `open` one: the work it defers has an owner. A base with no
-/// section asks nothing.
+/// section asks nothing, and neither does a `head` that keeps every section
+/// and adds none: it changed only the words above them (what the pin is,
+/// how it moves), and moves no pin. A pin moved with no section still fails
+/// [`check`], which holds the last section to the pin.
 pub fn check_kept(base: &str, head: &str, open: &dyn Fn(&str) -> bool) -> Vec<String> {
     let (before, _) = parse(base);
     let (after, _) = parse(head);
@@ -317,6 +320,9 @@ pub fn check_kept(base: &str, head: &str, open: &dyn Fn(&str) -> bool) -> Vec<St
     // A section is kept as it was written, its date, engine PR, rows and
     // words, not only what the check reads.
     let same = |a: &Section, b: &Section| a.text.trim_end() == b.text.trim_end();
+    if after.len() == before.len() && before.iter().zip(&after).all(|(a, b)| same(a, b)) {
+        return Vec::new();
+    }
     let mut errors = Vec::new();
     if after.len() != before.len() + 1 {
         errors.push(format!(

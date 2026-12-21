@@ -8,7 +8,8 @@
 - **Governs:** `crates/cli/src/contract/doctor/sidecar.rs`,
   `crates/cli/src/contract/doctor.rs`, `crates/cli/src/contract/new.rs`,
   `crates/xtask/src/siblings.rs`, `site/static/install.sh`,
-  `site/static/install.ps1`, `docs/crew-pins.md`
+  `site/static/install.ps1`, `docs/crew-pins.md`,
+  `crates/xtask/src/crew/ledger.rs`
 
 ## Context
 
@@ -90,7 +91,12 @@ folders the guard reads, so they need no entry. The skill pack's rule
 **4. The engine's pin is its own.** `docs/crew-pins.md` no longer promises
 projects the place or the form of the engine's pin: a change to either is
 no `Breaking:` line. The pin, its watcher and the `crew` job are the
-engine's development (ADR-0214 §1, §3; ADR-0232), as before.
+engine's development (ADR-0214 §1, §3; ADR-0232), as before. The ticket
+lint read any edit of that file as a pin move, which must add a section;
+it now lets a PR that keeps every section and adds none change the words
+above them (`check_kept` in `crates/xtask/src/crew/ledger.rs`). A pin
+moved without its section still fails, as the ledger's last section is
+held to the pin.
 
 ## Consequences
 

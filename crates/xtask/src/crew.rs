@@ -349,7 +349,8 @@ pub type AtBase<'a> = &'a dyn Fn(&str) -> Result<Option<String>, String>;
 /// The errors of any PR that `changed` the ledger, whatever its kind (a
 /// ticket that breaks a command moves the pin in its own PR): the base's
 /// sections are kept as they were, and one move is added, from the base's
-/// pin.
+/// pin, unless it changed only the words above the moves
+/// ([`ledger::check_kept`]).
 pub fn check_ledger_kept(root: &Path, changed: &[String], at_base: AtBase<'_>) -> Vec<String> {
     if !changed.iter().any(|file| file == LEDGER) {
         return Vec::new();

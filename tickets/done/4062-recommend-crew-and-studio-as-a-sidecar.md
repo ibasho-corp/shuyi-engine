@@ -243,6 +243,14 @@ tickets it leaves or saying `Follow-ups: none`.)*
 - `shuyi setup` prints no "next" step, so it gained no line (Q2).
 - The `shuyi` crate's page had no text (Q3): the two manifests' `readme`
   was added to give it one.
+- The ticket lint read any edit of `docs/crew-pins.md` as a Crew pin
+  move and asked for a new section ("the base has 3 sections and this
+  has 3: a pin PR adds one"), so step 8 couldn't pass it. `check_kept`
+  in `crates/xtask/src/crew/ledger.rs` now passes a ledger that keeps
+  every section and adds none (only the words above the moves changed);
+  a rewritten section still fails, and a pin moved without a section
+  still fails `crew-pin --check`, which holds the last section to the
+  pin. Tested in `a_pin_pr_keeps_the_bases_sections_and_moves_from_its_pin`.
 - The book's quick start went 59 words over its cap of 1,800 with the
   section; `tools/book-budget.ron` raises it to 1,860, its row saying
   why (the decision puts the text where the reader installs).
