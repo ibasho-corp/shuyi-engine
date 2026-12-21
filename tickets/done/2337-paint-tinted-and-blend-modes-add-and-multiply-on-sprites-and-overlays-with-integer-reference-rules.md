@@ -445,6 +445,8 @@ Deviations:
 - Two goldens moved: the render card's snapshot (new lines only) and
   the draw-order band (1 step, one sprite), per the first criterion.
 
+Coordinated: 4151 (both edit `site/content/learn/book/frame-and-skins.md`; 4151, #1094, lands first and raises the page's cap in `tools/book-budget.ron`; this PR merges `main` after it and raises that row again if the two together pass it)
+
 Follow-ups: none
 
 No break: `Paint`, `Sprite`, `Overlay` and `Blend` are
