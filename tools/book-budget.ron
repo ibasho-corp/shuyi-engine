@@ -47,7 +47,8 @@ Budget(
         // and sort key on this page: no other chapter draws sprites. A
         // painted picture's tag (4151) is said where the painted picture is.
         (page: "frame-and-skins.md", words: 4650),
-        (page: "games-and-screens.md", words: 4200),
+        // The pop-up menu (4133) is said where the engine's widgets are, which is this page.
+        (page: "games-and-screens.md", words: 4300),
         // Its install section recommends the sidecar install, Shuyi Crew and
         // Shuyi Studio, with their commands (4062, D-2026-12-20.3): the
         // decision puts it where the reader installs, which is this page.

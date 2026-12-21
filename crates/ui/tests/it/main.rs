@@ -20,6 +20,7 @@ mod perf;
 mod plasma;
 mod pointer;
 mod pointer_screens;
+mod popup;
 mod resume;
 mod run_screens;
 mod scene_camera;

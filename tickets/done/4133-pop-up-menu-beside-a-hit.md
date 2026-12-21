@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-21
 ---
 
 # 4133 — A pop-up menu opens beside a hit or the pointer
@@ -42,7 +42,7 @@ None.
 - Q2 [fact] Which hit wins? | default: the later; the pop-up records last | settled by agent: Scope, *Settled by the cold read*
 - Q3 [technical] What opens it from a key? | default: `open_at`, from the game's action | settled by agent: Scope, *Settled by the cold read*
 - Q4 [technical] How does it measure? | default: glyph cells | settled by agent: Scope, *Settled by the cold read*
-- Q5 [look] What gap from the anchor, and what if neither side fits? | default: one cell; clamp to the frame | open
+- Q5 [look] What gap from the anchor, and what if neither side fits? | default: one cell; clamp to the frame | settled by agent: Scope, *Settled by the cold read* (no gap: it touches the anchor's corner, as an operating system's context menu does; a side that fits neither way is clamped into the frame)
 
 ## Scope
 
@@ -64,6 +64,7 @@ None.
   - `PopupMenu<T>` answers `Option<Popup<T>>`, a `#[non_exhaustive]` enum of `Chosen(T)` and `Closed`.
   - The pop-up records its area hit after the screen's own hits, so its hits win.
   - The key path is `PopupMenu::open_at(anchor)`, which a game calls from its own action; no new `UiAction`.
+  - It touches the anchor's corner (no gap) and is clamped into the frame when neither side fits.
   - It measures in glyph cells, the widest label, with a picture row's height when a row has one.
 
 **Out (do not do):**
@@ -83,14 +84,14 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A pop-up anchored at the frame's right edge opens to the left of the anchor; at the bottom edge, above it.
-- [ ] A click outside gives `Closed`, and the click doesn't reach the screen below.
-- [ ] A right-click on an entry, then a click on a row, gives that row's value (Harness test).
-- [ ] The key path opens the same menu on the focused entry, and Cancel closes it.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] A pop-up anchored at the frame's right edge opens to the left of the anchor; at the bottom edge, above it.
+- [x] A click outside gives `Closed`, and the click doesn't reach the screen below.
+- [x] A right-click on an entry, then a click on a row, gives that row's value (Harness test).
+- [x] The key path opens the same menu on the focused entry, and Cancel closes it.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -101,6 +102,13 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+Done: `PopupMenu<T>` (`crates/ui/src/widgets/popup.rs`) wraps a `Menu`, is closed until `open_at`, `open_at_hit` or `open_at_pointer`, and answers `Popup::Chosen(T)` or `Popup::Closed` once, closing itself. `place_beside` places a box beside an anchor one axis at a time (after, else before, else clamped). `popup::glyph::paint` records a frame-sized hit (`PopupMenu::OUTSIDE`) and then the menu's own, so a click outside is the pop-up's. Tests: placement at each edge and corner, answers, the glyph hits, a flipped-corner snapshot, and Harness tests (right click, row choice, click outside not reaching the screen below, key path, Cancel).
+
+Deviations: Q5 (gap) settled as no gap, clamp: a gap of one cell would leave a seam beside a pointer-sized anchor. The pop-up does not paint or capture input by itself: the owning screen checks `is_open()` and gives it the frame's input first, as the module docs and the book say.
+
+Game search: nothing in the game uses a `PopupMenu`; the type is new, so nothing there changes.
+
+Follow-ups: none
+Book: the games-and-screens chapter's widgets section gains a paragraph on `PopupMenu`.
+Skills: none, no schema, template, format or problem code changed.
+Contract: none, `PopupMenu` is a widget of `shuyi-ui`; no contract operation or field changed.
