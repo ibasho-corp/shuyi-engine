@@ -329,32 +329,22 @@ picture's revision, not its pixels:
 
 {{ snippet(file="src/frame.rs", anchor="test_plasma") }}
 
-The plasma is cheap to paint, so it's painted at every frame and `update`
-drops the ones that didn't change. A picture that is costly to paint
-shouldn't be painted just to find that out. Give it a **tag**: a few
-bytes that say what the picture was made from. `tagged_or_insert_with`
-gives back the frame's picture when its tag is the one you ask for, and
-only otherwise calls your code to paint a new one, which it tags. A
-minimap of the rooms the player has seen is made from the level and
-those rooms, so they are its tag:
+The plasma is cheap to paint, so it's painted at every frame. A picture
+that is costly to paint gets a *tag* instead: a few bytes that say what
+it was made from. `tagged_or_insert_with` gives back the frame's picture
+when its tag is the one you ask for, and only otherwise runs your code
+to paint a new one. A minimap of the rooms the player has seen is made
+from the level and those rooms, so they are its tag:
 
 {{ snippet(file="src/frame.rs", anchor="minimap") }}
 
-The tag is your note, kept beside the pixels: it isn't drawn, a snapshot
-doesn't show it, and it goes with the picture wherever a frame is copied
-into another. Write into it everything the picture depends on, the bytes
-themselves and not a hash of them, as two different inputs with one hash
-would leave an old picture on screen. A picture with no tag is always
-made again. The test reads the revision and the tag:
+The tag isn't drawn, a snapshot doesn't show it, and it goes with the
+picture wherever a frame is copied. Put in it everything the picture
+depends on, as bytes and not a hash of them: two inputs with one hash
+would leave an old picture on screen. The test reads the revision and
+the tag:
 
 {{ snippet(file="src/frame.rs", anchor="test_minimap") }}
-
-{% newcomer(to="rust", topic="`concat` and a closure that paints") %}
-`[&[level], seen].concat()` joins the level's byte and the rooms' bytes
-into one list. The `|| { ... }` handed to `tagged_or_insert_with` is a
-*closure*, code kept for later: it runs only when the picture must be
-painted.
-{% end %}
 
 A **sprite atlas** is many small pictures packed onto a few big ones, its
 *pages*, so the graphics card holds one picture for many sprites. A file

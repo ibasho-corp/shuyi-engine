@@ -644,14 +644,20 @@ impl PaintedTable {
         }
     }
 
-    /// Copies `picture` in as `id` as [`update`](Self::update) does: a
-    /// sub-buffer's or a scene's picture coming into the frame (ADR-0078
-    /// §3), copied only when it differs, its tag always.
+    /// Copies `picture` in as `id` as [`update`](Self::update) puts one
+    /// in: a sub-buffer's or a scene's picture coming into the frame
+    /// (ADR-0078 §3), copied only when it differs (into the old one's
+    /// memory, at a revision past it), its tag always.
     pub(crate) fn absorb(&mut self, id: PaintedId, picture: &Painted) {
         match self.pictures.get_mut(&id) {
             Some(old) if old.same_look(picture) => old.carry_tag(&picture.tag),
-            _ => {
-                self.update(id, picture.clone());
+            Some(old) => {
+                let revision = old.revision.wrapping_add(1);
+                old.clone_from(picture);
+                old.revision = revision;
+            }
+            None => {
+                self.pictures.insert(id, picture.clone());
             }
         }
     }

@@ -145,9 +145,10 @@ pub const MINIMAP: PaintedId = PaintedId::new("minimap");
 
 /// A skin that shows a minimap of the rooms the player has seen in
 /// `level`: a square of 4 × 4 pixels a room, eight rooms a row, shown
-/// twice its size with its top-left at `(x, y)`. The picture is tagged
-/// with what it was made from, so it's painted again only when a room is
-/// added or the level changes.
+/// twice its size with its top-left at `(x, y)`. `seen` holds each room
+/// once, in the order they were seen. The picture is tagged with what it
+/// was made from, so it's painted again only when a room is added or the
+/// level changes.
 pub fn paint_minimap(level: u8, seen: &[u8], (x, y): (i32, i32), buf: &mut GlyphBuffer) {
     let made_from = [&[level], seen].concat();
     buf.pictures_mut()
