@@ -561,6 +561,11 @@ pub fn site_pages(readme: &str, guides: &[(String, String)]) -> Vec<(String, Str
     let _ = writeln!(index, "description = {}", toml_string(&description(readme)));
     index.push_str(
         "sort_by = \"weight\"\ntemplate = \"guides.html\"\npage_template = \"chapter.html\"\n\
+         \n\
+         # llms-full.txt lists each guide's page rather than holds it: an agent\n\
+         # reads the one of its kind of game, by name (cargo xtask llms).\n\
+         [extra]\n\
+         lookup = true\n\
          +++\n\n",
     );
     index.push_str(

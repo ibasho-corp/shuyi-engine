@@ -745,7 +745,8 @@ the shape of <https://llmstxt.org/>:
   the rows whose cell names only those newcomers, and a heading whose
   table lost them all (ticket 2886); a row can't carry a mark, so the
   column is the mark, and a word in it that names no newcomer fails. A section whose `_index.md` has `extra.lookup =
-  true`, the problem codes' (`errors.sh` sets it), keeps its own page and
+  true`, the problem codes' (`errors.sh` sets it) and the guides'
+  (`cargo xtask site-data` sets it, ticket 2895), keeps its own page and
   lists its pages under it, each title linked to its twin, since each is
   read on its own, by name (ADR-0197). It is one file, which fails above
   `FULL_BUDGET_BYTES` (400 000 bytes, about 100 000 tokens) and warns, on
