@@ -3,8 +3,8 @@
 //! graph reads it, so a course on a milestone (`shuyi-crew course "Engine:
 //! 3D"`) unfolds it into its tickets and their blockers.
 //!
-//! `--json` answers Shuyi Crew's `shuyi-crew/graph/v1` (its
-//! `docs/shuyi-crew-ron.md`, *The graph JSON, version 1*), with this
+//! `--json` answers Shuyi Crew's `shuyi-crew/graph/v1` (its profile's
+//! page, *The graph JSON, version 1*), with this
 //! repository's `schema` field first, versioned as `crate::ticket_commands`
 //! says. It is read from `tickets ready --all`'s listing ([`ready::ready`]),
 //! each ticket once, in its order: the ready ones first, then those that
