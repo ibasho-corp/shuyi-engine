@@ -137,6 +137,7 @@ fn everything() -> State {
                 title: "moon-garden builds (read-only)".to_owned(),
             }],
             ruleset: true,
+            seeded: true,
         }),
         pin: Pin::Committed,
         checkout: true,
@@ -1087,6 +1088,125 @@ fn an_existing_origin_is_left_as_it_is() {
     assert!(moon.actions.contains_key(SECRET) && moon.dependabot.is_empty());
     // The keys are named from the repository's name.
     assert_eq!(fake.repos[PRIVATE].keys[0].1, "moon builds (read-only)");
+}
+
+#[test]
+fn a_private_repository_that_is_there_and_empty_has_its_first_commit_made() {
+    let mut state = everything();
+    state.private_repo = Some(PrivateRepo {
+        seeded: false,
+        ..state.private_repo.clone().unwrap()
+    });
+    let steps = plan(&inputs(true), &state);
+    let ids: Vec<(&str, bool)> = steps.iter().map(|s| (s.thing.id(), s.make)).collect();
+    assert_eq!(
+        &ids[2..4],
+        [
+            ("private-repository", false),
+            ("private-first-commit", true)
+        ]
+    );
+    assert_eq!(made(&inputs(true), &state), ["private-first-commit"]);
+}
+
+#[test]
+fn repos_seeds_an_empty_private_repository_and_pins_its_commit() {
+    let scratch = Scratch::new("empty-private");
+    let project = scratch.project(true);
+    let mut fake = scratch.fake();
+    // Made by hand, `gh repo create <owner>/<name> --private`: no commit.
+    let empty = fake.repo(PRIVATE);
+    empty.admin = true;
+    empty.private = true;
+    let report = repos(&project, &Args::default(), &mut fake);
+    assert!(report.ok, "{report:?}");
+    let status = |id: &str| {
+        statuses(&report)
+            .into_iter()
+            .find(|(i, _)| *i == id)
+            .unwrap()
+            .1
+    };
+    assert_eq!(status("private-repository"), Status::There);
+    assert_eq!(status("private-first-commit"), Status::Made);
+    let private = &fake.repos[PRIVATE];
+    assert_eq!(private.branches, ["main"]);
+    // The same files as a repository `repos` makes itself.
+    assert!(private.files.contains_key("README.md"));
+    assert!(private.files.contains_key(".gitattributes"));
+    let main = private.main.clone().unwrap();
+    assert_eq!(
+        fs::read_to_string(scratch.root().join("private.rev")).unwrap(),
+        format!("{main}\n")
+    );
+    assert!(
+        !fake
+            .changes()
+            .iter()
+            .any(|l| l.contains("repo create you/moon-garden-assets")),
+        "{:?}",
+        fake.changes()
+    );
+    assert!(scratch.temp_is_empty());
+    // A second run finds everything there.
+    let again = repos(&project, &Args::default(), &mut fake);
+    assert!(again.ok && statuses(&again).iter().all(|(_, s)| *s == Status::There));
+}
+
+/// Every step's kind: a new kind can't pass unlisted.
+const ALL_THINGS: [Thing; 11] = [
+    Thing::Git,
+    Thing::Hooks,
+    Thing::GameRepo,
+    Thing::PrivateRepo,
+    Thing::PrivateCommit,
+    Thing::Pin,
+    Thing::Checkout,
+    Thing::Key,
+    Thing::Ruleset,
+    Thing::PinCommit,
+    Thing::Push,
+];
+
+/// Whether a step of this kind makes a first commit, so that what it finds
+/// must tell a repository that is there from one that has its commit:
+/// observed by its branch, never by its existence alone. A new kind answers
+/// here, and the guard test follows it.
+fn makes_first_commit(thing: Thing) -> bool {
+    match thing {
+        Thing::Git | Thing::PrivateRepo | Thing::PrivateCommit => true,
+        Thing::Hooks
+        | Thing::GameRepo
+        | Thing::Pin
+        | Thing::Checkout
+        | Thing::Key
+        | Thing::Ruleset
+        | Thing::PinCommit
+        | Thing::Push => false,
+    }
+}
+
+#[test]
+fn a_repository_that_makes_a_first_commit_is_observed_by_its_commit_not_its_existence() {
+    // `ALL` lists every kind of step: a new kind can't pass unlisted.
+    let ids: std::collections::BTreeSet<&str> = ALL_THINGS.iter().map(|t| t.id()).collect();
+    assert_eq!(ids.len(), ALL_THINGS.len());
+    for thing in ALL_THINGS.into_iter().filter(|t| makes_first_commit(*t)) {
+        // The repository is there, without its commit.
+        let mut state = everything();
+        match thing {
+            Thing::Git => state.git = Git::NoCommit,
+            Thing::PrivateRepo | Thing::PrivateCommit => {
+                state.private_repo.as_mut().unwrap().seeded = false;
+            }
+            other => panic!("{other:?} makes a first commit: say how its repository is empty"),
+        }
+        let steps = plan(&inputs(true), &state);
+        assert!(
+            steps.iter().any(|s| s.make && makes_first_commit(s.thing)),
+            "{thing:?}: a repository there with no commit plans no first commit"
+        );
+    }
 }
 
 #[test]

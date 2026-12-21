@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-21
 ---
 
 # 4054 — shuyi repos seeds a private repository that exists with no commit
@@ -105,12 +105,12 @@ None.
 
 ## Acceptance criteria
 
-- [ ] Over the fake host, a private repository that exists with no commit is planned as `there` with its first commit `to make`, and `repos` seeds it and pins its commit.
-- [ ] A missing private repository and a seeded one are planned and made as before (the existing tests pass unchanged).
-- [ ] The guard test fails if a step that makes a first commit is observed by existence alone.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] Over the fake host, a private repository that exists with no commit is planned as `there` with its first commit `to make`, and `repos` seeds it and pins its commit.
+- [x] A missing private repository and a seeded one are planned and made as before (the existing tests pass unchanged).
+- [x] The guard test fails if a step that makes a first commit is observed by existence alone.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -119,6 +119,15 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, a `Guard:` line, and always a `Follow-ups:`
-line naming the tickets it leaves or saying `Follow-ups: none`.)*
+`observe_private` reads the private repository's `main` (`branches/main`, as `observe_game` does) into `PrivateRepo::seeded`. The plan keeps `private-repository` as `there` for an empty repository and adds a `private-first-commit` step, `to make`, right after it. That step builds the same files as `make_private_repo` (one shared function, `private_first_commit`) in a temporary folder and pushes them to the repository's URL with `git push`, with no `gh repo create`. A missing repository is made as before, in one step; a repository with commits is left alone. The report's line for a `there` private repository now says `as it is`, not the README's file list it didn't write.
+
+Guard: `a_repository_that_makes_a_first_commit_is_observed_by_its_commit_not_its_existence` iterates `Thing::ALL`; `Thing::makes_first_commit` is an exhaustive match, so a new kind must answer it, and the test fails for one whose repository there with no commit plans no first commit (its arm must say how that repository is empty). The fake host answers 409 for an empty repository's branches and commits.
+
+Tests: the plan for an empty private repository, and `repos` end to end for it (seeds, pins its commit, runs again with nothing to make). The existing tests pass; only `everything()` gained the `seeded: true` field.
+
+Behaviour: shuyi-cli: `repos` seeds a private repository that exists with no commit (a new `private-first-commit` step in its report) instead of failing at the pin with `SH3014`; a `there` private repository's line reads `as it is`.
+Book: none, `repos` is described in the book only as making the private repository, which still holds.
+Skills: none beyond the line added to `shuyi-private-files`' setup section; no schema, template, format or problem code changed.
+Game: nothing to adopt, a fix in the `shuyi` CLI the game gets at its next pin bump; Wurmvor Idle's workaround of a hand-made first commit is no longer needed.
+Coordinated: no peers reachable (the two peers `announce` listed, 3612 and 4050, were not found by `send_message`).
+Follow-ups: none
