@@ -263,6 +263,13 @@ pub struct PlaytestPlan {
     /// order, printed on its line: `won 83/100 · turns median 12`. An
     /// entrant past the end, or with none, has no summary.
     pub summary: Vec<Vec<Summary>>,
+    /// Whether a try keeps its commands, `true` by default. `false` for a
+    /// try of millions of turns: the command keeps no record of a try
+    /// (the count of its commands stays), and [`play`](Self::play) should
+    /// play it with
+    /// [`play_try_lean`](shuyi_core::bots::playtest::play_try_lean), which
+    /// holds no command in memory either.
+    pub keep_commands: bool,
 }
 
 impl PlaytestPlan {
@@ -285,6 +292,7 @@ impl PlaytestPlan {
             checks,
             play,
             summary: Vec::new(),
+            keep_commands: true,
         }
     }
 

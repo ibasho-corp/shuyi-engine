@@ -585,6 +585,7 @@ impl GameTools for Fake {
                 Ok(one)
             }),
             summary: vec![vec![Summary::sum("won"), Summary::median("turns")]],
+            keep_commands: true,
         })
     }
 

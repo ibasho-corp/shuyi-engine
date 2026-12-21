@@ -1545,7 +1545,7 @@ the engine's words. None changes what Visions of Shuyi gets.
 | 2894 (done) | A game played on panels, with no stage or map, gets a direction: a `kind` answer and a guide |
 | 3386 | A running game is told the wall time it did not step: a suspend, and a frame too late to catch up |
 | 3387 | Web saves that last: the page asks to keep its storage, reports its use, and moves to IndexedDB past `localStorage` |
-| 3612 | `RandomSource` draws binomial and multinomial counts, in integers, with a frozen bound on its draws |
+| 3612 (done) | `RandomSource` draws binomial and multinomial counts, in integers, with a frozen bound on its draws |
 | 3613 | A turn game's `History` is bounded by a checkpoint, and `TimedTurns` drives time as one advance command a frame |
 | 3614 | `shuyi new --kind idle` writes a game played on panels: a frame with a side menu, a page of cards, a growing big number and time away |
 | 3847 | Decimal text in a game's data reads exactly into a scaled integer, `Dec` |
@@ -1555,11 +1555,11 @@ the engine's words. None changes what Visions of Shuyi gets.
 | 3851 | A picture's smaller sizes are made with an integer box filter, and drawing picks the closest |
 | 3852 | A game reads one sheet of a spreadsheet workbook (XLSX or ODS) as its table, behind a feature |
 | 3853 | A RON data file writes a row once over a list, its strings filled per entry, with problems on the template's line |
-| 4050 | A playtest reports a measure's p10, p50 and p90 and checks a quantile, and a try may keep no commands |
+| 4050 (done) | A playtest reports a measure's p10, p50 and p90 and checks a quantile, and a try may keep no commands |
 | 4051 | A play guide says which ship-bar parts its game has none of, with a reason |
 | 4052 (done) | `check-leaks` searches private language packs and tables, and fails a public file byte-equal to a private one |
 | 4053 | `art-pick` copies a pick from a person's own bought packs into a game's private files |
-| 4054 | `shuyi repos` seeds a private repository that exists with no commit |
+| 4054 (done) | `shuyi repos` seeds a private repository that exists with no commit |
 | 4055 | A new game's first push carries its `Cargo.lock`, so its first CI run passes |
 | 4056 | A new game's `engine-changes` workflow takes the engine's `notify-dependents` dispatch |
 | 4057 | A new game gets the supply-chain checks and one `ci-result` check to require |

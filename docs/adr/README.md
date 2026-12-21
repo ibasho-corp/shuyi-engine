@@ -172,7 +172,7 @@ newer ADR's forward line.
 | [0140](0140-a-frame-fills-the-window-drawn-sharp-at-a-fraction.md) | A frame may fill the window at a fraction of a pixel, drawn sharp, from one placement the window and the check share | Accepted |
 | [0141](0141-the-hosted-preview-a-worker-per-visitor-actions-in-pictures-out.md) | The hosted preview: a worker process per visitor, actions in, a picture and its text out | Accepted |
 | [0142](0142-in-house-sound-on-linux-and-macos-quad-snds-alsa-bindings-are-alsa-syss.md) | In-house sound on Linux and macOS: quad-snd's ALSA bindings are `alsa-sys`'s, one CPAL output for every system, and Linux's evidence on the same sink | Accepted. 3351 settled its open question (decision of 2026-12-03): a Linux package keeps needing `libasound.so.2`, and 3361 tells a player who lacks it. macOS 14.2 is the floor by Nick's decision of 2026-11-29 (Apple silicon alone, the M1 and later), not a ticket's to lift: 3349 is dropped, and since 3359 `sound-macos` runs on Apple silicon alone and `shuyi export macos` targets 14.2; amended by ADR-0203 (every game carries the patch, not only one that turns `in-house-sound` on) |
-| [0143](0143-the-rngs-helpers-streams-and-forks-are-frozen-too.md) | The seeded RNG's outputs are frozen: its helpers, named streams and forks too | Accepted; extended by ADR-0185 (what a seed promises; a noise value or a generated map is frozen for its seed and settings too) |
+| [0143](0143-the-rngs-helpers-streams-and-forks-are-frozen-too.md) | The seeded RNG's outputs are frozen: its helpers, named streams and forks too | Accepted; extended by ADR-0185 (what a seed promises; a noise value or a generated map is frozen for its seed and settings too); extended by ADR-0249 §1 (two more helpers whose draws are frozen: `binomial` and `counts`) |
 | [0144](0144-sound-effects-from-a-few-numbers-sfx-ron.md) | Sound effects from a few numbers: `.sfx.ron`, rendered once in integers through the sound hook | Accepted |
 | [0145](0145-the-tactics-order-one-strike-per-piece-first-and-spare-steps.md) | The tactics order: one strike per piece first, and steps kept out of the rest | Accepted |
 | [0146](0146-long-runs-flat-memory-and-sounds-and-equal-hashes.md) | Long runs: the heap and the sounds alive stay flat over hundreds of thousands of frames, and a second run hashes the same | Accepted |
@@ -276,6 +276,7 @@ newer ADR's forward line.
 | [0246](0246-a-game-may-take-no-controller.md) | A game may take no controller: a statement on its data, keys alone on the Key bindings screen, and a target without a keyboard refused | Accepted |
 | [0247](0247-a-painted-picture-carries-a-callers-tag.md) | A painted picture carries a caller's tag: bytes saying what it was made from, beside its pixels and copied with them | Accepted |
 | [0248](0248-the-engine-recommends-its-sidecar-install.md) | What the engine ships may recommend Shuyi Crew and Shuyi Studio as a sidecar install, from one text in one file, and never needs them | Accepted |
+| [0249](0249-binomial-draws-in-integers-exact-to-256-tries-then-thirteen-draws.md) | Binomial and multinomial counts in integers: exact to 256 tries, then thirteen draws | Accepted |
 
 <!-- /adr-index -->
 

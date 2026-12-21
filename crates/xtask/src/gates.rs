@@ -497,6 +497,7 @@ pub const GATES: &[Gate] = &[
         "cargo xtask check-docs",
         "cargo xtask check-context",
         "cargo xtask check-platform-facts",
+        "cargo xtask check-games",
         "cargo xtask check-guides",
         "cargo xtask check-paths",
         "cargo xtask check-install",

@@ -192,7 +192,10 @@ with `--json` for `replay`, and, when the game gives checks, whether each bot wi
 as the game wants. Twenty or a hundred tries are a sample, so each share comes with its 95%
 interval (`band 50–75% · 95% 40–58%` for 49 wins in 100): a bot is marked too hard or too easy
 only when the whole interval misses the band, and `~ maybe` when the share misses but the
-interval still reaches it. A `grid` game starts with one bot and no checks, a plain bot run.
+interval still reaches it. Every report also gives a measure's p10, p50 and p90 over the tries
+(nearest rank), and a `Quantile` check holds one inside a band ("the slow tenth reach the mark by
+turn 80"), which a game tuned by its pacing keeps in CI. A `grid` game starts with one bot and no
+checks, a plain bot run.
 
 A game that steps in time has no commands to pick, so its bots are **pilots**: each gives its
 seat's input every step. `RandomPilot` taps an action at random; `LookaheadPilot` tries each of
