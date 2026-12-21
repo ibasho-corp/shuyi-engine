@@ -399,6 +399,30 @@ script-written rules (2146) and the match-3 and brick-breaker examples
 (2736, 2738) stay tier 2, after the release. Cameras will break the
 frame's API when they come.
 
+### The AI game makers of December 2026 (2934)
+
+A second comparison, on 2026-12-21, covered Talos Engine and the newer AI
+game makers not in 2924: Astrocade, Google's Playground and Pillowfort,
+Nilo, Gambo, GDevelop's agent, and open-source agent kits and harnesses
+([`research/2934-ai-engines-december-2026.md`](research/2934-ai-engines-december-2026.md)).
+Its largest gaps are parked or ruled out by a decision (real-time games,
+the editor, 3D, generated art, hosting); the report asks Nick about each.
+The gaps with no ticket got these:
+
+| Ticket | What |
+| ------ | ---- |
+| 4064 | Each write through the contract answers with what `check` finds after it |
+| 4065 | `shuyi monkey` reports dead actions and silent cues |
+| 4066 | Notes pinned on a paused frame, handed to the agent |
+| 4067 | `compare --reference`: a frame against a reference picture |
+| 4068 | The MCP server loads tools by group on request |
+| 4069 | `perf --against`: what a change made slower |
+| 4314 | `replay` names the parts of the state that differ |
+| 3388 | `verify --complete` boots the native export |
+| 3854 | `art-pick --find`: agents search the CC0 list |
+| 4154 | Knob sliders in the debug view |
+| 2896 | The skill pack listed in agent skill directories |
+
 ### The north star: a studio for games in one pane
 
 Nick, 2026-11-28 ([`decisions.md`](decisions.md)): something "similar to

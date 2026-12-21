@@ -345,6 +345,9 @@ None.
   with 3453:** if 3453 is done, the console completes command names and
   argument enums through its `shuyi_ui::fuzzy`, and the state browser's
   edits become debug commands; if not, nothing to do (3453 adds both).
+- The knob sliders of 4154. **Either order with 4154:** if 4154 is done,
+  a slider's change also appears in the console's history as a command;
+  if not, nothing to do (4154 adds that when it lands).
 
 ## Implementation steps
 
