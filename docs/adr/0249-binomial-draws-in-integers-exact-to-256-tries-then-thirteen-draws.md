@@ -1,4 +1,4 @@
-# ADR-0249: Binomial and multinomial counts in integers: exact to 256 tries, then fourteen draws
+# ADR-0249: Binomial and multinomial counts in integers: exact to 256 tries, then thirteen draws
 
 - **Status:** Accepted
 - **Date:** 2026-12-20
@@ -62,7 +62,7 @@ outwards:
    - `n <= 256` (`EXACT_TRIES`): one `chance(num, den)` a try, counted.
      Exact, and equal to the loop of `chance` calls it replaces, so a game
      that moves a small loop to `binomial` keeps its replays.
-   - `n > 256`: exactly **fourteen `roll_below(1 << 20)`** draws, made
+   - `n > 256`: exactly **thirteen `roll_below(1 << 20)`** draws, made
      first, whatever the odds (`num == 0` gives 0, `num == den` gives
      `n`, after the draws), as `chance` draws whatever its odds.
      - If the variance `n·num·(den − num)/den²` is at most **4,096**
@@ -75,8 +75,10 @@ outwards:
        order whose running total passes `⌊u · total / 2^60⌋`.
      - Above it: the normal. With `s` the first twelve draws' sum less
        `6·(2^20 − 1)` and `Z = s / 2^20`, the kurtosis correction makes
-       `Z' = Z + (Z³ − 3Z)/240` (rounded to `1/2^20`); the last two
-       draws' 40 bits move `Z'` within one step of `1/2^20`; the count
+       `Z' = Z + (Z³ − 3Z)/240` (rounded to `1/2^20`); the last
+       draw's 20 bits move `Z'` within one step of `1/2^20` (σ/2^40 at
+       most is left between two counts reached: under 0.003 of a count
+       for `n == u64::MAX`); the count
        is `⌊n·p + Z'·σ + (q − p)(Z'² − 1)/6 + 1/2⌋` (the skew's
        Cornish-Fisher term and the continuity correction), clamped to
        `0..=n`, with `σ·den = isqrt(n·num·(den − num))`. Every step is
@@ -96,7 +98,7 @@ outwards:
    standard errors and the variance within 5 %. The tests of
    `crates/core/src/rng/binomial/tests.rs` hold each bound.
 4. **Frozen** as ADR-0143 freezes the other helpers: the draws (`n` for
-   `n <= 256`, fourteen above, none for `n == 0`), the thresholds 256 and
+   `n <= 256`, thirteen above, none for `n == 0`), the thresholds 256 and
    4,096, the arithmetic, and so the values. The golden values from seed
    2026 in that file's `golden` module are the check, run on x64, ARM64
    and wasm32 (CI's `test` and `determinism` jobs). A better method is a
@@ -104,7 +106,7 @@ outwards:
 
 ## Consequences
 
-- A million tries cost fourteen draws and, at worst, about 1,600 steps
+- A million tries cost thirteen draws and, at worst, about 1,600 steps
   of `u128` arithmetic (the walk at a variance of 4,096, walked twice);
   a game can skip hours in a frame.
 - Small counts, where a player notices odd luck, are exact or within
@@ -131,5 +133,5 @@ outwards:
   in one line.
 - **Draws counted by the odds** (as the walk alone would need, three):
   a game changing a drop rate would then move every later draw of the
-  stream; fourteen draws whatever the odds keep it aligned, as `chance`
+  stream; thirteen draws whatever the odds keep it aligned, as `chance`
   does.

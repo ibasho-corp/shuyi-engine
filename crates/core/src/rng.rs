@@ -186,7 +186,7 @@ pub trait RandomSource {
     ///
     /// - Up to 256 tries: one [`chance`](Self::chance)`(num, den)` a try,
     ///   so the count is exact and equals counting `n` `chance` calls.
-    /// - Above: exactly fourteen `roll_below(1 << 20)` draws, whatever the
+    /// - Above: exactly thirteen `roll_below(1 << 20)` draws, whatever the
     ///   odds. A count whose variance is at most 4096 is picked from the
     ///   distribution's own weights (near exact); a larger one from a
     ///   normal approximation with a skew correction.
@@ -196,7 +196,7 @@ pub trait RandomSource {
     /// ```
     /// use shuyi_core::{RandomSource, SimRng};
     ///
-    /// // A million tries at one in a thousand, in fourteen draws.
+    /// // A million tries at one in a thousand, in thirteen draws.
     /// let found = SimRng::stream(2026, "away").binomial(1_000_000, 1, 1_000);
     /// assert!((800..1_200).contains(&found));
     /// ```

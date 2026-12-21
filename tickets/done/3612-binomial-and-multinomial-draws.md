@@ -41,7 +41,7 @@ None.
 
 ## Open questions
 
-- Q1 [technical] What are `N0`, the method and the bound? | default: 256; a summed-uniform integer normal; 16 draws | settled by agent: ADR-0249 (256; above, fourteen draws: a walk of the weights from the mode up to a variance of 4,096, a kurtosis-corrected normal past it), Scope, *Settled by the cold read*
+- Q1 [technical] What are `N0`, the method and the bound? | default: 256; a summed-uniform integer normal; 16 draws | settled by agent: ADR-0249 (256; above, thirteen draws: a walk of the weights from the mode up to a variance of 4,096, a kurtosis-corrected normal past it), Scope, *Settled by the cold read*
 - Q2 [technical] (needs Q1) What is `counts`' order and bound? | default: chained, the last nonzero weight takes the rest | settled by agent: Scope, *Settled by the cold read*
 - Q3 [technical] What do bad arguments do? | default: as `chance` and `weighted_index` | settled by agent: Scope, *Settled by the cold read*
 - Q4 [fact] Where do the golden table and its wasm32 run live? | default: beside the RNG's tests, in CI's `determinism` job | settled by doc: ADR-0143, `.github/workflows/ci.yml`
@@ -66,7 +66,7 @@ None.
   needs nothing new beyond the draws they make.
 
 - **Settled by the cold read:**
-  - The ADR picks `N0`, the method and the bound from measured candidates; the worker's starting point is `N0 = 256` and, above it, an integer normal from summed uniforms with a continuity correction, at most 16 `roll_below` draws, in `u128` arithmetic so `n == u64::MAX` can't overflow. ADR-0249 measured them and froze `N0 = 256` and, above it, exactly fourteen `roll_below(1 << 20)` draws: the weights walked from the mode for a variance up to 4,096, a normal with kurtosis, skew and continuity corrections past it.
+  - The ADR picks `N0`, the method and the bound from measured candidates; the worker's starting point is `N0 = 256` and, above it, an integer normal from summed uniforms with a continuity correction, at most 16 `roll_below` draws, in `u128` arithmetic so `n == u64::MAX` can't overflow. ADR-0249 measured them and froze `N0 = 256` and, above it, exactly thirteen `roll_below(1 << 20)` draws: the weights walked from the mode for a variance up to 4,096, a normal with kurtosis, skew and continuity corrections past it.
   - `counts` makes one binomial per weight but the last nonzero one, which takes the remainder; its bound is (weights − 1) × the binomial bound.
   - Bad arguments follow `chance` and `weighted_index`: `den == 0` or `num > den` and `out.len() != weights.len()` panic with a message, documented; all-zero weights write all zeros but for none and return with no draw.
 
@@ -114,19 +114,19 @@ None.
 - `RandomSource::binomial` and `RandomSource::counts`, provided methods
   in `crates/core/src/rng/binomial.rs`, and ADR-0249, which measured the
   candidates and froze the method: up to 256 tries a `chance` a try
-  (equal to the loop it replaces); above, exactly fourteen
+  (equal to the loop it replaces); above, exactly thirteen
   `roll_below(1 << 20)` draws whatever the odds. A variance up to 4,096
   walks the binomial weights from the mode in fixed point (within 10⁻⁸ of
   exact, measured); past it, a normal from twelve summed uniforms with
   the Cornish-Fisher kurtosis and skew corrections and a continuity
-  correction (within 3·10⁻⁴, against 6·10⁻³ uncorrected), and two more
-  draws place it within the sum's step, so a σ past a million isn't left
+  correction (within 3·10⁻⁴, against 6·10⁻³ uncorrected), and one more
+  draw places it within the sum's step, so a σ past a million isn't left
   on a lattice.
 - **Deviation:** the ticket's starting point was a summed-uniform normal
   for every `n` above 256. Measured, it is off by 6·10⁻³ at any `n` and
   wrong for small means (10⁶ tries at 10⁻⁶), so the ADR adds the walk
   below a variance of 4,096 and the kurtosis correction above it. The
-  draws are fourteen, within the ticket's sixteen.
+  draws are thirteen, within the ticket's sixteen.
 - **Deviation:** `counts` also panics when the weights' total is above
   `u32::MAX` (its binomials take `u32` odds), as `weighted_index` refuses
   that total.

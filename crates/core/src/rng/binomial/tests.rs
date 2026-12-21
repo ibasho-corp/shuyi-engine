@@ -267,6 +267,59 @@ fn large_counts_keep_their_mean_and_variance() {
 }
 
 #[test]
+fn the_walk_picks_by_its_draws_60_bits_with_each_weight_s_end_its_own() {
+    // 1,000 tries at 1/100: the mode is 10, weighted 2^32, and the walk
+    // goes down from it first, so the weight after the mode's is 9's.
+    let odds = Odds {
+        n: 1_000,
+        num: 1,
+        den: 100,
+    };
+    let mut total = 0u128;
+    odds.each_weight(|_, w| {
+        total += w;
+        false
+    });
+    // The least 60 bits whose share of the total reaches the mode's weight.
+    let edge = (MODE_WEIGHT << 60).div_ceil(total);
+    let draws = |bits: u128| {
+        let mut draws = [0u32; DRAWS];
+        for (i, shift) in [40, 20, 0].into_iter().enumerate() {
+            draws[i] = u32::try_from((bits >> shift) & 0xF_FFFF).unwrap();
+        }
+        draws
+    };
+    assert_eq!(odds.walk(&draws(edge - 1)), 10);
+    assert_eq!(odds.walk(&draws(edge)), 9);
+    assert_eq!(odds.walk(&draws(0)), 10);
+    assert!(draws(edge)[1] > 0);
+}
+
+#[test]
+fn the_mode_is_the_most_likely_count() {
+    let mode = |n, num, den| Odds { n, num, den }.mode();
+    assert_eq!(mode(9, 1, 2), 5);
+    assert_eq!(mode(10, 1, 2), 5);
+    assert_eq!(mode(999, 1, 100), 10);
+    assert_eq!(mode(u64::MAX, 1, 2), 1 << 63);
+    assert_eq!(
+        mode(u64::MAX, u32::MAX - 1, u32::MAX),
+        u64::MAX - 4_294_967_297
+    );
+}
+
+#[test]
+fn a_step_of_the_walk_scales_exactly_within_64_bits() {
+    let w = MODE_WEIGHT;
+    assert_eq!(scale(w, 3, 4), 3 << 30);
+    assert_eq!(scale(w, 0, 4), 0);
+    assert_eq!(scale(w, (1 << 64) - 1, (1 << 64) - 1), w);
+    // Past 64 bits both shift, and the ratio holds to 2^-63.
+    assert_eq!(scale(w, 3 << 90, 4 << 90), 3 << 30);
+    assert_eq!(scale(w, (3 << 90) + 1, 1 << 93), 3 << 29);
+}
+
+#[test]
 fn the_fine_draws_reach_between_the_sums_steps() {
     // σ is about 2^31.5 here, so one step of the sum is about 1,600 counts.
     let odds = Odds {
@@ -274,9 +327,9 @@ fn the_fine_draws_reach_between_the_sums_steps() {
         num: 1,
         den: 2,
     };
-    let low = odds.normal_at(0, -(1 << 39));
-    let high = odds.normal_at(0, (1 << 39) - 1);
-    let next = odds.normal_at(1, -(1 << 39));
+    let low = odds.normal_at(0, -(1 << 19));
+    let high = odds.normal_at(0, (1 << 19) - 1);
+    let next = odds.normal_at(1, -(1 << 19));
     assert!(low < high && high <= next, "{low} {high} {next}");
     assert!(high - low > 1_000, "{low} {high}");
 }
@@ -420,13 +473,13 @@ const GOLDEN_BINOMIAL: [u64; 8] = [
     5,
     34,
     150,
-    969,
-    500_110,
-    333_333_607_886,
-    9_223_372_033_956_419_725,
-    4_294_921_427,
+    1_031,
+    500_342,
+    333_333_722_727,
+    9_223_372_033_097_935_990,
+    4_294_965_382,
 ];
-const GOLDEN_COUNTS: [u64; 4] = [500_250, 0, 300_012, 199_738];
+const GOLDEN_COUNTS: [u64; 4] = [500_250, 0, 300_130, 199_620];
 
 proptest! {
     #[test]

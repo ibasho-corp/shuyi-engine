@@ -1,5 +1,5 @@
 //! Binomial and multinomial counts in integers, with a frozen number of
-//! draws (ADR-0249, `docs/adr/0249-binomial-draws-in-integers-exact-to-256-tries-then-fourteen-draws.md`).
+//! draws (ADR-0249, `docs/adr/0249-binomial-draws-in-integers-exact-to-256-tries-then-thirteen-draws.md`).
 //!
 //! - Up to [`EXACT_TRIES`] tries: one [`chance`](RandomSource::chance) a
 //!   try, so the count is exact and equals a loop of `chance` calls.
@@ -8,7 +8,7 @@
 //!   first three draws pick from the distribution's weights, walked out
 //!   from the mode in fixed point (an inversion, near exact). Above it,
 //!   the first twelve draws' sum is a normal deviate, corrected for its
-//!   own kurtosis and the count's skew, and the last two place it finely.
+//!   own kurtosis and the count's skew, and the last places it finely.
 //!
 //! Every step is integer arithmetic, in `u128` and `i128`, so `n` up to
 //! `u64::MAX` cannot overflow.
@@ -19,10 +19,10 @@ use super::RandomSource;
 pub(super) const EXACT_TRIES: u64 = 256;
 
 /// The draws a count of more than [`EXACT_TRIES`] tries makes.
-pub(super) const DRAWS: usize = 14;
+pub(super) const DRAWS: usize = 13;
 
 /// Each of the [`DRAWS`] is a `roll_below(UNIFORM)`: 20 random bits.
-/// The normal approximation sums the first [`SUMMED`]; the last two place
+/// The normal approximation sums the first [`SUMMED`]; the last places
 /// the count within the step between two sums.
 pub(super) const UNIFORM: u32 = 1 << 20;
 
@@ -145,7 +145,7 @@ impl Odds {
             false
         });
         let bits =
-            (u128::from(draws[0]) << 40) | (u128::from(draws[1]) << 20) | u128::from(draws[2]);
+            (u128::from(draws[0]) << 40) + (u128::from(draws[1]) << 20) + u128::from(draws[2]);
         let target = (bits * total) >> 60;
         let mut below = 0u128;
         self.each_weight(|_, w| {
@@ -157,18 +157,20 @@ impl Odds {
 
     /// The count from the first twelve draws' sum, a normal deviate `Z`:
     /// `⌊n·p + Z·σ + (q − p)(Z² − 1)/6 + 1/2⌋`, clamped to `0..=n`. The
-    /// last two draws' 40 bits move `Z` within one step of the sum
+    /// last draw's 20 bits move `Z` within one step of the sum
     /// (`1 / UNIFORM`), so a count whose σ is past a million is not left
     /// on a lattice of every few counts.
     fn normal(&self, draws: &[u32; DRAWS]) -> u64 {
         let sum: i128 = draws[..SUMMED].iter().map(|&d| i128::from(d)).sum();
-        let fine = (i128::from(draws[SUMMED]) << 20) | i128::from(draws[SUMMED + 1]);
         // The sum less its mean, 6·(UNIFORM − 1): Z = s / UNIFORM.
-        self.normal_at(sum - 6 * (i128::from(UNIFORM) - 1), fine - (1 << 39))
+        self.normal_at(
+            sum - 6 * (i128::from(UNIFORM) - 1),
+            i128::from(draws[SUMMED]) - (1 << 19),
+        )
     }
 
     /// The count of [`normal`](Self::normal) for the centred sum `s`, moved
-    /// by `fine / 2^40` of a step (`fine` in `−2^39..2^39`).
+    /// by `fine / 2^20` of a step (`fine` in `−2^19..2^19`).
     fn normal_at(&self, s: i128, fine: i128) -> u64 {
         let r = i128::from(UNIFORM);
         let den = i128::from(self.den);
@@ -184,8 +186,8 @@ impl Odds {
         // Everything past `whole`, over 6·den·UNIFORM².
         let over = 6 * den * r * r;
         let skew = den - 2 * i128::from(self.num);
-        // Below 2^126: 6 · 2^20 · 2^63 · 2^39.
-        let step = (6 * r * sd * fine).div_euclid(1 << 40);
+        // σ · fine / UNIFORM², over the same denominator; below 2^85.
+        let step = 6 * sd * fine;
         let frac =
             6 * r * r * rest + 6 * r * s * sd + step + skew * (s * s - r * r) + 3 * den * r * r;
         let count = whole + frac.div_euclid(over);
