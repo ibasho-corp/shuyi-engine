@@ -1,5 +1,5 @@
-//! The frame's shake and flash as [`Game`](super::Game) plays them
-//! (ticket 4153): what the screens asked for ([`Ctx::shake`],
+//! The frame's shake and flash as [`Game`](super::Game) plays them:
+//! what the screens asked for ([`Ctx::shake`],
 //! [`Ctx::flash`]), under the platform's idle motion, the player's
 //! motion, shake and flashing settings, and the photosensitivity rules.
 //! Like a look, they change what is painted, never what happened

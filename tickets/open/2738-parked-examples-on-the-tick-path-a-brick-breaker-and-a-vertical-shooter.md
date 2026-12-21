@@ -140,10 +140,9 @@ None. When it unparks is his call (above).
     palette role per row (`files/palette.ron`), then the paddle and the
     ball. The score and the lives are text. **Either order with 2336:**
     if 2336 is done, the ball is a filled circle; if not, it is a
-    square `Overlay`, and 2336 makes it a circle. **Either order
-    with 4153:** if 4153 is done, a lost life shakes the frame through
-    `Ctx::shake`, so the player's reduced-motion setting holds; if not,
-    4153 adds that shake when it lands.
+    square `Overlay`, and 2336 makes it a circle. A lost life
+    shakes the frame through `Ctx::shake` (4153, done), so the player's
+    reduced-motion setting holds.
   - **the actions:** `UiAction`'s six, with the default layouts and a
     `steam-deck` and a `playdate` table in `files/keymap.ron`. Nothing
     names a key (the `input-actions` skill). `shuyi.ron` has a

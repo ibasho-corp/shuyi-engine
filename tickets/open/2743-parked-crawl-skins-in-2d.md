@@ -99,9 +99,8 @@ None.
     already moved, so a command sent during the motion finishes it at
     once and starts the next;
   - a `Bump` flash for a refused step, from the refusal, not from an
-    event. **Either order with 4153:** if 4153 is done, the bump also
-    asks for a short `Ctx::shake`; if not, 4153 adds that shake when it
-    lands.
+    event. The bump also asks for a short `Ctx::shake` (4153,
+    done).
 - **Snapshots**: `frame-png` pictures of both skins at three places of
   a test map, and the frame's text snapshot.
 

@@ -33,9 +33,9 @@ there is one menu a round; it must still look full and read well.
 It builds on 2748, the engine's menus (2307, 2308, 2309, all done), the
 text box and the hurry clock (2305, 2312, done) and 2311's meter.
 
-**Either order with 4153:** if 4153 is done, a hit shakes and flashes
-through `Ctx::shake` and `Ctx::flash`, within the player's settings. If
-not, 4153 wires this screen when it lands.
+A hit shakes and flashes through `Ctx::shake` and `Ctx::flash` (4153,
+done), within the player's settings, with a Harness test (idle motion
+on) that reads the snapshot's `shake` and `veil` lines.
 
 `shuyi-rpg` never depends on `shuyi-crawl` (ADR-0033 §1), so the
 labyrinth behind the enemies is drawn by the game: `Backdrop::Picture`

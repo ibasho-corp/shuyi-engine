@@ -6,6 +6,7 @@
 
 use shuyi_platform::harness::Harness;
 use shuyi_ui::IdleMotion;
+use shuyi_ui::frame::flash::GENTLE_FLASH;
 use shuyi_ui::toy::tick::{DotStage, STOP, STOP_FLASH_STRENGTH};
 use shuyi_ui::toy::{self, Toy};
 use shuyi_ui::{Game, GameHooks};
@@ -78,7 +79,10 @@ fn the_players_settings_rule_the_shake_and_the_flash() {
         .next()
         .and_then(|a| a.parse().ok())
         .unwrap();
-    assert!(alpha <= 64 && alpha < STOP_FLASH_STRENGTH, "{seen:?}");
+    assert!(
+        alpha <= GENTLE_FLASH && GENTLE_FLASH < STOP_FLASH_STRENGTH,
+        "{seen:?}"
+    );
     // Reduced motion: the flash shows, nothing shakes.
     let mut h = stage(IdleMotion::On);
     h.ctx_mut()

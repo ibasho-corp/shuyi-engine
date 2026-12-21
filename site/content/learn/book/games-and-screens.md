@@ -130,6 +130,23 @@ pictures drawn over it, cut at the cell's edge. Add `.through(color)` to either 
 go through blank cells of that colour half way, as a fade goes through its colour. The
 new screen's backdrop shows the whole time, so when the backdrop changes too, use a fade.
 
+### Shaking and flashing the frame
+
+A hit can shake the whole frame, and a blast can flash it. Ask in `update`, as you ask for
+a sound: `ctx.shake(Shake::new(600))` adds 600 thousandths of a full shake, which moves the
+frame by up to 4 pixels (`.with_max_px(2)` for less) and settles within a second, and
+`ctx.flash(Flash::new(white, 150))` covers the frame in `white` and fades it out over 150
+milliseconds (`.with_strength(128)` starts it half way). `Shake` is in
+`shuyi::ui::frame::shake`, `Flash` in `shuyi::ui::frame::flash`. Neither changes what
+happened, only what is painted, and in a test, where nothing moves by time alone, both are
+dropped: `frame-png` shows them.
+
+The player's settings rule both, whatever the screen asks
+([chapter 7](@/learn/book/saves-and-settings.md) names them): the shake strength scales every shake, `Motion::Reduced` shakes
+nothing and plays a wipe or a dissolve as a fade, and with flashing off a flash is a
+quarter as strong. However often a screen asks, no more than three flashes start in any
+one second; one asked sooner is dropped, for players whom flashing light can harm.
+
 ## Asking the screen below
 
 Often a screen wants to ask something and act on the answer: "Leave the garden?". You

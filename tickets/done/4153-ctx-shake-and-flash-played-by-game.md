@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.5 / gpt-6.1-terra
 effort: high
-status: in-progress
+status: done
 blocked_by: ["2340"]
 nick_input: none
-completed:
+completed: 2026-12-21
 ---
 
 # 4153 — Ctx::shake and Ctx::flash, played by Game under the player's motion, shake and flashing settings
@@ -119,20 +119,20 @@ None.
 
 ## Acceptance criteria
 
-- [ ] With idle motion off, every existing test passes and no snapshot
+- [x] With idle motion off, every existing test passes and no snapshot
       changes; a shake or flash asked for leaves no offset and no veil.
-- [ ] A fourth flash within one second is dropped, and with `flashing`
+- [x] A fourth flash within one second is dropped, and with `flashing`
       off no veil alpha passes 64 (property test over random asks and
       times).
-- [ ] Under `Motion::Reduced` nothing shakes, and a `Wipe` or `Dissolve`
+- [x] Under `Motion::Reduced` nothing shakes, and a `Wipe` or `Dissolve`
       draws the same frames as a `Fade` of the same length.
-- [ ] `shake_strength` at 0 gives no offset; at 50 it halves the trauma.
-- [ ] A Harness test with idle motion on asks for a shake and a flash
+- [x] `shake_strength` at 0 gives no offset; at 50 it halves the trauma.
+- [x] A Harness test with idle motion on asks for a shake and a flash
       and reads the `shake` and `veil` lines of the snapshot.
-- [ ] Picture snapshots of the toy's frame shaken and flashing, and of a
+- [x] Picture snapshots of the toy's frame shaken and flashing, and of a
       one-bit invert flash, are reviewed and committed.
-- [ ] `shuyi-ui` still builds for `thumbv7em-none-eabihf`.
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] `shuyi-ui` still builds for `thumbv7em-none-eabihf`.
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -143,14 +143,75 @@ None.
 - Snapshot / integration: the Harness test reading the `shake` and
   `veil` lines; the picture snapshots.
 
-## Progress
-
-- Steps 2–3: `Ctx::shake`, `Ctx::flash` and their takes; `game/effects.rs`
-  plays them under the rules, `start_look` maps looks under
-  `Motion::Reduced`; unit and property tests pass. Next: the Game-level
-  Reduced test, the toy's dot asking on a stop, the Harness test, the
-  pictures, the docs.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+What this PR adds:
+
+- `Ctx::shake(Shake)` and `Ctx::flash(Flash)`, with doc examples, kept
+  until `Game` takes them (`take_shakes`, `take_flash`, crate-private).
+  The shakes asked add up; of the flashes asked before a frame, the last
+  plays. `IdleMotion::Off`'s doc says they are dropped too.
+- `crates/ui/src/game/effects.rs`: `Game`'s `FrameShake`, the flash
+  showing with its start, and the starts of the last three flashes.
+  Each `redraw` advances the shake to `ctx.clock_ms()`, plays the asks
+  under the rules, and after `compose_look` sets the buffer's shake and,
+  while a flash shows, its veil in place of a fade's. The rules: idle
+  motion off drops every ask and stops what played; `Motion::Reduced`
+  shakes nothing (and stops a shake playing); each shake's trauma is
+  scaled by `shake_strength / 100`, 0 asking for none; a flash starts
+  only if fewer than `FLASHES_PER_S` started in the 1000 ms before it (a
+  flash dropped, or one showing nothing, is no start; a clock gone back
+  starts none); with `flashing` off a flash is at most `GENTLE_FLASH`.
+- `start_look` under `Motion::Reduced`: a `Wipe` or `Dissolve` plays as
+  a `Fade` of the same length, through its `through` colour or the
+  blank cell's background; `Fade` and `Cut` as asked.
+- The toy's dot stage asks for a full shake (6 px) and a white flash of
+  120 ms at 160 as it stops, beside its sound, and the toy's `frame-png`
+  takes `--dot` to start there.
+- Tests: the rules' unit tests and a property test (no fourth flash in
+  a second, no veil past 64 with flashing off, over random asks and
+  times); `Game` tests of the Reduced looks (frame for frame against a
+  fade), a flash over a fade and the idle-motion drop; a Harness test
+  reading the `shake` and `veil` lines; a sheet of the toy's dot stop as
+  `frame-png` paints it (`it__toy__dot_stop_shaken_and_flashing`) and a
+  one-bit invert flash (`onebit_invert_flash`), both reviewed.
+
+Deviations:
+
+- The toy's `frame-png --every --count` (`ToyTools::frames`) and its
+  one-bit `frame_one_bit` didn't turn idle motion on, though
+  `GameTools::frames` says it plays "as `frame`", which does: a sheet
+  showed no look, shake or flash. Fixed through one helper,
+  `as_on_a_platform`, for all three; the toy is the only override of
+  `frames`. The sheet test checks its first frame is `frame`'s. No
+  golden changed.
+- The one-bit picture is a `shuyi-ui` unit test (where `test_map` and
+  `Swatch::Invert` live, `cfg(test)`), written as a PNG through a new
+  dev-dependency, `png` 0.18 (already in the lock, MIT OR Apache-2.0;
+  dev-dependencies are free in `tools/layers.ron`).
+- The toy's palette is every engine colour at `[200, i, i]`, so its
+  `@` is one shade off its paper and vanishes under any veil: the toy's
+  flash is white, and the sheet shows the flash fading while the test
+  measures the `@`'s box moved by the shake 150 ms in.
+- The docs went beside `Ctx::transition_look` in the book's screens
+  chapter (*Shaking and flashing the frame*), not the frame chapter,
+  which doesn't teach the looks.
+- 2749, 2738 and 2743 are parked and open: no either-order clause
+  applied here; their clauses now say what holds.
+
+Searched the game (`gh search code --repo ibasho-corp/visions-of-shuyi
+'transition_look'`, `'TransitionLook'`, `'shake'`): it asks for no look
+yet (its game#0813 plans wipes and dissolves) and shakes its battle
+targets itself, which stays its own (Out).
+
+No break: two new methods on `Ctx`; the toy's new constants are behind
+its feature.
+
+Behaviour: shuyi-ui: under the player's `Motion::Reduced` a `TransitionLook::Wipe` or `Dissolve` asked for plays as a `Fade` of the same length, through its `through` colour or else the colour the frame is cleared to.
+
+Book: `site/content/learn/book/games-and-screens.md` (*Shaking and flashing the frame*) and `saves-and-settings.md` name the two calls and the rules.
+Skills: `shuyi-animate` has a *Shake and flash* bullet.
+
+Coordinated: told the one session `tickets peers` listed (3612's); no answer, and its files don't touch these.
+
+Follow-ups: none

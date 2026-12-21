@@ -237,7 +237,7 @@ fn game_on(ctx: ToyCtx, options: &[GameArg]) -> Game<Toy> {
 /// A Harness of `game` with idle motion on, as on a platform: a screen
 /// transition look (ADR-0230), a shake and a flash play. Every picture
 /// `frame-png` paints of the toy is of one, so a sheet's or a one-bit
-/// target's frames are the single frame's (ticket 4153).
+/// target's frames are the single frame's.
 fn as_on_a_platform(game: Game<Toy>) -> Harness<Toy> {
     let mut h = Harness::new(game);
     h.ctx_mut().idle_motion = IdleMotion::On;

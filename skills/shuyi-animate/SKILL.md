@@ -66,6 +66,14 @@ their steps. Until then, use what is below.
   (`ctx.idle_motion`, `IdleMotion::On` or `Off`, off in every test) is
   on and the player's `settings.motion` is `Motion::Full`, not
   `Reduced`. A screen that sways or twinkles on its own checks it first.
+- **Shake and flash.** `ctx.shake(Shake::new(trauma))` and
+  `ctx.flash(Flash::new(color, ms))` (`shuyi::ui::frame::shake`,
+  `::flash`), asked in `update` like a sound, move and veil the whole
+  frame. The engine applies the player's shake strength, `Reduced`
+  motion and flashing settings and at most three flashes a second; with
+  idle motion off (every test) both are dropped, so read them with
+  `frame-png`, or in a test with idle motion on from the snapshot's
+  `--- shake: dx,dy ---` and `--- veil: … ---` lines.
 - **The graphics tier.** `ctx.platform.graphics` (`GraphicsTier`:
   `Minimal`, `Reduced` or `Full`, from the target's profile) says how
   much a game moves there. A moving look (a tile that loops, particles,

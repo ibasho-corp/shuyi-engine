@@ -713,7 +713,7 @@ fn dot_box(image: &Image) -> (usize, usize, usize, usize) {
         *counts.entry(pixel).or_default() += 1;
     }
     let ground = counts.iter().max_by_key(|(_, n)| **n).map(|(p, _)| *p);
-    let width = usize::try_from(image.width).unwrap();
+    let width = usize::try_from(image.width).unwrap_or_else(|e| panic!("{e}"));
     let mut found = (usize::MAX, usize::MAX, 0, 0);
     for (i, pixel) in image.rgba.chunks(4).enumerate() {
         if Some(pixel) != ground {
