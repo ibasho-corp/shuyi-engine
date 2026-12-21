@@ -518,9 +518,9 @@ and runs on its public files. The game's `AGENTS.md` says the rest, and its
 `shuyi-private-files` skill the steps of a change to them: a pull request in the
 private repository first, then one in the game's moving the commit it builds with.
 `cargo shuyi check-leaks`, which the game's CI runs, fails on a public file that
-quotes a line of the private scripts or a row of the private maps, a string of a
-private language pack or of a data table named in `private_assets.leaks.text`, or
-is a byte-for-byte copy of a private file, naming the places but never the text, and on a CI job with the private files that caches its
+quotes a line of the private scripts, a row of the private maps or a string of a
+private language pack or table, or copies a private file whole, naming the
+places but never the text, and on a CI job with the private files that caches its
 build or uploads it.
 
 ## Releasing
