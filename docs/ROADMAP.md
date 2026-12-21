@@ -1555,7 +1555,7 @@ the engine's words. None changes what Visions of Shuyi gets.
 | 3851 | A picture's smaller sizes are made with an integer box filter, and drawing picks the closest |
 | 3852 | A game reads one sheet of a spreadsheet workbook (XLSX or ODS) as its table, behind a feature |
 | 3853 | A RON data file writes a row once over a list, its strings filled per entry, with problems on the template's line |
-| 4050 | A playtest reports a measure's p10, p50 and p90 and checks a quantile, and a try may keep no commands |
+| 4050 (done) | A playtest reports a measure's p10, p50 and p90 and checks a quantile, and a try may keep no commands |
 | 4051 | A play guide says which ship-bar parts its game has none of, with a reason |
 | 4052 (done) | `check-leaks` searches private language packs and tables, and fails a public file byte-equal to a private one |
 | 4053 | `art-pick` copies a pick from a person's own bought packs into a game's private files |
