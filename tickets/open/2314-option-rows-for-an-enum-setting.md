@@ -50,9 +50,9 @@ None.
   (over `ScaleMode::ALL` and `ScaleMode::key`) moves onto
   `OptionRow::choice` like `text_speed`, its tests unchanged; if not,
   nothing to do (3240 builds the row with `OptionRow::choice`).
-- **Either order with 2340:** if 2340 is done, its `OptionRow::motion`
-  moves onto `OptionRow::choice` too, and `Motion` implements
-  `ChoiceSetting`; if not, nothing to do (2340 builds it on `choice`).
+- **From 2340 (done):** its `OptionRow::motion` (built by hand on
+  `RowValue::choice`) moves onto `OptionRow::choice` too, and `Motion`
+  implements `ChoiceSetting`.
 - **Either order with 2404 (parked):** if 2404 is done, move its
   `OptionRow::repeat_speed` and `OptionRow::chord_time` onto
   `OptionRow::choice`, and `OptionRow::toggle(action)` too if it has

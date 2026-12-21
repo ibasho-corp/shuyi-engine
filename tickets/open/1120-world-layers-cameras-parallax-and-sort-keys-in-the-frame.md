@@ -81,11 +81,10 @@ None. Our game's frames don't change.
       falls to zero over a set number of steps. The player's
       `shake_strength` scales it (0 turns it off), and there is none
       under `Motion::Reduced` or with idle motion off
-      (`Ctx::shows_idle_motion`). **Either order with 2340:** if 2340
-      isn't done, write `shuyi_ui::frame::shake` as 2340 describes it,
-      and 2340 reuses it. The camera then takes a shake strength the
-      game sets (0 to 100), and the PR adds a line to 2340's Scope that
-      ties it to the player's settings;
+      (`Ctx::shows_idle_motion`). **From 2340 (done):**
+      `shuyi_ui::frame::shake` (`Shake`, `FrameShake`) and the player's
+      `Settings::motion` and `Settings::shake_strength` exist; the
+      camera's shake uses them;
   - a parallax factor per axis (two fractions, x and y): Tiled and LDtk
     give one per axis, and a side-view background often scrolls only
     sideways (2360 reads them);
@@ -139,9 +138,9 @@ None. Our game's frames don't change.
   from one frame with `GlyphBuffer::copy_from`, and this PR makes it
   bring the world-layer items over those cells with them, with a test
   in `frame/transition/tests.rs` beside 4105's), 2339's veil, drawn
-  over them, and 2340's shake offset, which moves them with the rest of
-  the frame in every painter. **Either order with 2340:** if it isn't
-  done, the PR adds a line to its Scope saying world layers take part.
+  over them, and 2340's shake offset (`GlyphBuffer::set_shake`, done),
+  which moves them with the rest of the frame in every painter: the
+  world layers take part, with a test.
 - **Either order with 2363:** if 2363 is done, add
   `Camera::listener(&self) -> shuyi_ui::audio::spatial::Listener` for
   the world camera: the centre of the view in whole world pixels and

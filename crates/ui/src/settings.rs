@@ -797,20 +797,24 @@ mod tests {
 
     #[test]
     fn the_motion_shake_and_flashing_are_saved_and_an_old_save_reads_the_defaults() {
-        let mut toy = Settings::default();
-        toy.motion = Motion::Reduced;
-        toy.shake_strength = 50;
-        toy.flashing = false;
+        let toy = Settings {
+            motion: Motion::Reduced,
+            shake_strength: 50,
+            flashing: false,
+            ..Settings::default()
+        };
         let text = toy.to_ron();
         assert!(
             text.contains("motion:Reduced,shake_strength:50,flashing:false"),
             "{text}"
         );
         assert_eq!(Settings::from_ron(&text), Ok(toy));
-        let mut engine = super::Settings::<()>::default();
-        engine.motion = Motion::Reduced;
-        engine.shake_strength = 0;
-        engine.flashing = false;
+        let engine = super::Settings::<()> {
+            motion: Motion::Reduced,
+            shake_strength: 0,
+            flashing: false,
+            ..super::Settings::default()
+        };
         let text = engine.to_ron();
         assert!(
             text.contains("motion:Reduced,shake_strength:0,flashing:false"),

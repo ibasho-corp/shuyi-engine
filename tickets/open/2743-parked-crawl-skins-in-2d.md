@@ -29,9 +29,8 @@ completed:
 It builds on 2742 (the view), 2336 (line shapes in the frame) and 2109
 (tweens drawn from the time alone).
 
-**Either order with 2340:** if 2340 is done, a step or turn is instant
-when the player's reduced-motion setting is on. If not, 2340 adds that
-here when it lands.
+**From 2340 (done):** a step or turn is instant while the player's
+`Settings::motion` is `Motion::Reduced`.
 
 **Either order with 2744:** if 2744 is done, `draw` already pulls in
 `shuyi-ui` with its `tools/layers.ron` line (keep both), and 2744's
@@ -100,8 +99,9 @@ None.
     already moved, so a command sent during the motion finishes it at
     once and starts the next;
   - a `Bump` flash for a refused step, from the refusal, not from an
-    event. If 2340 is done, the bump also asks for a short `Ctx::shake`;
-    if not, 2340 adds that shake when it lands.
+    event. **Either order with 4153:** if 4153 is done, the bump also
+    asks for a short `Ctx::shake`; if not, 4153 adds that shake when it
+    lands.
 - **Snapshots**: `frame-png` pictures of both skins at three places of
   a test map, and the frame's text snapshot.
 

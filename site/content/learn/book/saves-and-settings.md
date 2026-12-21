@@ -192,6 +192,12 @@ build that ships one). `OptionRow::language()` is the options row that picks it,
 language shown by its own name ("Português", not "Portuguese"), and every screen changes
 at once. Restore defaults keeps it, so nobody is switched to a language they can't read.
 
+Three settings are for players who need the screen to move or flash less:
+`settings.motion` (`Motion::Full` or `Reduced`), `settings.shake_strength` (0 to 100)
+and `settings.flashing`. `OptionRow::motion()`, `OptionRow::shake_strength()` and
+`OptionRow::flashing()` are their rows. A screen's idle decoration asks
+`ctx.shows_idle_motion()`, which is false while the motion is `Reduced`.
+
 What the game does while its window has no focus is the game's choice, not the player's:
 a constant of its `GameSettings`. By default it runs on with its sound. A game that
 pauses, or goes quiet, or both, says so in one line of its `impl GameSettings`:

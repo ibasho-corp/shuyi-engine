@@ -1,18 +1,18 @@
 ---
 id: "2340"
-title: "Frame shake and flash, and the player's settings for reduced motion, shake strength and flashing"
+title: "The player's settings for reduced motion, shake strength and flashing, and the frame's shake drawn by every painter"
 type: feature
 milestone: After MVP
 tier: 2
 model: sonnet-5.5 / gpt-6.1-terra
 effort: high
-status: in-progress
+status: done
 blocked_by: ["2339", "4105"]
 nick_input: none
-completed:
+completed: 2026-12-20
 ---
 
-# 2340 — Frame shake and flash, and the player's motion, shake and flashing settings
+# 2340 — The player's settings for reduced motion, shake strength and flashing, and the frame's shake drawn by every painter
 
 ## Context
 
@@ -85,6 +85,11 @@ None.
 - Q6 [fact] Does ADR-0230 already name the shake as a whole-frame field? | default: yes | settled by doc: ADR-0230 §3
 
 ## Scope
+
+**Split at the size valve** (Implementation steps): steps 2–4 shipped
+here; step 5 (*Asking*, *The rules in `Game`*, the photosensitivity
+rules, playing a flash on the veil), the picture snapshots and the
+clauses with 2749, 2738 and 2743's bump moved to 4153.
 
 **In:**
 - **The player's settings** (`crates/ui/src/settings.rs`), each put
@@ -295,32 +300,37 @@ in the Completion notes.
 
 ## Acceptance criteria
 
-- [ ] With idle motion off, every existing test passes but the toy's
+- [ ] ~~With idle motion off, every existing test passes but the toy's
       list of option rows (`ROWS`), which gains the three rows on
       purpose. No existing snapshot changes. A shake or flash asked for
-      leaves no offset and no veil.
-- [ ] `FrameShake::offset` gives the same offsets for the same asks at
+      leaves no offset and no veil.~~ (not done: moved to 4153, where a
+      shake or flash can be asked for; here the toy's longer row list
+      changed the tests that walk it and one snapshot, on purpose)
+- [x] `FrameShake::offset` gives the same offsets for the same asks at
       the same times, never more than `max_px` on an axis, and `(0, 0)`
       once the trauma is 0 (property test).
-- [ ] One full shake's trauma reaches 0 after 1000 ms.
-- [ ] A fourth flash within one second is dropped, and with `flashing`
+- [x] One full shake's trauma reaches 0 after 1000 ms.
+- [ ] ~~A fourth flash within one second is dropped, and with `flashing`
       off no veil alpha passes 64 (property test over random asks and
-      times).
-- [ ] Under `Motion::Reduced` nothing shakes, and a `Wipe` or `Dissolve`
-      draws the same frames as a `Fade` of the same length.
-- [ ] `shake_strength` at 0 gives no offset; at 50 it halves the trauma.
-- [ ] The toy, the engine's `()` settings and
+      times).~~ (not done: moved to 4153)
+- [ ] ~~Under `Motion::Reduced` nothing shakes, and a `Wipe` or `Dissolve`
+      draws the same frames as a `Fade` of the same length.~~ (not done:
+      moved to 4153)
+- [ ] ~~`shake_strength` at 0 gives no offset; at 50 it halves the
+      trauma.~~ (not done: moved to 4153)
+- [x] The toy, the engine's `()` settings and
       hello-grid save the three fields and read them back; a saved form
       without them reads the defaults.
-- [ ] The one-bit renderer and its reference give equal frames with a
+- [x] The one-bit renderer and its reference give equal frames with a
       shake and with an invert veil.
-- [ ] Picture snapshots (`insta::assert_binary_snapshot!`, as
+- [ ] ~~Picture snapshots (`insta::assert_binary_snapshot!`, as
       `examples/hello-grid/tests/it/snapshot.rs` does) of the toy's
       frame shaken and flashing, and of a one-bit invert flash, are
-      reviewed and committed.
-- [ ] 2339's ADR says the shake is a whole-frame field like the veil.
-- [ ] `shuyi-ui` still builds for `thumbv7em-none-eabihf`.
-- [ ] All gates in the `run-gates` skill pass.
+      reviewed and committed.~~ (not done: moved to 4153, where the toy
+      can ask for them)
+- [x] 2339's ADR says the shake is a whole-frame field like the veil.
+- [x] `shuyi-ui` still builds for `thumbv7em-none-eabihf`.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -336,11 +346,77 @@ in the Completion notes.
   look test that reads pixels of the moved frame (`AGENTS.md` rule 9);
   the picture snapshots.
 
-## Progress
-
-- Orient: done; ticket fixed for Q1–Q4. Next: settings, rows, saved forms.
-- Steps 2–4: done (settings, rows, saved forms, `shows_idle_motion`, shake.rs, flash.rs, the frame's shake in every painter), tests green; 684 counted lines before step 5, so the size valve holds: step 5 moves to a follow-up. Next: clippy, the follow-up ticket, docs, archive.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+Shipped steps 2–4 and stopped at the ticket's own size valve: the diff
+was 684 counted lines (`cargo xtask pr-size`) before step 5. Step 5 and
+what hangs on it went to 4153 (`Ctx::shake`, `Ctx::flash`, `Game`
+playing them, the three-flashes rule, the gentle cap, `Motion::Reduced`
+for shakes and looks, `shake_strength` scaling, the Harness test of the
+`shake` and `veil` lines, and the picture snapshots).
+
+What this PR adds:
+
+- `Settings::motion` (`Motion::Full` or `Reduced`, with `ALL`, `key()`
+  and serde), `Settings::shake_strength` (0 to `MAX_SHAKE_STRENGTH`,
+  100) and `Settings::flashing`, put back by `restored`; the options rows
+  `OptionRow::motion`, `shake_strength` and `flashing`, shown by the toy
+  after its sound volume, with their English in the toy's `en.ron`;
+  each saved in the toy's, the engine's `()` and hello-grid's forms, an
+  old form reading the defaults and a strength past 100 reading 100.
+- `Ctx::shows_idle_motion()`: idle motion on and the motion `Full`. The
+  toy's field and `MapScene::clock_ms`'s doc read it (from 2359), and
+  the Harness test checks the clock holds with the motion `Reduced`.
+- `shuyi_ui::frame::shake` (`Shake`, `FrameShake`, `DEFAULT_SHAKE_PX`,
+  `SHAKE_DECAY_PER_S`, `MAX_TRAUMA`) and `shuyi_ui::frame::flash`
+  (`Flash`, `GENTLE_FLASH`, `FLASHES_PER_S`), `no_std`, integers only;
+  the shake's offsets are frozen by a snapshot.
+- `GlyphBuffer::set_shake` and `shake()`, a whole-frame field beside the
+  veil (removed by a solid fill of the whole frame), the snapshot line
+  `--- shake: dx,dy ---`, and the moved frame in every painter: the
+  raster (which `frame-png` paints with), `shuyi-app`'s renderer, and
+  the one-bit renderer and its reference (`render_changed` redraws the
+  whole screen when the shake changed). Tests read the raster's moved
+  pixels and compare the two one-bit renderers with shakes, an invert
+  veil and both.
+
+Deviations:
+
+- The ticket was 60 days old. Q1–Q4 fixed it before the code: the grid
+  template's saved form is gone (templates are data since 2501), so
+  three forms take the fields, not four; `frame-png` paints through the
+  raster since 2332, so its move is the raster's; the one-bit renderer
+  already flipped the pixels under a veil whose shade flips (2339), so
+  this PR only tests it with a shake.
+- The toy's option list is three rows longer, so the tests that walk it
+  by index or by `Down` presses (`rows_show_their_values`, two pointer
+  tests, three in `tests/it/screens.rs`) changed with it, and the
+  snapshot `options_with_the_language_row` shows the three rows and a
+  scrolled list.
+- 2314, 2351 and 2110 aren't done: the motion row is built by hand on
+  `RowValue::choice`, its English is in the toy's `en.ron`, and 2110's
+  version 1 will hold the fields.
+- No either-order clause with a parked ticket applied (2749, 2753,
+  2738, 2743, 2404, 2366, 2408 are parked), and 3277 isn't done.
+
+Searched the game (`gh search code --repo ibasho-corp/visions-of-shuyi
+'idle_motion'` and `'impl GameSettings'`): the game reads
+`ctx.idle_motion` in its own screens and saves its own `ShuyiSettings`
+form, so nothing of it changes; it keeps the defaults until its options
+screen offers the rows. Game ADR-0059 expected a reduced-motion option
+to set `idle_motion`: it is `Ctx::shows_idle_motion` instead, as the
+platform owns that switch.
+
+No break: `Settings` gains public fields, and no game can build it as a
+struct literal (`layout` is `pub(crate)`).
+
+Behaviour: shuyi-ui: the engine's `()` settings form writes three more fields, `motion`, `shake_strength` and `flashing`, and the toy's options screen shows three more rows after its sound volume.
+
+Book: `site/content/learn/book/saves-and-settings.md` names the three settings, their rows and `Ctx::shows_idle_motion`.
+Skills: `shuyi-animate` says idle decoration reads `ctx.shows_idle_motion()`.
+
+Game: game#0093 (its switch to stop the idle motion can be `Settings::motion`, read through `Ctx::shows_idle_motion`).
+
+Coordinated: no answer from the two sessions told (4062's and 4063's), whose files don't touch these.
+
+Follow-ups: 4153

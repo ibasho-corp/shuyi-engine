@@ -53,7 +53,7 @@ their steps. Until then, use what is below.
   frames from `UnitClips` (an idle clip and a walk clip of frame
   numbers, from a RON file of the game's): `clips.idle_frame(clock_ms)`
   and `clips.gait(path, tiles, pace)`. A screen leaves its scene's
-  clock where it is while idle motion is off, so a test sees the same
+  clock where it is while idle motion doesn't show, so a test sees the same
   tiles a moment later.
 - **Text typing out.** The dialogue text box types a page at the
   player's text speed and shows it whole on a press (`shuyi-dialogue`).
@@ -61,9 +61,11 @@ their steps. Until then, use what is below.
   can hurry by holding a key and finish with a press (a tally counting
   up, a fight played back). `tick(dt, held)` gives the time passing
   this frame.
-- **Idle motion.** `ctx.idle_motion` (`IdleMotion::On` or `Off`) says
-  whether a screen left alone may move its decoration. A screen that
-  sways or twinkles on its own checks it first.
+- **Idle motion.** `ctx.shows_idle_motion()` says whether a screen left
+  alone may move its decoration: the platform's switch
+  (`ctx.idle_motion`, `IdleMotion::On` or `Off`, off in every test) is
+  on and the player's `settings.motion` is `Motion::Full`, not
+  `Reduced`. A screen that sways or twinkles on its own checks it first.
 - **The graphics tier.** `ctx.platform.graphics` (`GraphicsTier`:
   `Minimal`, `Reduced` or `Full`, from the target's profile) says how
   much a game moves there. A moving look (a tile that loops, particles,
@@ -213,7 +215,7 @@ let y = POP.value_at(ms_since_the_score_changed);
    Never add one frame per update: a frame rate that changes would
    change the motion.
 3. **Respect the player.** Decoration moves only while
-   `ctx.idle_motion` is `On`; a walk's speed is `WalkSpeeds`'; text
+   `ctx.shows_idle_motion()`; a walk's speed is `WalkSpeeds`'; text
    types at the player's text speed. A setting that turns motion off
    leaves the screen readable, standing still. Below a look's lowest
    tier (`ctx.platform.graphics`) the skin draws the look's still.
