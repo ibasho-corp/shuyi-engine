@@ -1527,7 +1527,7 @@ repositories*). Each names its `crew#` ticket, which waits for it.
 | 4046 (done) | Shuyi Crew's context packs get the ticket and a short charter: `cargo xtask tickets show <NNNN> --json` and `cargo xtask charter` |
 | 4047 (done) | Shuyi Crew's context packs get outlines and docs hits: `cargo xtask outline {paths}` and `cargo xtask tickets docs <NNNN>` |
 | 4049 (done) | A new game gets `work/` and `decisions/` folders, one file per entry, each with a README saying its format (crew#3709) |
-| 4063 | Shuyi Crew can run a course on an engine milestone: `cargo xtask tickets graph --json` lists every open ticket as its graph v1 (crew#0074) |
+| 4063 (done) | Shuyi Crew can run a course on an engine milestone: `cargo xtask tickets graph --json` lists every open ticket as its graph v1 (crew#0074) |
 
 ### Requests from Wurmvor Idle
 
