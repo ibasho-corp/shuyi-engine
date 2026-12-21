@@ -183,6 +183,10 @@ any repeats, as a puzzle deals its pieces:
 
 {{ snippet(file="src/rules.rs", anchor="luck") }}
 
+To skip time, `binomial(n, 1, 1000)` counts how many of `n` tries at one in a thousand
+succeed, in at most 256 draws, and `counts(n, &weights, &mut out)` splits `n` tries by
+weight, a `binomial` a weight.
+
 Each helper takes a fixed number of draws, and their values never change in a later
 engine, so a saved game and its replays stay as they were. Never take a simulation's
 luck from the `rand` crate, whose values may change in a minor release.
