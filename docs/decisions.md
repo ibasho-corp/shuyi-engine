@@ -3786,7 +3786,7 @@ decision of 2026-12-03:
   engine (its crates, the `shuyi` command, the templates `shuyi new`
   writes, the skill pack in `skills/`, the MCP server) depends on Shuyi
   Crew. A game's developer may take it as a pass-through: offered, never
-  needed, and a game without it works as before.
+  needed, and a game without it works as before. **Narrowed by:** D-2026-12-20.3.
 - **The engine pins a Shuyi Crew release** `D-2026-12-12.3` (crew, process), and a new release reaches it
   as a pin PR the engine's CI checks, never as Shuyi Crew's `main` (3772,
   crew#0006).
@@ -3800,7 +3800,7 @@ Asked later the same day whether the game pins Shuyi Crew too:
 - **The game runs the Shuyi Crew its pinned engine pins** `D-2026-12-12.4` (crew, game), read from the
   engine's `shuyi-crew.rev` at the game's engine pin, and keeps no pin,
   watcher or ledger of its own. A Shuyi Crew change reaches the game
-  when the game moves its engine pin.
+  when the game moves its engine pin. **Revised by:** D-2026-12-20.2.
 - **What still holds** `D-2026-12-12.5` (crew) of the decision of 2026-12-03: Shuyi Crew and
   Shuyi Studio live in their own repository, know no engine (they reach
   it through commands it owns), keep their state apart from the
@@ -4353,3 +4353,51 @@ chose "Decide then".
   wanted.** `D-2026-12-19.10` (contributions) No DCO, CLA or relicensing
   promise is recorded now, and *Still open* (2026-10-14) keeps the
   question; 1132 asks it when it is unparked.
+
+## 2026-12-20: Shuyi Crew and Shuyi Studio are a sidecar install the engine recommends, never one it hands on
+
+Source: Nick, in a Claude Code session on 2026-12-20:
+
+> "I think I said at some point I want Shuyi Crew / studio redistributed
+> thru Shuyi Engine but I think this is the wrong approach, probably, it
+> should be we just recommend it as a sidecar install, they shouldn't be
+> tied together though, but on shuyi new or cargo install shuyi engine
+> it should tell them to use Shuyi Crew / studio for best results"
+
+What he meant by redistributed is the decision of 2026-12-12 (`D-2026-12-12.4`)
+and `docs/crew-pins.md`'s promise that a project pinning the engine runs
+the Shuyi Crew of the engine's `Cargo.lock`.
+
+Asked how a game gets Shuyi Crew once the engine stops handing its pin
+on (developing the engine still requires it, at the engine's own pin),
+he chose "Sidecar, own pin": each project installs Shuyi Crew itself
+and pins its own release, and Visions of Shuyi gets a ticket to pin its
+own.
+
+Told that `cargo install` can't print a message (Cargo has no
+post-install step for a package) and asked where the recommendation
+shows, he chose "Also shuyi doctor": `shuyi new`'s closing lines, the
+install docs, and a line in `shuyi doctor` when Shuyi Crew isn't found,
+a suggestion only, never a failure.
+
+**Rules:**
+
+- **Shuyi Crew and Shuyi Studio are a sidecar install.** `D-2026-12-20.1`
+  (crew, scope) The engine never hands them on: no project reads its
+  Shuyi Crew from the engine's pin or lock, and where the engine's pin
+  is and its form stop being a promise to anyone. A project that wants
+  Shuyi Crew installs it itself (`cargo install shuyi-crew`) and pins
+  its own release. Developing the engine still requires Shuyi Crew at
+  the engine's pin (`D-2026-12-12.1`, `D-2026-12-12.3`, `D-2026-12-12.6`
+  and `D-2026-12-12.7` stand).
+- **Visions of Shuyi pins its own Shuyi Crew.** `D-2026-12-20.2` (crew,
+  game) A release of its own choosing, moved by its own PRs, not the one
+  its engine pin brings (`game#1483` is re-scoped to say so).
+- **The engine recommends them where a developer starts.**
+  `D-2026-12-20.3` (crew, tools) `shuyi new`'s closing lines, an
+  optional check of `shuyi doctor` (shown, never a failure), the last
+  lines of the install script (`install.sh`, `install.ps1`), and the
+  install sections of the README, the `shuyi` crate's page and the
+  website say to use Shuyi Crew and Shuyi Studio for best results, and
+  how to install them. Nothing a game gets needs them: a game without
+  them works as before. 4062 does it.
