@@ -270,7 +270,7 @@ pub struct FrameRate {
 /// What the player can press on a target (ADR-0008 §3), data read from a
 /// file (ADR-0039 kind 5): in code, start from `Input::default()` and
 /// assign the fields.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 #[non_exhaustive]
 pub struct Input {
@@ -292,6 +292,39 @@ pub struct Input {
     pub touch: bool,
     /// Whether a keyboard exists.
     pub keyboard: bool,
+    /// The longest time from a pointer's press to the next for the two to
+    /// be a double click, in milliseconds: 400 left out
+    /// ([`Input::DOUBLE_CLICK_MS`]).
+    pub double_click_ms: u32,
+    /// The furthest apart the two presses of a double click may be, in
+    /// console pixels each way: 4 left out ([`Input::DOUBLE_CLICK_PX`]).
+    pub double_click_px: u16,
+}
+
+impl Input {
+    /// A profile's [`double_click_ms`](Self::double_click_ms) when it says
+    /// none: 24 frames at 60 a second.
+    pub const DOUBLE_CLICK_MS: u32 = 400;
+    /// A profile's [`double_click_px`](Self::double_click_px) when it says
+    /// none.
+    pub const DOUBLE_CLICK_PX: u16 = 4;
+}
+
+impl Default for Input {
+    /// Nothing to press, and the double click's own defaults.
+    fn default() -> Self {
+        Self {
+            buttons: Vec::new(),
+            chords: Vec::new(),
+            axes: Vec::new(),
+            system_menu_slots: 0,
+            pointer: false,
+            touch: false,
+            keyboard: false,
+            double_click_ms: Self::DOUBLE_CLICK_MS,
+            double_click_px: Self::DOUBLE_CLICK_PX,
+        }
+    }
 }
 
 /// What a game may spend on a target (ADR-0008 §6). A budget left out is
@@ -537,6 +570,30 @@ pub(crate) mod tests {
         assert_eq!((p.quit, p.display.windowed), (Quit::Game, false));
         // And from before `graphics`: everything moves.
         assert_eq!(p.graphics, GraphicsTier::Full);
+        // And from before the double click's thresholds: the defaults.
+        assert_eq!(
+            (p.input.double_click_ms, p.input.double_click_px),
+            (Input::DOUBLE_CLICK_MS, Input::DOUBLE_CLICK_PX)
+        );
+        assert_eq!((Input::DOUBLE_CLICK_MS, Input::DOUBLE_CLICK_PX), (400, 4));
+        assert_eq!(Input::default().double_click_ms, 400);
+    }
+
+    #[test]
+    fn a_profile_says_its_double_clicks_time_and_distance() {
+        let source = profile("small", "").replace(
+            "system_menu_slots: 3",
+            "system_menu_slots: 3, double_click_ms: 500, double_click_px: 12",
+        );
+        let p = read("small", &source).unwrap();
+        assert_eq!(
+            (p.input.double_click_ms, p.input.double_click_px),
+            (500, 12)
+        );
+        // One alone keeps the other's default.
+        let source = profile("small", "").replace("system_menu_slots: 3", "double_click_px: 0");
+        let p = read("small", &source).unwrap();
+        assert_eq!((p.input.double_click_ms, p.input.double_click_px), (400, 0));
     }
 
     #[test]

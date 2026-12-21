@@ -96,9 +96,11 @@ None.
 - **Either order with 3230:** if 3230 is done, `ScrollBar` implements its
   widget contract; if not, build it as `menu` is built, and 3230 moves
   it onto the contract with the others.
-- **Either order with 2431:** if 2431 is done, a held press on an arrow
-  or on the track repeats its step by 2431's repeat; if not, nothing to
-  do (2431 adds the repeat to the bar when it lands).
+- **From 2431 (done):** a held press on an arrow or on the track repeats
+  its step by the pointer's repeat: the bar steps on `pointer.pressed`,
+  then `PointerInput::repeats` more times each frame (a count, 0 or 1 in
+  a frame on time), which the reader gives while the press stays on the
+  hit area it began on.
 
 - **Settled when written:**
   - The bar is a widget of its own over three numbers, so a list, a
@@ -113,7 +115,8 @@ None.
     `(thumb_start * (total - shown)) / (track - thumb_len)`, in
     integers, clamped; with `track == thumb_len` it is 0.
   - A click on the track pages by `shown` rows, as a desktop toolkit's
-    does; holding the press does not repeat here (the clause with 2431).
+    does; holding the press repeats the page by `PointerInput::repeats`
+    (from 2431, done).
 
 **Out (do not do):**
 - A bar across, for a panel scrolled sideways: a follow-up if a game

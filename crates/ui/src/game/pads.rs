@@ -76,7 +76,8 @@ impl PadMerge {
                 | RawInputEvent::PointerLeft
                 | RawInputEvent::PointerDown
                 | RawInputEvent::PointerUp
-                | RawInputEvent::Wheel(_) => {
+                | RawInputEvent::Wheel(_)
+                | RawInputEvent::WheelX(_) => {
                     heard.push(event);
                 }
             }

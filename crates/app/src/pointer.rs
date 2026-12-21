@@ -70,6 +70,25 @@ const NOTCH: f32 = if cfg!(target_arch = "wasm32") {
     1.0
 };
 
+/// What turns `mouse_wheel().0`, the sideways wheel, into "positive to the
+/// right" on this build's platform. Its unit is the wheel's own
+/// ([`NOTCH`]). As miniquad 0.4.11 gives it:
+/// - Windows: `WM_MOUSEHWHEEL`'s delta as it is, which Microsoft documents
+///   as positive to the right (`src/native/windows.rs`;
+///   <https://learn.microsoft.com/en-us/windows/win32/inputdev/wm-mousehwheel>);
+/// - the web: `-deltaX` (`crates/cli/web/mq_js_bundle.js`), and `deltaX` is
+///   positive to the right
+///   (<https://developer.mozilla.org/en-US/docs/Web/API/WheelEvent/deltaX>);
+/// - macOS: `scrollingDeltaX` (`src/native/macos.rs`), positive for a
+///   scroll to the left, as its `scrollingDeltaY` is positive away from
+///   the player;
+/// - Linux on X11: 1 for button 6 and -1 for button 7
+///   (`src/native/linux_x11.rs`), and button 6 is the scroll to the left.
+///
+/// Read from miniquad's code and those pages, and not measured on macOS or
+/// Linux.
+const RIGHT: f32 = if cfg!(windows) { 1.0 } else { -1.0 };
+
 /// The mouse buttons other than the primary, as keys: bit `i` of a
 /// [`Reading`]'s `other_*` masks is `OTHER[i]`.
 pub(crate) const OTHER: [Key; 4] = [
@@ -123,6 +142,9 @@ pub(crate) struct Reading {
     pub touches: usize,
     /// The wheel's raw vertical delta this frame.
     pub wheel: f32,
+    /// The wheel's raw sideways delta this frame, in the same unit,
+    /// positive to the right ([`RIGHT`]).
+    pub wheel_x: f32,
     /// Which of the [`OTHER`] buttons went down this frame, a bit each.
     pub other_pressed: u8,
     /// Which went up this frame.
@@ -192,6 +214,8 @@ pub(crate) struct PointerReader {
     /// and whether a focus loss took it back.
     kept: KeptPress,
     notches: Notches,
+    /// The sideways wheel's, in the same unit.
+    notches_x: Notches,
     /// The side buttons down at the last read, on Windows.
     #[cfg(windows)]
     side: windows::SideButtons,
@@ -213,6 +237,7 @@ impl PointerReader {
             other_held: 0,
             kept: KeptPress::None,
             notches: Notches::new(notch),
+            notches_x: Notches::new(notch),
             #[cfg(windows)]
             side: windows::SideButtons::default(),
         }
@@ -473,14 +498,18 @@ impl PointerFrame<'_> {
         }
     }
 
-    /// The end of the frame `reading` gives: the wheel, and after a
-    /// finger's release, `PointerLeft` (a finger has no hover: once
-    /// lifted, it is nowhere).
+    /// The end of the frame `reading` gives: the wheel, then the sideways
+    /// wheel, and after a finger's release, `PointerLeft` (a finger has no
+    /// hover: once lifted, it is nowhere).
     pub(crate) fn end(self, reading: &Reading, out: &mut Vec<RawInputEvent>) {
         let reader = self.reader;
         let notches = reader.notches.turn(reading.wheel);
         if notches != 0 {
             out.push(RawInputEvent::Wheel(notches));
+        }
+        let sideways = reader.notches_x.turn(reading.wheel_x);
+        if sideways != 0 {
+            out.push(RawInputEvent::WheelX(sideways));
         }
         if self.lifted && !reader.held && reader.place.is_some() {
             out.push(RawInputEvent::PointerLeft);
@@ -552,6 +581,7 @@ fn read_macroquad() -> Reading {
         down: is_mouse_button_down(MouseButton::Left),
         touches: touches().len(),
         wheel: mouse_wheel().1,
+        wheel_x: mouse_wheel().0 * RIGHT,
         other_pressed: other_mask(is_mouse_button_pressed),
         other_released: other_mask(is_mouse_button_released),
         other_down: other_mask(is_mouse_button_down),
@@ -710,6 +740,27 @@ mod tests {
             ..over((900.0, 500.0))
         };
         assert_eq!(reader.events(None, &press), []);
+    }
+
+    /// The sideways wheel keeps its own rest: a trackpad's small steps
+    /// add up to a notch, and the wheel's own notches are untouched.
+    #[test]
+    fn the_sideways_wheel_turns_in_its_own_notches_after_the_wheels() {
+        use RawInputEvent::WheelX;
+        let mut reader = PointerReader::new(120.0);
+        let mut turn = |wheel, wheel_x| {
+            let reading = Reading {
+                wheel,
+                wheel_x,
+                ..over((161.0, 29.0))
+            };
+            reader.events(DRAWN, &reading)
+        };
+        assert_eq!(turn(0.0, 240.0), [moved(0, 0), WheelX(2)]);
+        assert_eq!(turn(0.0, -80.0), [], "part of a notch");
+        assert_eq!(turn(0.0, -80.0), [WheelX(-1)]);
+        assert_eq!(turn(120.0, 0.0), [Wheel(1)], "the wheel alone");
+        assert_eq!(turn(-120.0, 160.0), [Wheel(-1), WheelX(1)]);
     }
 
     #[test]

@@ -56,7 +56,7 @@ None.
   zoom and scroll actions, as a worked example.
 - New types follow ADR-0039.
 
-- **Either order with 2431:** if 2431 is done, the double tap reports through its `PointerInput::double_clicked` field and its threshold; if not, add the double tap as planned here, and 2431 makes it report through `double_clicked` when it lands.
+- **From 2431 (done):** the double tap reports through `PointerInput::double_clicked` (an `Option<Hit>`: the hit area both presses are on, set on the second press's frame) and its threshold, the target's `PlatformFacts::double_click` (`input.double_click_ms` and `input.double_click_px` in the profile, 400 ms and 4 pixels left out). The reader counts each frame's time (`Pointer::frame_after`), so a gesture's own timing counts the same way, not in frames.
 
 **Out (do not do):**
 - swipes and on-screen controls (2407, parked);
