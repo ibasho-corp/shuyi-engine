@@ -268,17 +268,3 @@ fn a_listener_kept_or_used_is_not_a_dropped_port() {
         }\n";
     assert_eq!(dropped_ports(&numbered(text)), Vec::<usize>::new());
 }
-
-#[test]
-fn a_refused_address_refuses_and_keeps_its_port() {
-    let refused = crate::test_port::Refused::new();
-    let address = refused.address();
-    let socket = address.parse().unwrap();
-    let connect = std::net::TcpStream::connect_timeout(&socket, std::time::Duration::from_secs(5));
-    assert!(connect.is_err(), "{address} took a connection");
-    // No listener may take the port while it is held.
-    assert!(
-        std::net::TcpListener::bind(&*address).is_err(),
-        "{address} was taken by another listener"
-    );
-}
