@@ -196,6 +196,13 @@ jobs:
             cp -r "$dir/dist/web/." "$dest/"
             [ -f "$dest/NOTICES.txt" ] || { echo "::error::site/tutorial/$name's web build has no NOTICES.txt"; exit 1; }
           done
+      # Each released minor version's llms-full.txt, frozen as its newest
+      # release attached it (release.yml, ticket 4250), at /v<x.y>/, which
+      # the step below lists under *Released versions*.
+      - name: Copy the released versions' docs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash site/fetch-released-docs.sh site/public
       # At the base URL Zola built with, after the API docs are in: llms.txt
       # links them, and each link must name a file of the site.
       - name: Write the docs for agents

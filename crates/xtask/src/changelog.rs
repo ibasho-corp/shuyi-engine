@@ -51,20 +51,31 @@ pub struct Options {
     /// The revision the PR's new done tickets are read against (`--base`);
     /// without it, where `HEAD` left `origin/main`, else `main` (ticket 2058).
     pub base: Option<String>,
+    /// With `--format keep-a-changelog`, the one version (`X.Y.Z`) whose
+    /// section is written, as its GitHub Release's text (`--release`).
+    pub release: Option<String>,
 }
 
+/// The most bytes [`release_text`] writes: GitHub refuses a Release whose
+/// text is over 125,000 characters, and the first release's section is
+/// about 900 KB.
+const RELEASE_TEXT: usize = 120_000;
+
 impl Options {
-    /// Reads `[--site <dir>] [--format markdown|keep-a-changelog] [--base
-    /// <rev>]`, or `None` when they are wrong (`--site` has its own shape).
+    /// Reads `[--site <dir>] [--format markdown|keep-a-changelog] [--release
+    /// <X.Y.Z>] [--base <rev>]`, or `None` when they are wrong (`--site` has
+    /// its own shape, and `--release` is of the Keep a Changelog one).
     pub fn parse(args: &[String]) -> Option<Self> {
         let mut site = None;
         let mut format = Format::Markdown;
         let mut base = None;
+        let mut release = None;
         let mut rest = args.iter();
         while let Some(arg) = rest.next() {
             match (arg.as_str(), rest.next()) {
                 ("--site", Some(dir)) => site = Some(PathBuf::from(dir)),
                 ("--base", Some(rev)) => base = Some(rev.clone()),
+                ("--release", Some(version)) => release = Some(version.clone()),
                 ("--format", Some(f)) if f == "markdown" => format = Format::Markdown,
                 ("--format", Some(f)) if f == "keep-a-changelog" => {
                     format = Format::KeepAChangelog;
@@ -75,7 +86,15 @@ impl Options {
         if site.is_some() && format != Format::Markdown {
             return None;
         }
-        Some(Self { site, format, base })
+        if release.is_some() && format != Format::KeepAChangelog {
+            return None;
+        }
+        Some(Self {
+            site,
+            format,
+            base,
+            release,
+        })
     }
 }
 
@@ -829,6 +848,31 @@ fn keep_a_changelog(releases: &[Release]) -> String {
     out
 }
 
+/// The text of `version`'s GitHub Release: its section of `CHANGELOG.md`
+/// without the heading. Past `limit` bytes it is cut after a whole line, and
+/// says that the file, attached to the Release, holds the rest.
+fn release_text(releases: &[Release], version: &str, limit: usize) -> Result<String, String> {
+    let release = releases
+        .iter()
+        .find(|r| matches!(&r.kind, Kind::Tag(tag) if tag.strip_prefix('v') == Some(version)))
+        .ok_or_else(|| {
+            format!("no tag v{version} in the history: fetch the tags, and check the version")
+        })?;
+    let text = notes(release, Format::KeepAChangelog, 3);
+    if text.len() <= limit {
+        return Ok(text);
+    }
+    let mut cut = String::new();
+    for line in text.split_inclusive('\n') {
+        if cut.len() + line.len() > limit {
+            break;
+        }
+        cut.push_str(line);
+    }
+    cut.push_str("\nThe rest is in `CHANGELOG.md`, attached to this release.\n");
+    Ok(cut)
+}
+
 /// A TOML basic string.
 fn toml_string(text: &str) -> String {
     format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
@@ -1014,7 +1058,10 @@ pub fn run(
             fs::read_to_string(root.join(INTRO_DIR).join(format!("{tag}.md"))).ok()
         })),
         (None, Format::Markdown) => Output::Stdout(markdown(&releases, true)),
-        (None, Format::KeepAChangelog) => Output::Stdout(keep_a_changelog(&releases)),
+        (None, Format::KeepAChangelog) => Output::Stdout(match &options.release {
+            Some(version) => release_text(&releases, version, RELEASE_TEXT).map_err(|e| vec![e])?,
+            None => keep_a_changelog(&releases),
+        }),
     })
 }
 
@@ -1344,6 +1391,45 @@ mod tests {
         let based = Options::parse(&args(&["--base", "HEAD^1"])).unwrap();
         assert_eq!(based.base.as_deref(), Some("HEAD^1"));
         assert!(Options::parse(&args(&["--base"])).is_none());
+        let one = Options::parse(&args(&[
+            "--format",
+            "keep-a-changelog",
+            "--release",
+            "0.2.0",
+        ]))
+        .unwrap();
+        assert_eq!(one.release.as_deref(), Some("0.2.0"));
+        assert!(Options::parse(&args(&["--release", "0.2.0"])).is_none());
+    }
+
+    #[test]
+    fn a_releases_text_is_its_section() {
+        let releases = built();
+        let whole = keep_a_changelog(&releases);
+        let text = release_text(&releases, "0.2.0", RELEASE_TEXT).unwrap();
+        let section = whole.split("\n## [").find(|s| s.starts_with("0.2.0]"));
+        let section = section.unwrap().split_once('\n').unwrap().1;
+        assert_eq!(section.trim(), text.trim());
+        assert!(!text.contains("## [0."), "{text}");
+        let missing = release_text(&releases, "9.9.9", RELEASE_TEXT).unwrap_err();
+        assert!(missing.contains("no tag v9.9.9"), "{missing}");
+        // `v` belongs to the tag, never to the version.
+        assert!(release_text(&releases, "v0.2.0", RELEASE_TEXT).is_err());
+    }
+
+    #[test]
+    fn a_releases_text_too_long_for_github_is_cut_after_a_line() {
+        let releases = built();
+        let whole = release_text(&releases, "0.2.0", RELEASE_TEXT).unwrap();
+        assert_eq!(
+            release_text(&releases, "0.2.0", whole.len()).unwrap(),
+            whole
+        );
+        let cut = release_text(&releases, "0.2.0", whole.len() - 1).unwrap();
+        let (kept, rest) = cut.split_once("\nThe rest is in `CHANGELOG.md`").unwrap();
+        assert_eq!(rest, ", attached to this release.\n");
+        assert!(kept.ends_with('\n') && whole.starts_with(kept), "{kept}");
+        assert_eq!(kept.lines().count() + 1, whole.lines().count());
     }
 
     /// A ticket with one `migration` block whose `since` is `since`.
@@ -1424,6 +1510,7 @@ mod tests {
             site: None,
             format: Format::Markdown,
             base: Some("HEAD^1".into()),
+            release: None,
         };
         let Err(errors) = run(&root, &options, &git) else {
             panic!("a since of 0.2.0 passed");
@@ -1438,6 +1525,7 @@ mod tests {
             site: None,
             format: Format::Markdown,
             base: None,
+            release: None,
         };
         assert!(run(&root, &unbased, &shallow).is_ok());
         fs::remove_dir_all(&root).unwrap();
@@ -1545,6 +1633,7 @@ mod tests {
             site: None,
             format: Format::Markdown,
             base: None,
+            release: None,
         };
         let Ok(Output::Stdout(text)) = run(&root, &options, &git) else {
             panic!("no markdown");
@@ -1556,6 +1645,7 @@ mod tests {
             site: Some(root.join("content")),
             format: Format::Markdown,
             base: None,
+            release: None,
         };
         let Ok(Output::Pages(pages)) = run(&root, &site, &git) else {
             panic!("no pages");

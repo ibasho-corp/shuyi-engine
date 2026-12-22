@@ -12,7 +12,7 @@ edition = "2024"
 # rust-toolchain.toml; CI's `msrv` job reads it and builds on it (ADR-0238).
 rust-version = "1.98"
 # Not on crates.io yet: games depend on a git revision (README.md).
-publish = false
+publish = true
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/ibasho-corp/shuyi-engine"
 

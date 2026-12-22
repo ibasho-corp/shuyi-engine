@@ -119,7 +119,7 @@ exists already; for a hole found by a session, he opens one.
    xtask game-green <sha>`, ticket 3551), and the release smoke test,
    which Nick asked for before every release (`D-2026-11-28.1`).
 3. **Tag and publish** from `main`: the tag `v<version>` runs the release
-   workflow, `.github/workflows/release.yml` (2005 writes it), which
+   workflow, `.github/workflows/release.yml`, which
    publishes every engine crate in order. Nick's go of step 4 covers the
    tag.
 4. **A publish that stops part way** follows `docs/releasing.md`, *A

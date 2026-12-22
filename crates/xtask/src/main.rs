@@ -70,7 +70,7 @@
 //! - `cargo xtask flaky rerun|report|calibration|sightings …`
 //! - `cargo xtask game-green <commit> [--repo <owner>/<name>]`
 //! - `cargo xtask ci-jobs (--check | --measure [--runs N] [--branch B])`
-//! - `cargo xtask changelog [--site <content dir>] [--format keep-a-changelog] [--base <rev>]`
+//! - `cargo xtask changelog [--site <content dir>] [--format keep-a-changelog] [--release <X.Y.Z>] [--base <rev>]`
 //! - `cargo xtask changes --previous <dir> --listings <dir> --out <dir> --base-url <url> --commit <sha>`
 //! - `cargo xtask llms --public <dir> --base-url <url> --commit <sha>`
 //! - `cargo xtask llms --full-only --out <dir> --base-url <url> --commit <sha>`

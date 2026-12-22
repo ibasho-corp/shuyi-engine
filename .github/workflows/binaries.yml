@@ -2,38 +2,42 @@ name: Binaries
 
 # The prebuilt `shuyi` (ticket 3562): `crates/cli` built in release for four
 # targets, each archived with both licenses and its NOTICES.txt, then
-# SHA256SUMS, all attached to a GitHub Release. The install scripts
-# (site/static/install.sh and install.ps1) and `cargo binstall` download
-# these archives.
+# SHA256SUMS. The install scripts (site/static/install.sh and install.ps1)
+# and `cargo binstall` download these archives from a GitHub Release.
 #
-# - A pushed `v*` tag: the tag's Release, made if it doesn't exist, gets the
-#   archives. Once release.yml (2005) calls this file after its publish
-#   step, that call replaces the tag trigger.
-# - `workflow_call`: the same, for the tag the caller names.
+# - `workflow_call`: release.yml (ticket 4250) calls it, for the tag it
+#   names, or for the run's own commit on a rehearsal. The archives stay the
+#   run's artifact `release-files`, which release.yml puts in its draft.
 # - `workflow_dispatch`: a draft prerelease at the dispatched commit, named
 #   `v<version>-pre.<commit>`; a draft makes no tag and nobody sees it but
 #   the repository's writers.
 # - A pull request that changes this file, the install scripts or the
 #   tool's crate: everything but the Release, so the archives and the
 #   scripts are tried before they merge.
+# - Never a push: a tag runs release.yml alone (`cargo xtask check-install`).
 #
 # Then each install script runs on a fresh runner of each OS against this
 # run's own files (a draft's files need a token to download), and refuses a
-# corrupted copy. On a tag, it also runs against the published Release, and
-# `cargo binstall --dry-run` finds its archive. Last, `shuyi setup --yes`
-# on a Linux runner with its Rust taken away installs Rust and what the
-# host needs, and `shuyi doctor` passes. No cache: a release builds from
-# nothing.
+# corrupted copy; release.yml runs them against the public Release. Last,
+# `shuyi setup --yes` on a Linux runner with its Rust taken away installs
+# Rust and what the host needs, and `shuyi doctor` passes. No cache: a
+# release builds from nothing.
 
 on:
-  push:
-    tags: ["v*"]
   workflow_call:
     inputs:
       tag:
-        description: The release's tag (`v0.1.0`), already pushed.
+        description: >-
+          The release's tag (`v0.1.0`), already pushed. Empty: the run's own
+          commit, named as a prerelease.
         type: string
-        required: true
+        default: ""
+      called:
+        description: >-
+          Leave it out. A called workflow keeps its caller's event, so this
+          tells a call from a run started by hand, which has no such input.
+        type: boolean
+        default: true
   workflow_dispatch:
   pull_request:
     paths:
@@ -64,7 +68,6 @@ jobs:
       version: ${{ steps.plan.outputs.version }}
       program: ${{ steps.plan.outputs.program }}
       sha: ${{ steps.plan.outputs.sha }}
-      draft: ${{ steps.plan.outputs.draft }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -75,9 +78,7 @@ jobs:
       - name: Name the release
         id: plan
         env:
-          EVENT: ${{ github.event_name }}
           CALLED_TAG: ${{ inputs.tag }}
-          REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           # The workspace's version, from the root Cargo.toml.
@@ -85,28 +86,23 @@ jobs:
           # What `shuyi --version` says: the crate's version, whatever the
           # archives are named.
           program="$version"
-          # A caller's tag first: a workflow_call keeps its caller's event,
-          # so a dispatched release.yml calls this as `workflow_dispatch`.
-          if [ -z "$CALLED_TAG" ] && { [ "$EVENT" = workflow_dispatch ] || [ "$EVENT" = pull_request ]; }; then
+          if [ -z "$CALLED_TAG" ]; then
             version="$version-pre.$(git rev-parse --short=8 HEAD)"
             tag="v$version"
-            draft=true
           else
-            tag="${CALLED_TAG:-$REF_NAME}"
+            tag="$CALLED_TAG"
             if [ "$tag" != "v$version" ]; then
               echo "::error::the tag $tag is not v$version, the workspace's version"
               exit 1
             fi
-            draft=false
           fi
           {
             echo "tag=$tag"
             echo "version=$version"
             echo "program=$program"
-            echo "draft=$draft"
             echo "sha=$(git rev-parse HEAD)"
           } >> "$GITHUB_OUTPUT"
-          echo "Release: $tag (draft: $draft)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Release: $tag" >> "$GITHUB_STEP_SUMMARY"
 
   build:
     name: build (${{ matrix.target }})
@@ -208,14 +204,14 @@ jobs:
   release:
     name: release
     needs: [plan, sums]
-    if: github.event_name != 'pull_request'
+    # Only a run started by hand: release.yml makes its own draft.
+    if: github.event_name == 'workflow_dispatch' && !inputs.called
     runs-on: ubuntu-latest
-    # The one job that may write: it makes the Release and uploads to it.
+    # The one job that may write: it makes the draft and uploads to it.
     permissions:
       contents: write
     env:
       TAG: ${{ needs.plan.outputs.tag }}
-      DRAFT: ${{ needs.plan.outputs.draft }}
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       SHA: ${{ needs.plan.outputs.sha }}
@@ -224,18 +220,11 @@ jobs:
         with:
           name: release-files
           path: files
-      - name: Attach them to the Release
+      - name: Put them in a draft
         working-directory: files
         run: |
-          set -euo pipefail
-          if [ "$DRAFT" = true ]; then
-            gh release create "$TAG" --draft --prerelease --target "$SHA" \
-              --title "$TAG (draft)" --notes "A draft of the prebuilt shuyi at $SHA (binaries.yml)." ./*
-          else
-            gh release view "$TAG" > /dev/null 2>&1 ||
-              gh release create "$TAG" --verify-tag --title "$TAG" --notes "Shuyi Engine $TAG."
-            gh release upload "$TAG" ./* --clobber
-          fi
+          gh release create "$TAG" --draft --prerelease --target "$SHA" \
+            --title "$TAG (draft)" --notes "A draft of the prebuilt shuyi at $SHA (binaries.yml)." ./*
 
   install:
     name: install (${{ matrix.os }})
@@ -251,7 +240,6 @@ jobs:
     env:
       VERSION: ${{ needs.plan.outputs.version }}
       PROGRAM: ${{ needs.plan.outputs.program }}
-      DRAFT: ${{ needs.plan.outputs.draft }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -337,12 +325,6 @@ jobs:
       - name: The POSIX script refuses a redirect to plain HTTP
         if: runner.os == 'Linux'
         run: bash scripts/install-redirect-test.sh "$GITHUB_WORKSPACE/site/static/install.sh" "$VERSION"
-      - name: The POSIX script installs the published Release
-        if: runner.os != 'Windows' && env.DRAFT != 'true'
-        run: |
-          set -eu
-          sh site/static/install.sh --version "$VERSION"
-          shuyi --version | grep -xF "shuyi $PROGRAM"
       - name: The PowerShell script installs this run's shuyi
         if: runner.os == 'Windows'
         shell: pwsh
@@ -389,25 +371,6 @@ jobs:
           try { ./site/static/install.ps1 -Version $env:VERSION } catch { $refused = "$_" -match 'SHA-256'; Write-Host "$_" }
           if (-not $refused) { throw 'install.ps1 did not refuse a corrupted archive' }
           if (Test-Path "$env:USERPROFILE\.cargo\bin\shuyi.exe") { throw 'install.ps1 left a shuyi from the corrupted archive' }
-      - name: The PowerShell script installs the published Release
-        if: runner.os == 'Windows' && env.DRAFT != 'true'
-        shell: pwsh
-        run: |
-          ./site/static/install.ps1 -Version $env:VERSION
-          $said = shuyi --version
-          if ($said -ne "shuyi $env:PROGRAM") { throw "shuyi --version said: $said" }
-      # binstall reads `[package.metadata.binstall]` from crates/cli's
-      # manifest and must find the published archive, never compile.
-      - run: bash scripts/install-tool.sh cargo-binstall@1.29.0
-        if: runner.os == 'Linux' && env.DRAFT != 'true'
-      - name: Install the pinned Rust
-        if: runner.os == 'Linux' && env.DRAFT != 'true'
-        run: bash scripts/install-rust.sh
-      - name: cargo binstall finds the archive
-        if: runner.os == 'Linux' && env.DRAFT != 'true'
-        run: |
-          cargo binstall --dry-run --no-confirm --disable-strategies compile \
-            --manifest-path crates/cli/Cargo.toml shuyi-cli
 
   # `shuyi setup` on a Linux runner with its Rust taken away, in an empty
   # folder, as a stranger's agent starts: without --yes it changes nothing

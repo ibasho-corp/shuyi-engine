@@ -1851,3 +1851,90 @@ fn the_docs_search_reads_each_learn_page_as_its_twin_does() {
     // The book shows its code in some 200 snippets.
     assert!(blocks > 200, "{blocks} blocks");
 }
+
+/// `gh` as `site/fetch-released-docs.sh` calls it: `api` answers from
+/// `$STUB_DIR/releases.json` through the caller's `--jq`, and `release
+/// download` writes a file saying which release it is of.
+#[cfg(unix)]
+const STUB_GH: &str = r#"#!/usr/bin/env bash
+set -euo pipefail
+case "$1" in
+  api) jq -r "${@: -1}" "$STUB_DIR/releases.json" ;;
+  release)
+    [ "$2" = download ] || exit 2
+    tag="$3"
+    while [ "$1" != --dir ]; do shift; done
+    echo "the docs of $tag" >"$2/llms-full.txt"
+    ;;
+  *) exit 2 ;;
+esac
+"#;
+
+/// Runs `site/fetch-released-docs.sh` over `releases`: its exit code, what
+/// it printed, and the folder it wrote in.
+#[cfg(unix)]
+fn fetch_released(name: &str, releases: &str) -> (bool, String, PathBuf) {
+    let dir = std::env::temp_dir().join(format!("shuyi-released-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let public = dir.join("public");
+    put(&dir, "releases.json", releases);
+    fs::create_dir_all(&public).unwrap();
+    fs::create_dir_all(dir.join("bin")).unwrap();
+    // Written by a child process, so no fork of this one holds it open when
+    // bash runs it (ticket 3931).
+    crate::test_exe::write_executable(&dir.join("bin/gh"), STUB_GH.as_bytes(), 0o700);
+    let path = std::env::var("PATH").unwrap_or_default();
+    let out = std::process::Command::new("bash")
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../site/fetch-released-docs.sh"))
+        .arg(&public)
+        .env("PATH", format!("{}:{path}", dir.join("bin").display()))
+        .env("STUB_DIR", &dir)
+        .env("GITHUB_REPOSITORY", "owner/engine")
+        .output()
+        .unwrap();
+    let said = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    (out.status.success(), said, public)
+}
+
+/// The newest release of each minor version that has the file gives it; one
+/// without it is skipped with a notice (ticket 4250).
+#[cfg(unix)]
+#[test]
+fn released_docs_are_each_minors_newest_and_a_release_without_them_is_skipped() {
+    let release = |tag: &str, draft: bool, file: &str| {
+        serde_json::json!({
+            "tag_name": tag, "draft": draft, "prerelease": false, "assets": [{"name": file}],
+        })
+    };
+    let releases = serde_json::json!([
+        release("v0.1.2", false, "SHA256SUMS"),
+        release("v0.1.9", true, "llms-full.txt"),
+        release("v0.1.0", false, "llms-full.txt"),
+        release("v0.1.1", false, "llms-full.txt"),
+        release("v0.10.0", false, "llms-full.txt"),
+        release("v0.2.0", false, "SHA256SUMS"),
+        release("trails-server-v3", false, "llms-full.txt"),
+        release("v0.3.0-pre.0123abcd", false, "llms-full.txt"),
+    ]);
+    let (ok, said, public) = fetch_released("minors", &releases.to_string());
+    assert!(ok, "{said}");
+    assert_eq!(released(&public), ["0.10", "0.1"], "{said}");
+    let docs = fs::read_to_string(public.join("v0.1/llms-full.txt")).unwrap();
+    assert_eq!(docs, "the docs of v0.1.1\n", "{said}");
+    for skipped in ["v0.1.2", "v0.2.0"] {
+        let notice = format!("::notice::the release {skipped} has no llms-full.txt: skipped");
+        assert!(said.contains(&notice), "{said}");
+    }
+
+    let (ok, said, public) = fetch_released("none", "[]");
+    assert!(ok, "{said}");
+    assert_eq!(released(&public), Vec::<String>::new());
+
+    // An answer that can't be read fails, and never writes an empty list.
+    let (ok, said, _) = fetch_released("broken", "{");
+    assert!(!ok, "{said}");
+}

@@ -6,7 +6,7 @@ milestone: MVP
 tier: 1
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -41,6 +41,21 @@ has to run before `cargo publish`, and be tried before the first tag.
 
 None. The `release` environment, the trusted publisher and the tag rule
 are Nick's own clicks, and 2005 lists them.
+
+## Open questions
+
+- Q1 [technical] What are "the gates" of step 1, when `ci.yml` can't be
+  called and `cargo xtask gates` takes hours in one job? | default: `main`'s
+  CI on the commit, which `game-green` requires, and the two checks whose
+  answer changes with no change here (advisories, names held) | settled by
+  agent: ADR-0251 §2
+- Q2 [fact] Does GitHub take the first release's section as a Release's
+  text? | default: no, it is about 900 KB and the limit is 125,000
+  characters, so it is cut and `CHANGELOG.md` is attached | settled by
+  agent: ADR-0251 §8
+- Q3 [technical] How does a publish that stopped part way go on, when the
+  tag's workflow can't be edited? | default: the job, run again, leaves out
+  the crates the index shows | settled by agent: ADR-0251 §4
 
 ## Scope
 
@@ -150,6 +165,17 @@ are Nick's own clicks, and 2005 lists them.
   one, which fails.
 - Property: none.
 - Snapshot / integration: the dry run.
+
+## Progress
+
+- Steps 2 and 3 written: `release.yml`, `binaries.yml` called only,
+  `check-install`, `changelog --release`, `fetch-released-docs.sh`,
+  `pages.yml`, `publish` on, CI's package step, ADR-0251,
+  `docs/releasing.md`.
+- Waiting: step 1's trial and step 4's draft and attestations need the
+  user's yes (a draft is a release on GitHub, and an attestation stays
+  public). Neither has been made.
+- Next: rehearse on the branch, then archive.
 
 ## Completion notes
 
