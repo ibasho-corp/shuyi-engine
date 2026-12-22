@@ -134,6 +134,8 @@ refused (its `shuyi.ron`, read with `gh api`; `gh search code` for
 
 Skills: none, no schema, template, format or problem code changed; no skill names `--audio`.
 
+Playdate: none, the package holds what it held: the audio bake's mark stays out of it
+
 Guard: `a_whole_folder_is_removed_only_where_the_list_says_why_it_is_safe` reads every source of `shuyi-cli` outside its tests
 
 Follow-ups: none
