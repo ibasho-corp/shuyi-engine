@@ -49,7 +49,7 @@ from capture import (
     sound_facts,
     stalls_said,
     whole,
-    write_backends,
+    write_platform,
 )
 import loopback_test
 from loopback_test import compare
@@ -390,24 +390,25 @@ class JobLedger(unittest.TestCase):
 
     def test_the_ledger_is_the_jobs_folder_outside_the_uploaded_ones_for_every_step(self):
         self.assertEqual(capture.mac_patience(self.job).ledger, self.job / capture.MAC_LEDGER)
-        self.assertNotIn(capture.MAC_LEDGER, ("macos", "macos-in-house"))
+        self.assertNotEqual(capture.MAC_LEDGER, "macos-in-house")
         players = []
-        args = SimpleNamespace(dir=self.job, recorder=Path("mac-record"), set_device=False, probe=Path("old"), new_probe=Path("new"), only=None, take_device=False)
-        with mock.patch("capture.write_backends", lambda _args, old, new, _platforms: players.extend([old, new])):
+        args = SimpleNamespace(dir=self.job, recorder=Path("mac-record"), set_device=False, probe=Path("probe"), take_device=False)
+        with mock.patch("capture.write_platform", lambda _args, player, _platform: players.append(player)):
             capture.macos(args)
         self.assertEqual({player.patience.ledger for player in players}, {self.job.resolve() / capture.MAC_LEDGER})
 
 
-class NativeUnderrun(unittest.TestCase):
-    """quad-snd prints its ALSA underruns on stdout; a scenario played through one is made again."""
+class NativeRanLate(unittest.TestCase):
+    """The output says how often the system ran its device late (`xruns`); a scenario
+    played through one is made again."""
 
-    def player(self, *stdouts: str) -> tuple[Native, list[None]]:
-        left = list(stdouts)
+    def player(self, *xruns: int) -> tuple[Native, list[None]]:
+        left = list(xruns)
         ran = []
 
         def run(*_args: object, **_kwargs: object) -> SimpleNamespace:
             ran.append(None)
-            return SimpleNamespace(returncode=0, stdout=left.pop(0), stderr=f"{PREFIX}{{\"event\":\"step\"}}\n")
+            return SimpleNamespace(returncode=0, stdout="", stderr=f'{PREFIX}{{"event":"output","xruns":{left.pop(0)}}}\n')
 
         recorder = SimpleNamespace(flowing=lambda: None, stop=lambda: None, start=1.0)
         self.enterContext(mock.patch("capture.subprocess.run", run))
@@ -416,43 +417,27 @@ class NativeUnderrun(unittest.TestCase):
         stage = Path(self.enterContext(tempfile.TemporaryDirectory()))
         return Native(Path("probe"), stage, SimpleNamespace(env={})), ran
 
-    UNDERRAN = "Underrun occured: -EPIPE, attempting recover\n"
-
-    def test_a_scenario_quad_snd_underran_in_is_recorded_again_and_only_the_whole_one_answers(self):
-        native, ran = self.player(self.UNDERRAN, "")
+    def test_a_scenario_the_output_ran_late_in_is_recorded_again_and_only_the_whole_one_answers(self):
+        native, ran = self.player(2, 0)
         perf: dict[str, float] = {}
         with contextlib.redirect_stderr(io.StringIO()) as said:
-            lines = native.play("scenario wav_48k\n", Path("wav_48k.pcm"), perf)
+            lines = native.play("scenario ogg_48k\n", Path("ogg_48k.pcm"), perf)
         self.assertEqual(len(ran), 2)
-        self.assertEqual(lines, ['{"event":"step"}'])
+        self.assertEqual(lines, ['{"event":"output","xruns":0}'])
         self.assertEqual(perf, {"_start": 1.0})
-        self.assertIn("::warning::quad-snd underran 1 times (Underrun occured: -EPIPE", said.getvalue())
+        self.assertIn("device ran late 2 times: recording it again", said.getvalue())
 
-    def test_three_scenarios_in_a_row_underrunning_fail_the_step(self):
-        native, ran = self.player(self.UNDERRAN, self.UNDERRAN, self.UNDERRAN)
+    def test_three_scenarios_in_a_row_run_late_fail_the_step(self):
+        native, ran = self.player(1, 1, 1)
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as failed:
             native.play("scenario wav_48k\n", Path("wav_48k.pcm"), {})
         self.assertEqual(len(ran), 3)
         self.assertIn("in each of 3 recordings", str(failed.exception))
 
-    def test_a_scenario_the_in_house_output_ran_late_in_is_recorded_again(self):
-        native, ran = self.player("", "")
-        late = f'{PREFIX}{{"event":"output","xruns":2}}\n'
-        stderrs = [late, f'{PREFIX}{{"event":"output","xruns":0}}\n']
-        def run(*_args: object, **_kwargs: object) -> SimpleNamespace:
-            ran.append(None)
-            return SimpleNamespace(returncode=0, stdout="", stderr=stderrs.pop(0))
-        with mock.patch("capture.subprocess.run", run), contextlib.redirect_stderr(io.StringIO()) as said:
-            native.play("scenario ogg_48k\n", Path("ogg_48k.pcm"), {})
-        self.assertEqual(len(ran), 2)
-        self.assertIn("device ran late 2 times: recording it again", said.getvalue())
-
     def test_a_timing_counts_its_own_gaps_and_isnt_played_again(self):
-        native, ran = self.player(self.UNDERRAN)
-        with contextlib.redirect_stdout(io.StringIO()) as echoed:
-            native.play("perf 0\n", Path("perf-a.pcm"), {})
+        native, ran = self.player(2)
+        native.play("perf 0\n", Path("perf-a.pcm"), {})
         self.assertEqual(len(ran), 1)
-        self.assertEqual(echoed.getvalue(), self.UNDERRAN)
 
 
 class Stop(unittest.TestCase):
@@ -664,76 +649,6 @@ class Threads(unittest.TestCase):
         self.assertEqual(capture.process_threads(0), {}, "the idle process's threads aren't this one's")
 
 
-def ahead(cue: str, cpu_ms: float, length_ms: int, window_ms: float) -> dict[str, object]:
-    """A probe's `decoded_ahead` event (ticket 3377)."""
-    return {"event": "decoded_ahead", "cue": cue, "cpu_ms": cpu_ms, "length_ms": length_ms, "window_ms": window_ms}
-
-
-class ChargedDecoding(unittest.TestCase):
-    """quad-snd's `old-new` `cpu_ms` charged the music it decoded before the window
-    (ticket 3377)."""
-
-    def test_a_window_that_plays_part_of_a_track_is_charged_that_share_of_its_decode(self):
-        row = {
-            "side": "old",
-            "pair": 0,
-            "metrics": {"cpu_ms": 100.0, "peak_kib": 900.0},
-            "threads": {"main": 60.0, capture.UNNAMED_THREADS: 40.0},
-            # Half of each 6-second track, and a looped track of 2 seconds played
-            # round once and a half: a stream decodes it again each time.
-            "decoded_ahead": [
-                ahead("music_a", 20.0, 6000, 3000.0),
-                ahead("music_b", 16.0, 6000, 3000.0),
-                ahead("short", 4.0, 2000, 3000.0),
-            ],
-        }
-        charged = capture.charge_decoding(row)
-        self.assertEqual(charged["charged"], {"music_a": 10.0, "music_b": 8.0, "short": 6.0})
-        self.assertEqual(charged["metrics"], {"cpu_ms": 124.0, "peak_kib": 900.0})
-        self.assertEqual(charged["window_cpu_ms"], 100.0)
-        self.assertEqual(charged["threads"][capture.CHARGED], 24.0, "the log's shares sum to what is held")
-        self.assertEqual(sum(charged["threads"].values()), charged["metrics"]["cpu_ms"])
-
-    def test_a_backend_that_decodes_in_the_window_is_charged_nothing(self):
-        row = {"side": "new", "pair": 0, "metrics": {"cpu_ms": 100.0}, "threads": capture.NO_THREADS}
-        self.assertEqual(capture.charge_decoding(json.loads(json.dumps(row))), row)
-
-    def test_the_tracks_decoded_ahead_are_read_from_the_probes_lines(self):
-        lines = [
-            '{"event":"playing"}',
-            '{"event":"perf","metric":"cpu_ms","value":64.250}',
-            '{"event":"played"}',
-            json.dumps(ahead("music_a", 20.5, 6000, 3004.1)),
-            json.dumps(ahead("music_b", 19.0, 6000, 3004.1)),
-        ]
-        self.assertEqual(
-            capture.decoded_ahead(lines),
-            [ahead("music_a", 20.5, 6000, 3004.1), ahead("music_b", 19.0, 6000, 3004.1)],
-        )
-        self.assertEqual(capture.decoded_ahead(lines[:3]), [])
-
-    def test_old_new_charges_each_side_what_it_decoded_ahead_and_perf_nothing(self):
-        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
-
-        def one_perf(player: object, base: Path, side: str, pair: int, burn: int) -> dict[str, object]:
-            row: dict[str, object] = {"side": side, "pair": pair, "metrics": {"cpu_ms": 50.0}, "threads": capture.NO_THREADS}
-            if player.decodes_ahead:
-                row["decoded_ahead"] = [ahead("music_a", 12.0, 6000, 3000.0)]
-            return row
-
-        self.enterContext(mock.patch.object(capture, "one_perf", one_perf))
-        self.enterContext(contextlib.redirect_stderr(io.StringIO()))
-        old, new = SimpleNamespace(decodes_ahead=True), SimpleNamespace(decodes_ahead=False)
-        capture.write_old_new(old, new, folder)
-        rows = [json.loads(line) for line in (folder / "old-new.jsonl").read_text(encoding="utf-8").splitlines()]
-        self.assertEqual(len(rows), 2 * capture.PAIRS)
-        self.assertEqual({row["metrics"]["cpu_ms"] for row in rows if row["side"] == "old"}, {56.0})
-        self.assertEqual({row["metrics"]["cpu_ms"] for row in rows if row["side"] == "new"}, {50.0})
-        capture.write_perf(old, folder)
-        rows = [json.loads(line) for line in (folder / "perf.jsonl").read_text(encoding="utf-8").splitlines()]
-        self.assertEqual({row["metrics"]["cpu_ms"] for row in rows}, {50.0}, "a backend's own pairs are equal work")
-
-
 class PulseLatency(unittest.TestCase):
     """What the `pulse-latency` cell reads of a play (ticket 3350)."""
 
@@ -860,7 +775,7 @@ class MacPlayer(unittest.TestCase):
             lines = mac.play("scenario ogg_48k\n", Path("ogg_48k.pcm"), {})
         self.assertEqual(len(started), 2)
         self.assertIn('"xruns":0', lines[-1])
-        self.assertIn("the in-house output's device ran late 1 times: recording it again", warned.getvalue())
+        self.assertIn("the output's device ran late 1 times: recording it again", warned.getvalue())
         mac, started = self.player([None], [(0.0, 0.0)] * 2, [late])
         mac.play("perf 0\n", Path("perf-a.pcm"), {})
         self.assertEqual(len(started), 1, "a timing counts its own gaps")
@@ -956,86 +871,56 @@ class MacPlayer(unittest.TestCase):
         self.assertEqual(peak_kib, 8192.0)
 
 
-class Backends(unittest.TestCase):
-    """The loop `native`, `windows` and `macos` share (ticket 3360): quad-snd's platform
-    with its decoders and mixer, then the in-house one with the two in turn."""
+class Platform(unittest.TestCase):
+    """What `native`, `windows` and `macos` each write of their system (ticket 3360)."""
 
-    def run_loop(self, only: str | None = None, perf_only: bool = False, new: bool = True, old: bool = True) -> list[tuple[str, ...]]:
+    def run_platform(self, perf_only: bool = False) -> list[tuple[str, ...]]:
         done: list[tuple[str, ...]] = []
-        old_player, new_player = SimpleNamespace(name="old"), SimpleNamespace(name="new")
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         probe = folder / "probe"
         probe.write_bytes(b"1234")
-        for name in ("write_run", "write_meta", "write_perf", "write_decoders", "write_mixer", "write_old_new"):
-            def did(*args: object, name: str = name, reference: bool = False) -> None:
-                said = [a.name if isinstance(a, SimpleNamespace) else Path(a).name if isinstance(a, Path) else str(a) for a in args[:2]]
-                done.append((name, *said, "with the reference") if reference else (name, *said))
+        for name in ("write_run", "write_meta", "write_perf", "write_decoders", "write_mixer"):
+            def did(*args: object, name: str = name) -> None:
+                done.append((name, *("probe" if isinstance(a, SimpleNamespace) else Path(a).name if isinstance(a, Path) else str(a) for a in args[:2])))
             self.enterContext(mock.patch.object(capture, name, did))
-        args = SimpleNamespace(dir=folder, only=only, perf_only=perf_only, probe=probe, new_probe=probe, revision="abc", build_seconds=1.0)
-        (folder / "macos" / "run-0").mkdir(parents=True)
-        (folder / "macos" / "kept.txt").write_text("kept", encoding="utf-8")
-        write_backends(args, old_player if old else None, new_player if new else None, ("macos", "macos-in-house"))
-        self.kept = (folder / "macos" / "kept.txt").exists()
+        args = SimpleNamespace(dir=folder, perf_only=perf_only, probe=probe, revision="abc", build_seconds=1.0)
+        (folder / "macos-in-house" / "run-0").mkdir(parents=True)
+        (folder / "macos-in-house" / "kept.txt").write_text("kept", encoding="utf-8")
+        write_platform(args, SimpleNamespace(), "macos-in-house")
+        self.kept = (folder / "macos-in-house" / "kept.txt").exists()
         return done
 
-    def test_both_backends_each_record_twice_then_their_own_timings(self):
-        done = self.run_loop()
+    TIMED = [("write_perf", "probe", "macos-in-house"), ("write_decoders", "probe", "macos-in-house"), ("write_mixer", "probe", "macos-in-house")]
+
+    def test_it_records_twice_then_its_timings(self):
         self.assertEqual(
-            done,
+            self.run_platform(),
             [
-                ("write_run", "old", "run-0"), ("write_meta", "run-0", "abc"),
-                ("write_run", "old", "run-1"), ("write_meta", "run-1", "abc"),
-                ("write_perf", "old", "macos"), ("write_decoders", "old", "macos"), ("write_mixer", "old", "macos"),
-                ("write_run", "new", "run-0"), ("write_meta", "run-0", "abc"),
-                ("write_run", "new", "run-1"), ("write_meta", "run-1", "abc"),
-                ("write_perf", "new", "macos-in-house", "with the reference"), ("write_old_new", "old", "new"),
+                ("write_run", "probe", "run-0"), ("write_meta", "run-0", "abc"),
+                ("write_run", "probe", "run-1"), ("write_meta", "run-1", "abc"),
+                *self.TIMED,
             ],
         )
         self.assertFalse(self.kept, "a platform recorded anew starts from an empty folder")
 
-    def test_only_one_platforms_timings_are_measured_again_and_its_recordings_kept(self):
-        done = self.run_loop(only="macos", perf_only=True)
-        self.assertEqual(done, [("write_perf", "old", "macos"), ("write_decoders", "old", "macos"), ("write_mixer", "old", "macos")])
+    def test_only_its_timings_are_measured_again_and_its_recordings_kept(self):
+        self.assertEqual(self.run_platform(perf_only=True), self.TIMED)
         self.assertTrue(self.kept)
-        done = self.run_loop(only="macos-in-house", perf_only=True)
-        self.assertEqual(done, [("write_perf", "new", "macos-in-house", "with the reference"), ("write_old_new", "old", "new")])
-
-    def test_without_a_new_probe_only_quad_snd_is_recorded(self):
-        done = self.run_loop(new=False)
-        self.assertNotIn("macos-in-house", [step[2] for step in done])
-        self.assertNotIn("write_old_new", [step[0] for step in done])
-
-    def test_without_an_old_probe_the_in_house_backend_writes_its_own_decoders_and_mixer(self):
-        done = self.run_loop(old=False)
-        self.assertEqual(
-            done,
-            [
-                ("write_run", "new", "run-0"), ("write_meta", "run-0", "abc"),
-                ("write_run", "new", "run-1"), ("write_meta", "run-1", "abc"),
-                ("write_perf", "new", "macos-in-house", "with the reference"),
-                ("write_decoders", "new", "macos-in-house"), ("write_mixer", "new", "macos-in-house"),
-            ],
-        )
-        self.assertTrue(self.kept, "quad-snd's folder isn't touched")
 
 
-def written_steps(test: unittest.TestCase) -> list[tuple[str, str]]:
-    """The steps `write_backends` and `browser` take, mocked: each says its name and the
-    folder it wrote into, and writes the file it would there."""
-    done: list[tuple[str, str]] = []
-    files = {"write_perf": "perf.jsonl", "write_decoders": "decoders.jsonl", "write_mixer": "mixer.jsonl", "write_old_new": "old-new.jsonl"}
+def written_steps(test: unittest.TestCase) -> None:
+    """The steps `write_platform` and `browser` take, mocked: each writes the file it
+    would, empty, into its folder."""
+    files = {"write_perf": "perf.jsonl", "write_decoders": "decoders.jsonl", "write_mixer": "mixer.jsonl"}
     for name in ("write_run", "write_meta", *files):
-        def did(*args: object, name: str = name, **_kwargs: object) -> None:
-            base = Path(args[-1] if name == "write_old_new" else args[0] if name == "write_meta" else args[1])
-            done.append((name, base.name))
+        def did(*args: object, name: str = name) -> None:
             if name in files:
-                (base / files[name]).write_text("", encoding="utf-8")
+                (Path(args[1]) / files[name]).write_text("", encoding="utf-8")
         test.enterContext(mock.patch.object(capture, name, did))
-    return done
 
 
-class InHouseAlone(unittest.TestCase):
-    """The in-house backend recorded with no old probe or page beside it (ticket 3994)."""
+class Modes(unittest.TestCase):
+    """A run on Linux's null sink, natively and in the browser."""
 
     def folder(self) -> Path:
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -1043,46 +928,39 @@ class InHouseAlone(unittest.TestCase):
         return folder
 
     def args(self, folder: Path, **given: object) -> SimpleNamespace:
-        fields = {"dir": folder, "only": None, "perf_only": False, "probe": None, "new_probe": None, "page": None, "new_page": None,
-                  "revision": "abc", "build_seconds": 1.0, "take_device": False}
+        fields = {"dir": folder, "perf_only": False, "probe": None, "page": None, "revision": "abc", "build_seconds": 1.0, "take_device": False}
         return SimpleNamespace(**{**fields, **given})
 
-    def test_a_native_run_with_the_in_house_probe_alone_writes_its_own_files(self):
+    def test_a_native_run_writes_every_file_the_gate_reads_and_the_pulse_latency(self):
         folder = self.folder()
         probe = folder / "sound_probe"
         probe.write_bytes(b"1234")
-        done = written_steps(self)
+        written_steps(self)
         latency = self.enterContext(mock.patch.object(capture, "write_pulse_latency"))
-        capture.native(self.args(folder, new_probe=probe))
+        capture.native(self.args(folder, probe=probe))
         house = folder / "linux-in-house"
         self.assertEqual(sorted(path.name for path in house.iterdir()), ["decoders.jsonl", "mixer.jsonl", "perf.jsonl"])
-        self.assertFalse((folder / "linux-native").exists(), "no old row")
-        self.assertNotIn("write_old_new", [step for step, _ in done])
-        self.assertEqual(latency.call_args.args[0].probe, probe.resolve(), "the pulse-latency cell is the in-house probe's still")
+        self.assertEqual(latency.call_args.args[0].probe, probe.resolve())
+        self.assertNotIn("PULSE_LATENCY_MSEC", latency.call_args.args[0].env, "played as a player's system is")
 
-    def test_a_browser_run_with_the_in_house_page_alone_opens_a_browser_of_its_own(self):
+    def test_a_browser_run_opens_and_closes_one_browser(self):
         folder = self.folder()
         (folder / "corpus").mkdir()
         page = folder / "built"
         page.mkdir()
         (page / "probe.wasm").write_bytes(b"\0asm")
-        opened: list[object] = []
-        closed: list[Path] = []
-        self.enterContext(mock.patch.object(capture.Browser, "open", lambda self, beside=None: opened.append(beside)))
-        self.enterContext(mock.patch.object(capture.Browser, "close", lambda self: closed.append(self.stage.name)))
-        done = written_steps(self)
-        capture.browser(self.args(folder, new_page=page))
+        said: list[str] = []
+        self.enterContext(mock.patch.object(capture.Browser, "open", lambda self: said.append("open")))
+        self.enterContext(mock.patch.object(capture.Browser, "close", lambda self: said.append("close")))
+        written_steps(self)
+        capture.browser(self.args(folder, page=page))
         house = folder / "browser-in-house"
         self.assertEqual(sorted(path.name for path in house.iterdir()), ["decoders.jsonl", "mixer.jsonl", "perf.jsonl"])
-        self.assertEqual(opened, [None], "one browser, its own, opened beside nothing")
-        self.assertEqual(closed, ["page-new"])
-        self.assertFalse((folder / "page").exists(), "no old page staged")
-        self.assertFalse((folder / "browser-chromium").exists())
-        self.assertNotIn("write_old_new", [step for step, _ in done])
+        self.assertEqual(said, ["open", "close"])
 
 
 class Refused(unittest.TestCase):
-    """A run with neither probe, or neither page, is refused before anything starts (ticket 3994)."""
+    """A run with no probe, or no page, is refused before anything starts (ticket 3994)."""
 
     def refused(self, *argv: str) -> str:
         with mock.patch("sys.argv", ["capture.py", *argv]), contextlib.redirect_stderr(io.StringIO()) as said, self.assertRaises(SystemExit) as stopped:
@@ -1090,15 +968,13 @@ class Refused(unittest.TestCase):
         self.assertEqual(stopped.exception.code, 2)
         return said.getvalue()
 
-    def test_neither_probe_is_refused_with_a_message(self):
+    def test_no_probe_or_page_is_refused_with_a_message(self):
         for mode in ("native", "windows", "macos"):
-            self.assertIn(f"{mode} records the old probe (--probe), the in-house one (--new-probe), or both", self.refused(mode, "--revision", "abc"))
+            self.assertIn(f"{mode} records the probe: --probe wasn't given", self.refused(mode, "--revision", "abc"))
+        self.assertIn("browser records the probe's page: --page wasn't given", self.refused("browser"))
 
-    def test_neither_page_is_refused_with_a_message(self):
-        self.assertIn("browser records the old page (--page), the in-house one (--new-page), or both", self.refused("browser"))
-
-    def test_either_one_alone_is_taken(self):
-        for mode, flag in (("native", "--probe"), ("native", "--new-probe"), ("browser", "--page"), ("browser", "--new-page")):
+    def test_the_probe_or_the_page_is_taken(self):
+        for mode, flag in (("native", "--probe"), ("browser", "--page")):
             ran = mock.Mock(return_value=0)
             with mock.patch("sys.argv", ["capture.py", mode, flag, "x"]), mock.patch.object(capture, mode, ran):
                 self.assertEqual(capture.main(), 0)
@@ -1106,7 +982,7 @@ class Refused(unittest.TestCase):
 
 
 class Reference(unittest.TestCase):
-    """The reference workload's runs in an in-house row's timings (ticket 3942): one in
+    """The reference workload's runs in a platform's timings (ticket 3942): one in
     each pair, between its two sides, which `own:cpu_ms` is a ratio to."""
 
     def test_each_pair_holds_a_reference_run_between_its_sides_and_the_slowed_runs_none(self):
@@ -1123,7 +999,8 @@ class Reference(unittest.TestCase):
 
         self.enterContext(mock.patch.object(capture, "one_perf", one_perf))
         self.enterContext(mock.patch.object(capture, "one_reference", one_reference))
-        capture.write_perf(SimpleNamespace(), folder, reference=True)
+        self.enterContext(contextlib.redirect_stderr(io.StringIO()))
+        capture.write_perf(SimpleNamespace(), folder)
         rows = [json.loads(line) for line in (folder / "perf.jsonl").read_text(encoding="utf-8").splitlines()]
         timed = [row for row in rows if row["side"] != "burn"]
         for pair in range(capture.PAIRS):
@@ -1131,9 +1008,6 @@ class Reference(unittest.TestCase):
             self.assertEqual(sides, ["a", "reference", "b"] if pair % 2 == 0 else ["b", "reference", "a"], pair)
         self.assertEqual(played[: capture.WARMUP + 1], ["warmup"] * capture.WARMUP + ["reference"], "warmed up too")
         self.assertEqual({row["side"] for row in rows if row not in timed}, {"burn"})
-        played.clear()
-        capture.write_perf(SimpleNamespace(), folder)
-        self.assertNotIn("reference", played, "quad-snd's row records none")
 
     def test_a_native_reference_row_holds_the_cpu_the_probe_said(self):
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -1331,7 +1205,7 @@ class Skipped(unittest.TestCase):
         self.assertEqual(dropped(self.pcm(played)), [], "not whole cycles: what reached the cell")
 
     def test_a_gap_that_ends_on_a_cycle_is_found(self):
-        """quad-snd's, in run 48854251082: 1,496 frames from 40 into a cycle to the next but two."""
+        """As in run 48854251082: 1,496 frames from 40 into a cycle to the next but two."""
         played = self.timing()
         self.zero(played, (self.PLAYING + 22) * 512 + 40, 1496)
         self.assertEqual(skipped(self.pcm(played)), [(self.ONSET + (self.PLAYING + 22) * 512 + 40, 1496)])
@@ -1385,7 +1259,7 @@ class Skipped(unittest.TestCase):
 
 
 class OutputOwns(unittest.TestCase):
-    """What the in-house backend said makes a gap its own (ticket 3363)."""
+    """What the backend said makes a gap its own (ticket 3363)."""
 
     def test_each_thing_it_counts_is_named(self):
         output = {"event": "output", "dry_callbacks": 1, "silent_callbacks": 2, "callbacks": 10, "frames": 5120, "took_most_ms": 12.0, "xruns": 3}
@@ -1396,7 +1270,7 @@ class OutputOwns(unittest.TestCase):
             "the feeder fell behind: music_a.ogg stalled 64 frames",
         )
 
-    def test_an_overload_alone_and_quad_snds_silence_say_nothing(self):
+    def test_an_overload_alone_and_a_probe_that_counts_nothing_say_nothing(self):
         on_time = {"event": "output", "dry_callbacks": 0, "silent_callbacks": 0, "callbacks": 10, "frames": 5120, "took_most_ms": 0.07, "xruns": 3}
         self.assertEqual(output_owns([json.dumps(on_time), '{"event":"streams","tracks":[]}']), "")
         self.assertEqual(output_owns(['{"event":"played"}', "not a line of the probe's"]), "")
@@ -1591,7 +1465,7 @@ class Markers(unittest.TestCase):
         self.assertEqual(facts["underruns"], 0.0, "everything after the last marker plays")
 
     def test_a_marker_heard_a_period_later_than_the_last_is_still_its_own(self):
-        # quad-snd natively: a wait of a whole block (93 ms) after one of none, the
+        # A wait of 93 ms, longer than any output's period, after one of none, the
         # markers the least apart the probe plays them (0.45 s).
         steps = [1000.5, 1000.95]
         facts, latencies = self.facts(steps, [0.030, 0.123])
@@ -1614,9 +1488,8 @@ class Markers(unittest.TestCase):
             self.assertEqual(sound_facts(pcm, MARKERS_START, MARKER_STEPS), ({"underruns": 1.0}, []))
 
     def test_a_marker_heard_a_little_before_its_step_is_its_own(self):
-        # quad-snd natively plays a marker taken at its block's edge at once, and the
-        # recording's start is a few milliseconds off the wall clock: calibration run
-        # 50445414520 read Linux's markers down to about -5 ms.
+        # The recording's start is a few milliseconds off the wall clock: calibration
+        # run 50445414520 read Linux's markers down to about -5 ms.
         facts, latencies = self.facts(MARKER_STEPS[:2], [-0.005, 0.040])
         self.assertAlmostEqual(latencies[0], -5.0, delta=0.05)
         self.assertAlmostEqual(facts["latency_ms"], 17.5, delta=0.05)
@@ -1663,7 +1536,7 @@ class Markers(unittest.TestCase):
         self.assertEqual(capture.MARKER_FRAMES, 300 * RATE // 1000)
 
     def test_a_wait_said_by_some_markers_only_is_no_mean(self):
-        # quad-snd's and the browser's probes say none; a run where one marker's wait
+        # The browser's probe says none; a run where one marker's wait
         # timed out would otherwise read as a mean of the rest.
         lines = ['{"event":"step","at":0,"wall":1.0,"taken_ms":3.0}', '{"event":"step","at":550,"wall":1.55}']
         metrics, _, _ = read_probe(lines)
@@ -1680,14 +1553,14 @@ class OutputPath(unittest.TestCase):
         self.assertAlmostEqual(output_path({"latency_ms": 9.47, "taken_ms": 0.05})["path_ms"], 9.42)
 
     def test_no_path_without_both(self):
-        # quad-snd's probe and the browser's say no wait, and a silent run no latency.
+        # The browser's probe says no wait, and a silent run no latency.
         self.assertEqual(output_path({"latency_ms": 33.2}), {})
         self.assertEqual(output_path({"taken_ms": 4.0, "underruns": 1.0}), {})
 
 
 class KeptAttempts(unittest.TestCase):
     """A timing measured again keeps every earlier attempt's file whole beside it
-    (ticket 4229): CI's retry once truncated the first `old-new.jsonl`."""
+    (ticket 4229): CI's retry once truncated a first attempt's."""
 
     def setUp(self):
         self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -1722,20 +1595,19 @@ class KeptAttempts(unittest.TestCase):
             if path.is_file()
         }
 
-    def perf_only(self, old: bool) -> None:
+    def perf_only(self) -> None:
         self.attempt += 1
         probe = self.folder / "probe"
         probe.write_bytes(b"1")
-        args = SimpleNamespace(dir=self.folder, only=None, perf_only=True, probe=probe, new_probe=probe, revision="abc", build_seconds=1.0)
-        capture.write_backends(args, self.player() if old else None, self.player(), ("old-row", "new-row"))
+        args = SimpleNamespace(dir=self.folder, perf_only=True, probe=probe, revision="abc", build_seconds=1.0)
+        capture.write_platform(args, self.player(), "row")
 
     def test_each_writer_keeps_the_earlier_attempts_beside_the_last(self):
-        old, new = self.player(), self.player()
+        player = self.player()
         writers = {
-            "perf.jsonl": lambda: capture.write_perf(new, self.folder, reference=True),
-            "old-new.jsonl": lambda: capture.write_old_new(old, new, self.folder),
-            "decoders.jsonl": lambda: capture.write_decoders(new, self.folder),
-            "mixer.jsonl": lambda: capture.write_mixer(new, self.folder),
+            "perf.jsonl": lambda: capture.write_perf(player, self.folder),
+            "decoders.jsonl": lambda: capture.write_decoders(player, self.folder),
+            "mixer.jsonl": lambda: capture.write_mixer(player, self.folder),
         }
         self.assertEqual(sorted(writers), sorted(capture.TIMINGS), "a test for every timing file")
         for name, write in writers.items():
@@ -1752,39 +1624,34 @@ class KeptAttempts(unittest.TestCase):
                 self.assertFalse((self.folder / f"{stem}-partial.jsonl").exists())
 
     def test_an_attempt_that_dies_part_way_leaves_the_earlier_one_whole(self):
-        old, new = self.player(), self.player()
+        player = self.player()
         self.attempt = 1
-        capture.write_old_new(old, new, self.folder)
-        first = (self.folder / "old-new.jsonl").read_text(encoding="utf-8")
+        capture.write_perf(player, self.folder)
+        first = (self.folder / "perf.jsonl").read_text(encoding="utf-8")
         self.attempt, self.rows, self.dies_after = 2, 0, capture.WARMUP + 3
         with self.assertRaises(SystemExit):
-            capture.write_old_new(old, new, self.folder)
-        self.assertEqual((self.folder / "old-new.jsonl").read_text(encoding="utf-8"), first, "never truncated")
-        self.assertFalse((self.folder / "old-new-attempt-1.jsonl").exists(), "nothing moved aside for a dead attempt")
-        partial = (self.folder / "old-new-partial.jsonl").read_text(encoding="utf-8").splitlines()
-        self.assertEqual(len(partial), 3, "what the dead attempt measured stays, apart")
+            capture.write_perf(player, self.folder)
+        self.assertEqual((self.folder / "perf.jsonl").read_text(encoding="utf-8"), first, "never truncated")
+        self.assertFalse((self.folder / "perf-attempt-1.jsonl").exists(), "nothing moved aside for a dead attempt")
+        partial = (self.folder / "perf-partial.jsonl").read_text(encoding="utf-8").splitlines()
+        # Three timed runs, and the reference run after the first and the third.
+        self.assertEqual(len(partial), 5, "what the dead attempt measured stays, apart")
         self.assertEqual({json.loads(line)["metrics"]["cpu_ms"] for line in partial}, {2.0})
 
     def test_a_perf_only_run_loses_no_file_an_earlier_one_wrote(self):
         # Every file of every attempt is still in the folder after the next, whichever
         # writer wrote it: a new timing file opened with "w" fails here.
-        for old in (True, False):
-            with self.subTest(old_probe=old):
-                for path in self.folder.iterdir():
-                    shutil.rmtree(path) if path.is_dir() else path.unlink()
-                kept: list[str] = []
-                for _ in range(3):
-                    self.perf_only(old)
-                    files = self.snapshot()
-                    for text in kept:
-                        self.assertIn(text, files.values(), "an earlier attempt's file was lost")
-                    kept = list(files.values())
-                names = set(self.snapshot())
-                for row in ("old-row", "new-row") if old else ("new-row",):
-                    written = {Path(name).name for name in names if Path(name).parts[0] == row}
-                    for timing in written & set(capture.TIMINGS):
-                        stem = timing.removesuffix(".jsonl")
-                        self.assertTrue({f"{stem}-attempt-1.jsonl", f"{stem}-attempt-2.jsonl"} <= written, f"{row}/{timing}")
+        kept: list[str] = []
+        for _ in range(3):
+            self.perf_only()
+            files = self.snapshot()
+            for text in kept:
+                self.assertIn(text, files.values(), "an earlier attempt's file was lost")
+            kept = list(files.values())
+        written = {path.name for path in (self.folder / "row").iterdir()}
+        for timing in capture.TIMINGS:
+            stem = timing.removesuffix(".jsonl")
+            self.assertTrue({timing, f"{stem}-attempt-1.jsonl", f"{stem}-attempt-2.jsonl"} <= written, timing)
 
 
 if __name__ == "__main__":

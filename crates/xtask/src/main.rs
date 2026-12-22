@@ -87,7 +87,6 @@
 //! - `cargo xtask sound-parity gate --dir <dir> --revision <sha>`
 //! - `cargo xtask sound-parity port-ready <platform> --matrix <file>`
 //! - `cargo xtask sound-parity budget --base <rev>`
-//! - `cargo xtask sound-parity give-up [--apply]`
 
 mod adr_index;
 mod adrs;
@@ -165,8 +164,7 @@ mod siblings;
 mod site_data;
 #[cfg(feature = "engine")]
 mod skills;
-// The light build's has `give-up` alone (ticket 3963).
-#[cfg_attr(not(feature = "engine"), path = "sound_parity/light.rs")]
+#[cfg(feature = "engine")]
 mod sound_parity;
 mod targets;
 #[cfg(feature = "engine")]
@@ -400,7 +398,6 @@ fn light_command(name: &str) -> Option<Command> {
                 usage_error("needs --bless")
             }
         },
-        "sound-parity" => sound_parity::command,
         _ => return None,
     };
     Some(run)
@@ -427,6 +424,7 @@ fn engine_command(name: &str) -> Option<Command> {
         "tutorial-steps" => tutorial_steps,
         "update-locks" => update_locks,
         "seed-target" => seed_target,
+        "sound-parity" => sound_parity::command,
         "tools-reuse" => |_, rest| tools_reuse_command(rest),
         _ => return None,
     };

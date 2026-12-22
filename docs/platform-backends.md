@@ -458,16 +458,12 @@ The sound device:
 can't mutes it (volume 0) and lets it run on silently. A held sound
 keeps the volume it is given and sounds at it when it is released, and
 `music_playing` says where the track really is: a paused track's clock
-holds, a muted one's runs. quad-snd can't pause, so `shuyi-app` mutes on it (its
-`in-house-sound` backend pauses), and the headless `Speaker` does as it does.
+holds, a muted one's runs. `shuyi-app` pauses, and the headless `Speaker` mutes.
 
-**Which sound `shuyi-app` plays through** (ADR-0068, ADR-0203): its
-`in-house-sound` feature, on by default in `shuyi-app` and in `shuyi`, is
-`shuyi-sound`'s mixer on `shuyi-sound-out`. With the default features off it is
-quad-snd, which CI's `sound-parity` job still records with every cell mandatory,
-until 3079 removes it. No feature is named for quad-snd. While both are in the
-engine, every build's root patches `quad-alsa-sys` (ADR-0142), as the engine's
-root and a game from `shuyi new` do.
+**Which sound `shuyi-app` plays through** (ADR-0066, ADR-0252): the engine's
+own mixer and output, `shuyi-sound` on `shuyi-sound-out`, in every build. The
+feature `in-house-sound` of `shuyi-app` and `shuyi` chose it while quad-snd was
+there too; it does nothing now, and its name stays (ADR-0252 §2).
 
 **Play what you are told.** Which file of a cue plays, at what volume, and
 which plays are dropped are the cue rules', which `App` applies before the
@@ -512,8 +508,8 @@ failed to load, which then plays nothing. A backend writes its
   backend's to make exact (a worker's decoder, a device's own loop range), never
   a seek at the moment it is heard. `music_playing` then says where in the track
   it is: past the region's end, back by its length each time round, so
-  `MusicClock` reads what is heard. quad-snd and the headless `Speaker` loop whole
-  tracks, and the new sound backend that replaces quad-snd (ADR-0066) plays regions;
+  `MusicClock` reads what is heard. The headless `Speaker` loops whole tracks, and
+  `shuyi-app` plays regions;
 - **provided, for sounds a game makes at run time** (`SoundRequest::Add`, ADR-0087):
   `add_sound`, which readies the samples as a sound, says the backend can't by
   default, and the cue then plays nothing, with a warning; `remove_sound` stops
@@ -528,8 +524,8 @@ failed to load, which then plays nothing. A backend writes its
   and starts them at the frame that sees it taken, so `music_playing` never counts
   a second nobody heard. It asks as it plays, so a clock read before the next frame
   holds too. `None` by default: the
-  backend can't say, and each clock runs from the play, as on quad-snd and the
-  headless `Speaker`. The in-house backend says it from the mixer's queue
+  backend can't say, and each clock runs from the play, as on the
+  headless `Speaker`. `shuyi-app` says it from the mixer's queue
   (`Remote::reached`);
 - **provided, with a default that works:** `load_sound_file`, for a device that
   loads a sound from its own path, `hold_output`, for a device whose whole output

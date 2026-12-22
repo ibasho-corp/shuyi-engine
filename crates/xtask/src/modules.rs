@@ -59,8 +59,8 @@ pub const DEFAULT_CRATES: [&str; 9] = [
 ];
 
 /// The members under `crates/` that are neither default crates nor
-/// modules: the front door, this tool, and what only the sound replacement
-/// uses until a backend does (ADR-0066, ADR-0068).
+/// modules: the front door, this tool, and the sound `shuyi-app` plays through
+/// (ADR-0066).
 const NOT_MODULES: [&str; 4] = ["shuyi", "xtask", "shuyi-sound", "shuyi-sound-out"];
 
 /// The heading of the catalog's table of backends, which answer no concern
@@ -70,8 +70,8 @@ const BACKENDS: &str = "## Platform backends";
 /// The features of the front door that are the default engine's, no modules:
 /// its own, and the default engine's kits (`grid`, `dialogue`, `cinematic`
 /// and `bots`, ADR-0173), parts of the default crates behind a default-on
-/// feature, which have no crate and so no row; and the sound the backend
-/// plays through (ADR-0203), whose name stays for good.
+/// feature, which have no crate and so no row; and `in-house-sound`, which
+/// does nothing and whose name stays for good (ADR-0252).
 const ENGINE_FEATURES: [&str; 10] = [
     "default",
     "std",

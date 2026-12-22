@@ -118,8 +118,8 @@
 //! is the gates' own: hidden from these docs, not covered by semver, and
 //! no game turns it on.
 //!
-//! With the `in-house-sound` feature, sound goes through `shuyi-sound`'s mixer and
-//! `shuyi-sound-out` instead of quad-snd.
+//! Sound goes through `shuyi-sound`'s mixer and `shuyi-sound-out`. The feature
+//! `in-house-sound` does nothing: its name stays for the games that name it.
 //!
 //! With the `net` feature, the `net` module's `WsClient` links a game to a
 //! server over `ws://` or `wss://` (ADR-0155): on a desktop, `tungstenite`
@@ -251,12 +251,12 @@ use shuyi_ui::dialogue::preview::PreviewGame;
 use shuyi_ui::frame::ConsoleSpec;
 use shuyi_ui::log::{LogFilter, LogLine};
 
-/// The sound backend this build plays on, for the engine's own sound gates
+/// The sound backend, for the engine's own sound gates
 /// (the example `sound_probe`, ADR-0066). Not for games, and not covered by
-/// semver: its type changes when the backend does (ADR-0068).
+/// semver: its type changes when the backend does (ADR-0252).
 #[cfg(feature = "sound-probe")]
 #[doc(hidden)]
-pub use crate::audio::Chosen as SoundProbeBackend;
+pub use crate::audio::in_house::InHouse as SoundProbeBackend;
 pub use crate::audio::voice::read_manifest as read_voice_manifest;
 use crate::backend::Macroquad;
 pub use crate::crash::CrashReports;

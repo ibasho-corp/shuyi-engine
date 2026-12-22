@@ -37,8 +37,8 @@ caf = "caf"
 # DOOM's own name for its per-tic sync check, misspelled in its source
 # (`consistancy` in `g_game.c`, ticket 2781).
 consistancy = "consistancy"
-# quad-snd's ALSA output's underrun line, "Underrun occured", misspelled in its
-# source, which the sound gate's recorder matches (ticket 2048).
+# quad-snd's own spelling in its underrun line, "Underrun occured", which the
+# done ticket 2048 quotes.
 occured = "occured"
 # The numerator of macOS's `mach_timebase_info_data_t`, by its field's name, which
 # the sound gate's loopback device reads (ticket 3348).

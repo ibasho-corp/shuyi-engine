@@ -38,8 +38,7 @@ use crate::{exercises, tries};
 
 /// Which of CI's filters a gate's job runs under: the output of
 /// `changes.yml` its `if:` reads, or none. The output is named, not a
-/// variant of its own, so giving up the sound replacement (ADR-0068) takes
-/// out the gates that read `sound` and leaves this type whole.
+/// variant of its own, so a gate's filter goes with the gate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Filter {
     /// No filter: every pull request runs it.
@@ -419,13 +418,6 @@ pub const GATES: &[Gate] = &[
         .reference("code.md")
         .fast(Fast::Yes)
         .steps(&["cargo xtask lint-copy"]),
-    // Every file naming the sound replacement is in its footprint (ticket
-    // 3597): a mention in a doc breaks giving up, whatever the PR touches.
-    gate("sound footprint", "tickets", Filter::Always)
-        .reference("tickets.md")
-        .fast(Fast::Yes)
-        .hint("add a `Replace` for the file to tools/sound-parity/footprint.ron (ADR-0068)")
-        .steps(&["cargo xtask sound-parity give-up"]),
     // A limit of the sound gates' budget loosens only with a higher
     // `version` and a `raises` entry naming two sightings and a ticket
     // (ticket 3364): a second's read. In `xtask-tests`, which runs on every
@@ -752,8 +744,6 @@ pub const GATES: &[Gate] = &[
     gate("sound parity", "sound-parity", Filter::Output("sound"))
         .reference("sound-parity.md")
         .ci_only("records the backend's output from PulseAudio, Chromium and a Windows runner"),
-    gate("sound give-up", "sound-give-up", Filter::Output("sound"))
-        .ci_only("takes the sound replacement out of a checkout and builds what is left"),
     gate("playtest", "playtest", Filter::Always).ci_only("a bot plays Hello, Grid"),
     // Called from CI with its classifier (ticket 3593); each filters its
     // own jobs by the output it is given.
@@ -2034,7 +2024,6 @@ mod tests {
                 "engine lint",
                 "imports",
                 "lint copy",
-                "sound footprint",
                 "sound budget",
                 "siblings",
                 "no bpy"
@@ -2048,7 +2037,6 @@ mod tests {
                 "ticket-lint",
                 "imports",
                 "lint copy",
-                "sound footprint",
                 "sound budget",
                 "siblings",
                 "no bpy"
@@ -2056,14 +2044,7 @@ mod tests {
         );
         assert_eq!(
             running(&["docs/x.md"], true),
-            [
-                "typos",
-                "ticket-lint",
-                "sound footprint",
-                "sound budget",
-                "siblings",
-                "no bpy"
-            ]
+            ["typos", "ticket-lint", "sound budget", "siblings", "no bpy"]
         );
     }
 

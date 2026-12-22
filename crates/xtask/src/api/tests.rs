@@ -2000,7 +2000,8 @@ const CONFIGURATIONS: &[(&str, &[&str])] = &[
 ];
 
 /// The features a crate's manifest has that its check leaves out, each for
-/// the reason `API_CRATES` gives.
+/// the reason `API_CRATES` gives: they do nothing, and a test of the sound gates
+/// holds their names.
 const LEFT_OUT: [(&str, &str); 2] = [("shuyi-app", "in-house-sound"), ("shuyi", "in-house-sound")];
 
 #[test]
@@ -2147,17 +2148,6 @@ fn each_crates_docs_rs_list_is_its_entry() {
             krate.name
         );
     }
-}
-
-/// What the docs.rs imitation leaves out of a crate's copy is what this
-/// check leaves out (ticket 2872).
-#[test]
-fn the_docs_rs_imitation_leaves_out_what_the_check_does() {
-    let imitation: Vec<(&str, &str)> = crate::docs_rs::LEFT_OUT
-        .iter()
-        .map(|(krate, feature, _)| (*krate, *feature))
-        .collect();
-    assert_eq!(imitation, LEFT_OUT.to_vec());
 }
 
 /// `UNCHECKED` is exactly the workspace's proc-macro crates, each in the

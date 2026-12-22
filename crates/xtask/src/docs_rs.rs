@@ -13,10 +13,6 @@
 //! After `shuyi-platform` it checks that `Harness`'s page carries the label
 //! of the `harness` feature.
 //!
-//! A feature of [`LEFT_OUT`] is emptied in its crate's copy, and the optional
-//! dependencies only it names are removed: the feature stays declared, so its
-//! `cfg` is no unknown one.
-//!
 //! `--features-flag` prints instead one `--features` value for the whole
 //! workspace (`shuyi-core/std,…`), every crate's docs.rs list, which the
 //! website's `/api/` is built with (`pages.yml`).
@@ -28,7 +24,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use toml_edit::{Array, DocumentMut, Item, Table, Value};
+use toml_edit::{DocumentMut, Item};
 
 use crate::api::{API_CRATES, NIGHTLY, Runner};
 
@@ -43,21 +39,6 @@ pub const RUSTDOC_ARGS: &[&str] = &["--cfg", "docsrs"];
 /// The one target docs.rs builds each crate for.
 #[cfg(test)]
 pub const TARGETS: &[&str] = &["x86_64-unknown-linux-gnu"];
-
-/// Each feature a crate's copy leaves out, with why: its crate, the feature,
-/// the reason. The API check leaves out the same (`api/tests.rs`).
-pub const LEFT_OUT: &[(&str, &str, &str)] = &[
-    (
-        "shuyi-app",
-        "in-house-sound",
-        "its optional dependencies bring CPAL beside quad-snd: only the root's patch allows both",
-    ),
-    (
-        "shuyi",
-        "in-house-sound",
-        "it turns on `shuyi-app`'s, whose dependencies only the root's patch allows",
-    ),
-];
 
 /// The crate whose page is checked for a label, the page, and the feature.
 const LABELLED: (&str, &str, &str) = (
@@ -97,7 +78,7 @@ pub struct DocsRs {
     pub rustdoc_args: Vec<String>,
     pub targets: Vec<String>,
     /// `no-default-features = true`: docs.rs builds the list alone, without
-    /// the crate's default features (ADR-0203).
+    /// the crate's default features.
     pub no_default_features: bool,
 }
 
@@ -169,14 +150,8 @@ pub fn without_patch(root_manifest: &str) -> Result<String, String> {
 
 /// `manifest`, of the crate in `folder` (from the root, `crates/app`), as the
 /// root of a workspace of its own: the root's `[workspace]` tables but its
-/// members, each dependency's path from `folder`. Each feature of
-/// `left_out` is emptied, and the optional dependencies only it names go.
-pub fn own_root(
-    manifest: &str,
-    root_manifest: &str,
-    folder: &str,
-    left_out: &[&str],
-) -> Result<String, String> {
+/// members, each dependency's path from `folder`.
+pub fn own_root(manifest: &str, root_manifest: &str, folder: &str) -> Result<String, String> {
     let root: DocumentMut = root_manifest
         .parse()
         .map_err(|e| format!("Cargo.toml: {e}"))?;
@@ -209,80 +184,7 @@ pub fn own_root(
         }
     }
     doc.insert("workspace", Item::Table(workspace));
-    for feature in left_out {
-        leave_out(&mut doc, feature).map_err(|e| format!("{folder}/Cargo.toml: {e}"))?;
-    }
     Ok(doc.to_string())
-}
-
-/// Empties `feature`, and removes the optional dependencies it alone names
-/// (`dep:<name>`) from every table of normal dependencies.
-fn leave_out(doc: &mut DocumentMut, feature: &str) -> Result<(), String> {
-    let features = doc
-        .get_mut("features")
-        .and_then(Item::as_table_mut)
-        .ok_or_else(|| format!("no `[features]` to leave `{feature}` out of"))?;
-    let named = |list: &Item| -> Vec<String> {
-        list.as_array()
-            .into_iter()
-            .flat_map(Array::iter)
-            .filter_map(Value::as_str)
-            .filter_map(|word| word.strip_prefix("dep:"))
-            .map(str::to_owned)
-            .collect()
-    };
-    let own = named(
-        features
-            .get(feature)
-            .ok_or_else(|| format!("no feature `{feature}`"))?,
-    );
-    let elsewhere: Vec<String> = features
-        .iter()
-        .filter(|(name, _)| *name != feature)
-        .flat_map(|(_, list)| named(list))
-        .collect();
-    features.insert(feature, toml_edit::value(Array::new()));
-    let gone: Vec<&String> = own.iter().filter(|dep| !elsewhere.contains(dep)).collect();
-    let mut tables: Vec<&mut Table> = Vec::new();
-    let (plain, targets) = {
-        let root = doc.as_table_mut();
-        let mut plain = None;
-        let mut targets = None;
-        for (key, item) in root.iter_mut() {
-            match key.get() {
-                "dependencies" => plain = item.as_table_mut(),
-                "target" => targets = item.as_table_mut(),
-                _ => {}
-            }
-        }
-        (plain, targets)
-    };
-    tables.extend(plain);
-    if let Some(targets) = targets {
-        for (_, target) in targets.iter_mut() {
-            if let Some(dependencies) = target
-                .as_table_mut()
-                .and_then(|target| target.get_mut("dependencies"))
-                .and_then(Item::as_table_mut)
-            {
-                tables.push(dependencies);
-            }
-        }
-    }
-    for table in tables {
-        for dep in &gone {
-            let optional = table
-                .get(dep.as_str())
-                .and_then(Item::as_table_like)
-                .and_then(|entry| entry.get("optional"))
-                .and_then(Item::as_bool)
-                == Some(true);
-            if optional {
-                table.remove(dep.as_str());
-            }
-        }
-    }
-    Ok(())
 }
 
 /// Whether `html` has a label of the crate feature `feature`, in either
@@ -423,12 +325,7 @@ fn prepare(tree: &Path) -> Result<(), String> {
         };
         let path = tree.join(folder).join("Cargo.toml");
         let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let left_out: Vec<&str> = LEFT_OUT
-            .iter()
-            .filter(|(name, _, _)| *name == krate.name)
-            .map(|(_, feature, _)| *feature)
-            .collect();
-        let own = own_root(&text, &root_manifest, folder, &left_out)?;
+        let own = own_root(&text, &root_manifest, folder)?;
         fs::write(&path, own).map_err(|e| format!("{}: {e}", path.display()))?;
         let beside = tree.join(folder).join("Cargo.lock");
         fs::copy(&lock, &beside).map_err(|e| format!("{}: {e}", beside.display()))?;

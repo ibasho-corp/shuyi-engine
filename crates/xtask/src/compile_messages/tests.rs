@@ -128,7 +128,7 @@ fn the_package_is_its_own_workspace_on_the_engines_crates() {
     let root_toml = "[workspace]\nmembers = [\"crates/*\"]\n\n[patch.crates-io]\nsome-sys = { path = \"tools/held\" }\n";
     let text = manifest(Path::new("D:\\shuyi"), root_toml);
     assert!(text.contains("\n[workspace]\n"), "{text}");
-    // The root's patches, from the root (ADR-0203).
+    // The root's patches, from the root.
     assert!(
         text.contains("[patch.crates-io]\nsome-sys = { path = \"D:/shuyi/tools/held\" }\n"),
         "{text}"
