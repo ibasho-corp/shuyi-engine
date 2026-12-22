@@ -6,10 +6,10 @@ milestone: MVP
 tier: 1
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-22
 ---
 
 # 3747 — A new agent's first hour has none of the small failures
@@ -129,23 +129,23 @@ so there is nothing to trim, and nothing went wrong.
 
 ## Acceptance criteria
 
-- [ ] `shuyi new --help` and `shuyi new -h` print the usage, exit 0 and
+- [x] `shuyi new --help` and `shuyi new -h` print the usage, exit 0 and
       write nothing.
-- [ ] A test fails any command that doesn't answer both.
-- [ ] `shuyi new -x` fails with SH0001 and makes no folder. `./-x` works.
-- [ ] `shuyi doctor` fails `rust` when the `rustc` it reads is older than
+- [x] A test fails any command that doesn't answer both.
+- [x] `shuyi new -x` fails with SH0001 and makes no folder. `./-x` works.
+- [x] `shuyi doctor` fails `rust` when the `rustc` it reads is older than
       the CLI's `rust-version`, and names the command that fixes it.
       Inside a game it reads the game's toolchain.
-- [ ] Quick start's build from source says to update Rust first.
-- [ ] `--path "C:/Program Files/Git/won"` under Git Bash reads `/won` and
+- [x] Quick start's build from source says to update Rust first.
+- [x] `--path "C:/Program Files/Git/won"` under Git Bash reads `/won` and
       says so, or fails with SH0005 naming Git Bash and the fix. A test
       lists every pointer argument.
-- [ ] `cargo shuyi trim-targets` in a game outside git exits 0 and says
+- [x] `cargo shuyi trim-targets` in a game outside git exits 0 and says
       why it trimmed nothing.
-- [ ] The completion notes have a `Guard:` line for each of the four.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The completion notes have a `Guard:` line for each of the four.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -157,3 +157,40 @@ so there is nothing to trim, and nothing went wrong.
   inside git unchanged.
 
 ## Completion notes
+
+The four failures are fixed.
+
+- **Help** is answered in one place, `crates/cli/src/help.rs`, before any
+  command's parser: the text each command's `SH0001` carries
+  (`contract::cli::usage_of` for the operations), exit 0. A command whose
+  help lists the game's own options runs the game's tool program for them,
+  as `frame-png --help` did. `bench --out --help` still names a folder.
+  `shuyi new` refuses a folder that starts with `-`.
+- **Rust:** `doctor` fails `rust` when the `rustc` it reads is older than
+  `CARGO_PKG_RUST_VERSION`; `setup` runs `rustup update stable` or installs
+  the game's pin, and offers no command for a pin that is itself too old.
+  `check-toolchain` rule 7 holds the Quick start to the root's
+  `rust-version`. 4217 isn't done, and its clause now says what holds.
+- **Pointers:** `contract/pointer.rs` reads `--path` back under Git Bash and
+  says so in `limits`. It refuses, naming Git Bash and
+  `MSYS_NO_PATHCONV=1`, what it can't tell: Git's `usr/bin` (Git Bash keeps
+  `/bin` there) and a path outside Git's folder (`/tmp`, `/c/x`). Checked
+  by hand in Git Bash on `examples/hello-grid`.
+- **`trim-targets`** in a game in no repository passes, with `limits`. A
+  repository that ignores the game, `seed-target` and `repos` keep `SH1010`.
+
+Docs: `docs/contract.md`, `SH0005.md`, the Quick start (other words trimmed
+to keep its cap) and the `shuyi-worktrees` skill.
+
+Follow-ups: none
+Guard: help: `every_command_answers_help_and_h_with_its_usage_and_writes_nothing` runs every operation and every entry of `COMMANDS`; `new_dash_h_makes_no_folder_and_a_folder_that_starts_with_a_dash_is_refused`
+Guard: Rust: `a_rustc_older_than_the_rust_version_fails_and_names_the_update`, and `cargo xtask check-toolchain` rule 7
+Guard: pointers: `every_pointer_argument_is_listed` fails a usage with a `<pointer>` that isn't listed; `a_path_git_bash_rewrote_is_read_back_and_the_answer_says_so`
+Guard: trim-targets: `trim_targets_outside_git_passes_and_inside_it_is_as_before`
+Behaviour: shuyi-cli: every command answers `--help` and `-h` with its usage and exit 0, where most answered `SH0001`
+Behaviour: shuyi-cli: `shuyi new` refuses a folder that starts with `-` (`SH0001`); `./-x` names it
+Behaviour: shuyi-cli: `doctor`'s `rust` check fails on a `rustc` older than the engine's `rust-version`, and `setup` updates it
+Behaviour: shuyi-cli: under Git Bash, `scene --path` reads a rewritten pointer back and says so in `limits`, or fails with `SH0005` naming Git Bash
+Behaviour: shuyi-cli: `trim-targets` in a game in no git repository exits 0, where it answered `SH1010`
+Book: the Quick start says the build from source needs an updated Rust; no other chapter says what changed
+Coordinated: told 3079, 3240, 4077 and 4250 before the first edit; this merged `main` after 3079, 3240 and 4250 landed, and lands after 4248 and 4077 (`docs/contract.md` shared with 4077 on separate lines)

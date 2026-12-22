@@ -103,17 +103,18 @@ What setup installs:
 ### Build the tools from source
 
 The engine isn't on crates.io, Rust's public list of crates, yet. With Rust and a C
-linker installed (above, or with [rustup](https://rustup.rs) by hand), you can
-build its tools straight from its repository:
+linker installed (above, or by hand with [rustup](https://rustup.rs)), build its
+tools from its repository. They need Rust 1.98 or newer, so run `rustup update
+stable` first:
 
 ```bash
 cargo install --locked --git https://github.com/ibasho-corp/shuyi-engine shuyi-cli
 ```
 
-This takes some minutes. If it stops with ``linker `cc` not found``, or a similar
-line about a linker, the linker is what's missing: `shuyi doctor` says how to
-install it once `shuyi` is built. Before that, on Windows, the linker follows
-Rust's toolchain: Visual Studio's C++ build tools with the MSVC one (rustup's
+This takes some minutes. If it stops with ``linker `cc` not found``, or similar,
+the linker is missing: `shuyi doctor` says how to
+install it once built. Before that, on Windows, the linker follows Rust's
+toolchain: Visual Studio's C++ build tools with the MSVC one (rustup's
 default), or MSYS2's GCC with the GNU one. For the GNU one, make it Rust's default
 first, then install MSYS2's GCC, and the lld a new game links with:
 
@@ -126,7 +127,7 @@ C:\msys64\usr\bin\pacman.exe -S mingw-w64-x86_64-gcc mingw-w64-x86_64-lld
 
 with `C:\msys64\mingw64\bin` on your `PATH`.
 
-Then ask the tools whether your machine has the rest:
+Then ask whether your machine has the rest:
 
 ```bash
 shuyi doctor

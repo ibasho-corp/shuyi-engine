@@ -43,6 +43,9 @@ struct Answer<T> {
     code: Option<String>,
     error: Option<String>,
     help: Option<String>,
+    /// What it could not do, though it passed; left out when nothing.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    limits: Vec<String>,
 }
 
 /// What a command line asks.
@@ -68,7 +71,7 @@ fn seed_usage(command: &str) -> String {
 }
 
 /// `trim-targets --help`.
-fn trim_help(command: &str) -> String {
+pub(crate) fn trim_help(command: &str) -> String {
     format!(
         "{}
 
@@ -98,7 +101,7 @@ fingerprint.
 }
 
 /// `seed-target --help`.
-fn seed_help(command: &str) -> String {
+pub(crate) fn seed_help(command: &str) -> String {
     format!(
         "{}
 
@@ -220,6 +223,43 @@ fn repository(root: &Path) -> Result<PathBuf, Refusal> {
     Ok(top)
 }
 
+/// Whether `root` is in no git repository at all: git ran, and said so.
+/// Any other failure of git stays one ([`repository`]).
+fn outside_git(root: &Path) -> bool {
+    Command::new("git")
+        .current_dir(root)
+        .env("LC_ALL", "C")
+        .args(["rev-parse", "--git-dir"])
+        .output()
+        .is_ok_and(|out| {
+            !out.status.success()
+                && String::from_utf8_lossy(&out.stderr).contains("not a git repository")
+        })
+}
+
+/// `trim-targets` in a folder outside git, where there are no other
+/// worktrees: it passes, and says why it trimmed nothing.
+fn nothing_to_trim(root: &Path, json: bool) -> String {
+    let limit = format!(
+        "git wasn't found: {} is in no git repository, so it has no other worktrees",
+        root.display()
+    );
+    if json {
+        let answer = Answer::<Trimmed> {
+            ok: true,
+            result: None,
+            code: None,
+            error: None,
+            help: None,
+            limits: vec![limit],
+        };
+        // Strings and booleans: serializing can't fail.
+        serde_json::to_string_pretty(&answer).unwrap_or_default()
+    } else {
+        format!("trim-targets: nothing to trim\nlimit: {limit}")
+    }
+}
+
 /// What `trim-targets` answers.
 #[derive(Debug, Serialize)]
 struct Trimmed {
@@ -315,6 +355,7 @@ fn answer<T: Serialize>(
                 code: None,
                 error: None,
                 help: None,
+                limits: Vec::new(),
             },
             Err(refusal) => Answer {
                 ok: false,
@@ -322,6 +363,7 @@ fn answer<T: Serialize>(
                 code: Some(refusal.code.0.to_owned()),
                 error: Some(refusal.error),
                 help: codes::help_of(refusal.code.0).map(str::to_owned),
+                limits: Vec::new(),
             },
         };
         match serde_json::to_string_pretty(&answer) {
@@ -373,6 +415,10 @@ fn trim_main(project: &Project, args: &[String]) -> u8 {
     match parse_trim(args) {
         Ok(Parsed::Help) => {
             println!("{}", trim_help(command));
+            0
+        }
+        Ok(Parsed::Run { json, .. }) if outside_git(&project.root) => {
+            println!("{}", nothing_to_trim(&project.root, json));
             0
         }
         Ok(Parsed::Run { what, json }) => answer(

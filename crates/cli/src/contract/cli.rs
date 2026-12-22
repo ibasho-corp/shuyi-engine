@@ -24,8 +24,8 @@ use super::codes::{self, Code};
 use super::dispatch::dispatch;
 use super::{
     Answer, Op, add, attach, autobalance, bake, blender, changes, check, clip, crash, docs, doctor,
-    explain, export, import, lint, modules, new, patch, playtest, replay, run, schemas, sfx,
-    verify, voice,
+    explain, export, import, lint, modules, new, patch, playtest, pointer, replay, run, schemas,
+    sfx, verify, voice,
 };
 use crate::game::{GameOption, GameTools};
 use crate::project::Project;
@@ -248,6 +248,46 @@ fn without_its_game(op: Op, args: &[String]) -> bool {
         || (op == Op::Check && args.iter().any(|a| a == "--target"))
 }
 
+/// The usage of op `op`, with `command` as the tool's name: what its
+/// `SH0001` carries and `--help` prints ([`crate::help`]). `options` are
+/// the game's, and `args` tell `attach --serve` from `attach`.
+pub(crate) fn usage_of(op: Op, command: &str, options: &[GameOption], args: &[String]) -> String {
+    match op {
+        Op::New => new::usage(command),
+        Op::Check => check::usage(command),
+        Op::Lint => lint::usage(command),
+        Op::Modules => modules::usage(command),
+        Op::Add => add::usage(command),
+        Op::Run | Op::Scene => run::usage(command, op, options),
+        Op::Replay => replay::usage(command),
+        Op::Playtest => playtest::usage(command, options),
+        Op::Autobalance => autobalance::usage(command, options),
+        Op::Import => import::usage(command),
+        Op::Bake => bake::usage(command),
+        Op::Doctor => doctor::usage(command),
+        Op::Explain => explain::usage(command),
+        Op::Attach if args.iter().any(|a| a == "--serve") => attach::serve::usage(command),
+        Op::Attach => attach::usage(command),
+        Op::Export => export::usage(command),
+        Op::Patch => patch::usage(command),
+        Op::Blender => blender::usage(command),
+        Op::Sfx => sfx::usage(command),
+        Op::Voice => voice::usage(command),
+        Op::Verify => verify::usage(command),
+        Op::Docs => docs::usage(command),
+        Op::Changes => changes::usage(command),
+        Op::Crash => crash::usage(command),
+        Op::Clip | Op::Compare => clip::usage(command, op, options),
+        // The session's tools: the MCP server's, no commands of their own.
+        Op::Start | Op::Step | Op::FramePng | Op::Events | Op::Perf | Op::Reset | Op::Stop => {
+            format!(
+                "usage: {command} mcp\n{} is a tool of the MCP server's session, not a command",
+                op.name()
+            )
+        }
+    }
+}
+
 /// Runs op `op` with `args` at `at` (the game's tool program decided by
 /// the caller): its flags read into its input, [`dispatch`]ed, and its
 /// answer printed. Returns the exit code.
@@ -274,43 +314,41 @@ pub(crate) fn answer(op: Op, json: bool, args: &[String], at: At<'_>) -> Result<
     }
     // Each op's input read from its flags, or why they don't read with its
     // usage, and how its answer is said.
+    let usage = || usage_of(op, command, options, args);
     let said = match op {
         Op::New => return Ok(new_said(json, args, at)),
         Op::Attach if args.iter().any(|a| a == "--serve") => {
             return attach_serve(json, args, command);
         }
         Op::Playtest => return Ok(playtest_said(args, at, root, options)),
-        Op::Doctor => no_arguments(args, doctor::DoctorInput::default(), doctor::usage(command))
+        Op::Doctor => no_arguments(args, doctor::DoctorInput::default(), usage())
             .map(|i| said(op, &i, at, doctor::text)),
-        Op::Lint => no_arguments(args, lint::LintInput::default(), lint::usage(command))
+        Op::Lint => no_arguments(args, lint::LintInput::default(), usage())
             .map(|i| said(op, &i, at, lint::text)),
-        Op::Modules => no_arguments(
-            args,
-            modules::ModulesInput::default(),
-            modules::usage(command),
-        )
-        .map(|i| said(op, &i, at, modules::text)),
-        Op::Add => {
-            parsed(add::parse_args(args), add::usage(command)).map(|i| said(op, &i, at, add::text))
+        Op::Modules => no_arguments(args, modules::ModulesInput::default(), usage())
+            .map(|i| said(op, &i, at, modules::text)),
+        Op::Add => parsed(add::parse_args(args), usage()).map(|i| said(op, &i, at, add::text)),
+        Op::Blender => {
+            parsed(blender::parse_args(args), usage()).map(|i| said(op, &i, at, blender::text))
         }
-        Op::Blender => parsed(blender::parse_args(args), blender::usage(command))
-            .map(|i| said(op, &i, at, blender::text)),
-        Op::Sfx => {
-            parsed(sfx::parse_args(args), sfx::usage(command)).map(|i| said(op, &i, at, sfx::text))
+        Op::Sfx => parsed(sfx::parse_args(args), usage()).map(|i| said(op, &i, at, sfx::text)),
+        Op::Explain => {
+            parsed(explain::parse_args(args), usage()).map(|i| said(op, &i, at, explain::text))
         }
-        Op::Explain => parsed(explain::parse_args(args), explain::usage(command))
-            .map(|i| said(op, &i, at, explain::text)),
-        Op::Docs => parsed(docs::parse_args(args), docs::usage(command))
-            .map(|i| said(op, &i, at, docs::text)),
-        Op::Changes => parsed(changes::parse_args(args), changes::usage(command))
-            .map(|i| said(op, &i, at, changes::text)),
-        Op::Attach => parsed(attach::parse_args(args), attach::usage(command))
-            .map(|i| said(op, &i, at, attach::text)),
-        Op::Crash => parsed(crash::parse_args(args), crash::usage(command))
-            .map(|i| said(op, &i, at, crash::text)),
-        Op::Check => parsed(check::parse_args(args), check::usage(command))
-            .map(|i| said(op, &i, at, check::text)),
-        Op::Export => parsed(export::parse_args(args), export::usage(command)).map(|i| {
+        Op::Docs => parsed(docs::parse_args(args), usage()).map(|i| said(op, &i, at, docs::text)),
+        Op::Changes => {
+            parsed(changes::parse_args(args), usage()).map(|i| said(op, &i, at, changes::text))
+        }
+        Op::Attach => {
+            parsed(attach::parse_args(args), usage()).map(|i| said(op, &i, at, attach::text))
+        }
+        Op::Crash => {
+            parsed(crash::parse_args(args), usage()).map(|i| said(op, &i, at, crash::text))
+        }
+        Op::Check => {
+            parsed(check::parse_args(args), usage()).map(|i| said(op, &i, at, check::text))
+        }
+        Op::Export => parsed(export::parse_args(args), usage()).map(|i| {
             if i.plan {
                 said(op, &i, at, export::plan_text)
             } else if i.detect_recipient.is_some() {
@@ -319,53 +357,80 @@ pub(crate) fn answer(op: Op, json: bool, args: &[String], at: At<'_>) -> Result<
                 said(op, &i, at, export::text)
             }
         }),
-        Op::Bake => parsed(bake::parse_args(args), bake::usage(command))
-            .map(|i| said(op, &i, at, bake::text)),
-        Op::Voice => parsed(voice::parse_args(args), voice::usage(command))
-            .map(|i| said(op, &i, at, voice::text)),
-        Op::Verify => parsed(verify::parse_args(args), verify::usage(command))
-            .map(|i| said(op, &i, at, verify::text)),
-        Op::Run => parsed(
-            run::parse_args(args, options),
-            run::usage(command, op, options),
-        )
-        .map(|i| said(op, &i, at, run::text)),
-        Op::Scene => parsed(
-            run::parse_args(args, options),
-            run::usage(command, op, options),
-        )
-        .map(|i| said(op, &i, at, run::scene_output_text)),
-        Op::Clip => parsed(
-            clip::parse_args(args, options),
-            clip::usage(command, op, options),
-        )
-        .map(|i| said(op, &i, at, clip::text)),
-        Op::Compare => parsed(
-            clip::parse_compare_args(args, options),
-            clip::usage(command, op, options),
-        )
-        .map(|i| said(op, &i, at, clip::compare_text)),
+        Op::Bake => parsed(bake::parse_args(args), usage()).map(|i| said(op, &i, at, bake::text)),
+        Op::Voice => {
+            parsed(voice::parse_args(args), usage()).map(|i| said(op, &i, at, voice::text))
+        }
+        Op::Verify => {
+            parsed(verify::parse_args(args), usage()).map(|i| said(op, &i, at, verify::text))
+        }
+        Op::Run => parsed(run::parse_args(args, options), usage()).map(|i| {
+            pointed(
+                op,
+                i,
+                at,
+                &pointer::Shell::of_env(|name| std::env::var_os(name)),
+                run::text,
+            )
+        }),
+        Op::Scene => parsed(run::parse_args(args, options), usage()).map(|i| {
+            pointed(
+                op,
+                i,
+                at,
+                &pointer::Shell::of_env(|name| std::env::var_os(name)),
+                run::scene_output_text,
+            )
+        }),
+        Op::Clip => {
+            parsed(clip::parse_args(args, options), usage()).map(|i| said(op, &i, at, clip::text))
+        }
+        Op::Compare => parsed(clip::parse_compare_args(args, options), usage())
+            .map(|i| said(op, &i, at, clip::compare_text)),
         Op::Replay => replay_args(args)
             .ok_or_else(|| {
                 let error = "one or two records, or --crash and one crash report";
-                (error.to_owned(), replay::usage(command))
+                (error.to_owned(), usage())
             })
             .map(|i| said(op, &i, at, replay::text)),
-        Op::Autobalance => parsed(
-            autobalance::parse_args(args, options),
-            autobalance::usage(command, options),
-        )
-        .map(|i| said(op, &i, at, autobalance::text)),
-        Op::Import => parsed(import::parse_args(args), import::usage(command))
-            .map(|i| said(op, &i, at, import::text)),
-        Op::Patch => parsed(patch::parse_args(args, root), patch::usage(command))
-            .map(|i| said(op, &i, at, patch::text)),
+        Op::Autobalance => parsed(autobalance::parse_args(args, options), usage())
+            .map(|i| said(op, &i, at, autobalance::text)),
+        Op::Import => {
+            parsed(import::parse_args(args), usage()).map(|i| said(op, &i, at, import::text))
+        }
+        Op::Patch => {
+            parsed(patch::parse_args(args, root), usage()).map(|i| said(op, &i, at, patch::text))
+        }
         // No command line names a session tool: `dispatch` says it is one.
         Op::Start | Op::Step | Op::FramePng | Op::Events | Op::Perf | Op::Reset | Op::Stop => {
             Ok(said(op, &Value::Null, at, |()| String::new()))
         }
     };
     Ok(said.unwrap_or_else(|(error, usage)| wrong(op, &error, &usage)))
+}
+
+/// [`said`] for `run` and `scene`, whose `--path` is read as the pointer
+/// typed in `shell` ([`pointer`]).
+fn pointed<T: Serialize + DeserializeOwned>(
+    op: Op,
+    mut input: run::RunInput,
+    at: At<'_>,
+    shell: &pointer::Shell,
+    text: impl FnOnce(&T) -> String,
+) -> Said {
+    let mut limit = None;
+    if let Some(path) = &input.path {
+        match pointer::read(path, shell) {
+            Ok((typed, said)) => (input.path, limit) = (Some(typed), said),
+            Err(error) => {
+                let answer = Answer::<()>::failed(op, codes::NO_VALUE, error);
+                return Said::of(&answer.with_help(pointer::HELP), |()| String::new());
+            }
+        }
+    }
+    let mut answer = asked(op, &input, at);
+    answer.limits.extend(limit);
+    Said::of(&answer, text)
 }
 
 /// `input`, for an op that takes no arguments, or why `args` are wrong,
@@ -401,14 +466,14 @@ fn new_said(json: bool, args: &[String], at: At<'_>) -> Said {
             said.after = Some(Box::new(move || new::questions::print_repos(&made)));
             said
         }
-        Err(e) => wrong(Op::New, &e, &new::usage(command)),
+        Err(e) => wrong(Op::New, &e, &usage_of(Op::New, command, &[], args)),
     }
 }
 
 /// `attach --serve`: the bridge's, which prints lines until it is
 /// stopped; no `--json`.
 fn attach_serve(json: bool, args: &[String], command: &str) -> Result<Said, u8> {
-    let usage = attach::serve::usage(command);
+    let usage = usage_of(Op::Attach, command, &[], args);
     match attach::serve::parse_args(args) {
         Ok(_) if json => Ok(wrong(
             Op::Attach,
@@ -426,7 +491,13 @@ fn playtest_said(args: &[String], at: At<'_>, root: &Path, options: &[GameOption
     let command = at.project.as_ref().map_or("shuyi", |p| p.config.command());
     let parsed = match playtest::parse_args(args, options) {
         Ok(parsed) => parsed,
-        Err(e) => return wrong(Op::Playtest, &e, &playtest::usage(command, options)),
+        Err(e) => {
+            return wrong(
+                Op::Playtest,
+                &e,
+                &usage_of(Op::Playtest, command, options, args),
+            );
+        }
     };
     let answer = asked(Op::Playtest, &parsed.input, at);
     let answer = match &parsed.report {
@@ -575,6 +646,33 @@ mod tests {
             assert_eq!(got, Some(exit), "{items:?}");
         }
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_path_git_bash_rewrote_is_read_back_and_the_answer_says_so() {
+        let p = project(PathBuf::from("."));
+        let found = Ok(p.clone());
+        let game = Fake::default();
+        let at = At {
+            cwd: &p.root,
+            project: &found,
+            game: Some(&game),
+        };
+        let shell = pointer::Shell::of(true, Some("C:/Program Files/Git/bin"));
+        let scene = |path: &str| {
+            let input = run::parse_args(&args(&["--path", path]), &[]).unwrap();
+            pointed(Op::Scene, input, at, &shell, run::scene_output_text)
+        };
+        let said = scene("C:/Program Files/Git/screen");
+        assert!(said.json.contains("was read as `/screen`"), "{}", said.json);
+        let refused = scene("C:/Users/a");
+        assert!(refused.failed);
+        assert!(refused.json.contains("SH0005"), "{}", refused.json);
+        assert!(
+            refused.json.contains("MSYS_NO_PATHCONV=1"),
+            "{}",
+            refused.json
+        );
     }
 
     #[test]

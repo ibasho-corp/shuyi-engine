@@ -107,7 +107,7 @@ None.
   answer's fields.
 
 **Out (do not do):**
-- `shuyi doctor` (it checks the machine; 3747 changes its `rust`
+- `shuyi doctor` (it checks the machine; 3747 changed its `rust`
   check).
 - Reading the old free-prose lines (3084's): only the fixed form is
   read.
