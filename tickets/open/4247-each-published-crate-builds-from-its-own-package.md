@@ -114,10 +114,9 @@ ticket works in either order with it.
     `package` job runs `cargo publish --dry-run --no-verify` without
     `shuyi-app` and `shuyi`: take its `--no-verify` out here.
 - Removing the old sound library (3079).
-  - **Either order with 3079:** if 3079 is done, nothing says
-    `links = "alsa"` twice: `shuyi-app` and `shuyi` join the compiled
-    step, and `check-publish`'s path rule above isn't needed; if not,
-    3079 moves them there and removes the rule.
+  - **From 3079 (done):** nothing says `links = "alsa"` twice, and no
+    root patches a crate: `shuyi-app` and `shuyi` join the compiled step
+    from the start, and `check-publish`'s path rule above isn't needed.
 
 **Estimated size:** about 600 lines (code about 200, tests about 150, docs about 60, metadata and workflow about 190), moved and copied files aside.
 

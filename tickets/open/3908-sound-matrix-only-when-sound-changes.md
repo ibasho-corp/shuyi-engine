@@ -68,7 +68,7 @@ have taken the macOS leg that PR needed. The rules below end that trap, so
 
 **Either order with 4222:** if 4222 is done, narrow the filter of the sound jobs 4222 left; if not, nothing to do (4222 starts from this ticket's filter, and gives the Linux leg no `needs`).
 
-**Either order with 3079:** if 3079 is done, the give-up chain is gone with its footprint: leave out `sound_chain`, the `sound-give-up` step and the `footprint.ron` edits, and do the rest; if not, do them all (3079 then deletes them with the chain).
+**From 3079 (done):** the give-up chain is gone with its footprint and CI's `sound-give-up` job: leave out `sound_chain`, the `sound-give-up` step and the `footprint.ron` edits, and do the rest.
 
 ## Nick input
 

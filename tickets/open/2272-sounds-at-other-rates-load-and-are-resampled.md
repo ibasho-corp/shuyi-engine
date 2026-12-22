@@ -53,13 +53,11 @@ Most of the work is already done:
 
 What is missing is the check itself, and an integer conversion for the
 Playdate bake, whose player wants 44.1 kHz. That goes in `shuyi-assets`,
-not `shuyi-sound`: `tools/sound-parity/footprint.ron` removes
-`crates/sound` whole if the sound replacement is given up (ADR-0068).
+not `shuyi-sound`, which only `shuyi-app` reaches and the Playdate bake
+doesn't.
 
-A build that turns `in-house-sound` off still plays through quad-snd. It
-gets no converter: it plays such a file as quad-snd does, and says so
-once. 3079 is to remove quad-snd, so work on that path would be thrown
-away.
+**From 3079 (done):** quad-snd is gone, so every build plays through the
+in-house sound.
 
 Builds on 3030 (the mixer's resampler), 2203 (the `Sound` formats), ADR-0063
 (audio baked for the Playdate) and ADR-0066 (library codecs, an owned
@@ -95,13 +93,6 @@ None.
   - When `from == to`, the samples come back unchanged.
   - `channels` must be 1 or 2. Anything else returns empty, as an
     unplayable sound does.
-- **A build on quad-snd** (`in-house-sound` off, `crates/app/src/audio.rs`,
-  the `Macroquad` backend, line 94, native only) plays a file at another
-  accepted rate through quad-snd's own rough conversion, and logs one
-  warning for each file, naming the file, its rate and `SAMPLE_RATE`.
-  - **Either order with 3079:** if 3079 is done, quad-snd is gone: leave
-    this warning out; if not, add it (3079 then deletes it with the
-    backend).
 - **The in-house backend** needs no code change. Add a test that a 48 kHz
   and a 22.05 kHz file load and play to the right length.
 - **The Playdate bake** (`crates/cli/src/export/playdate/audio.rs`,
@@ -158,7 +149,6 @@ None.
 - The sound-parity corpus (`tools/sound-parity/corpus.ron`) stays at
   44.1 kHz. A file at another rate would make the two backends differ by
   design (nearest neighbour against linear).
-- A converter for quad-snd, or removing it (3079).
 
 **Estimated size:** about 400 lines (code 130, tests 200, docs 70).
 
@@ -169,13 +159,11 @@ None.
    change `playable_problem` and its doc comment.
 2. Update the rate tests named in Context: 22.05 kHz and 48 kHz now pass, and 96 kHz and 8 kHz are
    refused with the new message.
-3. `crates/app/src/audio.rs`: the warning on quad-snd (see the 3079
-   clause).
-4. `crates/app/src/audio/in_house/tests.rs`: a 48 kHz WAV and a 22.05 kHz
+3. `crates/app/src/audio/in_house/tests.rs`: a 48 kHz WAV and a 22.05 kHz
    OGG play to the length their header gives.
-5. `crates/cli/src/export/playdate/audio.rs`: resample in `decode`, and
+4. `crates/cli/src/export/playdate/audio.rs`: resample in `decode`, and
    report each converted file. Settle the 3334 clause.
-6. Do 2234's note and settle the 3239 clause, then write the docs.
+5. Do 2234's note and settle the 3239 clause, then write the docs.
 
 ## Acceptance criteria
 
@@ -201,7 +189,7 @@ None.
       `#![deny(clippy::float_arithmetic)]`, as `shuyi-sound` does. A unit
       test pins `shuyi_core::state_hash` of its output for a fixed sweep
       (48 kHz to 44.1 kHz, stereo, 1,000 frames).
-- [ ] 2234's note is done, and each *Either order* item (3079, 3239, 3334) is settled: done here, or
+- [ ] 2234's note is done, and each *Either order* item (3239, 3334) is settled: done here, or
       noted in the other ticket.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] All gates in the `run-gates` skill pass.

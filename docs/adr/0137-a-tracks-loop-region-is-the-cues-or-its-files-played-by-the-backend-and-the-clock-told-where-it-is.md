@@ -6,7 +6,7 @@
 - **Extends:** ADR-0063 (a provided `Backend` method), ADR-0054 (the clock
   on the newest track that sounds; the clock round a loop region)
 - **Governs:** `crates/sound/src/`, `crates/app/src/audio.rs`,
-  `crates/app/src/audio/native_music.rs`
+  `crates/app/src/audio/in_house.rs`
 
 ## Context
 

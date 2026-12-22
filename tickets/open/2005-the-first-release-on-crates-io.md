@@ -139,10 +139,9 @@ decision or a split):
 
 **From 3084 (done):** the in-house backend is the default sound backend,
 in `shuyi-app` and in `shuyi` (ADR-0203), and broke no game's code (2084,
-ADR-0068). While quad-snd is in the graph, every build needs the root
-`Cargo.toml`'s `[patch.crates-io]` of `quad-alsa-sys` (ADR-0142), which a
-published crate can't carry and `shuyi new` writes into a game. 3079
-removes quad-snd and the patch before the release (`D-2026-12-21.2`).
+ADR-0068). **From 3079 (done):** quad-snd and the `[patch.crates-io]` it
+needed are gone (`D-2026-12-21.2`, ADR-0252), so nothing in a published
+crate or a new game needs a patch.
 
 **The cut of 2026-12-16** ([`decisions.md`](../../docs/decisions.md),
 D-2026-12-16.2 and D-2026-12-16.4): 0.1.0 ships soon, before Shuyi Crew
@@ -247,28 +246,11 @@ The sign-off also:
     `shuyi-contract` its crates.io metadata and its place in the publish
     order).
 - **From 3510 (done)** (ADR-0152), how `shuyi-app` is published:
-  - **Settled by 3079, which this release now waits for**
-    (`D-2026-12-21.2`): with quad-snd gone the conflict below goes too.
-    Check that `cargo package` of `shuyi-app` and `shuyi` verifies, and
-    skip the workarounds.
-  - **`shuyi-app`'s package can't resolve with its lockfile.** Its
-    package carries quad-snd and, behind `in-house-sound`, CPAL, and
-    both say `links = "alsa"`. The root's `[patch.crates-io]` of
-    `alsa-sys` (ADR-0075) doesn't reach a package's resolve, so
-    `cargo package` of `shuyi-app` or `shuyi` fails unless
-    it has `--exclude-lockfile`. `cargo publish` verifies each package
-    with a build, which resolves every optional dependency, so it fails
-    the same way. Settle it here before the publish: for example, give
-    the published `shuyi-app` no `in-house-sound` (since 3084, its
-    default and `shuyi`'s) until 3079 removes the conflict, or publish with `--no-verify` once CI's
-    `cargo package` (with verification) has built the packages. Record
-    the choice in 4248's version ADR. **From 2872 (done):** docs.rs builds
-    each crate as the root of its own build too, so a `shuyi-app`
-    published with `in-house-sound`'s dependencies gets no docs.rs page
-    either, whatever its `[package.metadata.docs.rs]` turns on. CI's
-    `checks` job (its `docs-rs` step, ticket 3593) documents it with that feature emptied and those
-    dependencies removed (`LEFT_OUT` in `crates/xtask/src/docs_rs.rs`):
-    the package published needs the same.
+  - **From 3079 (done):** quad-snd is gone, so one crate alone says
+    `links = "alsa"` and every package resolves with its lockfile: no
+    `--exclude-lockfile` and no crate published without the in-house sound.
+    docs.rs builds `shuyi-app` and `shuyi` as they are. Check that `cargo
+    package` of both verifies.
 - **Owners and the credential:** `Zafnok` stays the crates' one owner,
   and the release's only credential is the trusted publisher's.
   - **Either order with 2869:** if 2869 is done, its list of services,
