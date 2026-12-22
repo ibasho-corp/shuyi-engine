@@ -59,6 +59,10 @@ None.
 - **Either order with 3546:** if 3546 is done, `Scratch` exists: add
   `with` and `keep` if it lacks them, and convert what it left; if not,
   build `Scratch` here, and 3546 does argv, git and its runners only.
+- **Either order with 4087:** if 4087 is done, `Scratch`'s drop takes over
+  the retry of `test_exe::remove_ran_folder` (Windows holds a program just
+  run for a moment), and 4087's guard stays; if not, nothing to do (4087
+  adds the retry to `Scratch`'s drop).
 - **Behaviour:** none. Only tests change.
 
 **Out (do not do):**
