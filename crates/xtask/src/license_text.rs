@@ -23,7 +23,7 @@ pub const ADVICE: &str = "License text goes in a notice file, never in code (ADR
     `cargo deny` reads a crate's. Code copied under another license comes out. A file \
     that only names a license goes in tools/license-text-allow.txt, with why.";
 
-/// What a notice starts with, as [`matches`] names it.
+/// What a notice starts with, as [`matches()`] names it.
 const COPYRIGHT: &str = "a copyright notice";
 
 /// The license phrases, matched in any case. The first that a line holds is
