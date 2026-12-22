@@ -3,7 +3,7 @@ id: "3262"
 title: "Textured, vertex-coloured triangles as frame items: a 2D mesh drawn by one integer fill rule in every renderer"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2336"]

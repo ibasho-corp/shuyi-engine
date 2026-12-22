@@ -3,7 +3,7 @@ id: "3447"
 title: "shuyi playtest --merge: join the reports of one stage's run split into seed ranges, judged as one run"
 type: feature
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

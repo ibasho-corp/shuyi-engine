@@ -4,7 +4,7 @@ title: "`shuyi test`: the game's tests from the contract and MCP, each failure a
 type: feature
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

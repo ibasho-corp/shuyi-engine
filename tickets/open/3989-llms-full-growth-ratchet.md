@@ -3,7 +3,7 @@ id: "3989"
 title: A PR that grows llms-full.txt inside its budget's margin fails, not every PR once it is over
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

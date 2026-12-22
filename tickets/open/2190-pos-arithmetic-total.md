@@ -4,7 +4,7 @@ title: "Make Pos arithmetic total, lint core's unguarded arithmetic, and test at
 type: bug
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

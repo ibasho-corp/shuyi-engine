@@ -4,7 +4,7 @@ title: "Procedural animation: bodies of points and rules, stepped in fixed-point
 type: feature
 milestone: "Engine: procedural animation"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: ["1119", "1122", "2003", "2139"]

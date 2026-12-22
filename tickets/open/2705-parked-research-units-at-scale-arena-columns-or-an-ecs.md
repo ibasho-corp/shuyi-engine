@@ -4,7 +4,7 @@ title: "Research: units at scale: an arena of structs, columns, or an ECS at 1 0
 type: research
 milestone: "Engine: real-time strategy"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["1119", "2116", "2139", "2170"]

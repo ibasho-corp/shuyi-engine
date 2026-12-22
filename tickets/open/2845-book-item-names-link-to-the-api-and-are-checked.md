@@ -3,7 +3,7 @@ id: "2845"
 title: Item names in the book link to the API, and the build fails on an unknown name
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []

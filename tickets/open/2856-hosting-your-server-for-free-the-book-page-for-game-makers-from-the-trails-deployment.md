@@ -3,7 +3,7 @@ id: "2856"
 title: "Hosting your server for free: the book page for game makers, from the trails deployment and its measured costs"
 type: feature
 milestone: "Engine: networking"
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2618", "2791", "2854"]

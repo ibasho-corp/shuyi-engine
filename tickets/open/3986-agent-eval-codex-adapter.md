@@ -3,7 +3,7 @@ id: "3986"
 title: "The agent eval runs OpenAI's Codex CLI too, on Nick's ChatGPT plan, beside Claude Code"
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: ["2525"]

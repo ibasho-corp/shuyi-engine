@@ -4,7 +4,7 @@ title: "Example: a walkable top-down town that starts a grid battle and comes ba
 type: feature
 milestone: "Engine: real time"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: ["1120", "1121", "1122", "1123", "1124", "2360"]

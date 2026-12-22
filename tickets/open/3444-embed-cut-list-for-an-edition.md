@@ -3,7 +3,7 @@ id: "3444"
 title: "An edition's cut list in shuyi_embed: leave out files and folders, keep some back, keep only named entries of a RON file, swap a text, strip RON comments"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

@@ -4,7 +4,7 @@ title: "3D lens effects: lens flares and anamorphic streaks, bokeh depth of fiel
 type: feature
 milestone: "Engine: 3D"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3121"]

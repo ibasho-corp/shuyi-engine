@@ -3,7 +3,7 @@ id: "3601"
 title: "delve: the world, its story, the loop that renews it, the callings, the monsters and items, and the look, written as the design the rules and pictures follow"
 type: feature
 milestone: "Engine: examples"
-model: fable-5.2 / gpt-6.3-astra
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2790", "2791"]

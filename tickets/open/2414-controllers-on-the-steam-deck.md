@@ -3,7 +3,7 @@ id: "2414"
 title: "Controllers on the Steam Deck: try gilrs and SDL3 on the Deck's controls and a pad, before SDL3 replaces gilrs"
 type: research
 milestone: "Engine: in-house platform"
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2903"]

@@ -4,7 +4,7 @@ title: "Networking, step 8: real-time play — rollback for tick games, snapshot
 type: research
 milestone: "Engine: networking"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: ["1125", "1140", "2604", "2614", "2621"]

@@ -3,7 +3,7 @@ id: "3271"
 title: "Screenshots the player takes: a Screenshot action writes the frame as a PNG to the game's Screenshots folder, or downloads it on the web"
 type: feature
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

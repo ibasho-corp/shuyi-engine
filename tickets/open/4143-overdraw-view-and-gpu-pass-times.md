@@ -4,7 +4,7 @@ title: "Where a frame's GPU time goes: a time per render pass in the profiler, a
 type: feature
 milestone: "Engine: debug view"
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2382", "2331"]

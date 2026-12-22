@@ -3,7 +3,7 @@ id: "3414"
 title: The MCP session reads the game's files from disk in debug builds, says when its build is stale, and answers on first contact in a new worktree
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

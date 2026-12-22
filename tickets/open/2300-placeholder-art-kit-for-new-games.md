@@ -4,7 +4,7 @@ title: "Placeholder art a jam game can ship: twenty sprite-recipe presets in one
 type: feature
 milestone: After MVP
 tier: 2
-model: fable-5.2 / gpt-6.3-astra
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: ["2299"]

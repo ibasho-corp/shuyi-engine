@@ -3,7 +3,7 @@ id: "3935"
 title: "Each of shuyi-assets' argued exhaustive types says why it can't grow"
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: ["3933"]

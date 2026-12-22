@@ -4,7 +4,7 @@ title: "The MCP server lists a core set of tools and loads the rest by group on 
 type: feature
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3789", "3490"]

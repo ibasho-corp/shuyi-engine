@@ -3,7 +3,7 @@ id: "3938"
 title: "The small crates' argued exhaustive types say why they can't grow, and the `Not argued yet` marker is gone"
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: blocked
 blocked_by: ["3933", "3934", "3935", "3936", "3937"]

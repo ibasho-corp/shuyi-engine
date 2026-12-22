@@ -4,7 +4,7 @@ title: "Idle games: a deterministic large-number type, the time away handed to t
 type: feature
 milestone: "Engine: examples"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

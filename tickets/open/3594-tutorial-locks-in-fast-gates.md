@@ -3,7 +3,7 @@ id: "3594"
 title: The tutorial locks gate runs in `gates --fast`
 type: infra
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []

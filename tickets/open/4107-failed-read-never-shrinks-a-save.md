@@ -4,7 +4,7 @@ title: "A storage read that fails never lets the next write shrink the save: a m
 type: bug
 milestone: After MVP
 tier: 0
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []

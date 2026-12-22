@@ -4,7 +4,7 @@ title: "A new game compiles the engine once, not once for `cargo run` and again 
 type: research
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

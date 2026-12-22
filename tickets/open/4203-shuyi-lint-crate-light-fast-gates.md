@@ -4,7 +4,7 @@ title: "`gates --fast` builds no engine: the engine lint and rust_lines move to 
 type: infra
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3963"]

@@ -4,7 +4,7 @@ title: "Only Nick's decision or a follow-up of a listed ticket adds to 2005's `b
 type: infra
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

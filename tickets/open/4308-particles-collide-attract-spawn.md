@@ -4,7 +4,7 @@ title: "Particles with state: collision with tiles and shapes, attractors and fi
 type: feature
 milestone: "Engine: animation"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2103"]

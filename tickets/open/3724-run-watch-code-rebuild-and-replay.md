@@ -3,7 +3,7 @@ id: "3724"
 title: "`shuyi run --watch-code`: a change to the game's Rust rebuilds it, and the new program replays the session to the same moment"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2357"]

@@ -3,7 +3,7 @@ id: "2155"
 title: "Schedule control and states in shuyi-ecs: run conditions, named sets, one-shot systems by id, systems that fail, and phase states with enter and exit systems"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2107", "2108", "2167"]

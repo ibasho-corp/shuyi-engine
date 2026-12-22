@@ -4,7 +4,7 @@ title: "Lockstep for command sims: RTS multiplayer in command turns"
 type: feature
 milestone: "Engine: real-time strategy"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: ["2706", "1140"]

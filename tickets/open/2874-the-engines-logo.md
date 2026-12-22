@@ -3,7 +3,7 @@ id: "2874"
 title: "Shuyi Engine's logo: a mark and a wordmark, the made-with card in colour and in one bit, and a favicon"
 type: feature
 milestone: After MVP
-model: fable-5.2 / gpt-6.3-astra
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

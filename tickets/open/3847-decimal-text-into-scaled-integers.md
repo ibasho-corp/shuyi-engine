@@ -4,7 +4,7 @@ title: "Decimal text in a game's data reads exactly into a scaled integer, Dec, 
 type: feature
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

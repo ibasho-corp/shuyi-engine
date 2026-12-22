@@ -4,7 +4,7 @@ title: "Research: a smooth 2D tier beside the pixel tier: filtering per image, f
 type: research
 milestone: "Engine: 2D effects"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3227"]

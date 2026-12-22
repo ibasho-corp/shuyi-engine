@@ -4,7 +4,7 @@ title: "Layered 3D materials: layers blended by vertex colour, by height or by a
 type: feature
 milestone: "Engine: 3D"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3116", "3123"]

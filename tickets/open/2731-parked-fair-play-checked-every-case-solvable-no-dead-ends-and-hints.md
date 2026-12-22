@@ -4,7 +4,7 @@ title: "Fair play, checked: every case solvable from what can be found, no dead 
 type: feature
 milestone: "Engine: detective games"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: ["2728", "2729", "2730", "2724"]

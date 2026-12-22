@@ -4,7 +4,7 @@ title: "Animation states over bone clips: the state machine picks the skeletal m
 type: feature
 milestone: "Engine: animation"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2104", "2105", "2109", "2231"]

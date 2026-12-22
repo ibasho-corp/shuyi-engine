@@ -3,7 +3,7 @@ id: "3416"
 title: "Frame items record the file and pointer they came from, and the live link picks them and drags their handles"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3417", "3773"]

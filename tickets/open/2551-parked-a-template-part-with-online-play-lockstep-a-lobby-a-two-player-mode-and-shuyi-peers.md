@@ -4,7 +4,7 @@ title: "A template part with online play: a new game that picks lockstep gets a 
 type: feature
 milestone: "Engine: networking"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2501", "2502", "2529", "1145", "3424"]

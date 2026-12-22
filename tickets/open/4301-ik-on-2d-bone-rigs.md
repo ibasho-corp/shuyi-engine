@@ -4,7 +4,7 @@ title: "Inverse kinematics on 2D bone rigs: two-bone and chain constraints on 21
 type: feature
 milestone: "Engine: animation"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2105", "2702", "2134"]

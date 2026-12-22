@@ -4,7 +4,7 @@ title: "Tiled and LDtk maps, as formats that reload with the rest through 2220"
 type: feature
 milestone: "Engine: real time"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["1119", "2231", "3807"]

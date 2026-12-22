@@ -4,7 +4,7 @@ title: "Field of view and line of sight on the grid: symmetric shadowcasting, li
 type: feature
 milestone: "Engine: roguelikes"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []

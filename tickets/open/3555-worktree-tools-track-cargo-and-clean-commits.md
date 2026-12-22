@@ -3,7 +3,7 @@ id: "3555"
 title: "The worktree tooling keeps up with cargo and writes clean commits: a Rust bump checks the target layout, and mend-merges' split commits read cleanly"
 type: bug
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

@@ -4,7 +4,7 @@ title: "Example and template: a small roguelike with generated floors, field of 
 type: feature
 milestone: "Engine: roguelikes"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2118", "2119", "2120", "2114", "2116", "2003", "2511", "2501", "2004"]

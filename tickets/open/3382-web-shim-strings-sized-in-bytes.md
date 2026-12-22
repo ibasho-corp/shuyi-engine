@@ -4,7 +4,7 @@ title: "Every string the web shims hand to wasm is sized in UTF-8 bytes: a scan 
 type: bug
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []

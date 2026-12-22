@@ -3,7 +3,7 @@ id: "3254"
 title: "The profiles screen exports and imports a profile, says where the files are, and checks the engine's own keys in a file of saves"
 type: feature
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: []

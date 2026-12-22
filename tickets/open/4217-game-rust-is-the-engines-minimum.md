@@ -4,7 +4,7 @@ title: "A new game asks for the engine's minimum Rust, not its pin, and CI build
 type: infra
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3511"]

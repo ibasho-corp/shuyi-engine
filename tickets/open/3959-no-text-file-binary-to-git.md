@@ -3,7 +3,7 @@ id: "3959"
 title: No tracked file is binary to git unless `.gitattributes` says so
 type: bug
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3077"]

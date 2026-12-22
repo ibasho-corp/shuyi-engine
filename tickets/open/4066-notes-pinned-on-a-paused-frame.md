@@ -4,7 +4,7 @@ title: "Notes pinned on a paused frame: in the debug view a person clicks a spot
 type: feature
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

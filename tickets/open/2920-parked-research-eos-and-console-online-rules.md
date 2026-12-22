@@ -3,7 +3,7 @@ id: "2920"
 title: "Parked: Research: Epic Online Services behind an optional eos feature, and the online rules consoles impose on sessions and accounts"
 type: research
 milestone: "Engine: networking"
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["3527"]

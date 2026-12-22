@@ -4,7 +4,7 @@ title: "shuyi footprint --json maps a game's work, by its words, paths or a diff
 type: feature
 milestone: "Engine: studio"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

@@ -3,7 +3,7 @@ id: "2611"
 title: "The hosted preview's page, its load test and accessibility review, and a month's cost to host it"
 type: feature
 milestone: "Engine: networking"
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2610"]

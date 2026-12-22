@@ -3,7 +3,7 @@ id: "3334"
 title: "Playdate music goes round a loop region: the file player's loop range, and a baked track keeps its file's tags"
 type: feature
 milestone: "Engine: audio"
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: ["2397"]

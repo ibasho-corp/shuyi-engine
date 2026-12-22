@@ -4,7 +4,7 @@ title: "Particles in a 3D view: 2103's emitters placed in 3D and drawn as billbo
 type: feature
 milestone: "Engine: 3D"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2103", "3104", "2370"]

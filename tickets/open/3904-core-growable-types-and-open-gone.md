@@ -3,7 +3,7 @@ id: "3904"
 title: "The growable types of shuyi-core and the small crates are under ADR-0039, and the `open` kind is gone"
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3556", "3901", "3902", "3903"]

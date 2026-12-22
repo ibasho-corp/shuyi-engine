@@ -3,7 +3,7 @@ id: "3449"
 title: "pr-size, its commit hook and the gates runner in shuyi-process, set up per repository"
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3448"]

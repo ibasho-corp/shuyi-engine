@@ -4,7 +4,7 @@ title: "Investigation: hotspots on a picture or in a world, with a cursor that w
 type: feature
 milestone: "Engine: detective games"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2727", "2405"]

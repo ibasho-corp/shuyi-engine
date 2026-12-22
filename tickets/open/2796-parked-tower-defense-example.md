@@ -4,7 +4,7 @@ title: "A tower-defense example on the grid: waves as data, creeps on flow field
 type: feature
 milestone: "Engine: examples"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2776"]

@@ -4,7 +4,7 @@ title: "A new game's gates pass before it is in git: trim-targets has nothing to
 type: feature
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []

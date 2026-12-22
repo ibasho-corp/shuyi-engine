@@ -4,7 +4,7 @@ title: "Every shuyi command answers --help and -h with its usage and exit 0"
 type: feature
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []

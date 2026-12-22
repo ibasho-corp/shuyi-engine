@@ -3863,7 +3863,7 @@ rewritten (ticket 3949):
   are `haiku-5.5`, `sonnet-5.5`, `opus-5.5` and `fable-5.2`; the OpenAI
   halves move to OpenAI's current equivalents (Nick thinks the 6.2 and
   6.3 generations), checked against OpenAI's model list when 3949 is
-  worked.
+  worked. **Revised by:** D-2026-12-21.1.
 - **Open and parked tickets' `model` lines are rewritten** `D-2026-12-13.3` (process) to the new
   pairs in the same PR; done tickets keep theirs as history.
 
@@ -4401,3 +4401,20 @@ a suggestion only, never a failure.
   website say to use Shuyi Crew and Shuyi Studio for best results, and
   how to install them. Nothing a game gets needs them: a game without
   them works as before. 4062 does it.
+
+## 2026-12-21: open tickets name Opus 5.6 or Sonnet 5.6
+
+Source: Nick, in a Claude Code session on 2026-12-21, while it audited
+the engine and its backlog:
+
+> "a simple cleanup - every suggested model on open tickets old and new
+> should read Opus 5.6 or Sonnet 5.6 from now on, no 5.5 anymore since
+> there's new 5.6 models for these families."
+
+**Rules:**
+
+- **An open ticket names Opus 5.6 or Sonnet 5.6.** `D-2026-12-21.1`
+  (process) The pairs are `opus-5.6 / gpt-6.2-sol` and
+  `sonnet-5.6 / gpt-6.1-terra`; the OpenAI halves stay as they were. The
+  few tickets that named Haiku move to Sonnet, and those that named Fable
+  move to Opus. Done tickets keep theirs as history (`D-2026-12-13.3`).

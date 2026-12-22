@@ -3,7 +3,7 @@ id: "2881"
 title: "The book's project keeps the play guide a new game has: step 1's page names `play.ron`, step 9 writes the box pusher's scenarios and runs `verify`, and CI runs it on every step"
 type: bug
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2850"]

@@ -3,7 +3,7 @@ id: "3079"
 title: "Remove quad-snd only after the complete audio parity matrix passes"
 type: infra
 milestone: "Engine: in-house platform"
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2902", "2573", "3032", "2397", "2234", "2378", "3084", "3942", "3994", "3385"]

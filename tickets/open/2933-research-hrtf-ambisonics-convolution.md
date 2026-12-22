@@ -4,7 +4,7 @@ title: "Research: sound around the head: head-related filters for headphones, am
 type: research
 milestone: "Engine: audio"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2363", "3238"]

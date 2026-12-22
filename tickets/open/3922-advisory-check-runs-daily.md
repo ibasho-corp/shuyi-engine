@@ -3,7 +3,7 @@ id: "3922"
 title: Every kept `Cargo.lock` is audited for advisories, on every PR and daily, from one list
 type: infra
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

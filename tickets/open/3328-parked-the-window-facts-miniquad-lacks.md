@@ -3,7 +3,7 @@ id: "3328"
 title: "Parked: The window facts miniquad lacks, on the winit backend: the largest whole scale that fits the work area, a saved place on a connected monitor, a minimum size, maximized, a chosen monitor, exclusive fullscreen, cursor images, and leaving fullscreen on Linux"
 type: feature
 milestone: "Engine: in-house platform"
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["3326"]

@@ -4,7 +4,7 @@ title: "Every screen is found on the stack through trait upcasting, and all 52 a
 type: infra
 milestone: After MVP
 tier: 0
-model: haiku-5.5 / gpt-6-luna
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []

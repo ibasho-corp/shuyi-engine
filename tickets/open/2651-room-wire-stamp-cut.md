@@ -4,7 +4,7 @@ title: "Stop the room wire's 255-byte stamp cut from making the server refuse cl
 type: bug
 milestone: After MVP
 tier: 2
-model: haiku-5.5 / gpt-6-luna
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []

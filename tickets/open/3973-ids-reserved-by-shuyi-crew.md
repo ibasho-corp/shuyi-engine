@@ -3,7 +3,7 @@ id: "3973"
 title: "Ids are reserved in one place: `cargo xtask next-id` runs Shuyi Crew's `id`, taking the old ref too while old branches still reserve, and the engine's own allocator goes"
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

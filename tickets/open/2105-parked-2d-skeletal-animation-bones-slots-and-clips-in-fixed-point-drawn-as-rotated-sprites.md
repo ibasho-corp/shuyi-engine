@@ -4,7 +4,7 @@ title: "2D skeletal animation: bones, slots and clips in fixed point, mixing two
 type: feature
 milestone: "Engine: animation"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["1119", "1120", "1123", "2109", "2335", "2337"]

@@ -4,7 +4,7 @@ title: "A game's own shaders: WGSL effect passes and sprite materials as assets,
 type: feature
 milestone: "Engine: 2D effects"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2220", "2326", "2337"]

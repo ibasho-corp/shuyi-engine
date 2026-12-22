@@ -3,7 +3,7 @@ id: "3590"
 title: CI's downloads from GitHub releases retry, and the Windows sound job stops failing on one
 type: bug
 milestone: "Engine: in-house platform"
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []

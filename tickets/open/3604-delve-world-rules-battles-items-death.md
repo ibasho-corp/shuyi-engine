@@ -3,7 +3,7 @@ id: "3604"
 title: "delve's world rules, part two: monsters that come back, party battles in rounds with a time to choose, drops, items, abilities, the town's shop, inn and temple, levels and death"
 type: feature
 milestone: "Engine: examples"
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3603", "2797", "2746", "2750", "2751", "2752"]

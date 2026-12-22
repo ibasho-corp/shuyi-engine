@@ -4,7 +4,7 @@ title: "Input seats for local multiplayer: devices per player, join and leave, a
 type: feature
 milestone: "Engine: real time"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: ["2010", "2013", "2412", "2082", "2083", "2085"]

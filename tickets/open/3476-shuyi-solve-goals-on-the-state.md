@@ -4,7 +4,7 @@ title: "`shuyi solve`: the level solver from the contract and MCP, toward any go
 type: feature
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

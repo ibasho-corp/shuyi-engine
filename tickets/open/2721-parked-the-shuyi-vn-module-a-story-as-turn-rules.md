@@ -4,7 +4,7 @@ title: "The shuyi-vn module: a story as turn rules, stage directions as dialogue
 type: feature
 milestone: "Engine: visual novels"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: ["game#1131", "2003", "2116", "2140"]

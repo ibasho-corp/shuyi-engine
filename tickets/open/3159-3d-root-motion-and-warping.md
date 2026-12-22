@@ -4,7 +4,7 @@ title: "Root motion in 3D: a clip's root bone moves the character through the mo
 type: feature
 milestone: "Engine: 3D"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: ["3110", "3105"]

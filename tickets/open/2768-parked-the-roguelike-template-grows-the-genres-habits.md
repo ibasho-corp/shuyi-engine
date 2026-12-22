@@ -4,7 +4,7 @@ title: "The roguelike template grows: the genre's habits as the game's own code,
 type: feature
 milestone: "Engine: roguelikes"
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: ["2735", "2765", "2766", "2767", "2746"]

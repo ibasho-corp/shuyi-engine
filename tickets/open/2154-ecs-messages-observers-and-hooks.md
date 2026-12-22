@@ -3,7 +3,7 @@ id: "2154"
 title: "Events in shuyi-ecs: typed messages between systems, component hooks, and observers of triggered events that travel up a relation, in a fixed order"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2107", "2153", "2166"]

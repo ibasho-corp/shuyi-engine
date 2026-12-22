@@ -3,7 +3,7 @@ id: "3274"
 title: "The glyph skin paints units by their look: a unit says its two glyphs and colour, and the engine's painter draws it"
 type: feature
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

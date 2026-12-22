@@ -3,7 +3,7 @@ id: "2631"
 title: "A shared world in shuyi-net: many players' commands applied in order on a world's steps, a journal of what was applied, and an ADR for the sync model"
 type: feature
 milestone: "Engine: networking"
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2790", "2791"]

@@ -4,7 +4,7 @@ title: "More 2D screen effects: grading from a lookup picture, chromatic aberrat
 type: feature
 milestone: "Engine: 2D effects"
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3237"]

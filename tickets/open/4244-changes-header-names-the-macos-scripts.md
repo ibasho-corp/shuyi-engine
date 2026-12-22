@@ -3,7 +3,7 @@ id: "4244"
 title: "changes.yml's header names the scripts that are macos paths"
 type: infra
 milestone: After MVP
-model: haiku-5.5 / gpt-6-luna
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []

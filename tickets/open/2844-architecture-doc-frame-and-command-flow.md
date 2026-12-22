@@ -3,7 +3,7 @@ id: "2844"
 title: docs/architecture.md shows how a frame and a command flow through the crates
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

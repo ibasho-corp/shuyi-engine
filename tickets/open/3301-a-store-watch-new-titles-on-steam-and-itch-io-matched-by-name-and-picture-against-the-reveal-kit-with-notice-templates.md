@@ -3,7 +3,7 @@ id: "3301"
 title: "A store watch: new titles on Steam and itch.io matched by name and picture against the reveal kit, with an evidence bundle and notice templates"
 type: feature
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: ["2816"]

@@ -3,7 +3,7 @@ id: "2618"
 title: "Host the trails server on Oracle Cloud Always Free: Nick's setup, a reproducible setup script, TLS on an IP certificate, and a systemd service"
 type: infra
 milestone: "Engine: networking"
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2789", "2640"]

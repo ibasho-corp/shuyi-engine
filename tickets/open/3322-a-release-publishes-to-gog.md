@@ -3,7 +3,7 @@ id: "3322"
 title: "A game's tag release can publish to GOG, when the developer turns it on"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3406", "3504"]

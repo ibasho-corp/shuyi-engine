@@ -3,7 +3,7 @@ id: "3448"
 title: "A light shuyi-process crate: the ticket lint, set up per repository, run by the engine's xtask and by a game's"
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

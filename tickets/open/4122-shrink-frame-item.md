@@ -4,7 +4,7 @@ title: "Shrink Item from 160 bytes by moving rare fields out of line"
 type: research
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["4118", "4119"]

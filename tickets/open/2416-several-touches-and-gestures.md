@@ -3,7 +3,7 @@ id: "2416"
 title: "Several touches and touch gestures as pointer data: pinch, two-finger pan, long press and double tap, read by shuyi-app and scripted in the Harness"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2409"]

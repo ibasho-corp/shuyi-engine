@@ -4,7 +4,7 @@ title: "3D destruction: `shuyi bake` breaks a mesh into pieces ahead of time, a 
 type: feature
 milestone: "Engine: 3D"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3161", "3111"]

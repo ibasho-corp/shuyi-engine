@@ -4,7 +4,7 @@ title: "3D lights in physical units: lux, lumens and candela on a light, a colou
 type: feature
 milestone: "Engine: 3D"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3117", "3121"]

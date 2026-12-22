@@ -4,7 +4,7 @@ title: "Native games have an encrypted UDP internet path through the relay, with
 type: feature
 milestone: "Engine: networking"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: ["1141", "1143"]

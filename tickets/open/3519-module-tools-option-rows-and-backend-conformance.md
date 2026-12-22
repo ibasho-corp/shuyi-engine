@@ -3,7 +3,7 @@ id: "3519"
 title: "Modules add contract tools, saved option rows, importers and bake steps, and a backend outside this repository runs a conformance harness"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

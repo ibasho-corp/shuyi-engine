@@ -4,7 +4,7 @@ title: "The sound matrix runs only when sound can change, its Linux leg records 
 type: infra
 milestone: "Engine: in-house platform"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []

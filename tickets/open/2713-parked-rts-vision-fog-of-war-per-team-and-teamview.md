@@ -4,7 +4,7 @@ title: "RTS vision: fog of war per team, and TeamView, what each side knows"
 type: feature
 milestone: "Engine: real-time strategy"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2708"]

@@ -4,7 +4,7 @@ title: "Measure opt-level 1 for the engine crates in a game's dev profile, keepi
 type: research
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["4210"]

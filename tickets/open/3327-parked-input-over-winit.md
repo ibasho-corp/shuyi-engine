@@ -3,7 +3,7 @@ id: "3327"
 title: "Parked: Input over winit: keys and text, the mouse and touch, focus and visibility as ADR-0076 maps them, the idle cursor, dropped files and the cursor grab"
 type: feature
 milestone: "Engine: in-house platform"
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["3326"]

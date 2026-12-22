@@ -4,7 +4,7 @@ title: "check-keys flags a key name after a press verb in any wrapping or chord,
 type: bug
 milestone: After MVP
 tier: 0
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

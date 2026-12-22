@@ -4,7 +4,7 @@ title: "The screen that holds a stage is an engine type, so a new game carries n
 type: feature
 milestone: "Engine: more styles"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []

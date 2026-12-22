@@ -4,7 +4,7 @@ title: "The sky lights a 3D scene: a sky light captured from the view's sky as i
 type: feature
 milestone: "Engine: 3D"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3118", "3130"]

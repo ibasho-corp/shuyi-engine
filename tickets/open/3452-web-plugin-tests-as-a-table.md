@@ -3,7 +3,7 @@ id: "3452"
 title: "The web build's JS plugins are tested by one table: a row per plugin, so a new plugin adds a row and not three tests"
 type: infra
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []

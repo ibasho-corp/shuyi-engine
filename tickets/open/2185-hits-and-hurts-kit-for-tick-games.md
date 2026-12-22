@@ -4,7 +4,7 @@ title: "Parked: Hits and hurts for tick games: hitboxes and hurtboxes by team, h
 type: feature
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["1122"]

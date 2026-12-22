@@ -4,7 +4,7 @@ title: "Every public serde type a game's state can hold has a schema, `shuyi-ecs
 type: bug
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

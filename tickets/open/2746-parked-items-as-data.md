@@ -4,7 +4,7 @@ title: "Items as data: kinds, slots, stacks, requirements, unknown names and ide
 type: feature
 milestone: "Engine: dungeon crawlers"
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: ["2745", "2142"]

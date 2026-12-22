@@ -4,7 +4,7 @@ title: "Deductions: a board of linked clues, and sentences with blanks confirmed
 type: feature
 milestone: "Engine: detective games"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2727", "2405"]

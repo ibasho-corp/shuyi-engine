@@ -3,7 +3,7 @@ id: "3415"
 title: Build failures come back as a list of the compiler's diagnostics, and the compile-time gate times edits to the game's library and rules crate
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

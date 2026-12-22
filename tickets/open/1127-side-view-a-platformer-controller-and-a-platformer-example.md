@@ -4,7 +4,7 @@ title: "Side view: a platformer controller, one-way platforms, parallax backgrou
 type: feature
 milestone: "Engine: more styles"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: ["1120", "1122", "1123", "1124", "2115", "2232", "2338", "2360", "2362"]

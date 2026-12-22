@@ -3,7 +3,7 @@ id: "2866"
 title: "Agent directories: the MCP server in the official MCP Registry from the release job, and the skill pack ready for Anthropic's plugin directory"
 type: infra
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2859", "2005"]

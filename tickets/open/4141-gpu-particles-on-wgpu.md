@@ -4,7 +4,7 @@ title: "Particles on the GPU: the wgpu renderer draws an emitter's particles ins
 type: feature
 milestone: "Engine: 2D effects"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2103", "3325", "4308"]

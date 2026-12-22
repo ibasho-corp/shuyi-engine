@@ -3,7 +3,7 @@ id: "3944"
 title: "The slowest test modules do less work, so macOS' test phase is 40% shorter"
 type: infra
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

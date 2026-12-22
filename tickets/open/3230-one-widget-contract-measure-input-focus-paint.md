@@ -3,7 +3,7 @@ id: "3230"
 title: "Every widget implements one contract for measure, input, focus, paint and hits, and a game's own widget joins it"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

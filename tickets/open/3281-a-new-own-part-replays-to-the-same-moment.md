@@ -3,7 +3,7 @@ id: "3281"
 title: "A new own part under `run --watch` keeps the player's place: the game is built again with the new files and replays the session to the same frame"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2357", "3724"]

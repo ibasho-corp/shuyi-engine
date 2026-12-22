@@ -4,7 +4,7 @@ title: "A RON data file writes a row once over a list: its strings filled per en
 type: feature
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: []

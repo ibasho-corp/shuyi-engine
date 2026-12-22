@@ -4,7 +4,7 @@ title: No hand-off the in-house sound's audio thread refuses is dropped or turne
 type: bug
 milestone: "Engine: in-house platform"
 tier: 0
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

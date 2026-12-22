@@ -4,7 +4,7 @@ title: "Parked: The 3D view: a world layer of plain data in the frame, its snaps
 type: feature
 milestone: "Engine: 3D"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: blocked
 blocked_by: ["3101", "3102", "1120", "2332"]

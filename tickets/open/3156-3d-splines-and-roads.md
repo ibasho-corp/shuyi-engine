@@ -4,7 +4,7 @@ title: "Curves in 3D and what follows them: 2122's curves in three dimensions, a
 type: feature
 milestone: "Engine: 3D"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2122", "3115", "3155"]

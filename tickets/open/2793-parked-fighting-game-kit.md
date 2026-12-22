@@ -4,7 +4,7 @@ title: "Fighting games: moves and frame data as data, an input buffer that reads
 type: feature
 milestone: "Engine: action RPGs"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2756", "2123", "2406"]

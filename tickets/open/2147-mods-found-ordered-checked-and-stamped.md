@@ -3,7 +3,7 @@ id: "2147"
 title: The engine finds a game's mods, orders and checks them, and stamps the enabled ones into records
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["game#1011"]

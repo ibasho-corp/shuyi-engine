@@ -4,7 +4,7 @@ title: "The engine lint refuses a message string that tells the reader to run a 
 type: bug
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []

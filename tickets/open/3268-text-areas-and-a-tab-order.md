@@ -3,7 +3,7 @@ id: "3268"
 title: "Forms for the keyboard: multi-line text fields on the editing core, and next and previous focus over a screen's widgets with groups that hold the focus"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3232", "2355"]

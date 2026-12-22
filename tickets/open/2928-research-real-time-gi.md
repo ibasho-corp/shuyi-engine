@@ -4,7 +4,7 @@ title: "Parked: Research: real-time global illumination and many-light sampling 
 type: research
 milestone: "Engine: ray tracing"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: max
 status: blocked
 blocked_by: ["2911", "3118"]

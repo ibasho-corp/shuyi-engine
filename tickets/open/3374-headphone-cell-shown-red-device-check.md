@@ -4,7 +4,7 @@ title: "The headphone-unplug cell is shown red on the output from before 3365's 
 type: bug
 milestone: "Engine: in-house platform"
 tier: 0
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

@@ -4,7 +4,7 @@ title: "Make room ids never run out: after 65,536 rooms in a director's life, Pl
 type: bug
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []

@@ -3,7 +3,7 @@ id: "2619"
 title: "Watch the trails server: an external uptime, certificate and reclaim check that opens an issue for Nick"
 type: infra
 milestone: "Engine: networking"
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2618"]

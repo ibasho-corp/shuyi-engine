@@ -3,7 +3,7 @@ id: "3428"
 title: "The skill pack catches up: the picture and sound formats, the audio manifest, the log file, a target's scale and the bots' seed"
 type: feature
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

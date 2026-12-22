@@ -3,7 +3,7 @@ id: "3507"
 title: The web build is tested in Firefox and WebKit as well as Chromium, and the web sound in Firefox
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

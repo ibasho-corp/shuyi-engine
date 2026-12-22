@@ -4,7 +4,7 @@ title: "A tile-layer painter: one frame item per Tiled or LDtk map layer, culled
 type: feature
 milestone: "Engine: real time"
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: ["1120", "1124", "2231", "2335"]

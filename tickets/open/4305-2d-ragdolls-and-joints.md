@@ -4,7 +4,7 @@ title: "2D ragdolls: shuyi-physics gains its joints, a 2105 rig is handed to rig
 type: feature
 milestone: "Engine: more styles"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2105", "1128", "2134"]

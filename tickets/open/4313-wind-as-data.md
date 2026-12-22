@@ -4,7 +4,7 @@ title: "Wind as one value: a direction and strength with gusts that particles, w
 type: feature
 milestone: "Engine: 2D effects"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: ["2103", "2370"]

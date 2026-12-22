@@ -4,7 +4,7 @@ title: "Wins: records a game keeps that must still play to their outcome, checke
 type: feature
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

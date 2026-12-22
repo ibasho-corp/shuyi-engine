@@ -3,7 +3,7 @@ id: "2351"
 title: "Built-in English for the engine's text keys, beneath the game's text, which overrides it"
 type: feature
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

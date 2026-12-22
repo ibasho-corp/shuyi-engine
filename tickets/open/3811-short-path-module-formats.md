@@ -3,7 +3,7 @@ id: "3811"
 title: "A game on the short path adds its modules' formats and import settings, which its data, bake and check read with"
 type: feature
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

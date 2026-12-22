@@ -4,7 +4,7 @@ title: "xtask's rule-check tests become one table per check: about 1,550 near-tw
 type: infra
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

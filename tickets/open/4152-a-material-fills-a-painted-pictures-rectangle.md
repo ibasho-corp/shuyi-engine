@@ -4,7 +4,7 @@ title: "A material fills a painted picture's rectangle from numbers alone, and t
 type: feature
 milestone: "Engine: 2D effects"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: ["2327"]

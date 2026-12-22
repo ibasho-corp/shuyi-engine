@@ -3,7 +3,7 @@ id: "3264"
 title: "A view drawn into a picture: a nested frame a skin paints through its own camera, placed scaled into a rectangle of the frame, for minimaps, monitors and replays"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

@@ -3,7 +3,7 @@ id: "2594"
 title: "check-keys and lint read a game's private files when the checkout is there"
 type: feature
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

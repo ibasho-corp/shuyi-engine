@@ -4,7 +4,7 @@ title: "A 3D animation graph: 2104's states over 3110's clip mixes, additive lay
 type: feature
 milestone: "Engine: 3D"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3110", "2104", "2159"]

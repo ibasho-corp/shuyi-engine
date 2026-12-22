@@ -3,7 +3,7 @@ id: "3362"
 title: "CI hears a packed Linux release play a music track from its folder, started through the launcher"
 type: infra
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

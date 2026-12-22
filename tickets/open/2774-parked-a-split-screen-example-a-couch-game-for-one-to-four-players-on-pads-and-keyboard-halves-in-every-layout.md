@@ -4,7 +4,7 @@ title: "A split-screen example: a couch game for one to four players on pads and
 type: feature
 milestone: "Engine: real time"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2386", "2387", "2114", "2115"]

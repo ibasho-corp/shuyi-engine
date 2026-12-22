@@ -4,7 +4,7 @@ title: "Research: GPU-driven 3D rendering: indirect draws, meshlets and cluster 
 type: research
 milestone: "Engine: 3D"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: ["3124", "3148", "3149"]

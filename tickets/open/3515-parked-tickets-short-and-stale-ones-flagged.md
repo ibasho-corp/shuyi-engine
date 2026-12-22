@@ -3,7 +3,7 @@ id: "3515"
 title: Parked tickets keep a short shape, and a monthly sweep flags tickets the code has moved under
 type: infra
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: []

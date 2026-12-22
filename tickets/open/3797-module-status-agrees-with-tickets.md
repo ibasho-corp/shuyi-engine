@@ -3,7 +3,7 @@ id: "3797"
 title: "A module answer's status agrees with its tickets: the adr-index bot writes it from tickets/, and a PR never sets it by hand"
 type: bug
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: []

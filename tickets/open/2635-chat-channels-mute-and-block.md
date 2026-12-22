@@ -3,7 +3,7 @@ id: "2635"
 title: "Chat for online games, sans-IO: near, party, world and whisper channels, length and rate limits, mute and block per account, relayed and never stored"
 type: feature
 milestone: "Engine: networking"
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2633"]

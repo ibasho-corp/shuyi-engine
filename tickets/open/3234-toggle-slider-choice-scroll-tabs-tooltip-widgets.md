@@ -3,7 +3,7 @@ id: "3234"
 title: Toggle, slider, choice, scroll panel, tab bar, tooltip and image node are standalone widgets a screen or a .ui.ron places
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3230", "2330"]

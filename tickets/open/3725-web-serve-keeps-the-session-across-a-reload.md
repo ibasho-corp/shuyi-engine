@@ -3,7 +3,7 @@ id: "3725"
 title: "`shuyi web --serve` keeps the session across the page's reload, and the new build replays it to the same moment"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2528", "3724"]

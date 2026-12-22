@@ -3,7 +3,7 @@ id: "4213"
 title: "xtask has one git runner and one list of the files a branch changed"
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

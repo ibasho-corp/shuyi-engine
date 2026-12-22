@@ -3,7 +3,7 @@ id: "3437"
 title: "The MCP new tool asks the person the wizard's questions by elicitation, when the client can show a form"
 type: feature
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3435", "3426"]

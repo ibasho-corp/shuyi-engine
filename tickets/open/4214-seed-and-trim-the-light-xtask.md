@@ -3,7 +3,7 @@ id: "4214"
 title: "The worktrees' seed and trim cover the light xtask's target/process"
 type: infra
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

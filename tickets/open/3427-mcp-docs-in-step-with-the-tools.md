@@ -3,7 +3,7 @@ id: "3427"
 title: "The MCP server's docs and descriptions say what its tools take, and tests keep the docs' lists of operations in step"
 type: infra
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

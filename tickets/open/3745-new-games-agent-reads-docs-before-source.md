@@ -4,7 +4,7 @@ title: "A new game's agent asks the docs before it reads the engine's source in 
 type: feature
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []

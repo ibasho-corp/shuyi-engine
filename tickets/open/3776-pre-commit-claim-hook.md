@@ -4,7 +4,7 @@ title: "The engine's pre-commit hook claims the staged files with the pinned Shu
 type: infra
 milestone: "Engine: studio"
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3772", "crew#3703"]

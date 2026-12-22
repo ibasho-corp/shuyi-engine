@@ -4,7 +4,7 @@ title: "Parked: 3D space: Fx12, vectors, rotations and Angle16, the shuyi-3d cra
 type: feature
 milestone: "Engine: 3D"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: blocked
 blocked_by: ["2139", "2184", "2003"]

@@ -3,7 +3,7 @@ id: "3439"
 title: "shuyi docs searches the API too: the plain-text listing as Api hits, and the doc aliases as their terms"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

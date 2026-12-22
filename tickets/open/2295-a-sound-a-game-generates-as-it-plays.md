@@ -3,7 +3,7 @@ id: "2295"
 title: "A sound a game generates as it plays: a sample source the mixer pulls each buffer, started and stopped by handle like a looped sound"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []

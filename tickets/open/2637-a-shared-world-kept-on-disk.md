@@ -3,7 +3,7 @@ id: "2637"
 title: "A shared world kept on disk: a snapshot and a journal written so a crash loses at most a second, restored at start, and a daily backup"
 type: feature
 milestone: "Engine: networking"
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2636"]

@@ -3,7 +3,7 @@ id: "3279"
 title: "A \"Made with Shuyi Engine\" card before a game's first screen, on unless the game turns it off"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2874"]

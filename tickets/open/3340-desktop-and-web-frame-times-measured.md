@@ -3,7 +3,7 @@ id: "3340"
 title: The desktop and web targets measure real frame times, on CI's runners first and then on a real machine
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

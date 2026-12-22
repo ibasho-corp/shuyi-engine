@@ -3,7 +3,7 @@ id: "2583"
 title: The debug step plays over the live link and in a capture plan
 type: feature
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

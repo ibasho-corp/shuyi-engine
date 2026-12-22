@@ -4,7 +4,7 @@ title: "shuyi new --kind idle writes a game played on panels: a frame with a sid
 type: feature
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2794", "4132", "4130", "2894"]

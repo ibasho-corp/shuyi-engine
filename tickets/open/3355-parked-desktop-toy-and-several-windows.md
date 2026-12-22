@@ -3,7 +3,7 @@ id: "3355"
 title: "Parked: Desktop toys and several windows on the winit backend: transparent, undecorated, click-through and always-on-top windows moved by the game, and a frame's surfaces in windows of their own"
 type: feature
 milestone: "Engine: in-house platform"
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["3326", "3328"]

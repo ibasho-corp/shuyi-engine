@@ -4,7 +4,7 @@ title: "The examples' web releases are built once: drop the wasm job's duplicate
 type: infra
 milestone: After MVP
 tier: 2
-model: haiku-5.5 / gpt-6-luna
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []

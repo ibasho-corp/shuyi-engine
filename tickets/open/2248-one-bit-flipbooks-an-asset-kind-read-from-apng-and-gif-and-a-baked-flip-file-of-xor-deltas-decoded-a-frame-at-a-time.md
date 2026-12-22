@@ -3,7 +3,7 @@ id: "2248"
 title: "One-bit flipbooks: an asset kind read from APNG and GIF, and a baked .flip file of XOR deltas decoded a frame at a time"
 type: feature
 milestone: "Engine: demos"
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: []

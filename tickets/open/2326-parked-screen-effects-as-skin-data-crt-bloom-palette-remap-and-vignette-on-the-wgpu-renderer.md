@@ -4,7 +4,7 @@ title: "Screen effects as skin data: a chain of passes over the painted frame (C
 type: feature
 milestone: "Engine: 2D effects"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: ["3034", "2018", "2340", "3325"]

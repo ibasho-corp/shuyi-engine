@@ -4,7 +4,7 @@ title: "A top-down racer example: cars that steer and drift in fixed point, a tr
 type: feature
 milestone: "Engine: examples"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["1119", "1122", "2335", "2122", "2124", "2158"]

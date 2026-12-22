@@ -4,7 +4,7 @@ title: "Music on the short path: audio.ron's music cues played, the music clock 
 type: feature
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: ["2225"]

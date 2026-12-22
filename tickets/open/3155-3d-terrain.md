@@ -4,7 +4,7 @@ title: "3D terrain: a height picture drawn in tiles with levels of detail, groun
 type: feature
 milestone: "Engine: 3D"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: ["3115", "3119", "3144"]

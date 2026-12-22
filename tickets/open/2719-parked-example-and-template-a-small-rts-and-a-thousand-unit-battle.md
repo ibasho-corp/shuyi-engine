@@ -4,7 +4,7 @@ title: "Example and template: a small RTS against the computer, and a thousand-u
 type: feature
 milestone: "Engine: real-time strategy"
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: ["2715", "2716", "2734", "2501", "2004"]

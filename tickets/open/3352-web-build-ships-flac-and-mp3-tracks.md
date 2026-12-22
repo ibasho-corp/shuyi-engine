@@ -3,7 +3,7 @@ id: "3352"
 title: "The web build ships a game's FLAC and MP3 music tracks and voice clips, not only its OGG ones"
 type: bug
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

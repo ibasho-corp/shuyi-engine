@@ -4,7 +4,7 @@ title: "Input that asks less of the hands: hold or toggle per action, and the re
 type: feature
 milestone: "Engine: accessibility"
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3042"]

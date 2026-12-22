@@ -4,7 +4,7 @@ title: "Positional sound in split screen: a listener per view, each sound played
 type: feature
 milestone: "Engine: real time"
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: ["2363", "2386"]

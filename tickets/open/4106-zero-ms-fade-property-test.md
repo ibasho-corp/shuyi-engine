@@ -3,7 +3,7 @@ id: "4106"
 title: "The transition property test knows a fade of 0 ms is a cut"
 type: bug
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []

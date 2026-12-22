@@ -3,7 +3,7 @@ id: "3793"
 title: "A `patch` whose answer is lost after its write can be told apart and its undo recovered"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: ["3773"]

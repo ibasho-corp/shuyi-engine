@@ -4,7 +4,7 @@ title: "Parked: The 3D slice in the window: 3103's software raster drawn as a pi
 type: feature
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["3103"]

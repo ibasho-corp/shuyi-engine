@@ -3,7 +3,7 @@ id: "2869"
 title: "docs/continuity.md lists the services the project runs on, by name only, and the tickets that would add rows add one line each"
 type: infra
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []

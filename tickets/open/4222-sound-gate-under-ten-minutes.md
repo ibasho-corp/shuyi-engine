@@ -3,7 +3,7 @@ id: "4222"
 title: "After quad-snd, the sound gate becomes one that checks the in-house sound alone and finishes in under 10 minutes"
 type: infra
 milestone: "Engine: in-house platform"
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["3079"]

@@ -4,7 +4,7 @@ title: "A local-players template part: shuyi new asks how many play at once on o
 type: feature
 milestone: "Engine: real time"
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2774", "2502", "2503", "1122", "3424"]

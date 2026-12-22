@@ -4,7 +4,7 @@ title: "A message log widget: event lines with colour roles, repeats folded, a f
 type: feature
 milestone: "Engine: roguelikes"
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

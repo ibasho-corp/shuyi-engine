@@ -3,7 +3,7 @@ id: "2097"
 title: "The engine's own matches on its non-exhaustive enums name every variant, checked on nightly"
 type: infra
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

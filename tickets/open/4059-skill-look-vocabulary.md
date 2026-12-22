@@ -4,7 +4,7 @@ title: "A shipped skill for how a game looks: the lighting and composition vocab
 type: feature
 milestone: After MVP
 tier: 2
-model: fable-5.2 / gpt-6.3-astra
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []

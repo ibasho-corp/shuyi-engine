@@ -3,7 +3,7 @@ id: "2264"
 title: "Parked: A pack's paths read from its index when asked, not leaked, for the DS's heap"
 type: feature
 milestone: "Parked: export targets"
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["2263"]
