@@ -42,11 +42,17 @@ Nick's Chapter 1 playtest (game ticket 0804):
 ## Phase 2: the MVP, parity with the game
 
 <!-- Left before the release: written on main by the adr-index bot (cargo xtask roadmap) from tickets/; no PR edits it. -->
-*1 ticket is left before the first release (2005).*
+*7 tickets are left before the first release (2005).*
 
 | Ticket | What | Ready |
 | --- | --- | --- |
 | 2847 | Agent-written code has a provenance policy, and a PR that adds license text outside a notice file fails | ready |
+| 3079 | Remove quad-snd only after the complete audio parity matrix passes | ready |
+| 3747 | A new agent's first hour has none of the small failures the first smoke test hit | ready |
+| 4247 | Every published crate builds from its own package, and CI proves it | ready |
+| 4248 | The version policy is an ADR, SECURITY.md says how to report, and the README says what 0.1 promises | ready |
+| 4249 | A game on an engine from crates.io: new names the released version, and modules and add work without a checkout | ready |
+| 4250 | The release workflow is written and rehearsed before the first tag: checks, a draft with every file, then the publish | ready |
 <!-- End of the list. -->
 
 The engine does everything the game needs today, from this repository,
@@ -844,7 +850,7 @@ Nick ran a sweep of the engine through Lauren Tan's four "delusional" prompts. T
 | 4109 | The options skin paints every label whole with its arrows inside the panel, held by a property over generated views, fixing the overflow at labels of 38 cells or more |
 | 4110 | The power-cut suite cuts inside recover() and inside the sweep after a restart, and runs every pair of operations on two keys |
 | 4111 | A framed panel anywhere draws exactly the unbounded panel cut at the buffer's edge: an oracle property for panel_border, title_plate and nine_slice |
-| 4112 | A glyph-buffer fill that misses every item leaves the item list untouched: a property for cut_items |
+| 4112 (done) | A glyph-buffer fill that misses every item leaves the item list untouched: a property for cut_items |
 
 **Implicit invariants, proved or broken.** Invariants the code relies on but never states, stated as properties, proved where they can be, and fixed where a counterexample was found.
 

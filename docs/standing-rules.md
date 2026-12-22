@@ -32,9 +32,10 @@ What the engine is for, the MVP, 1.0 and the end goal.
 - [`D-2026-12-12.2`](decisions.md#2026-12-12-shuyi-crew-is-required-to-develop-the-engine-and-the-game-and-optional-to-use-the-engine): Using the engine never requires it. (narrowed by [`D-2026-12-20.3`](decisions.md#2026-12-20-shuyi-crew-and-shuyi-studio-are-a-sidecar-install-the-engine-recommends-never-one-it-hands-on))
 - [`D-2026-12-14.5`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): A one-week sprint, 2026-12-15 to 2026-12-21
 - [`D-2026-12-16.2`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): 0.1.0 ships soon, before Shuyi Crew and Shuyi Studio are ready.
-- [`D-2026-12-16.3`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): Genre coverage waits for Shuyi Crew and Shuyi Studio.
-- [`D-2026-12-16.6`](decisions.md#2026-12-16-the-sprints-free-movement-action-kit-and-3d-slice-pause): The sprint's genre lanes are parked.
+- [`D-2026-12-16.3`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): Genre coverage waits for Shuyi Crew and Shuyi Studio. (narrowed by [`D-2026-12-21.3`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed), [`D-2026-12-21.4`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed))
 - [`D-2026-12-20.1`](decisions.md#2026-12-20-shuyi-crew-and-shuyi-studio-are-a-sidecar-install-the-engine-recommends-never-one-it-hands-on): Shuyi Crew and Shuyi Studio are a sidecar install.
+- [`D-2026-12-21.3`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): Real-time work starts once 0.1.0 is out.
+- [`D-2026-12-21.4`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): 3D stays parked.
 
 ## game
 
@@ -59,9 +60,10 @@ The engine and Visions of Shuyi.
 - [`D-2026-11-28.19`](decisions.md#2026-11-28-after-trails-a-first-person-online-dungeon-world-signed-in-through-github-or-discord-with-free-text-chat): This does not answer the game's 0053: nothing networked reaches Visions of Shuyi through this decision (ADR-0006 §10).
 - [`D-2026-11-28.45`](decisions.md#2026-11-28-games-show-a-made-with-shuyi-engine-card-unless-they-turn-it-off): Visions of Shuyi shows the card
 - [`D-2026-12-01.5`](decisions.md#2026-12-01-what-10-is-for): Animation clips and animated tiles are in 1.0
-- [`D-2026-12-14.1`](decisions.md#2026-12-14-the-default-sound-waits-for-the-game-sessions-pick-as-before-and-follow-ups-join-the-release-on-their-own): The default sound stays unpublishable on purpose
 - [`D-2026-12-19.2`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): Visions of Shuyi does the CRA's minimal steps, with no lawyer.
 - [`D-2026-12-20.2`](decisions.md#2026-12-20-shuyi-crew-and-shuyi-studio-are-a-sidecar-install-the-engine-recommends-never-one-it-hands-on): Visions of Shuyi pins its own Shuyi Crew.
+- [`D-2026-12-21.2`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): quad-snd goes before 0.1.0.
+- [`D-2026-12-21.6`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): Visions of Shuyi has no Intel Mac build.
 
 ## parking
 
@@ -110,13 +112,14 @@ What is parked, and what is unparked.
 - [`D-2026-11-25.5`](decisions.md#2026-11-25-the-next-example-is-an-online-light-trail-arena-served-free-with-bots-in-empty-seats): This unparks, for the example only
 - [`D-2026-11-25.6`](decisions.md#2026-11-25-the-next-example-is-an-online-light-trail-arena-served-free-with-bots-in-empty-seats): The rest of networking stays parked. (narrowed by [`D-2026-11-28.17`](decisions.md#2026-11-28-after-trails-a-first-person-online-dungeon-world-signed-in-through-github-or-discord-with-free-text-chat), [`D-2026-11-28.28`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star))
 - [`D-2026-11-25.7`](decisions.md#2026-11-25-the-research-scripts-move-to-a-repository-of-their-own): 2093 is unparked and no longer waits for 3083.
-- [`D-2026-11-28.17`](decisions.md#2026-11-28-after-trails-a-first-person-online-dungeon-world-signed-in-through-github-or-discord-with-free-text-chat): This unparks, for delve only (narrowed by [`D-2026-11-28.28`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star))
+- [`D-2026-11-28.17`](decisions.md#2026-11-28-after-trails-a-first-person-online-dungeon-world-signed-in-through-github-or-discord-with-free-text-chat): This unparks, for delve only (narrowed by [`D-2026-11-28.28`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star), [`D-2026-12-21.7`](decisions.md#2026-12-21-delve-waits-for-trails-online-and-the-ecs-waits-for-020))
 - [`D-2026-11-28.28`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star): Unparked to tier 2 (narrowed by [`D-2026-12-16.3`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio))
 - [`D-2026-11-28.29`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star): Still parked
 - [`D-2026-11-28.37`](decisions.md#2026-11-28-the-north-star-a-studio-for-games-in-one-pane): The north star, tier 3, is Shuyi Studio
 - [`D-2026-12-08.2`](decisions.md#2026-12-08-shuyi-engine-crew-and-studio-are-never-monetized-the-mod-leads-to-an-app-if-billing-allows): The mod is the starting point; a native app is the aim, if billing allows.
 - [`D-2026-12-14.7`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): A 3D slice joins the sprint
-- [`D-2026-12-16.6`](decisions.md#2026-12-16-the-sprints-free-movement-action-kit-and-3d-slice-pause): The sprint's genre lanes are parked.
+- [`D-2026-12-21.3`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): Real-time work starts once 0.1.0 is out.
+- [`D-2026-12-21.4`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): 3D stays parked.
 
 ## features
 
@@ -177,8 +180,9 @@ What the engine offers a game: modules, kinds of game, 3D.
 - [`D-2026-12-14.7`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): A 3D slice joins the sprint
 - [`D-2026-12-14.9`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): Voices come from Qwen3-TTS
 - [`D-2026-12-14.10`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): Blender is the outside modelling tool
-- [`D-2026-12-16.3`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): Genre coverage waits for Shuyi Crew and Shuyi Studio.
+- [`D-2026-12-16.3`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): Genre coverage waits for Shuyi Crew and Shuyi Studio. (narrowed by [`D-2026-12-21.3`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed), [`D-2026-12-21.4`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed))
 - [`D-2026-12-19.6`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): `shuyi new` asks whether a game shows the made-with card.
+- [`D-2026-12-21.8`](decisions.md#2026-12-21-delve-waits-for-trails-online-and-the-ecs-waits-for-020): The ECS is for 0.2.0.
 
 ## examples
 
@@ -200,7 +204,7 @@ The examples and demos.
 - [`D-2026-11-28.14`](decisions.md#2026-11-28-after-trails-a-first-person-online-dungeon-world-signed-in-through-github-or-discord-with-free-text-chat): Players sign in through GitHub or Discord (OAuth).
 - [`D-2026-11-28.15`](decisions.md#2026-11-28-after-trails-a-first-person-online-dungeon-world-signed-in-through-github-or-discord-with-free-text-chat): Chat is free text, unfiltered, with mute and block, and no reports.
 - [`D-2026-11-28.16`](decisions.md#2026-11-28-after-trails-a-first-person-online-dungeon-world-signed-in-through-github-or-discord-with-free-text-chat): Hosting is always free.
-- [`D-2026-11-28.17`](decisions.md#2026-11-28-after-trails-a-first-person-online-dungeon-world-signed-in-through-github-or-discord-with-free-text-chat): This unparks, for delve only (narrowed by [`D-2026-11-28.28`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star))
+- [`D-2026-11-28.17`](decisions.md#2026-11-28-after-trails-a-first-person-online-dungeon-world-signed-in-through-github-or-discord-with-free-text-chat): This unparks, for delve only (narrowed by [`D-2026-11-28.28`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star), [`D-2026-12-21.7`](decisions.md#2026-12-21-delve-waits-for-trails-online-and-the-ecs-waits-for-020))
 - [`D-2026-11-28.18`](decisions.md#2026-11-28-after-trails-a-first-person-online-dungeon-world-signed-in-through-github-or-discord-with-free-text-chat): The new tickets
 - [`D-2026-11-28.20`](decisions.md#2026-11-28-after-trails-a-first-person-online-dungeon-world-signed-in-through-github-or-discord-with-free-text-chat): delve's server admits players from the United States only.
 - [`D-2026-11-28.21`](decisions.md#2026-11-28-after-trails-a-first-person-online-dungeon-world-signed-in-through-github-or-discord-with-free-text-chat): No personal data comes of it.
@@ -210,6 +214,7 @@ The examples and demos.
 - [`D-2026-11-28.25`](decisions.md#2026-11-28-after-trails-a-first-person-online-dungeon-world-signed-in-through-github-or-discord-with-free-text-chat): Trails is unchanged.
 - [`D-2026-12-14.5`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): A one-week sprint, 2026-12-15 to 2026-12-21
 - [`D-2026-12-14.8`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): Overnight runs use Claude Code only for now
+- [`D-2026-12-21.7`](decisions.md#2026-12-21-delve-waits-for-trails-online-and-the-ecs-waits-for-020): Delve waits for trails online.
 
 ## targets
 
@@ -237,6 +242,7 @@ The systems a game is exported to.
 - [`D-2026-11-29.7`](decisions.md#2026-11-29-macs-from-the-m1-on-no-older-macs): The Intel half of what we build goes
 - [`D-2026-12-03.5`](decisions.md#2026-12-03-a-linux-game-needs-alsas-library-and-tells-the-player-when-its-missing): A Linux package needs `libasound.so.2` to start.
 - [`D-2026-12-03.6`](decisions.md#2026-12-03-a-linux-game-needs-alsas-library-and-tells-the-player-when-its-missing): A player without it is told so, in words.
+- [`D-2026-12-21.6`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): Visions of Shuyi has no Intel Mac build.
 
 ## platform
 
@@ -251,7 +257,7 @@ The in-house platform layer and what it replaces.
 - [`D-2026-10-31.1`](decisions.md#2026-10-31-sound-takes-the-hybrid-path-behind-automated-parity-gates): Choose the hybrid ownership plan: library codecs and desktop output, an owned small mixer and current-loader browser bridge. (narrowed by [`D-2026-10-31.5`](decisions.md#2026-10-31-the-sound-build-chain-starts-now-ahead-of-the-mvp))
 - [`D-2026-11-12.1`](decisions.md#2026-11-12-in-house-web-saves-unparked): 3033 is unparked
 - [`D-2026-11-12.2`](decisions.md#2026-11-12-in-house-web-saves-unparked): The rest of the in-house platform layer stays parked
-- [`D-2026-11-14.2`](decisions.md#2026-11-14-no-run-of-breaking-versions-after-the-mvp): The sound backend's swap and the controllers' swap stay internal after the release: games never see quad-snd or gilrs.
+- [`D-2026-11-14.2`](decisions.md#2026-11-14-no-run-of-breaking-versions-after-the-mvp): The sound backend's swap and the controllers' swap stay internal after the release: games never see quad-snd or gilrs. (narrowed by [`D-2026-12-21.2`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed))
 - [`D-2026-11-22.1`](decisions.md#2026-11-22-in-house-file-embedding-unparked): 2215 is unparked
 - [`D-2026-11-22.2`](decisions.md#2026-11-22-in-house-file-embedding-unparked): The rest of the in-house platform layer stays parked
 - [`D-2026-11-22.3`](decisions.md#2026-11-22-the-research-of-replacing-macroquad-unparked-not-the-build): 3034 is unparked
@@ -281,10 +287,10 @@ The engine's sound and its replacement of quad-snd.
 - [`D-2026-10-31.8`](decisions.md#2026-10-31-the-sound-replacement-stays-reversible): After 3079 it is harder, as he says: a revert, which later work can conflict with.
 - [`D-2026-10-31.9`](decisions.md#2026-10-31-the-sound-replacement-stays-reversible): Making the new backend the default (3084) and deleting quad-snd (3079) are separate steps.
 - [`D-2026-10-31.10`](decisions.md#2026-10-31-the-sound-replacement-stays-reversible): How this is held is technical: ADR-0068.
-- [`D-2026-11-14.2`](decisions.md#2026-11-14-no-run-of-breaking-versions-after-the-mvp): The sound backend's swap and the controllers' swap stay internal after the release: games never see quad-snd or gilrs.
+- [`D-2026-11-14.2`](decisions.md#2026-11-14-no-run-of-breaking-versions-after-the-mvp): The sound backend's swap and the controllers' swap stay internal after the release: games never see quad-snd or gilrs. (narrowed by [`D-2026-12-21.2`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed))
 - [`D-2026-12-03.5`](decisions.md#2026-12-03-a-linux-game-needs-alsas-library-and-tells-the-player-when-its-missing): A Linux package needs `libasound.so.2` to start.
-- [`D-2026-12-14.1`](decisions.md#2026-12-14-the-default-sound-waits-for-the-game-sessions-pick-as-before-and-follow-ups-join-the-release-on-their-own): The default sound stays unpublishable on purpose
 - [`D-2026-12-16.7`](decisions.md#2026-12-16-windows-sound-takes-a-buffer-of-about-32-ms-so-the-audio-engines-early-pulls-never-cut-it): The in-house Windows output asks for a buffer of about 32 ms, enough for the audio engine to take three periods of 10 ms at once, rather than the system's…
+- [`D-2026-12-21.2`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): quad-snd goes before 0.1.0.
 
 ## networking
 
@@ -312,6 +318,7 @@ Online play, servers and their hosting.
 - [`D-2026-11-28.23`](decisions.md#2026-11-28-after-trails-a-first-person-online-dungeon-world-signed-in-through-github-or-discord-with-free-text-chat): A check by address is not airtight.
 - [`D-2026-11-28.24`](decisions.md#2026-11-28-after-trails-a-first-person-online-dungeon-world-signed-in-through-github-or-discord-with-free-text-chat): The legal flag stays as it is, for the US.
 - [`D-2026-11-28.50`](decisions.md#2026-11-28-a-green-main-only-at-a-release-nicks-own-order-and-shuyi-net-in-01): `shuyi-net` may publish in 0.1
+- [`D-2026-12-21.7`](decisions.md#2026-12-21-delve-waits-for-trails-online-and-the-ecs-waits-for-020): Delve waits for trails online.
 
 ## tools
 
@@ -410,6 +417,7 @@ Comparisons with other engines.
 - [`D-2026-12-14.12`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): The numbers go on the website
 - [`D-2026-12-14.13`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): Codex follows, off the critical path
 - [`D-2026-12-14.14`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): By hand and before each release, never on a schedule
+- [`D-2026-12-21.5`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): One blind round, once.
 
 ## names
 
@@ -511,7 +519,7 @@ What a release waits for, and how it publishes.
 - [`D-2026-11-05.2`](decisions.md#2026-11-05-the-first-release-waits-for-everything-before-going-public): The first release (2005) is the public launch
 - [`D-2026-11-05.3`](decisions.md#2026-11-05-the-first-release-waits-for-everything-before-going-public): Breaks already planned land before the release (narrowed by [`D-2026-12-01.1`](decisions.md#2026-12-01-what-10-is-for))
 - [`D-2026-11-05.5`](decisions.md#2026-11-05-the-first-release-waits-for-everything-before-going-public): This sharpens "no real version before the engine is stable" (2026-10-21): stable means the tickets above are done.
-- [`D-2026-11-14.2`](decisions.md#2026-11-14-no-run-of-breaking-versions-after-the-mvp): The sound backend's swap and the controllers' swap stay internal after the release: games never see quad-snd or gilrs.
+- [`D-2026-11-14.2`](decisions.md#2026-11-14-no-run-of-breaking-versions-after-the-mvp): The sound backend's swap and the controllers' swap stay internal after the release: games never see quad-snd or gilrs. (narrowed by [`D-2026-12-21.2`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed))
 - [`D-2026-11-14.3`](decisions.md#2026-11-14-no-run-of-breaking-versions-after-the-mvp): A breaking release after the MVP is fine for 3D (31xx) and other work of that size.
 - [`D-2026-11-18.1`](decisions.md#2026-11-18-a-release-publishes-nowhere-until-the-developer-picks-where): A tag's release publishes nowhere by default
 - [`D-2026-11-18.2`](decisions.md#2026-11-18-a-release-publishes-nowhere-until-the-developer-picks-where): The developer picks where it publishes
@@ -541,7 +549,6 @@ What a release waits for, and how it publishes.
 - [`D-2026-12-01.6`](decisions.md#2026-12-01-what-10-is-for): 1.0 is for turn-based and grid games drawn as pixel art, and says so.
 - [`D-2026-12-01.7`](decisions.md#2026-12-01-what-10-is-for): Tier 2, after 1.0, unchanged
 - [`D-2026-12-01.8`](decisions.md#2026-12-01-what-10-is-for): The tickets
-- [`D-2026-12-14.1`](decisions.md#2026-12-14-the-default-sound-waits-for-the-game-sessions-pick-as-before-and-follow-ups-join-the-release-on-their-own): The default sound stays unpublishable on purpose
 - [`D-2026-12-14.3`](decisions.md#2026-12-14-the-default-sound-waits-for-the-game-sessions-pick-as-before-and-follow-ups-join-the-release-on-their-own): A follow-up joins the release on its own
 - [`D-2026-12-14.6`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): The release goes on in parallel
 - [`D-2026-12-14.14`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): By hand and before each release, never on a schedule
@@ -549,6 +556,8 @@ What a release waits for, and how it publishes.
 - [`D-2026-12-16.4`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): The release drops 15 process blockers and the cookbook.
 - [`D-2026-12-16.5`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): Follow-ups still join on their own, and sessions pick as before.
 - [`D-2026-12-19.7`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): The community files stay as decided on 2026-11-01.
+- [`D-2026-12-21.2`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): quad-snd goes before 0.1.0.
+- [`D-2026-12-21.8`](decisions.md#2026-12-21-delve-waits-for-trails-online-and-the-ecs-waits-for-020): The ECS is for 0.2.0.
 
 ## security
 
@@ -627,7 +636,6 @@ How the engine is developed: tickets, pull requests, CI, reviews.
 - [`D-2026-12-12.3`](decisions.md#2026-12-12-shuyi-crew-is-required-to-develop-the-engine-and-the-game-and-optional-to-use-the-engine): The engine pins a Shuyi Crew release
 - [`D-2026-12-12.6`](decisions.md#2026-12-12-the-engine-pins-shuyi-crew-by-revision-until-it-ships-versions): Now, a revision
 - [`D-2026-12-12.7`](decisions.md#2026-12-12-the-engine-pins-shuyi-crew-by-revision-until-it-ships-versions): Later, a version in `Cargo.toml`
-- [`D-2026-12-13.2`](decisions.md#2026-12-13-the-tickets-model-pairs-move-to-the-current-models): The pairs name current models on both sides
 - [`D-2026-12-13.3`](decisions.md#2026-12-13-the-tickets-model-pairs-move-to-the-current-models): Open and parked tickets' `model` lines are rewritten
 - [`D-2026-12-14.2`](decisions.md#2026-12-14-the-default-sound-waits-for-the-game-sessions-pick-as-before-and-follow-ups-join-the-release-on-their-own): 3559 is answered by the decision of 2026-11-28
 - [`D-2026-12-14.3`](decisions.md#2026-12-14-the-default-sound-waits-for-the-game-sessions-pick-as-before-and-follow-ups-join-the-release-on-their-own): A follow-up joins the release on its own
@@ -637,6 +645,7 @@ How the engine is developed: tickets, pull requests, CI, reviews.
 - [`D-2026-12-16.1`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): No person reads or reviews the code.
 - [`D-2026-12-16.5`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): Follow-ups still join on their own, and sessions pick as before.
 - [`D-2026-12-19.4`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): Agent-written code gets a one-page policy and a check.
+- [`D-2026-12-21.1`](decisions.md#2026-12-21-open-tickets-name-opus-56-or-sonnet-56): An open ticket names Opus 5.6 or Sonnet 5.6.
 
 ## crew
 
@@ -718,3 +727,4 @@ What costs money, and who pays.
 - [`D-2026-12-19.1`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): The engine is a non-commercial open-source project under the CRA.
 - [`D-2026-12-19.2`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): Visions of Shuyi does the CRA's minimal steps, with no lawyer.
 - [`D-2026-12-19.3`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): No lawyer for any of this.
+- [`D-2026-12-21.5`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): One blind round, once.
