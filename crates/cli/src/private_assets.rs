@@ -22,6 +22,7 @@ use std::process::Command;
 
 use shuyi_assets::credits::{self, Places};
 
+use crate::contract::paths::readied;
 use crate::project::{Credited, PrivateAssets};
 use crate::web::copy_tree;
 
@@ -197,7 +198,7 @@ fn fetch(
     };
     let mut copied = String::new();
     for copy in &rules.copies {
-        if let Some(files) = copy_out(&checkout.join(&copy.from), &root.join(&copy.to))? {
+        if let Some(files) = copy_out(&checkout.join(&copy.from), root, &copy.to)? {
             // Writing to a `String` can't fail.
             let _ = write!(
                 copied,
@@ -209,17 +210,21 @@ fn fetch(
     Ok(format!("{name}/ is at {pin} ({holds}){copied}"))
 }
 
-/// Replaces `dst` with a copy of the checkout's folder `src`, returning
-/// how many files it holds. With no such folder, `dst` is left as it is
-/// and `None` is returned.
-fn copy_out(src: &Path, dst: &Path) -> Result<Option<usize>, String> {
+/// Replaces the folder `to` of the project at `root` with a copy of the
+/// checkout's folder `src`, returning how many files it holds. With no such
+/// folder, `to` is left as it is and `None` is returned. A `to` that
+/// [`readied`] never empties is refused: an earlier copy is its only proof.
+fn copy_out(src: &Path, root: &Path, to: &str) -> Result<Option<usize>, String> {
     if !src.is_dir() {
         return Ok(None);
     }
-    if dst.exists() {
-        fs::remove_dir_all(dst).map_err(|e| format!("clear {}: {e}", dst.display()))?;
-    }
-    copy_tree(src, dst, &|_| true).map(Some)
+    let dst = readied(root, &root.join(to), |_| true).map_err(|unfit| {
+        format!(
+            "`private_assets`: a copy's `to`, `{to}`, {unfit}: each sync replaces all of it, \
+             so give it a folder of its own"
+        )
+    })?;
+    copy_tree(src, &dst, &|_| true).map(Some)
 }
 
 /// The paths (`/`-separated, relative to `dir`, each after `prefix`) of
@@ -637,14 +642,14 @@ mod tests {
         fs::create_dir_all(root.join("dst")).unwrap();
         fs::write(root.join("dst/kept.ogg"), "kept").unwrap();
         // No source, or a file by that name: nothing happens.
-        assert_eq!(copy_out(&root.join("src"), &root.join("dst")), Ok(None));
+        assert_eq!(copy_out(&root.join("src"), &root, "dst"), Ok(None));
         fs::write(root.join("src"), "a file").unwrap();
-        assert_eq!(copy_out(&root.join("src"), &root.join("dst")), Ok(None));
+        assert_eq!(copy_out(&root.join("src"), &root, "dst"), Ok(None));
         assert!(root.join("dst/kept.ogg").is_file());
         // An empty source empties the destination.
         fs::remove_file(root.join("src")).unwrap();
         fs::create_dir_all(root.join("src")).unwrap();
-        assert_eq!(copy_out(&root.join("src"), &root.join("dst")), Ok(Some(0)));
+        assert_eq!(copy_out(&root.join("src"), &root, "dst"), Ok(Some(0)));
         assert!(!root.join("dst/kept.ogg").exists());
         fs::remove_dir_all(&root).unwrap();
     }

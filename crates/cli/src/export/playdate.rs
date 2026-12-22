@@ -29,7 +29,7 @@ use super::{
 };
 use crate::app_info;
 use crate::codec;
-use crate::contract::bake::{BakeInput, bake};
+use crate::contract::bake::{AUDIO_MARKER, BakeInput, bake};
 use crate::contract::target::{Level, TargetCheck, TargetProblem, engine_profiles};
 use crate::game::GameTools;
 use crate::notices::{self, Build, Section, Text, Work};
@@ -741,7 +741,8 @@ fn place_audio(cx: &ExportCx, dirs: &Dirs) -> Result<bool, ExportError> {
     }
     let names = fs::read_dir(&baked)
         .map_err(|e| ExportError::Build(format!("read {}: {e}", baked.display())))?;
-    for entry in names.flatten() {
+    // The bake's mark stays behind: it is no sound of the game.
+    for entry in names.flatten().filter(|e| e.file_name() != AUDIO_MARKER) {
         let to = dirs.source.join(entry.file_name());
         fs::rename(entry.path(), &to)
             .map_err(|e| ExportError::Build(format!("move to {}: {e}", to.display())))?;

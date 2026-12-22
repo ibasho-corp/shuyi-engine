@@ -33,6 +33,7 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 
+use crate::contract::paths::emptiable;
 use crate::export::paths;
 use crate::notices::{self, EngineFile, Section, Work};
 use crate::project::Web;
@@ -366,7 +367,7 @@ pub(crate) fn package(
 
 /// `path` absolute with its `.` and `..` worked out, without reading the
 /// disk: what it names need not exist yet.
-fn resolved(path: &Path) -> PathBuf {
+pub(crate) fn resolved(path: &Path) -> PathBuf {
     let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
     let mut out = PathBuf::new();
     for part in absolute.components() {
@@ -403,15 +404,14 @@ fn refuse_dist(rules: &Web, root: &Path, dist: &Path, wasm: &Path) -> Result<(),
             ));
         }
     }
-    for marker in [".git", "Cargo.toml"] {
-        if dist.join(marker).exists() {
-            return Err(format!(
-                "`web.dist` is `{configured}`, and each build replaces all of it, which holds \
-                 {marker}: give the web build a folder of its own, such as `dist/web`"
-            ));
-        }
-    }
-    Ok(())
+    // No proof is asked: its files are served as they are, and a folder of
+    // an older build has no mark.
+    emptiable(root, dist, |_| true).map(drop).map_err(|unfit| {
+        format!(
+            "`web.dist` is `{configured}`, and each build replaces all of it, but it {unfit}: \
+             give the web build a folder of its own, such as `dist/web`"
+        )
+    })
 }
 
 /// Replaces everything in `dist` with what is in `staging`. The folder

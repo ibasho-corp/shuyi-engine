@@ -7,8 +7,17 @@
 //! Its rules are those of a bundle layer's paths (`check_path` in
 //! `shuyi-assets`' `bundle.rs`), with a backslash read as a separator
 //! instead of refused, as an agent on Windows writes one.
+//!
+//! Where a path leads says nothing of what is already there. A run that
+//! empties a folder for its output asks [`emptiable`], or takes the folder
+//! from [`readied`], whoever gave the path: a person or an agent.
 
 use std::fmt;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use crate::web::{is_under, resolved};
 
 /// Why a path isn't one from its folder that stays inside it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -63,9 +72,299 @@ pub(crate) fn inside(given: &str) -> Result<(), BadOutput> {
     Ok(())
 }
 
+/// Why a folder can't be emptied for a run's output.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Unfit {
+    /// It is the project's folder or holds it, as an empty path and `.` do.
+    Project,
+    /// It is, or holds, this `.git` or `Cargo.toml`.
+    Keeps(PathBuf),
+    /// It is a file.
+    File,
+    /// It holds files, and nothing says an earlier run made it.
+    Unproven,
+    /// It can't be read, or emptied: why.
+    Failed(String),
+}
+
+impl fmt::Display for Unfit {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Project => f.write_str("is the project's folder, or holds it"),
+            Self::Keeps(kept) => write!(f, "is or holds {}", kept.display()),
+            Self::File => f.write_str("is a file, not a folder"),
+            Self::Unproven => f.write_str("holds files, and nothing says an earlier run made it"),
+            Self::Failed(why) => write!(f, "can't be emptied ({why})"),
+        }
+    }
+}
+
+/// What no output folder is or holds: a repository, or a package.
+const KEPT: [&str; 2] = [".git", "Cargo.toml"];
+
+/// `folder`, absolute with its `.` and `..` worked out, if a run of the
+/// project at `project` may empty it for its output: it isn't the project's
+/// folder and doesn't hold it, neither is nor holds a `.git` or a
+/// `Cargo.toml`, and is missing, empty, or one `made_here` says an earlier
+/// run made. Removes nothing.
+pub(crate) fn emptiable(
+    project: &Path,
+    folder: &Path,
+    made_here: impl FnOnce(&Path) -> bool,
+) -> Result<PathBuf, Unfit> {
+    let folder = resolved(folder);
+    // As written, and as the disk has it: a link, or another letter case.
+    let real = |path: &Path| fs::canonicalize(path).unwrap_or_else(|_| resolved(path));
+    if is_under(project, &folder) || real(project).starts_with(real(&folder)) {
+        return Err(Unfit::Project);
+    }
+    if folder.file_name().is_some_and(is_kept) {
+        return Err(Unfit::Keeps(folder));
+    }
+    let failed = |e: io::Error| Unfit::Failed(e.to_string());
+    match fs::metadata(&folder) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(folder),
+        Err(e) => return Err(failed(e)),
+        Ok(found) if !found.is_dir() => return Err(Unfit::File),
+        Ok(_) => {}
+    }
+    if let Some(kept) = kept_below(&folder).map_err(failed)? {
+        return Err(Unfit::Keeps(kept));
+    }
+    let empty = fs::read_dir(&folder).map_err(failed)?.next().is_none();
+    if empty || made_here(&folder) {
+        Ok(folder)
+    } else {
+        Err(Unfit::Unproven)
+    }
+}
+
+/// Removes `folder` with all it holds, if [`emptiable`] allows it, and
+/// answers where to make it anew.
+pub(crate) fn readied(
+    project: &Path,
+    folder: &Path,
+    made_here: impl FnOnce(&Path) -> bool,
+) -> Result<PathBuf, Unfit> {
+    let folder = emptiable(project, folder, made_here)?;
+    if folder.exists() {
+        fs::remove_dir_all(&folder).map_err(|e| Unfit::Failed(e.to_string()))?;
+    }
+    Ok(folder)
+}
+
+/// Whether `name` is one of [`KEPT`], in any letter case.
+fn is_kept(name: &std::ffi::OsStr) -> bool {
+    KEPT.iter().any(|kept| name.eq_ignore_ascii_case(kept))
+}
+
+/// The first of [`KEPT`] anywhere under `folder`. A link isn't followed, as
+/// removing the folder wouldn't follow it either.
+fn kept_below(folder: &Path) -> io::Result<Option<PathBuf>> {
+    let mut todo = vec![folder.to_path_buf()];
+    while let Some(at) = todo.pop() {
+        for entry in fs::read_dir(at)? {
+            let entry = entry?;
+            if is_kept(&entry.file_name()) {
+                return Ok(Some(entry.path()));
+            }
+            if entry.file_type()?.is_dir() {
+                todo.push(entry.path());
+            }
+        }
+    }
+    Ok(None)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{BadOutput, inside};
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    use super::{BadOutput, Unfit, emptiable, inside, readied};
+
+    /// A new project's folder for test `name`, with a file of its own.
+    fn project(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("shuyi-paths-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("files")).unwrap();
+        fs::write(dir.join("files/data.ron"), "()").unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_folder_that_is_missing_empty_or_proven_is_emptied() {
+        let root = project("fit");
+        let out = root.join("out");
+        let never = |_: &Path| false;
+        assert!(emptiable(&root, &out, never).unwrap().ends_with("out"));
+        assert!(!out.exists(), "a check makes and removes nothing");
+        fs::create_dir_all(&out).unwrap();
+        readied(&root, &out, never).unwrap();
+        assert!(!out.exists());
+        fs::create_dir_all(out.join("deep")).unwrap();
+        fs::write(out.join("deep/old"), "old").unwrap();
+        fs::write(out.join("marker"), "").unwrap();
+        emptiable(&root, &out, |dir| dir.join("marker").is_file()).unwrap();
+        assert!(out.join("deep/old").exists(), "a check removes nothing");
+        readied(&root, &out, |dir| dir.join("marker").is_file()).unwrap();
+        assert!(!out.exists());
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_folder_that_must_stay_is_refused_and_untouched() {
+        let root = project("unfit");
+        let always = |_: &Path| true;
+        for folder in [
+            PathBuf::new(),
+            root.join(""),
+            root.join("."),
+            root.join("files/.."),
+            root.join(".."),
+            root.clone(),
+        ] {
+            assert_eq!(
+                readied(&root, &folder, always),
+                Err(Unfit::Project),
+                "{}",
+                folder.display()
+            );
+        }
+        for (name, kept) in [("repo", ".git"), ("crate", "deep/Cargo.toml")] {
+            let held = root.join(name).join(kept);
+            fs::create_dir_all(held.parent().unwrap()).unwrap();
+            fs::write(&held, "").unwrap();
+            let refused = readied(&root, &root.join(name), always).unwrap_err();
+            assert!(matches!(refused, Unfit::Keeps(_)), "{refused}");
+            assert!(held.is_file(), "{name}");
+        }
+        let git = root.join("repo/.git");
+        assert!(matches!(readied(&root, &git, always), Err(Unfit::Keeps(_))));
+        let file = root.join("files/data.ron");
+        assert_eq!(readied(&root, &file, always), Err(Unfit::File));
+        let unproven = readied(&root, &root.join("files"), |_| false);
+        assert_eq!(unproven, Err(Unfit::Unproven));
+        assert!(file.is_file() && git.is_file());
+        for unfit in [
+            Unfit::Project,
+            Unfit::File,
+            Unfit::Unproven,
+            Unfit::Failed("locked".to_owned()),
+        ] {
+            assert_ne!(unfit.to_string(), "");
+        }
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// Each file of the crate that removes a whole folder outside its tests:
+    /// how many times, and why none of those can remove a maker's files.
+    /// A new one of a path someone gave goes through [`readied`].
+    const REMOVES_FOLDERS: &[(&str, usize, &str)] = &[
+        (
+            "bench.rs",
+            2,
+            "a scenario's working folder, under the run's own `runs`",
+        ),
+        ("contract/paths.rs", 1, "`readied`, which checks the folder"),
+        (
+            "export.rs",
+            1,
+            "`fresh`: a folder the export names for itself inside its `out`",
+        ),
+        (
+            "export/disclosure.rs",
+            2,
+            "what a refused export just made, and the folder of its web build",
+        ),
+        (
+            "export/playdate.rs",
+            2,
+            "its own baked audio, moved out, and the `.pdx` it is about to make",
+        ),
+        (
+            "export/recipient.rs",
+            1,
+            "a recipient's copy that `fresh` had just made",
+        ),
+        (
+            "export/recipient/ledger.rs",
+            2,
+            "temporary folders of this process",
+        ),
+        (
+            "export/web.rs",
+            1,
+            "the package's folder it had just copied, on a refusal",
+        ),
+        ("repos/host.rs", 1, "a temporary folder, on drop"),
+        (
+            "web.rs",
+            3,
+            "its staging folder, and what is in `web.dist` after `refuse_dist`",
+        ),
+        ("worktrees/seed.rs", 1, "its own `.seeding` staging folder"),
+    ];
+
+    /// `text` up to its first test module written in it: a `mod` declared
+    /// for tests elsewhere (`mod tests;`) ends nothing.
+    fn outside_tests(text: &str) -> &str {
+        let marked = "\n#[cfg(test)]\nmod ";
+        let inline = text.match_indices(marked).find(|&(at, _)| {
+            let line = text[at + marked.len()..].lines().next();
+            line.is_some_and(|line| line.ends_with('{'))
+        });
+        inline.map_or(text, |(at, _)| &text[..at])
+    }
+
+    /// Every `.rs` file under `dir` that isn't a test's, by its path from
+    /// `src` with `/`.
+    fn sources(src: &Path, dir: &Path, found: &mut Vec<(String, String)>) {
+        for entry in fs::read_dir(dir).unwrap().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                if entry.file_name() != "tests" {
+                    sources(src, &path, found);
+                }
+            } else if path.extension().is_some_and(|e| e == "rs")
+                && !path
+                    .file_stem()
+                    .is_some_and(|stem| stem.to_string_lossy().ends_with("tests"))
+            {
+                let from = path.strip_prefix(src).unwrap().to_string_lossy();
+                let text = fs::read_to_string(&path).unwrap().replace("\r\n", "\n");
+                found.push((from.replace(std::path::MAIN_SEPARATOR, "/"), text));
+            }
+        }
+    }
+
+    #[test]
+    fn a_whole_folder_is_removed_only_where_the_list_says_why_it_is_safe() {
+        let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut found = Vec::new();
+        sources(&src, &src, &mut found);
+        let mut removes: Vec<(String, usize)> = found
+            .into_iter()
+            .filter_map(|(file, text)| {
+                let count = outside_tests(&text)
+                    .lines()
+                    .filter(|line| !line.trim_start().starts_with("//"))
+                    .filter(|line| line.contains("remove_dir_all"))
+                    .count();
+                (count > 0).then_some((file, count))
+            })
+            .collect();
+        removes.sort();
+        let listed: Vec<(String, usize)> = REMOVES_FOLDERS
+            .iter()
+            .map(|&(file, count, _)| (file.to_owned(), count))
+            .collect();
+        assert_eq!(
+            removes, listed,
+            "a folder someone names is emptied by `contract::paths::readied`; another removal \
+             is listed in REMOVES_FOLDERS with why it is safe"
+        );
+    }
 
     #[test]
     fn a_path_leaving_the_folder_is_refused() {

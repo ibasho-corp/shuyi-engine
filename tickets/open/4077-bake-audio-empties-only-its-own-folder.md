@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -110,5 +110,9 @@ None.
   a `remove_dir_all` in a file that isn't on a short list, each with why
   it is safe (a temporary folder, a staging folder of its own). A new
   whole-folder removal of a given path then has to go through the helper.
+
+## Progress
+
+- Steps 1-3 and their tests: `contract::paths::{emptiable, readied}`, the marker, the four callers, the guard. Clippy and the targeted tests pass. Next: ADR, docs, completion notes, PR.
 
 ## Completion notes

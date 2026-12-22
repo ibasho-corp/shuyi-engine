@@ -2060,3 +2060,28 @@ fn an_expect_with_a_field_this_server_doesnt_know_still_has_its_run_checked() {
     assert_eq!(refused["structuredContent"]["code"], "SH0001", "{refused}");
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn bake_through_the_server_never_empties_a_folder_no_bake_made() {
+    let dir = scratch("bake-audio", GAME);
+    fs::create_dir_all(dir.join("src")).unwrap();
+    fs::write(dir.join("src/lib.rs"), "// mine").unwrap();
+    let game = Fake {
+        sounds: Some(Vec::new()),
+        ..Fake::default()
+    };
+    let mut server = Server::new(dir.clone(), Box::new(InProcess::new(&game)));
+    let arguments = json!({ "project": ".", "target": "playdate", "audio": "src" });
+    let result = called(&mut server, "bake", &arguments);
+    assert_eq!(result["isError"], true, "{result}");
+    let said = &result["structuredContent"];
+    assert!(
+        said["error"].as_str().unwrap().contains("--audio `src`"),
+        "{said}"
+    );
+    assert_eq!(
+        fs::read_to_string(dir.join("src/lib.rs")).unwrap(),
+        "// mine"
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}

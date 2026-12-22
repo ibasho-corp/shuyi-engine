@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use super::*;
 use crate::contract::check::{CheckInput, check};
+use crate::contract::cli::{self, At};
 use crate::contract::fake::{Fake, SOURCES};
 use crate::project::{Config, GameProgram};
 
@@ -530,6 +531,7 @@ fn the_audio_is_baked_for_the_target_into_its_folder_emptied_first() {
     let stale = dir.join("out/audio/audio/sfx/old.wav");
     fs::create_dir_all(stale.parent().unwrap()).unwrap();
     fs::write(&stale, b"old").unwrap();
+    fs::write(dir.join("out/audio").join(AUDIO_MARKER), b"").unwrap();
     let input = BakeInput {
         target: Some("playdate".to_owned()),
         audio: Some("out/audio".to_owned()),
@@ -541,7 +543,7 @@ fn the_audio_is_baked_for_the_target_into_its_folder_emptied_first() {
     assert_eq!(output.pack.as_ref().unwrap().audio_files, Some(2));
     assert_eq!(
         files_under(&dir.join("out/audio")),
-        ["audio/sfx/blip.wav", "audio/sfx/door.wav"]
+        [AUDIO_MARKER, "audio/sfx/blip.wav", "audio/sfx/door.wav"]
     );
     assert!(
         text(&output).ends_with("  sounds and music: 2 file(s) baked\n"),
@@ -642,4 +644,101 @@ fn a_spans_constructor_builds_what_a_literal_built() {
     };
     assert_eq!(built, literal);
     assert_eq!(PackSpan::new("part1", 4_216).bytes, 0);
+}
+
+/// A game that ships the sounds `names`.
+fn shipping(names: &[&str]) -> Fake {
+    Fake {
+        sounds: Some(
+            names
+                .iter()
+                .map(|name| ((*name).to_owned(), silence(100)))
+                .collect(),
+        ),
+        ..Fake::default()
+    }
+}
+
+/// `bake` for the Playdate with `args` after it, as the command line reads
+/// them, at the project in `dir`.
+fn on_the_command_line(game: &Fake, dir: &Path, args: &[&str]) -> serde_json::Value {
+    let project = Ok(project(dir));
+    let at = At {
+        cwd: dir,
+        project: &project,
+        game: Some(game),
+    };
+    let args: Vec<String> = args.iter().map(|&a| a.to_owned()).collect();
+    let Ok(said) = cli::answer(Op::Bake, true, &args, at) else {
+        panic!("{args:?}: the command line answered with no JSON");
+    };
+    serde_json::from_str(&said.json).unwrap()
+}
+
+#[test]
+fn audio_is_never_baked_over_a_folder_no_bake_made() {
+    let dir = folder("audio-unfit");
+    let elsewhere = folder("audio-elsewhere");
+    let mine = [
+        dir.join("shuyi.ron"),
+        dir.join("files/data.ron"),
+        dir.join("crates/game/files/audio.ron"),
+        dir.join("out/keep.txt"),
+        elsewhere.join("keep.txt"),
+    ];
+    for file in &mine {
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, b"mine").unwrap();
+    }
+    let game = shipping(&["sfx/blip.wav"]);
+    let whole = elsewhere.to_string_lossy().into_owned();
+    for audio in [".", "", "crates/game/files", "files", &whole] {
+        let said = on_the_command_line(&game, &dir, &["--target", "playdate", "--audio", audio]);
+        assert_eq!(said["code"], codes::FILE.0, "`{audio}`: {said}");
+        let error = said["error"].as_str().unwrap();
+        assert!(error.contains(&format!("--audio `{audio}`")), "{error}");
+        assert!(!dir.join("target").exists(), "`{audio}`: nothing written");
+    }
+    // Arguments that are wrong, and a check, remove nothing: not even from
+    // a folder an earlier bake made.
+    for marked in [false, true] {
+        if marked {
+            fs::write(dir.join("out").join(AUDIO_MARKER), b"").unwrap();
+        }
+        for more in [
+            &["--target", "playdat"][..],
+            &["--target", "playdate", "--check"][..],
+        ] {
+            let args = [&["--audio", "out"][..], more].concat();
+            let said = on_the_command_line(&game, &dir, &args);
+            assert_eq!(said["ok"], false, "{said}");
+            assert!(dir.join("out/keep.txt").is_file(), "{args:?}");
+        }
+    }
+    for file in &mine {
+        assert_eq!(fs::read(file).unwrap(), b"mine", "{}", file.display());
+    }
+    fs::remove_dir_all(&dir).unwrap();
+    fs::remove_dir_all(&elsewhere).unwrap();
+}
+
+#[test]
+fn a_second_bake_empties_the_folder_the_first_made() {
+    let dir = folder("audio-twice");
+    let args = ["--target", "playdate", "--audio", "out/audio"];
+    let first = shipping(&["sfx/blip.wav", "sfx/door.wav"]);
+    let said = on_the_command_line(&first, &dir, &args);
+    assert_eq!(said["ok"], true, "{said}");
+    let said = on_the_command_line(&shipping(&["sfx/blip.wav"]), &dir, &args);
+    assert_eq!(said["ok"], true, "{said}");
+    assert_eq!(
+        files_under(&dir.join("out/audio")),
+        [AUDIO_MARKER, "audio/sfx/blip.wav"]
+    );
+    // A pack written into the folder is written after it is emptied.
+    let inside = [&args[..], &["--out", "out/audio/game.pack"][..]].concat();
+    let said = on_the_command_line(&first, &dir, &inside);
+    assert_eq!(said["ok"], true, "{said}");
+    assert!(dir.join("out/audio/game.pack").is_file());
+    fs::remove_dir_all(&dir).unwrap();
 }

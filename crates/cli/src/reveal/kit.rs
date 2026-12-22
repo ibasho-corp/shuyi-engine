@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{Failed, Salts, text};
 use crate::contract::codes;
+use crate::contract::paths::{Unfit, readied};
 use crate::project::{Project, Reveal};
 use crate::sha256;
 
@@ -298,20 +299,23 @@ pub(super) fn is_sha256(text: &str) -> bool {
     text.len() == 64 && text.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-/// Readies the folder `dir` for a new kit: makes it, or empties it if it
-/// holds an older kit, and refuses any other folder that isn't empty.
-fn ready(dir: &Path) -> Result<(), Failed> {
-    if dir.join(MANIFEST).is_file() {
-        fs::remove_dir_all(dir).map_err(|e| file_failed(dir, "can't empty", &e))?;
-    } else if fs::read_dir(dir).is_ok_and(|mut entries| entries.next().is_some()) {
-        return Err(Failed::new(
+/// Readies the folder `dir` of the project at `root` for a new kit: makes
+/// it, or empties it if it holds an older kit, and refuses any other folder
+/// that isn't empty, and one [`readied`] never empties.
+fn ready(root: &Path, dir: &Path) -> Result<(), Failed> {
+    readied(root, dir, |dir| dir.join(MANIFEST).is_file()).map_err(|unfit| {
+        let why = match unfit {
+            Unfit::Unproven => "holds files and no kit".to_owned(),
+            other => other.to_string(),
+        };
+        Failed::new(
             codes::FILE,
             format!(
-                "{} holds files and no kit: name an empty folder (`reveal`'s `out`, or --out)",
+                "{} {why}: name an empty folder (`reveal`'s `out`, or --out)",
                 dir.display()
             ),
-        ));
-    }
+        )
+    })?;
     for folder in [CAPTURES, RECEIPTS] {
         let path = dir.join(folder);
         fs::create_dir_all(&path).map_err(|e| file_failed(&path, "can't make", &e))?;
@@ -412,7 +416,7 @@ pub fn prepare(
     let game = game_name(project, reveal)?;
     check_url(&reveal.store_url)?;
     let root = &project.root;
-    ready(dir)?;
+    ready(root, dir)?;
     let mut taken = BTreeSet::new();
     let mut notes = Vec::new();
     let captures = captures_of(project, reveal, dir, &mut taken)?;
