@@ -269,8 +269,8 @@ None.
     `upgrade` rewrites the swatch file keeping its comments, and leaves
     the label file as it was; `check` then has no warning.
 - **An ADR** (the next free number in `docs/adr/`):
-  - the four points of the rule in *Context*, for the engine's formats
-    (if 4248's ADR already states them, point to it instead);
+  - a pointer to the four points of the rule in *Context*, which
+    ADR-0254 §5 states (4248, done);
   - a format lists its changes as data (`Format::changes`);
   - the tools find and rewrite old names in the text at token spans,
     never by writing the asset again;

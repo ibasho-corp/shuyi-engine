@@ -40,8 +40,8 @@ website a Community page, `site/content/community.md`, which links the
 repository, its issues and `CONTRIBUTING.md`; this ticket adds the rest
 there.
 
-4248 writes a short `SECURITY.md`, and 2005 has Nick turn on private
-vulnerability reporting, the channel it names.
+**From 4248 (done):** a short `SECURITY.md` is at the root. It names
+private vulnerability reporting, which is on (checked 2026-12-22).
 
 ## Nick input
 
@@ -79,11 +79,11 @@ take it out of *Still open*.
   decided when outside pull requests are wanted (`D-2026-12-19.10`), so
   this ticket asks it, as the Nick input says. Nick expects no outside
   contributors.
-- `SECURITY.md`, which 4248 writes (this ticket writes it if it lands
-  first), with:
+- `SECURITY.md`, which exists (4248, done): this ticket only adds what
+  is missing of:
   - a *Supported versions* line: before the first release, `main` only;
     after it, the latest 0.x release only, with no backports or LTS
-    (4248's version policy; Bevy too supports only its latest minor
+    (ADR-0254 §9; Bevy too supports only its latest minor
     version);
   - how to report: GitHub's private vulnerability reporting (the
     Security tab's "Report a vulnerability", which 2005's setup turns

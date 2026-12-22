@@ -71,6 +71,8 @@ for the timing cells that stay on a pull request.
 
 **Either order with 3908:** if 3908 is done, start from its narrowed `sound` filter; if not, leave the filter to 3908. Either way this ticket gives the Linux leg no `needs`.
 
+**Either order with 4258:** if 4258 is done, every path that records a scenario from a real device keeps its refusal of a step the runner played late (`refuse_late_steps`); if not, nothing to do (4258 adds it to the gate it finds).
+
 **From 4202 (done):** the `ports` jobs (`sound-linux-floor`, `sound-macos`) don't run on a pull request, and the target below leaves them out.
 
 ## Nick input
