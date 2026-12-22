@@ -42,11 +42,10 @@ Nick's Chapter 1 playtest (game ticket 0804):
 ## Phase 2: the MVP, parity with the game
 
 <!-- Left before the release: written on main by the adr-index bot (cargo xtask roadmap) from tickets/; no PR edits it. -->
-*7 tickets are left before the first release (2005).*
+*6 tickets are left before the first release (2005).*
 
 | Ticket | What | Ready |
 | --- | --- | --- |
-| 2847 | Agent-written code has a provenance policy, and a PR that adds license text outside a notice file fails | ready |
 | 3079 | Remove quad-snd only after the complete audio parity matrix passes | ready |
 | 3747 | A new agent's first hour has none of the small failures the first smoke test hit | ready |
 | 4247 | Every published crate builds from its own package, and CI proves it | ready |
@@ -242,7 +241,7 @@ These tickets, in order:
 | 2020 (done) | Fuzzing in CI: cargo-fuzz over every registered format, the pack and the script sandbox, crash inputs kept as regression tests, and a threat model for untrusted files |
 | 2035 | cargo xtask golden --breaks: a changed or removed golden value fails CI's determinism job without a Breaking: line naming its table |
 | 3529 (done) | Nick decides the project's legal stance: the EU Cyber Resilience Act, agent-written code, the starter code's license, the community files now, a trademark and the DCO |
-| 2847 | Agent-written code has a provenance policy, and a PR that adds license text outside a notice file fails |
+| 2847 (done) | Agent-written code has a provenance policy, and a PR that adds license text outside a notice file fails |
 | 3079 | quad-snd is gone: the engine plays through its own sound output alone, so every crate builds from crates.io |
 | 2842 (done) | Every entry-point type has a tested example, and docs.rs shows every public feature |
 | 2843 (done) | The README is a front door, and the site has how-to pages and search |
