@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-22
 touches: ["crates/cli/src/contract/bake.rs", "crates/cli/src/reveal/kit.rs", "crates/cli/src/web.rs", "crates/cli/src/private_assets.rs", "crates/cli/src/export/playdate.rs"]
 ---
 
@@ -90,15 +90,15 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `--audio .`, `--audio crates/game/files`, an absolute path to a folder with files in it, and an empty path are each refused, and every file is still there.
-- [ ] `--audio out --target playdat` and `--check --audio out` leave `out` as it was.
-- [ ] A second bake into the folder the first one made works, and leaves no file of the first that the second didn't write.
-- [ ] MCP's `bake` with `audio: "src"` is refused.
-- [ ] A Playdate export's package holds no marker file.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] `--audio .`, `--audio crates/game/files`, an absolute path to a folder with files in it, and an empty path are each refused, and every file is still there.
+- [x] `--audio out --target playdat` and `--check --audio out` leave `out` as it was.
+- [x] A second bake into the folder the first one made works, and leaves no file of the first that the second didn't write.
+- [x] MCP's `bake` with `audio: "src"` is refused.
+- [x] A Playdate export's package holds no marker file.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -112,3 +112,36 @@ None.
   whole-folder removal of a given path then has to go through the helper.
 
 ## Completion notes
+
+`contract::paths::{emptiable, readied}` is the one place a folder someone
+names is emptied for output, used by `bake --audio`, `reveal`, `web.dist`
+and a `private_assets` copy (ADR-0253). `bake --audio` marks its folder
+with `.shuyi-bake-audio` and removes nothing until its arguments are
+checked; `--check` removes nothing; the Playdate package leaves the mark
+out. `docs/contract.md` and the book's web section are updated.
+
+No deviation from the steps.
+
+No break: nothing public changed.
+
+Behaviour: shuyi-cli: `bake --audio` refuses (`SH3004`) a folder with files in it that no earlier bake marked, an empty path, and one that is or holds the project, a `.git` or a `Cargo.toml`; an audio folder made before this is refused once: delete it by hand, and the next bake marks its own.
+Behaviour: shuyi-cli: an output folder named through a link and a `..` after it is refused; an empty one is kept as it is.
+Behaviour: shuyi-cli: a web build, or a `private_assets` copy, that would hold a `.git` or a `Cargo.toml` is refused before it replaces anything.
+Behaviour: shuyi-cli: `bake --audio` with `--check`, or with a wrong target or content root, removes nothing.
+Behaviour: shuyi-cli: a `private_assets` copy's `to`, `reveal`'s `out` and `web.dist` are refused when they are or hold the project, a `.git` or a `Cargo.toml`, at any depth.
+
+The game's one copy (`voice`) and its `web.dist` (`dist/web`) are not
+refused (its `shuyi.ron`, read with `gh api`; `gh search code` for
+`--audio` found no use).
+
+Skills: none, no schema, template, format or problem code changed; no skill names `--audio`.
+
+Playdate: none, the package holds what it held: the audio bake's mark stays out of it
+
+Guard: `a_whole_folder_is_removed_only_where_the_list_says_why_it_is_safe` reads every source of `shuyi-cli` outside its tests
+
+Follow-ups: 4086
+
+Coordinated: 3747 (shares `docs/contract.md` on other lines; whoever lands second merges `main`)
+Coordinated: 3079 (shares the book's `targets-and-export.md` on other lines; this ticket lands after it)
+Coordinated: told 3240, 4248 and 4250; no overlap answered

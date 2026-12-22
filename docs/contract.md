@@ -923,12 +923,15 @@ Flags:
   `SHUYI_CONTENT`, in the Cargo profile `shuyi-content`, and bakes; its
   answer is the answer, with a line in `limits` naming the folder
   (ADR-0101).
-- `--audio <folder>` (with `--target`): empties a folder of the project
-  and writes there the sounds and music the game ships on the target
-  (`GameTools::audio`), baked as the Playdate plays them, under `audio/`
-  and `music/`, and `audio_files` counts them; no folder is made when the
-  game's tools offer no audio. With `--content`, the program built with
-  the folder writes them (ADR-0102).
+- `--audio <folder>` (with `--target`): writes there the sounds and music
+  the game ships on the target (`GameTools::audio`), baked as the Playdate
+  plays them, under `audio/` and `music/`, and `audio_files` counts them;
+  no folder is made when the game's tools offer no audio. The folder is
+  emptied first, so it must be new, empty, or one an earlier bake made
+  (it holds `.shuyi-bake-audio`), neither is nor holds the project, a
+  `.git` or a `Cargo.toml`, and is not named through a link and a `..`
+  after it. With `--content`, the program built with the
+  folder writes them (ADR-0102).
 - `--check`: bakes nothing: it reads the pack at `--out` (or the default
   file) and proves it equal to the sources, every asset it bakes read
   equal from both and every other file the same bytes (`Bake::check`);
@@ -949,6 +952,9 @@ Refuses:
 - `SH1002`: `--content` in a project with no `game` part.
 - `SH3005`: a program that gives no answer.
 - `SH0001`: `--audio` without `--target`.
+- `SH3004`: an `--audio` folder that isn't to be emptied (see above).
+  Nothing is removed until the arguments are checked, and `--check`
+  removes nothing.
 - `SH2007`: with `--check`, each difference, an error naming its file:
   the answer isn't `ok`, and no pack is made.
 

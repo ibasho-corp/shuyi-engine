@@ -1325,6 +1325,7 @@ Of these, the release waits for 4247 to 4250, split out of 2005, and
 | 4082 | A misspelt sound or music cue is found by `shuyi lint` with the name that was meant, and no longer crashes a debug game or goes silent without a word |
 | 4084 | A game's weekly engine-changes issue shows every break, migration and behaviour change first and in whole sentences, however long the week's API list is |
 | 4085 | A new game's own tests and CI keep passing, and keep telling the truth, when its author adds the first picture, title screen and text |
+| 4086 | `shuyi export` and `shuyi bench` never delete a folder of yours that happens to have the name they write under |
 
 **The first hour, the release and the proof:**
 
