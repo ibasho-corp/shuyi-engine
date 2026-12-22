@@ -1852,6 +1852,63 @@ fn every_platform_needs_its_evidence_and_the_budget_says_so() {
     assert_eq!(cells[0]["status"], "failed");
 }
 
+// -- the workflow --
+
+/// Where `upload-artifact` roots an artifact of `paths`: the one folder it was given,
+/// or the deepest folder that holds them all.
+fn artifact_root(paths: &[&str]) -> String {
+    let split = |path: &str| -> Vec<String> {
+        let parts = path.trim().trim_end_matches('/').split('/');
+        parts.map(str::to_owned).collect()
+    };
+    let mut paths = paths.iter().map(|path| split(path));
+    let mut root = paths.next().unwrap_or_default();
+    for path in paths {
+        let same = root.iter().zip(&path).take_while(|(a, b)| a == b).count();
+        root.truncate(same);
+    }
+    root.join("/")
+}
+
+/// Each recording the judge downloads comes back to the folder it was uploaded from,
+/// where the gate looks for it. Ticket 3079 left Windows and macOS one folder each to
+/// upload, where two had shared a parent, and their files came back a folder too high:
+/// the gate saw no run of either.
+#[test]
+fn every_recording_comes_back_to_the_folder_it_was_made_in() {
+    use serde_norway::Value as Yaml;
+
+    assert_eq!(artifact_root(&["a/b/c/"]), "a/b/c");
+    assert_eq!(artifact_root(&["a/b/c/", "a/b/d/", "a/b/m.json"]), "a/b");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let path = root.join(".github/workflows/sound-parity.yml");
+    let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{e}"));
+    let workflow: Yaml = serde_norway::from_str(&text).unwrap_or_else(|e| panic!("{e}"));
+    // Each step of `action`: its artifact's name and its paths.
+    let steps = |action: &str| -> Vec<(String, String)> {
+        let jobs = workflow["jobs"].as_mapping().into_iter().flatten();
+        jobs.filter_map(|(_, job)| job["steps"].as_sequence())
+            .flatten()
+            .filter(|step| step["uses"].as_str().is_some_and(|u| u.contains(action)))
+            .map(|step| {
+                let with = |key: &str| step["with"][key].as_str().unwrap_or("").to_owned();
+                (with("name"), with("path"))
+            })
+            .collect()
+    };
+    let uploads = steps("/upload-artifact@");
+    let downloads = steps("/download-artifact@");
+    assert_eq!(downloads.len(), 2, "Windows' and macOS's: {downloads:?}");
+    for (name, into) in downloads {
+        let (_, paths) = uploads
+            .iter()
+            .find(|(uploaded, _)| *uploaded == name)
+            .unwrap_or_else(|| panic!("no job uploads {name}"));
+        let paths: Vec<&str> = paths.lines().collect();
+        assert_eq!(artifact_root(&paths), into, "{name}");
+    }
+}
+
 // -- mutants --
 
 /// Each adapter of `shuyi-sound`, built only with its feature, is on every list of

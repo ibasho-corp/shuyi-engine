@@ -127,16 +127,18 @@ jobs:
         run: |
           "$RUNNER_TEMP/capture/bin/python" tools/sound-parity/capture.py browser --dir target/sound-parity \
             --page target/sound-parity-page --revision "$REVISION" --build-seconds "$WEB_BUILD"
+      # An artifact of one folder has its files at its root, so each comes back into
+      # the platform's own folder (xtask's test of the paths holds it).
       - name: What Windows recorded
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: sound-parity-windows${{ inputs.suffix }}
-          path: target/sound-parity
+          path: target/sound-parity/windows-in-house
       - name: What macOS recorded
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: sound-parity-macos${{ inputs.suffix }}
-          path: target/sound-parity
+          path: target/sound-parity/macos-in-house
       # A noisy machine's timings say nothing either way, so they are measured
       # again, up to twice; a failed cell stands, as a slowdown shows in the median
       # however often it is measured. Every attempt's samples stay in the artifact:

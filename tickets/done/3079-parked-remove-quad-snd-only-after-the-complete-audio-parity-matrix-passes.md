@@ -238,6 +238,12 @@ Playdate and API jobs. The floors of the Linux and macOS builds
 (`sound-linux-floor`, `sound-macos`) run on `main` after the merge, as for every pull
 request (ADR-0239).
 
+The gate's first run on CI (run 51005255814) judged Linux and Chromium and found no
+run of Windows or macOS: with one folder each to upload, their artifacts are rooted at
+that folder, and the judge downloaded them a folder too high. That run's own
+recordings, put where they belong, pass the whole gate, 310 of 310 mandatory cells.
+`every_recording_comes_back_to_the_folder_it_was_made_in` holds the paths now.
+
 **The game ran on the default:** game#1241, `ibasho-corp/visions-of-shuyi#1016`
 (merged 2026-12-13), at its pin `702605f1`. Its open long-run issue
 (`ibasho-corp/visions-of-shuyi#1102`) is no sound hurdle: the heap that grew is
@@ -293,6 +299,6 @@ Skills: none, no pack skill names a sound backend or the patch, and the format p
 
 Coordinated: 2847 (`a994e0609ca4bccb3`; it landed first, as #1112, each its own lines of `ci.yml`, `gates.rs`, `main.rs` and `usage.txt`), 4250 (`a464a8f417354cd69`; each its own lines of the root `Cargo.toml`, `ci.yml`, `main.rs` and `usage.txt`; it landed first, as #1114, and this drops its quad-snd workarounds)
 
-Size: 7,401 counted lines, a removal: about five in six are deleted, 1,725 of them the give-up footprint, and the ticket makes it one commit so that its revert is one step.
+Size: 7,464 counted lines, a removal: about five in six are deleted, 1,725 of them the give-up footprint, and the ticket makes it one commit so that its revert is one step.
 
 Follow-ups: none
