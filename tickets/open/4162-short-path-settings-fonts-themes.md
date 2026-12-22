@@ -57,16 +57,17 @@ None.
 - **Either order with 4163:** if 4163 is done, languages are already on
   the short path. If not, 4163 adds them, and the book's section keeps no
   line for them after it.
-- **Either order with 3240:** if 3240 is done, `BasicGame::scale` stays
-  the default of a game whose settings are `()`, and a game with its own
-  settings type says it there or in the builder, not both. If not, 3240
-  adds the builder with that rule.
+- **From 3240 (done):** `BasicGame::scale` stays the default of a game
+  whose settings are `()` (its data answers `GameData::default_scale`
+  with it), and a game with its own settings type says it there
+  (`GameSettings::DEFAULT_SCALE`) or in the builder: both at once is an
+  error that names them. This ticket adds that rule.
 - **Either order with 2235:** if 2235 is done, its frames load beside these
   files in `BasicData`. If not, nothing to do.
 
 **Out (do not do):**
 - Languages: 4163.
-- The window's scale: 3240.
+- The window's scale: 3240 (done).
 - Voices, and any other thing the book's section still sends to a
   `GameData` of the game's own.
 

@@ -4,9 +4,12 @@
 
 use shuyi_assets::keymap::{Layout, UiAction};
 use shuyi_ui::frame::glyph_buffer::GlyphBuffer;
+use shuyi_ui::settings::Settings;
 use shuyi_ui::{FrameInput, Transition};
 
 use alloc::collections::BTreeMap;
+use alloc::rc::Rc;
+use core::cell::Cell;
 
 use shuyi_assets::dialogue::{DialogueLimits, NoDirective, NoTokens, SceneRules, Tokens};
 use shuyi_ui::dialogue::preview::{Play, PreviewScreen, PreviewView, Showing};
@@ -346,6 +349,44 @@ fn its_background_and_its_hook_reach_its_start() {
     let start = demo(GOOD).on_system(CANCEL_ON_FOCUS_LOST).start();
     assert!(start.on_system.is_some());
     assert!(unfocused(&demo(GOOD).on_system(CANCEL_ON_FOCUS_LOST)).has_quit());
+}
+
+/// The scales `game`'s start asks for: its loading card's, its first
+/// frame's, its frame's once the player picked `pick`, and its frame's
+/// after "Restore defaults".
+fn scales(game: &BasicGame<UiAction>, pick: ScaleMode) -> [ScaleMode; 4] {
+    let seen = Rc::new(Cell::new(None));
+    let kept = Rc::clone(&seen);
+    let mut p = HeadlessPlatform::new();
+    p.set_present_hook(Some(Box::new(move |frame: &crate::Frame<'_>| {
+        kept.set(Some(frame.scale));
+    })));
+    let mut app = App::new(game.start());
+    let mut frame = |app: &mut App<Data>, ms| {
+        let _ = app.frame(&mut p, Millis(ms));
+        seen.take().unwrap_or_else(|| panic!("no frame at {ms}"))
+    };
+    let card = frame(&mut app, 0);
+    assert!(app.is_loading());
+    let first = frame(&mut app, 16);
+    let mut set = |app: &mut App<Data>, change: fn(&mut Settings<()>, ScaleMode), ms| {
+        let game = app.game_mut().unwrap_or_else(|| panic!("not loaded"));
+        game.ctx_mut().preview_settings(|s| change(s, pick));
+        frame(app, ms)
+    };
+    let picked = set(&mut app, |s, pick| s.scale = Some(pick), 32);
+    let restored = set(&mut app, |s, _| *s = s.restored(), 48);
+    [card, first, picked, restored]
+}
+
+#[test]
+fn its_scale_is_its_cards_its_first_frames_and_the_restored_one() {
+    use ScaleMode::{Fit, Integer};
+    assert_eq!(demo(GOOD).scale_mode(), Integer);
+    assert_eq!(scales(&demo(GOOD), Fit), [Integer, Integer, Fit, Integer]);
+    let filled = demo(GOOD).scale(Fit);
+    assert_eq!(filled.scale_mode(), Fit);
+    assert_eq!(scales(&filled, Integer), [Fit, Fit, Integer, Fit]);
 }
 
 #[test]

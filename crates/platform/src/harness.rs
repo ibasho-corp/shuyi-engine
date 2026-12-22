@@ -945,7 +945,8 @@ impl<G: GameData> Harness<G> {
     }
 
     /// How the last game frame asked to fill a window ([`Frame::scale`](crate::Frame::scale)):
-    /// the game's [`DEFAULT_SCALE`](shuyi_ui::settings::GameSettings::DEFAULT_SCALE);
+    /// the player's pick, else the game's own
+    /// ([`Ctx::scale_mode`](shuyi_ui::Ctx::scale_mode));
     /// `None` before one.
     pub fn scale(&self) -> Option<ScaleMode> {
         match self.platform.last_frame() {

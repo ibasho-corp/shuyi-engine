@@ -183,14 +183,14 @@ apart, by the Key bindings screen. A game with settings of its own writes a
 `GameSettings` type and its own `GameData`
 ([chapter 6](@/learn/book/games-and-screens.md#when-a-game-outgrows-the-short-path)).
 
-The language the player reads is a setting of the profile too: `settings.language`, which
-is `None` until they pick one. Until then, each start shows the game's language that
-fits the system's, else the language the game is written in. That is the default answer
-of `GameData::first_language`, `FirstLanguage::System`; `FirstLanguage::Source` always
-starts in the game's own language, and `FirstLanguage::Fixed(tag)` in one language (a
-build that ships one). `OptionRow::language()` is the options row that picks it, each
-language shown by its own name ("Português", not "Portuguese"), and every screen changes
-at once. Restore defaults keeps it, so nobody is switched to a language they can't read.
+The language the player reads is a setting of the profile too: `settings.language`,
+which is `None` until they pick one. Until then, each start shows the game's language
+that fits the system's, else the language the game is written in. That is the default
+answer of `GameData::first_language`, `FirstLanguage::System`; `FirstLanguage::Source`
+always starts in the game's own language, and `FirstLanguage::Fixed(tag)` in one
+language (a build that ships one). `OptionRow::language()` is its row, each language
+shown by its own name ("Português"), and every screen changes at once. Restore defaults
+keeps it, so nobody is switched to a language they can't read.
 
 Three settings are for players who need the screen to move or flash less:
 `settings.motion` (`Motion::Full` or `Reduced`), `settings.shake_strength` (0 to 100)
@@ -199,19 +199,22 @@ and `settings.flashing`. `OptionRow::motion()`, `OptionRow::shake_strength()` an
 `ctx.shows_idle_motion()`, which is false while the motion is `Reduced`. They rule
 [`ctx.shake`](@/learn/book/games-and-screens.md) too.
 
+`OptionRow::scale()` picks how the picture fills the window, "Sharp pixels" or "Fill the
+screen" (`settings.scale`). Until the player picks, the game's `DEFAULT_SCALE` holds, or
+`.scale(ScaleMode::Fit)` on a `BasicGame`.
+
 What the game does while its window has no focus is the game's choice, not the player's:
-a constant of its `GameSettings`. By default it runs on with its sound. A game that
-pauses, or goes quiet, or both, says so in one line of its `impl GameSettings`:
+a constant of its `GameSettings`. By default it runs on, with sound. A game that
+pauses or goes quiet says so in its `impl GameSettings`:
 `const BACKGROUND: Background = Background::KEEP_RUNNING.paused().muted();`.
-Paused, the game isn't updated and shows its last frame until the player comes back, and
-the time away makes no steps. Muted, its music keeps its place in silence. `Background`
-is in `shuyi::ui::settings`, and in the prelude. A game on the short path, whose settings
-are `()`, says it on its `BasicGame`:
+Paused, the game shows its last frame until
+the player comes back, and the time away makes no steps. Muted, its music keeps its
+place. `Background` is in the prelude. A game on the short path, whose
+settings are `()`, says it on its `BasicGame`:
 `.background(Background::KEEP_RUNNING.paused())`. To open the engine's pause menu when
-the window loses focus during a run, it names its stage:
-`.pause_on_focus_lost("stage")` (`Start::pause_on_focus_lost` off the short path). Over
-any other screen nothing opens. To do more, it gives its `BasicGame` a hook for the
-system's events, `.on_system(hook)`, which hears `SystemEvent::FocusLost`.
+the window loses focus during a run, it names its stage: `.pause_on_focus_lost("stage")`
+(`Start::pause_on_focus_lost` off the short path). Over any other screen nothing opens.
+To do more, `.on_system(hook)` on its `BasicGame` hears `SystemEvent::FocusLost`.
 
 ## Files the player keeps
 

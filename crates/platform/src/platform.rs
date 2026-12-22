@@ -245,8 +245,8 @@ pub struct Frame<'a> {
     /// under the card, in its ink ([`Card::ink`](crate::Card::ink)).
     /// `None` on a game's frame or the errors', and before the load counts.
     pub loading: Option<(u32, u32)>,
-    /// How the frame fills a window (the game's
-    /// [`GameSettings::DEFAULT_SCALE`](shuyi_ui::settings::GameSettings::DEFAULT_SCALE),
+    /// How the frame fills a window ([`Ctx::scale_mode`](shuyi_ui::Ctx::scale_mode):
+    /// the player's pick, else the game's own, which a card's frame has;
     /// ADR-0140): a windowed backend places it with
     /// [`place`](shuyi_ui::frame::console::place); a backend that shows
     /// its display 1:1 ignores it.

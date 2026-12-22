@@ -52,8 +52,9 @@ pub const KEY_ROWS: [KeyRow<Action>; 6] = [
     ),
 ];
 
-/// The options: the engine's text speed and frame rate and the game's map
-/// look (the settings), the Key bindings screen, and Restore defaults.
+/// The options: the engine's text speed and frame rate, the game's map
+/// look and the engine's picture (the settings), the Key bindings screen,
+/// and Restore defaults.
 pub fn option_rows(_: &HelloCtx) -> Vec<OptionRow<Hello>> {
     vec![
         OptionRow::text_speed(),
@@ -69,6 +70,7 @@ pub fn option_rows(_: &HelloCtx) -> Vec<OptionRow<Hello>> {
                 },
             ),
         ),
+        OptionRow::scale(),
         OptionRow::new(
             "options.row.key_bindings",
             RowValue::action(

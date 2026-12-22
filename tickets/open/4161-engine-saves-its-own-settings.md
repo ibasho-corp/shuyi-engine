@@ -63,8 +63,9 @@ None.
 - A `Breaking:` line with a `migration` block. Visions of Shuyi implements
   `GameSettings` (`crates/ui/src/settings.rs` in its repository), so its
   pull request that moves the pin follows.
-- **Either order with 3240:** if 3240 is done, its window scale is one of
-  the engine's fields here. If not, 3240 adds the field in one place.
+- **From 3240 (done):** `Settings::scale` (`Option<ScaleMode>`, `None`
+  until the player picks) is one of the engine's fields here. Today the
+  toy's, hello-grid's and the `()` form each save it.
 - **Either order with 2110:** if 2110 is done, the settings' form is
   checked like its other saved forms. If not, 2110 adds the check.
 - **Either order with 3043:** if 3043 is done, its setting moves in with

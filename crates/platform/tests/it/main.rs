@@ -77,6 +77,14 @@ fn a_game_frame_asks_for_the_games_scale() {
     // The toy's, not the engine's default (`Integer`).
     assert_eq!(h.scale(), Some(ScaleMode::Fit));
     assert_eq!(<() as GameSettings>::DEFAULT_SCALE, ScaleMode::Integer);
+    // The player's pick from the next frame, then the toy's again.
+    h.ctx_mut()
+        .preview_settings(|s| s.scale = Some(ScaleMode::Integer));
+    h.wait(FRAME_DT);
+    assert_eq!(h.scale(), Some(ScaleMode::Integer));
+    h.ctx_mut().preview_settings(|s| *s = s.restored());
+    h.wait(FRAME_DT);
+    assert_eq!(h.scale(), Some(ScaleMode::Fit));
 }
 
 #[test]

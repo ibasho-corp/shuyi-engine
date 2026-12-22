@@ -101,7 +101,7 @@
                          "--scale", "1"]),
         "dialogue": (args: ["--keys", "Enter", "--wait", "2", "--scale", "1"]),
         "options": (args: ["--keys", "Down Enter", "--wait", "0.5",
-                           "--keys", "Down Down Down Enter", "--wait", "0.5",
+                           "--keys", "Down Down Down Down Enter", "--wait", "0.5",
                            "--keys", "Enter", "--wait", "0.5", "--scale", "1"]),
         "tiles": (args: ["--stage", "--tiles", "--keys", "Enter Up Right Right Enter",
                          "--wait", "1", "--scale", "1"]),

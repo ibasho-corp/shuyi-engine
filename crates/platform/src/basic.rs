@@ -22,8 +22,9 @@ use shuyi_ui::basic::{BasicData, BasicReload, Own};
 #[cfg(feature = "dialogue")]
 use shuyi_ui::dialogue::preview::{DialogueFolder, DialoguePreview, PreviewGame};
 use shuyi_ui::frame::ConsoleSpec;
+use shuyi_ui::frame::console::ScaleMode;
 use shuyi_ui::module::{Module, ModuleError};
-use shuyi_ui::settings::Background;
+use shuyi_ui::settings::{Background, GameSettings};
 use shuyi_ui::{Ctx, Game, GameHooks, Screen};
 
 use crate::app::{Card, CrashRecord, Start, SystemHook};
@@ -133,6 +134,8 @@ pub struct BasicGame<A: ActionSet, T: Debug + 'static = ()> {
     record_in_release: bool,
     /// What it does without focus, if it says.
     background: Option<Background>,
+    /// How its frame fills the window until the player picks, if it says.
+    scale: Option<ScaleMode>,
     /// Its hook for the system's events, if it has one.
     on_system: Option<SystemHook<BasicData<A, T>>>,
     /// The screen over which a lost focus opens the pause menu, if it
@@ -174,6 +177,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
             crash_record: None,
             record_in_release: false,
             background: None,
+            scale: None,
             on_system: None,
             pause_over: None,
             controller: true,
@@ -188,6 +192,21 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     #[must_use]
     pub fn background(mut self, policy: Background) -> Self {
         self.background = Some(policy);
+        self
+    }
+
+    /// The same game, its frame filling the window by `mode` until the
+    /// player picks ([`OptionRow::scale`]): its loading card, its first
+    /// frame and "Restore defaults". Until said, `()`'s
+    /// [`GameSettings::DEFAULT_SCALE`], a whole scale
+    /// ([`ScaleMode::Integer`]). Its `shuyi.ron`'s targets say the same
+    /// `scale`.
+    ///
+    /// [`OptionRow::scale`]: shuyi_ui::screens::options::OptionRow::scale
+    /// [`GameSettings::DEFAULT_SCALE`]: shuyi_ui::settings::GameSettings::DEFAULT_SCALE
+    #[must_use]
+    pub fn scale(mut self, mode: ScaleMode) -> Self {
+        self.scale = Some(mode);
         self
     }
 
@@ -290,6 +309,12 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
         self.app.storage
     }
 
+    /// How its frame fills the window until the player picks
+    /// ([`scale`](Self::scale)).
+    pub fn scale_mode(&self) -> ScaleMode {
+        self.scale.unwrap_or(<() as GameSettings>::DEFAULT_SCALE)
+    }
+
     /// The console it starts on.
     pub fn console_spec(&self) -> ConsoleSpec {
         self.console
@@ -342,6 +367,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
             return Err(vec![ContentError::new(self.files.name, why)]);
         }
         let data = BasicData::load(self.bundle(), self.console, self.own)?;
+        let data = data.scale(self.scale_mode());
         Ok(if self.controller {
             data
         } else {
@@ -424,14 +450,15 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     /// its [`made`](Self::made), and each frame's hash the state hash of its
     /// screens ([`Screen::state_hash`]). A crash report carries its
     /// [`crash_record`](Self::crash_record), if it has one; the start, its
-    /// [`background`](Self::background) policy, its
-    /// [`on_system`](Self::on_system) hook and the screen it
+    /// [`background`](Self::background) policy, its [`scale`](Self::scale),
+    /// its [`on_system`](Self::on_system) hook and the screen it
     /// [pauses over](Self::pause_on_focus_lost), if it says them.
     pub fn start(self) -> Start<BasicData<A, T>> {
         let made = self.made();
-        let (crash_record, background, on_system, pause_over) = (
+        let (crash_record, background, scale, on_system, pause_over) = (
             self.crash_record,
             self.background,
+            self.scale,
             self.on_system,
             self.pause_over,
         );
@@ -443,6 +470,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
         .state_hash(Game::state_hash);
         start.crash_record = crash_record;
         start.background = background;
+        start.scale = scale;
         start.on_system = on_system;
         start.pause_over = pause_over;
         start
@@ -487,6 +515,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
         preview: P,
     ) -> Start<BasicData<A, T>> {
         let made = self.made();
+        let scale = self.scale_mode();
         let start = Start::new(Card::text(self.app.name), look::<A, T>, move |setup| {
             let folder = folder?;
             let ctx = self.ctx()?;
@@ -494,6 +523,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
                 .map_err(|e| e.to_string())
         })
         .made(made)
+        .scale(scale)
         .state_hash(Game::state_hash);
         #[cfg(feature = "std")]
         let start = start.on_system(dropped_scenes::<A, T>);

@@ -1,5 +1,5 @@
 //! The player's settings: the engine's (the text speed, fullscreen, the
-//! sound groups' volumes, the frame cap, the language picked, the motion,
+//! sound groups' volumes, the frame cap, the picture's scale, the language picked, the motion,
 //! the shake strength and flashing) and the
 //! game's own, the map's look; saved as one RON record.
 
@@ -7,6 +7,7 @@
 use crate::prelude::*;
 
 use serde::{Deserialize, Serialize};
+use shuyi::ui::frame::console::ScaleMode;
 use shuyi::ui::frame_cap::FrameCap;
 use shuyi::ui::settings::{
     GameSettings, MAX_SHAKE_STRENGTH, Motion, Settings, TextSpeed, Volumes, language_from_text,
@@ -53,6 +54,7 @@ struct File {
     fullscreen: bool,
     volumes: Volumes,
     frame_cap: FrameCap,
+    scale: Option<ScaleMode>,
     language: Option<String>,
     motion: Motion,
     shake_strength: u8,
@@ -77,6 +79,7 @@ impl File {
             fullscreen: s.fullscreen,
             volumes: s.volumes.clone(),
             frame_cap: s.frame_cap,
+            scale: s.scale,
             language: language_to_text(s.language.as_ref()),
             motion: s.motion,
             shake_strength: s.shake_strength,
@@ -104,6 +107,7 @@ impl GameSettings for Prefs {
         s.volumes = file.volumes;
         read_old_volumes(&mut s.volumes, file.music_volume, file.sound_volume, None);
         s.frame_cap = file.frame_cap;
+        s.scale = file.scale;
         s.language = language_from_text(file.language.as_deref());
         s.motion = file.motion;
         s.shake_strength = file.shake_strength.min(MAX_SHAKE_STRENGTH);
@@ -126,6 +130,7 @@ mod tests {
         s.volumes.set(MUSIC, 3);
         s.volumes.set(SFX, 7);
         s.frame_cap = FrameCap::Off;
+        s.scale = Some(ScaleMode::Fit);
         s.language = shuyi::prelude::text::LangCode::new("ja");
         s.motion = Motion::Reduced;
         s.shake_strength = 40;
@@ -140,6 +145,9 @@ mod tests {
         // A save from before the frame cap reads the default.
         let old = Prefs::from_ron("Settings(look: Tiles)").map(|s| s.frame_cap);
         assert_eq!(old, Ok(FrameCap::Fps(60)));
+        // A save from before the scale picks none.
+        let old = Prefs::from_ron("Settings(look: Tiles)").map(|s| s.scale);
+        assert_eq!(old, Ok(None));
         // A save from before the language, or with text that isn't a tag,
         // picks none.
         let none = Prefs::from_ron("Settings(look: Tiles)").map(|s| s.language);

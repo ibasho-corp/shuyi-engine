@@ -127,6 +127,7 @@ struct File {
     theme: Theme,
     volumes: Volumes,
     frame_cap: FrameCap,
+    scale: Option<ScaleMode>,
     layout: Option<String>,
     language: Option<String>,
     motion: Motion,
@@ -148,6 +149,7 @@ impl Default for File {
             theme: s.theme,
             volumes: s.volumes,
             frame_cap: s.frame_cap,
+            scale: s.scale,
             layout: None,
             language: None,
             motion: s.motion,
@@ -173,6 +175,7 @@ impl GameSettings for Prefs {
             theme: s.theme,
             volumes: s.volumes.clone(),
             frame_cap: s.frame_cap,
+            scale: s.scale,
             layout: s.layout().map(|l| l.name().to_owned()),
             language: language_to_text(s.language.as_ref()),
             motion: s.motion,
@@ -194,6 +197,7 @@ impl GameSettings for Prefs {
         s.volumes = file.volumes;
         read_old_volumes(&mut s.volumes, file.music_volume, file.sound_volume, None);
         s.frame_cap = file.frame_cap;
+        s.scale = file.scale;
         s.language = language_from_text(file.language.as_deref());
         s.motion = file.motion;
         s.shake_strength = file.shake_strength.min(MAX_SHAKE_STRENGTH);

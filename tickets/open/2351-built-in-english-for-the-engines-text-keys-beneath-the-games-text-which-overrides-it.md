@@ -207,7 +207,11 @@ None.
   - **From 2346 (done):** `name_entry.grid.page` ("Page", the name
     grid's Page cell) is in the toy's `en.ron` and hello-grid's. This
     PR moves it into the engine's file with the rest.
-  - **3240, 2340 and 3043, and the parked
+  - **From 3240 (done):** `options.row.scale` ("Picture"),
+    `options.value.sharp` ("Sharp pixels") and `options.value.fill`
+    ("Fill the screen") are in the toy's `en.ron` and hello-grid's. This
+    PR moves them into the engine's file with the rest.
+  - **2340 and 3043, and the parked
     2323** (each adds engine keys): any done first put its English in
     the toy's `en.ron`, and some in hello-grid's too. This PR moves
     those keys into the engine's file with the rest, and hello-grid

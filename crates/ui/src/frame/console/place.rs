@@ -27,6 +27,15 @@ pub enum ScaleMode {
 impl ScaleMode {
     /// Every mode, the default first.
     pub const ALL: [Self; 2] = [Self::Integer, Self::Fit];
+
+    /// The key of the name an options screen shows
+    /// ([`Ctx::text`](crate::Ctx::text)).
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Integer => "options.value.sharp",
+            Self::Fit => "options.value.fill",
+        }
+    }
 }
 
 /// A scale as a fraction: `num / den`.

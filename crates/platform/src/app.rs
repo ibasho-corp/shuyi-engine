@@ -58,6 +58,7 @@ use shuyi_core::made::Made;
 use shuyi_core::{StateHash, state_hash};
 use shuyi_ui::audio::{AudioRequest, Gains, MusicCommand};
 use shuyi_ui::frame::Rgb;
+use shuyi_ui::frame::console::ScaleMode;
 use shuyi_ui::frame::onebit::luminance;
 use shuyi_ui::frame_cap::Pacing;
 use shuyi_ui::input::frame_seconds;
@@ -347,6 +348,9 @@ pub struct Start<G: GameData> {
     /// What the game does without focus, in place of its settings'
     /// [`GameSettings::BACKGROUND`], if it says.
     pub background: Option<Background>,
+    /// How the card fills the window, in place of the settings'
+    /// [`GameSettings::DEFAULT_SCALE`], if the game says.
+    pub scale: Option<ScaleMode>,
     /// The screen over which a lost focus opens the engine's pause menu,
     /// if the game names one ([`Start::pause_on_focus_lost`]).
     pub pause_over: Option<&'static str>,
@@ -392,6 +396,7 @@ impl<G: GameData> Start<G> {
             state_hash: None,
             crash_record: None,
             background: None,
+            scale: None,
             pause_over: None,
         }
     }
@@ -403,6 +408,16 @@ impl<G: GameData> Start<G> {
     #[must_use]
     pub fn background(mut self, policy: Background) -> Self {
         self.background = Some(policy);
+        self
+    }
+
+    /// The same start with its card filling the window by `mode`, in place
+    /// of the settings' [`GameSettings::DEFAULT_SCALE`]: for a game whose
+    /// data answers [`GameData::default_scale`] with another. The game's
+    /// own frames ask its data.
+    #[must_use]
+    pub fn scale(mut self, mode: ScaleMode) -> Self {
+        self.scale = Some(mode);
         self
     }
 
@@ -751,6 +766,10 @@ pub struct App<G: GameData> {
     /// What the game does without focus: its settings'
     /// [`GameSettings::BACKGROUND`], or its start's [`Start::background`].
     background: Background,
+    /// How the loading card fills the window: the settings'
+    /// [`GameSettings::DEFAULT_SCALE`], or its start's [`Start::scale`]
+    /// (the player's settings aren't read yet).
+    card_scale: ScaleMode,
     quit: bool,
     lists: Lists<G::Voice>,
     /// The cue rules (ADR-0139): each sound's file and volume, and the
@@ -810,6 +829,7 @@ impl<G: GameData> App<G> {
             state_hash,
             crash_record,
             background,
+            scale,
             pause_over,
         } = start;
         let mut app = Self::in_phase(
@@ -827,6 +847,9 @@ impl<G: GameData> App<G> {
         app.pause_over = pause_over;
         if let Some(policy) = background {
             app.background = policy;
+        }
+        if let Some(mode) = scale {
+            app.card_scale = mode;
         }
         app
     }
@@ -856,6 +879,7 @@ impl<G: GameData> App<G> {
             suspended: false,
             focused: true,
             background: <G::Settings as GameSettings>::BACKGROUND,
+            card_scale: <G::Settings as GameSettings>::DEFAULT_SCALE,
             quit: false,
             lists: Lists {
                 input: Vec::new(),
@@ -944,7 +968,7 @@ impl<G: GameData> App<G> {
         match &self.phase {
             Phase::Loading {
                 card, shown: true, ..
-            } => platform.present(&card_frame::<G>(card, self.load_ran.progress)),
+            } => platform.present(&card_frame(card, self.load_ran.progress, self.card_scale)),
             Phase::Loading { .. } => {}
             Phase::Running(game) => present_tagged(platform, game, self.look),
             Phase::Failed(errors) => platform.present(&Frame::new(Show::Errors(errors))),
@@ -1300,7 +1324,7 @@ impl<G: GameData> App<G> {
                     loading = load.take();
                 } else {
                     *shown = true;
-                    platform.present(&card_frame::<G>(card, self.load_ran.progress));
+                    platform.present(&card_frame(card, self.load_ran.progress, self.card_scale));
                     drain(platform, &mut self.lists.input);
                 }
             }
@@ -1413,7 +1437,7 @@ impl<G: GameData> App<G> {
             Ran::More(step) => {
                 if let Phase::Loading { card, load, .. } = &mut self.phase {
                     *load = Some(Pending::Next(step));
-                    platform.present(&card_frame::<G>(card, self.load_ran.progress));
+                    platform.present(&card_frame(card, self.load_ran.progress, self.card_scale));
                     self.load_ran.left = true;
                 }
             }
@@ -1702,12 +1726,11 @@ impl<G: GameData> App<G> {
     }
 }
 
-/// The frame of the loading `card`, with the load's last `count`.
-/// The loading card's frame, at the game's scale (`G`'s
-/// [`GameSettings::DEFAULT_SCALE`]: the player's settings aren't read yet).
-fn card_frame<G: GameData>(card: &Card, count: Option<(u32, u32)>) -> Frame<'_> {
+/// The frame of the loading `card`, with the load's last `count`, filling
+/// the window by `scale`.
+fn card_frame(card: &Card, count: Option<(u32, u32)>, scale: ScaleMode) -> Frame<'_> {
     let mut frame = Frame::new(Show::Card(card)).with_loading(count);
-    frame.scale = <G::Settings as GameSettings>::DEFAULT_SCALE;
+    frame.scale = scale;
     frame
 }
 
@@ -1856,8 +1879,8 @@ fn step<G: GameData>(
     }
 }
 
-/// Presents `game`'s last frame, on its background, in the window mode
-/// and at the frame cap its settings ask for.
+/// Presents `game`'s last frame, on its background, in the window mode,
+/// at the frame cap and the scale its settings ask for.
 fn present_game<G: GameData>(
     platform: &mut impl Platform,
     game: &Game<G>,
@@ -1874,7 +1897,7 @@ fn present_game<G: GameData>(
     frame.frame_cap = ctx.settings().frame_cap;
     frame.frame_cap_serial = ctx.frame_cap_serial();
     frame.reload_errors = ctx.reload_errors();
-    frame.scale = <G::Settings as GameSettings>::DEFAULT_SCALE;
+    frame.scale = ctx.scale_mode();
     frame.typing = ctx.is_taking_text();
     frame.cursor = game.cursor();
     platform.present(&frame);
