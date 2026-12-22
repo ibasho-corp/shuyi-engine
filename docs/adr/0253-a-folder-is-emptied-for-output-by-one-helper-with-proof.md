@@ -20,7 +20,12 @@ A run that empties a folder someone names for its output uses
 `contract::paths::readied`, or asks `contract::paths::emptiable` first,
 which removes nothing. Both refuse a folder that is or holds the project,
 one that is or holds a `.git` or a `Cargo.toml`, a file, and a folder
-with files in it that the caller's proof doesn't claim.
+with files in it that the caller's proof doesn't claim. They refuse a path
+that goes into a link and back out with `..` too: a system that follows the
+link reads it as another folder than the one the check would look at. An
+empty folder is kept, not removed and made again. A run that writes a tree
+it will later replace (the web build, a `private_assets` copy) refuses one
+that holds a `.git` or a `Cargo.toml` before it writes it.
 
 The proof is the caller's:
 

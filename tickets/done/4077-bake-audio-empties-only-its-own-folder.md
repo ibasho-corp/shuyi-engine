@@ -125,6 +125,8 @@ No deviation from the steps.
 No break: nothing public changed.
 
 Behaviour: shuyi-cli: `bake --audio` refuses (`SH3004`) a folder with files in it that no earlier bake marked, an empty path, and one that is or holds the project, a `.git` or a `Cargo.toml`; an audio folder made before this is refused once: delete it by hand, and the next bake marks its own.
+Behaviour: shuyi-cli: an output folder named through a link and a `..` after it is refused; an empty one is kept as it is.
+Behaviour: shuyi-cli: a web build, or a `private_assets` copy, that would hold a `.git` or a `Cargo.toml` is refused before it replaces anything.
 Behaviour: shuyi-cli: `bake --audio` with `--check`, or with a wrong target or content root, removes nothing.
 Behaviour: shuyi-cli: a `private_assets` copy's `to`, `reveal`'s `out` and `web.dist` are refused when they are or hold the project, a `.git` or a `Cargo.toml`, at any depth.
 

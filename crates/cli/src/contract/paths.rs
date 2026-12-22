@@ -15,7 +15,7 @@
 use std::fmt;
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use crate::web::{is_under, resolved};
 
@@ -83,6 +83,9 @@ pub(crate) enum Unfit {
     File,
     /// It holds files, and nothing says an earlier run made it.
     Unproven,
+    /// Its path goes into this link and back out with `..`, which names one
+    /// folder to the system and another on paper.
+    Link(PathBuf),
     /// It can't be read, or emptied: why.
     Failed(String),
 }
@@ -95,6 +98,11 @@ impl fmt::Display for Unfit {
             Self::File => f.write_str("is a file, not a folder"),
             Self::Unproven => f.write_str("holds files, and nothing says an earlier run made it"),
             Self::Failed(why) => write!(f, "can't be emptied ({why})"),
+            Self::Link(link) => write!(
+                f,
+                "is named through the link {} and a `..` after it, which don't say one folder",
+                link.display()
+            ),
         }
     }
 }
@@ -102,8 +110,27 @@ impl fmt::Display for Unfit {
 /// What no output folder is or holds: a repository, or a package.
 const KEPT: [&str; 2] = [".git", "Cargo.toml"];
 
+/// The link a `..` of `path` leaves, if one does. A system that follows links
+/// goes to the parent of the link's target, and [`resolved`] to the parent
+/// of the link.
+fn link_left(path: &Path) -> Option<PathBuf> {
+    let mut at = PathBuf::new();
+    for part in path.components() {
+        if part == Component::ParentDir {
+            if fs::symlink_metadata(&at).is_ok_and(|found| found.is_symlink()) {
+                return Some(at);
+            }
+            at.pop();
+        } else {
+            at.push(part);
+        }
+    }
+    None
+}
+
 /// `folder`, absolute with its `.` and `..` worked out, if a run of the
-/// project at `project` may empty it for its output: it isn't the project's
+/// project at `project` may empty it for its output: no `..` of it leaves a
+/// link, so it is the folder a write to `folder` reaches, it isn't the project's
 /// folder and doesn't hold it, neither is nor holds a `.git` or a
 /// `Cargo.toml`, and is missing, empty, or one `made_here` says an earlier
 /// run made. Removes nothing.
@@ -112,6 +139,9 @@ pub(crate) fn emptiable(
     folder: &Path,
     made_here: impl FnOnce(&Path) -> bool,
 ) -> Result<PathBuf, Unfit> {
+    if let Some(link) = link_left(folder) {
+        return Err(Unfit::Link(link));
+    }
     let folder = resolved(folder);
     // As written, and as the disk has it: a link, or another letter case.
     let real = |path: &Path| fs::canonicalize(path).unwrap_or_else(|_| resolved(path));
@@ -140,14 +170,15 @@ pub(crate) fn emptiable(
 }
 
 /// Removes `folder` with all it holds, if [`emptiable`] allows it, and
-/// answers where to make it anew.
+/// answers where to make it anew. An empty folder stays: its parent may not
+/// let it be made again.
 pub(crate) fn readied(
     project: &Path,
     folder: &Path,
     made_here: impl FnOnce(&Path) -> bool,
 ) -> Result<PathBuf, Unfit> {
     let folder = emptiable(project, folder, made_here)?;
-    if folder.exists() {
+    if fs::read_dir(&folder).is_ok_and(|mut held| held.next().is_some()) {
         fs::remove_dir_all(&folder).map_err(|e| Unfit::Failed(e.to_string()))?;
     }
     Ok(folder)
@@ -160,7 +191,7 @@ fn is_kept(name: &std::ffi::OsStr) -> bool {
 
 /// The first of [`KEPT`] anywhere under `folder`. A link isn't followed, as
 /// removing the folder wouldn't follow it either.
-fn kept_below(folder: &Path) -> io::Result<Option<PathBuf>> {
+pub(crate) fn kept_below(folder: &Path) -> io::Result<Option<PathBuf>> {
     let mut todo = vec![folder.to_path_buf()];
     while let Some(at) = todo.pop() {
         for entry in fs::read_dir(at)? {
@@ -176,12 +207,31 @@ fn kept_below(folder: &Path) -> io::Result<Option<PathBuf>> {
     Ok(None)
 }
 
+/// Makes `at` a link to the folder `to`: a junction on Windows, which
+/// needs no privilege.
+#[cfg(test)]
+pub(crate) fn link(to: &Path, at: &Path) {
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(to, at).unwrap();
+    #[cfg(windows)]
+    {
+        // `mklink` reads a `/` as an option.
+        let native = |path: &Path| path.components().collect::<PathBuf>();
+        let made = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .args([native(at), native(to)])
+            .output()
+            .unwrap();
+        assert!(made.status.success(), "mklink /J {}", at.display());
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
     use std::path::{Path, PathBuf};
 
-    use super::{BadOutput, Unfit, emptiable, inside, readied};
+    use super::{BadOutput, Unfit, emptiable, inside, link, readied};
 
     /// A new project's folder for test `name`, with a file of its own.
     fn project(name: &str) -> PathBuf {
@@ -201,7 +251,7 @@ mod tests {
         assert!(!out.exists(), "a check makes and removes nothing");
         fs::create_dir_all(&out).unwrap();
         readied(&root, &out, never).unwrap();
-        assert!(!out.exists());
+        assert!(out.is_dir(), "an empty folder stays");
         fs::create_dir_all(out.join("deep")).unwrap();
         fs::write(out.join("deep/old"), "old").unwrap();
         fs::write(out.join("marker"), "").unwrap();
@@ -276,6 +326,31 @@ mod tests {
         // A path through a file is no missing folder.
         let through = emptiable(&root, &root.join("files/data.ron/out"), always);
         assert!(matches!(through, Err(Unfit::Failed(_))), "{through:?}");
+        fs::remove_dir_all(&root).unwrap();
+        fs::remove_dir_all(&other).unwrap();
+    }
+
+    #[test]
+    fn a_folder_named_through_a_link_and_back_is_never_emptied() {
+        let root = project("back");
+        let other = project("backed");
+        // A system that follows the link reads `link/../voice` as `other`'s
+        // `voice`, and on paper it is the project's.
+        fs::create_dir_all(other.join("sub")).unwrap();
+        link(&other.join("sub"), &root.join("link"));
+        for held in [&root, &other] {
+            fs::create_dir_all(held.join("voice")).unwrap();
+            fs::write(held.join("voice/mine"), "mine").unwrap();
+        }
+        let named = root.join("link").join("..").join("voice");
+        let refused = readied(&root, &named, |_| true).unwrap_err();
+        assert!(matches!(refused, Unfit::Link(_)), "{refused}");
+        assert!(refused.to_string().contains("link"), "{refused}");
+        assert!(root.join("voice/mine").is_file() && other.join("voice/mine").is_file());
+        // A `..` that leaves no link is worked out as before.
+        let plain = root.join("files").join("..").join("voice");
+        readied(&root, &plain, |_| true).unwrap();
+        assert!(!root.join("voice").exists());
         fs::remove_dir_all(&root).unwrap();
         fs::remove_dir_all(&other).unwrap();
     }

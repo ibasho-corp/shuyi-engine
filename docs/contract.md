@@ -928,8 +928,9 @@ Flags:
   plays them, under `audio/` and `music/`, and `audio_files` counts them;
   no folder is made when the game's tools offer no audio. The folder is
   emptied first, so it must be new, empty, or one an earlier bake made
-  (it holds `.shuyi-bake-audio`), and neither is nor holds the project, a
-  `.git` or a `Cargo.toml`. With `--content`, the program built with the
+  (it holds `.shuyi-bake-audio`), neither is nor holds the project, a
+  `.git` or a `Cargo.toml`, and is not named through a link and a `..`
+  after it. With `--content`, the program built with the
   folder writes them (ADR-0102).
 - `--check`: bakes nothing: it reads the pack at `--out` (or the default
   file) and proves it equal to the sources, every asset it bakes read

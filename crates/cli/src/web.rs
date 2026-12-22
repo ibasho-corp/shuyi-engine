@@ -33,7 +33,7 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 
-use crate::contract::paths::emptiable;
+use crate::contract::paths::{emptiable, kept_below};
 use crate::export::paths;
 use crate::notices::{self, EngineFile, Section, Work};
 use crate::project::Web;
@@ -358,8 +358,16 @@ pub(crate) fn package(
         fs::remove_dir_all(&staging).map_err(|e| format!("clear {}: {e}", staging.display()))?;
     }
     fs::create_dir_all(&staging).map_err(|e| format!("create {}: {e}", staging.display()))?;
-    let made = fill(opt, rules, root, &staging, &wasm_src, options, works)
-        .and_then(|size| publish(&staging, &dist).map(|()| size));
+    let made = fill(opt, rules, root, &staging, &wasm_src, options, works).and_then(|size| {
+        // A build the next one would refuse isn't published.
+        match kept_below(&staging).map_err(|e| format!("read {}: {e}", staging.display()))? {
+            Some(kept) => Err(format!(
+                "the web build would hold {}, and no later build could replace `web.dist`",
+                kept.strip_prefix(&staging).unwrap_or(&kept).display()
+            )),
+            None => publish(&staging, &dist).map(|()| size),
+        }
+    });
     // Nothing is left to keep: on success its files have moved.
     let _ = fs::remove_dir_all(&staging);
     Ok(format!("{} ({} bytes)", dist.display(), made?))
@@ -406,12 +414,15 @@ fn refuse_dist(rules: &Web, root: &Path, dist: &Path, wasm: &Path) -> Result<(),
     }
     // No proof is asked: its files are served as they are, and a folder of
     // an older build has no mark.
-    emptiable(root, dist, |_| true).map(drop).map_err(|unfit| {
-        format!(
-            "`web.dist` is `{configured}`, and each build replaces all of it, but it {unfit}: \
+    // Asked of the path as written: `dist` has its `..` worked out already.
+    emptiable(root, &root.join(configured), |_| true)
+        .map(drop)
+        .map_err(|unfit| {
+            format!(
+                "`web.dist` is `{configured}`, and each build replaces all of it, but it {unfit}: \
              give the web build a folder of its own, such as `dist/web`"
-        )
-    })
+            )
+        })
 }
 
 /// Replaces everything in `dist` with what is in `staging`. The folder
@@ -1254,6 +1265,22 @@ mod tests {
         fs::write(root.join("voice"), "a file").unwrap();
         package(&opt, &rules(), &root, &root.join("target"), &debug(), &[]).unwrap();
         assert!(!voice.exists());
+        // A build the next one could not replace is not published.
+        fs::remove_file(root.join("voice")).unwrap();
+        fs::create_dir_all(root.join("voice/en/Cargo.toml")).unwrap();
+        let err = package(&opt, &rules(), &root, &root.join("target"), &debug(), &[]).unwrap_err();
+        assert!(err.contains("Cargo.toml"), "{err}");
+        assert!(!voice.exists() && root.join("dist/web").is_dir());
+        // Nor is a `dist` named through a link and back: the system's folder
+        // is not the one on paper.
+        fs::create_dir_all(root.join("elsewhere/sub")).unwrap();
+        crate::contract::paths::link(&root.join("elsewhere/sub"), &root.join("back"));
+        let through = Web {
+            dist: "back/../dist/web".to_owned(),
+            ..rules()
+        };
+        let err = package(&opt, &through, &root, &root.join("target"), &debug(), &[]).unwrap_err();
+        assert!(err.contains("back"), "{err}");
         fs::remove_dir_all(&root).unwrap();
     }
 

@@ -22,7 +22,7 @@ use std::process::Command;
 
 use shuyi_assets::credits::{self, Places};
 
-use crate::contract::paths::readied;
+use crate::contract::paths::{kept_below, readied};
 use crate::project::{Credited, PrivateAssets};
 use crate::web::copy_tree;
 
@@ -217,6 +217,14 @@ fn fetch(
 fn copy_out(src: &Path, root: &Path, to: &str) -> Result<Option<usize>, String> {
     if !src.is_dir() {
         return Ok(None);
+    }
+    // A copy the next sync would refuse to replace is never made.
+    if let Some(kept) = kept_below(src).map_err(|e| format!("read {}: {e}", src.display()))? {
+        return Err(format!(
+            "`private_assets`: a copy's `from` holds {}: a copy holds no `.git` and no \
+             `Cargo.toml`",
+            kept.display()
+        ));
     }
     let dst = readied(root, &root.join(to), |_| true).map_err(|unfit| {
         format!(
@@ -651,6 +659,12 @@ mod tests {
         fs::create_dir_all(root.join("src")).unwrap();
         assert_eq!(copy_out(&root.join("src"), &root, "dst"), Ok(Some(0)));
         assert!(!root.join("dst/kept.ogg").exists());
+        // A source the next sync could not replace is refused, `dst` as it was.
+        fs::write(root.join("src/Cargo.toml"), "").unwrap();
+        fs::write(root.join("dst/kept.ogg"), "kept").unwrap();
+        let refused = copy_out(&root.join("src"), &root, "dst").unwrap_err();
+        assert!(refused.contains("Cargo.toml"), "{refused}");
+        assert!(root.join("dst/kept.ogg").is_file());
         fs::remove_dir_all(&root).unwrap();
     }
 
