@@ -766,6 +766,13 @@ pub fn parse_args(args: &[String]) -> Result<NewInput, String> {
         }
         _ => return Err("a <dir>, nothing else".to_owned()),
     }
+    // `-h` or `-x` is a mistyped option, never a folder to make a game in.
+    if input.dir.starts_with('-') {
+        return Err(format!(
+            "unknown option: {0} (a folder that starts with `-` is named `./{0}`)",
+            input.dir
+        ));
+    }
     Ok(input)
 }
 

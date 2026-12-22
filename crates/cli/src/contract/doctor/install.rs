@@ -41,7 +41,7 @@ pub(crate) fn host_os(host: &str) -> Option<&'static str> {
 /// names one: its `[toolchain]`'s `channel`. Only a name rustup could
 /// install (letters, digits, `.`, `-` and `_`): it goes into a line of
 /// the shell, so anything else in the file is never run.
-fn pinned(probe: &dyn Probe) -> Option<String> {
+pub(super) fn pinned(probe: &dyn Probe) -> Option<String> {
     let text = probe.read(Path::new(TOOLCHAIN_FILE))?;
     let doc: toml_edit::DocumentMut = text.parse().ok()?;
     let channel = doc.get("toolchain")?.get("channel")?.as_str()?;
@@ -141,8 +141,27 @@ pub(super) fn fill(probe: &dyn Probe, host: Option<&str>, checks: &mut [Check]) 
     let linux = (!missing.is_empty())
         .then(|| linux::install_all(probe, &missing))
         .flatten();
+    let has_rustup = checks.iter().any(|c| c.name == "rustup" && c.ok);
     for check in checks.iter_mut().filter(|c| !c.ok && !c.optional) {
-        check.install = command(&check.name, os, &toolchain, linux.as_deref());
+        // A `rustc` that is there and too old is updated, not installed
+        // again.
+        check.install = if check.name == "rust" && check.found.is_some() && has_rustup {
+            update(probe)
+        } else {
+            command(&check.name, os, &toolchain, linux.as_deref())
+        };
+    }
+}
+
+/// The command that brings a Rust older than [`super::MINIMUM_RUST`] up to
+/// it: the pinned toolchain, or `stable`, updated. `None` for a pin that is
+/// itself older, which no command can pass: the file is edited.
+fn update(probe: &dyn Probe) -> Option<String> {
+    let channel = pinned(probe).unwrap_or_else(|| "stable".to_owned());
+    match super::version_of(&channel) {
+        Some(version) if version < super::minimum_rust() => None,
+        Some(_) => Some(format!("rustup toolchain install {channel}")),
+        None => Some(format!("rustup update {channel}")),
     }
 }
 

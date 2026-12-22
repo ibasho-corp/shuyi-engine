@@ -78,6 +78,7 @@ pub mod patch;
 pub(crate) mod paths;
 pub mod perf;
 pub mod playtest;
+pub(crate) mod pointer;
 pub mod replay;
 pub mod run;
 pub mod session;

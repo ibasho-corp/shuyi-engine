@@ -6,7 +6,7 @@ milestone: MVP
 tier: 1
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -155,5 +155,10 @@ so there is nothing to trim, and nothing went wrong.
   pointer parser with and without Git Bash's environment.
 - Integration: `new` with `-x` and `./-x`. `trim-targets` outside git, and
   inside git unchanged.
+
+## Progress
+
+- Steps 1–4 (code): help in `crates/cli/src/help.rs`, `new`'s `-` folder, the `rust` check and `setup`'s update, `contract/pointer.rs`, `trim-targets` outside git, SH0005.md; targeted tests pass. Next: Quick start and its check, docs, clippy, gates, completion notes.
+- Told the course's runs before the first edit: 3079, 3240, 4077, 4250 (3079 and 4250 land first; merge origin/main).
 
 ## Completion notes

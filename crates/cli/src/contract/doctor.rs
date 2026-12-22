@@ -53,6 +53,52 @@ pub const MSYS2_GCC: &str = "C:/msys64/mingw64/bin/gcc.exe";
 /// for `-fuse-ld=lld`.
 pub(crate) const MSYS2_LLD: &str = "C:/msys64/mingw64/bin/ld.lld.exe";
 
+/// The oldest Rust the engine builds with: the `rust-version` of the
+/// `shuyi` this `doctor` is built from.
+pub(crate) const MINIMUM_RUST: &str = env!("CARGO_PKG_RUST_VERSION");
+
+/// A Rust version, `1.98` or `1.98.1-beta.2`, as its three numbers; `None`
+/// for a name that is no version (`stable`).
+fn version_of(text: &str) -> Option<[u32; 3]> {
+    let mut parts = [0; 3];
+    for (i, part) in text.split('-').next()?.split('.').enumerate() {
+        *parts.get_mut(i)? = part.parse().ok()?;
+    }
+    Some(parts)
+}
+
+/// [`MINIMUM_RUST`]'s numbers.
+fn minimum_rust() -> [u32; 3] {
+    version_of(MINIMUM_RUST).unwrap_or_default()
+}
+
+/// The check of the `rustc` whose `-vV` printed `verbose`: the default
+/// toolchain's, or in a game the one its `rust-toolchain.toml` pins, which
+/// rustup picks by the folder. It fails when older than [`MINIMUM_RUST`].
+fn rust_check(probe: &dyn Probe, verbose: &str) -> Check {
+    let found = first_line(verbose);
+    let version = found.split_whitespace().nth(1).and_then(version_of);
+    if version.is_none_or(|version| version >= minimum_rust()) {
+        return pass("rust", found);
+    }
+    let needs = format!("this shuyi needs Rust {MINIMUM_RUST} or newer");
+    let help = match install::pinned(probe) {
+        Some(pin) if version_of(&pin).is_some_and(|v| v < minimum_rust()) => format!(
+            "{needs}, and the game's rust-toolchain.toml pins {pin}: set its channel to \
+             {MINIMUM_RUST} or newer, then `rustup toolchain install`"
+        ),
+        Some(pin) => format!(
+            "{needs}: the game's rust-toolchain.toml pins {pin}, so `rustup toolchain install \
+             {pin}` (`rustup update {pin}` for a channel), and drop any `rustup override`"
+        ),
+        None => format!(
+            "{needs}: `rustup update stable` (then `rustup default stable` if another \
+             toolchain is your default)"
+        ),
+    };
+    fail("rust", Some(found), help)
+}
+
 /// What `doctor` checks: everything (nothing to choose yet).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -426,7 +472,7 @@ pub fn checks(probe: &dyn Probe) -> DoctorOutput {
     let rustc = probe.output("rustc", &["-vV"]);
     let host = rustc.as_deref().and_then(host_of);
     checks.push(match &rustc {
-        Some(text) => pass("rust", first_line(text)),
+        Some(text) => rust_check(probe, text),
         None => fail(
             "rust",
             None,
@@ -798,6 +844,47 @@ mod tests {
             .filter(|c| c.ok == ok && !c.optional)
             .map(|c| c.name.as_str())
             .collect()
+    }
+
+    /// The `rust` check of a machine whose `rustc` is `version`, with the
+    /// toolchain file `pin` in the folder.
+    fn rust_of(version: &str, pin: Option<&str>) -> Check {
+        let mut machine = Fake::default()
+            .with(
+                "rustc -vV",
+                &format!("rustc {version} (abc)\nhost: x86_64-unknown-linux-gnu\n"),
+            )
+            .with("rustup target list --installed", "wasm32-unknown-unknown\n");
+        if let Some(pin) = pin {
+            let file = format!("[toolchain]\nchannel = \"{pin}\"\n");
+            machine = machine.reading("rust-toolchain.toml", &file);
+        }
+        checks(&machine).checks.remove(0)
+    }
+
+    #[test]
+    fn a_rustc_older_than_the_rust_version_fails_and_names_the_update() {
+        let [major, minor, patch] = minimum_rust();
+        let older = format!("{major}.{}.9", minor - 1);
+        let equal = format!("{major}.{minor}.{patch}");
+        let newer = format!("{major}.{}.0-nightly", minor + 1);
+        for ok in [&equal, &newer] {
+            assert!(rust_of(ok, None).ok, "{ok}");
+        }
+        let check = rust_of(&older, None);
+        assert!(!check.ok, "{check:?}");
+        assert!(check.help.as_deref().unwrap().contains("`rustup update stable`"));
+        assert_eq!(check.install.as_deref(), Some("rustup update stable"));
+        // In a game: its pinned toolchain.
+        let check = rust_of(&older, Some(&equal));
+        assert!(check.help.as_deref().unwrap().contains(&equal), "{check:?}");
+        assert_eq!(check.install, Some(format!("rustup toolchain install {equal}")));
+        let check = rust_of(&older, Some("stable"));
+        assert_eq!(check.install.as_deref(), Some("rustup update stable"));
+        // A pin that is itself too old: no command passes it.
+        let check = rust_of(&older, Some(&older));
+        assert!(check.help.as_deref().unwrap().contains("set its channel"));
+        assert_eq!(check.install, None);
     }
 
     #[test]

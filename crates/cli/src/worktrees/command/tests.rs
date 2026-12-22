@@ -204,6 +204,36 @@ fn a_game_in_no_repository_of_its_own_is_refused() {
     fs::remove_dir_all(&dir).unwrap();
 }
 
+#[test]
+fn trim_targets_outside_git_passes_and_inside_it_is_as_before() {
+    let dir = scratch("trim-outside");
+    // The temporary folder is in no repository.
+    let alone = dir.join("alone");
+    write(&alone.join(project::FILE), "()");
+    assert!(outside_git(&alone));
+    let game = Project {
+        root: alone.clone(),
+        config: crate::project::Config::default(),
+    };
+    for args in [&[][..], &["--dry-run", "--json"]] {
+        assert_eq!(main(&game, "trim-targets", &self::args(args)), Some(0));
+    }
+    // A wrong argument is one all the same, and `seed-target` still needs git.
+    assert_eq!(main(&game, "trim-targets", &self::args(&["--x"])), Some(2));
+    let into = dir.to_string_lossy().into_owned();
+    let seed = self::args(&["--into", &into]);
+    assert_eq!(main(&game, "seed-target", &seed), Some(3));
+    // Inside git, and in a repository that ignores the game, as before.
+    assert!(!outside_git(&game_repo(&dir)));
+    let outer = dir.join("outer");
+    write(&outer.join(".gitignore"), "/target/\n");
+    git_ok(&outer, &["init", "-q", "-b", "main"]);
+    let inside = outer.join("target/games/moon");
+    write(&inside.join(project::FILE), "()");
+    assert!(!outside_git(&inside));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
 fn same_folder(a: &Path, b: &Path) -> bool {
     a.canonicalize().unwrap() == b.canonicalize().unwrap()
 }

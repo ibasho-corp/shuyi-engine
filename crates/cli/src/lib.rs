@@ -66,6 +66,7 @@ pub mod frame_png;
 pub mod game;
 mod git_hooks;
 pub mod glyph_tiles;
+mod help;
 pub mod lang_status;
 pub mod mcp;
 pub mod notices;
@@ -414,6 +415,11 @@ fn main_in(here: &Path, args: Vec<String>, game: Option<&dyn GameTools>) -> u8 {
         Some(Help::Of(name)) => vec![name, "--help".to_owned()],
         None => args,
     };
+    if let Some((name, rest)) = args.split_first()
+        && let Some(code) = help::answer(name, rest, project.as_ref().ok(), game)
+    {
+        return code;
+    }
     if let Some((name, rest)) = args.split_first() {
         let command = project
             .as_ref()
@@ -803,6 +809,15 @@ fn lang_status(project: &Project, args: &[String], game: &dyn GameTools) -> u8 {
     }
 }
 
+/// `font-atlas`'s command line, after the tool's name.
+const FONT_ATLAS_ARGS: &str = "font-atlas [--no-text] [--wide [<set>=]<wide.bdf>]... \
+    [--bold <bold.bdf>] [--px <n> [--cell <w>x<h>]] <font.bdf|.ttf|.otf>... <out-dir> \
+    (one --wide a set; --px for a TTF or OTF)";
+
+/// `text-font`'s command line, after the tool's name.
+const TEXT_FONT_ARGS: &str =
+    "text-font <font.ttf|.otf> <out-dir> --px <n> [--smooth] [--glyphs <chars>]";
+
 /// `font-atlas`'s flag for an atlas without the game's text.
 const NO_TEXT: &str = "--no-text";
 
@@ -887,11 +902,7 @@ fn font_atlas(project: &Project, args: &[String], game: Option<&dyn GameTools>) 
     // A cell is pinned for a size.
     let usage = usage || (cell.is_some() && px.is_none());
     let Some((out_dir, fonts @ [_, ..])) = rest.split_last().filter(|_| !usage) else {
-        eprintln!(
-            "usage: {command} font-atlas [{NO_TEXT}] [{WIDE} [<set>=]<wide.bdf>]... \
-             [{BOLD} <bold.bdf>] [{PX} <n> [{CELL} <w>x<h>]] <font.bdf|.ttf|.otf>... <out-dir> \
-             (one {WIDE} a set; {PX} for a TTF or OTF)"
-        );
+        eprintln!("usage: {command} {FONT_ATLAS_ARGS}");
         return Ok(2);
     };
     let outline = px.map(|px| {
@@ -958,10 +969,7 @@ const GLYPHS: &str = "--glyphs";
 fn text_font(project: &Project, args: &[String]) -> u8 {
     let command = project.config.command();
     let Some(options) = text_font_options(command, args) else {
-        eprintln!(
-            "usage: {command} text-font <font.ttf|.otf> <out-dir> {PX} <n> [{SMOOTH}] \
-             [{GLYPHS} <chars>]"
-        );
+        eprintln!("usage: {command} {TEXT_FONT_ARGS}");
         return 2;
     };
     match text_font::run(&options) {

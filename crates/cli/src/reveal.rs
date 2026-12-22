@@ -48,7 +48,7 @@ fn usage(command: &str) -> String {
 }
 
 /// `reveal --help`.
-fn help(command: &str) -> String {
+pub(crate) fn help(command: &str) -> String {
     format!(
         "\
 {usage}
