@@ -99,9 +99,7 @@ of its name fails. When a run stopped:
   rerun <id>`). It makes a new draft, and `publish` leaves out the crates
   that are out already.
 
-Until 3079 takes quad-snd out, `package` leaves out `shuyi-app` and
-`shuyi`, whose packages can't be resolved; until 4247, it passes
-`--no-verify`.
+Until 4247, `package` passes `--no-verify`.
 
 ## Rehearsing a release
 

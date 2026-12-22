@@ -77,22 +77,12 @@ jobs:
           cargo build -p shuyi-sound --all-features --target wasm32-unknown-unknown --locked
           cargo test -p shuyi-sound-out --locked
           cargo build -p shuyi-sound-out --target wasm32-unknown-unknown --locked
-      # On ALSA, beside quad-snd in one build (ticket 3032): the runner has no card, so
-      # the backend's own tests run on the null output.
-      - name: The in-house backend on Linux, with the null output
-        run: cargo test -p shuyi-app --features in-house-sound --locked in_house
-      # The in-house sound is the default (ticket 3084, ADR-0203): a build with the
-      # default features off is on quad-snd alone, the old probe's and a game's
-      # that goes back, and its tests pass there too, the old probe's with them
-      # (ticket 3998).
-      - name: quad-snd stays selectable, and its build passes
+      # On ALSA (ticket 3032): the runner has no card, so the backend's own tests run on
+      # the null output. The probe's own with them (ticket 3998).
+      - name: The backend on Linux, with the null output
         run: |
-          if cargo tree -p shuyi-app --no-default-features --features sound-probe --target all -i shuyi-sound-out --locked; then
-            echo "::error::a build of shuyi-app without its default features still brings the in-house sound"
-            exit 1
-          fi
-          cargo tree -p shuyi-app --features sound-probe --target all -i shuyi-sound-out --locked
-          cargo test -p shuyi-app --no-default-features --features sound-probe --locked
+          cargo test -p shuyi-app --locked in_house
+          cargo test -p shuyi-app --features sound-probe --example sound_probe --locked
       - name: The corpus and what a separate decoder makes of it
         run: cargo xtask sound-parity corpus --out target/sound-parity --oracle
       # The workspace's clippy gate never builds the probe (it needs its
@@ -100,21 +90,17 @@ jobs:
       # among them (ticket 3576), are read here.
       - name: The probe's lints, natively and for the web
         run: |
-          cargo clippy -p shuyi-app --example sound_probe --no-default-features --features sound-probe --locked -- -D warnings
-          cargo clippy -p shuyi-app --example sound_probe --features sound-probe,in-house-sound --locked -- -D warnings
-          cargo clippy -p shuyi-app --example sound_probe --no-default-features --features sound-probe --target wasm32-unknown-unknown --locked -- -D warnings
-          cargo clippy -p shuyi-app --example sound_probe --features sound-probe,in-house-sound --target wasm32-unknown-unknown --locked -- -D warnings
+          cargo clippy -p shuyi-app --example sound_probe --features sound-probe --locked -- -D warnings
+          cargo clippy -p shuyi-app --example sound_probe --features sound-probe --target wasm32-unknown-unknown --locked -- -D warnings
       - name: Build the probe, natively and for the web
         run: |
           mkdir -p target/sound-parity-bin
           start=$SECONDS
-          cargo build -p shuyi-app --example sound_probe --no-default-features --features sound-probe --release --locked
+          cargo build -p shuyi-app --example sound_probe --features sound-probe --release --locked
           echo "NATIVE_BUILD=$((SECONDS - start))" >> "$GITHUB_ENV"
-          cp target/release/examples/sound_probe target/sound-parity-bin/probe-old
-          cargo build -p shuyi-app --example sound_probe --features sound-probe,in-house-sound --release --locked
-          cp target/release/examples/sound_probe target/sound-parity-bin/probe-new
+          cp target/release/examples/sound_probe target/sound-parity-bin/probe
           start=$SECONDS
-          cargo build -p shuyi-app --example sound_probe --no-default-features --features sound-probe \
+          cargo build -p shuyi-app --example sound_probe --features sound-probe \
             --target wasm32-unknown-unknown --release --locked
           echo "WEB_BUILD=$((SECONDS - start))" >> "$GITHUB_ENV"
           page=target/sound-parity-page
@@ -122,50 +108,42 @@ jobs:
           mkdir -p "$page"
           cp target/wasm32-unknown-unknown/release/examples/sound_probe.wasm crates/cli/web/*.js "$page/"
           sed -e 's/%TITLE%/Sound probe/' -e 's/%WASM%/sound_probe.wasm/' -e 's/%PACK%//' crates/cli/web/index.html > "$page/index.html"
-          cargo build -p shuyi-app --example sound_probe --features sound-probe,in-house-sound \
-            --target wasm32-unknown-unknown --release --locked
-          page=target/sound-parity-page-new
-          rm -rf "$page"
-          mkdir -p "$page"
-          cp target/wasm32-unknown-unknown/release/examples/sound_probe.wasm crates/cli/web/*.js "$page/"
-          sed -e 's/%TITLE%/Sound probe/' -e 's/%WASM%/sound_probe.wasm/' -e 's/%PACK%//' crates/cli/web/index.html > "$page/index.html"
-      # Both link ALSA's library, not open it at run time (ticket 3032): a system
-      # without it can't start either. `doctor` and the packages' docs say so.
-      - name: What each native probe loads
+      # It links ALSA's library, not opens it at run time (ticket 3032): a system
+      # without it can't start it. `doctor` and the packages' docs say so.
+      - name: What the native probe loads
         run: |
-          for probe in probe-old probe-new; do
-            needed=$(readelf -d "target/sound-parity-bin/$probe" | awk '/NEEDED/ { print $5 }' | tr -d '[]' | sort)
-            echo "$probe needs:" $needed
-            echo "$needed" | grep -qx 'libasound.so.2' || { echo "::error::$probe doesn't link libasound.so.2"; exit 1; }
-          done
-      # A scenario quad-snd underran in is refused and made again (ticket 2048).
+          needed=$(readelf -d target/sound-parity-bin/probe | awk '/NEEDED/ { print $5 }' | tr -d '[]' | sort)
+          echo "the probe needs:" $needed
+          echo "$needed" | grep -qx 'libasound.so.2' || { echo "::error::the probe doesn't link libasound.so.2"; exit 1; }
+      # A scenario the output ran late in is refused and made again (ticket 3360).
       - name: Which recordings are made again
         run: python3 tools/sound-parity/capture_test.py
-      - name: Record both native backends
+      - name: Record the native backend
         run: |
           "$RUNNER_TEMP/capture/bin/python" tools/sound-parity/capture.py native --dir target/sound-parity \
-            --probe target/sound-parity-bin/probe-old --new-probe target/sound-parity-bin/probe-new \
+            --probe target/sound-parity-bin/probe \
             --revision "$REVISION" --build-seconds "$NATIVE_BUILD" --take-device
       - name: Record the web backend on its real loader
         run: |
           "$RUNNER_TEMP/capture/bin/python" tools/sound-parity/capture.py browser --dir target/sound-parity \
-            --page target/sound-parity-page --new-page target/sound-parity-page-new --revision "$REVISION" --build-seconds "$WEB_BUILD"
+            --page target/sound-parity-page --revision "$REVISION" --build-seconds "$WEB_BUILD"
+      # An artifact of one folder has its files at its root, so each comes back into
+      # the platform's own folder (xtask's test of the paths holds it).
       - name: What Windows recorded
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: sound-parity-windows${{ inputs.suffix }}
-          path: target/sound-parity
+          path: target/sound-parity/windows-in-house
       - name: What macOS recorded
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: sound-parity-macos${{ inputs.suffix }}
-          path: target/sound-parity
+          path: target/sound-parity/macos-in-house
       # A noisy machine's timings say nothing either way, so they are measured
       # again, up to twice; a failed cell stands, as a slowdown shows in the median
       # however often it is measured. Every attempt's samples stay in the artifact:
-      # `capture.py --perf-only` writes each timing file (`perf.jsonl`, and
-      # `old-new.jsonl` or `decoders.jsonl` and `mixer.jsonl`) whole, then moves the
-      # earlier one aside as `<name>-attempt-N.jsonl` (ticket 4229).
+      # `capture.py --perf-only` writes each timing file (`perf.jsonl`,
+      # `decoders.jsonl` and `mixer.jsonl`) whole, then moves the earlier one aside as `<name>-attempt-N.jsonl` (ticket 4229).
       # Only this job's platforms are measured here (`retry.py`): Windows' and macOS's
       # timings were measured again in their own jobs, so an inconclusive cell of
       # theirs stands, and its samples stay where they are.
@@ -185,17 +163,16 @@ jobs:
             for platform in $platforms; do
               echo "::notice::$platform's timings were inconclusive: measuring again"
               case "$platform" in
-                linux-native|linux-in-house) "$RUNNER_TEMP/capture/bin/python" tools/sound-parity/capture.py native --dir "$dir" \
-                  --probe target/sound-parity-bin/probe-old --new-probe target/sound-parity-bin/probe-new \
-                  --revision "$REVISION" --perf-only --only "$platform" ;;
-                browser-chromium|browser-in-house) "$RUNNER_TEMP/capture/bin/python" tools/sound-parity/capture.py browser --dir "$dir" \
-                  --page target/sound-parity-page --new-page target/sound-parity-page-new --revision "$REVISION" --perf-only --only "$platform" ;;
+                linux-in-house) "$RUNNER_TEMP/capture/bin/python" tools/sound-parity/capture.py native --dir "$dir" \
+                  --probe target/sound-parity-bin/probe --revision "$REVISION" --perf-only ;;
+                browser-in-house) "$RUNNER_TEMP/capture/bin/python" tools/sound-parity/capture.py browser --dir "$dir" \
+                  --page target/sound-parity-page --revision "$REVISION" --perf-only ;;
               esac
             done
           done
       - name: Every captured platform is ready
         run: |
-          for platform in linux-native linux-in-house browser-chromium windows windows-in-house browser-in-house macos macos-in-house; do
+          for platform in linux-in-house browser-in-house windows-in-house macos-in-house; do
             cargo xtask sound-parity port-ready "$platform" --matrix target/sound-parity/matrix.json
           done
       # Windows' and macOS's cells judge what their own jobs recorded, and "Re-run
@@ -215,7 +192,7 @@ jobs:
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
             for system in windows macos; do
-              failed=$(jq --arg system "$system" '[.cells[] | select((.platform == $system or .platform == $system + "-in-house") and .mandatory and .status != "passed")] | length' "$matrix")
+              failed=$(jq --arg system "$system" '[.cells[] | select(.platform == $system + "-in-house" and .mandatory and .status != "passed")] | length' "$matrix")
               if [ "$failed" -gt 0 ] && [ -z "$SUFFIX" ]; then
                 recorder="sound-parity-$system"
                 job=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=latest&per_page=100" --jq ".jobs[] | select(.name == \"sound-parity / $recorder\") | .id" || true)
@@ -229,18 +206,14 @@ jobs:
           name: sound-parity${{ inputs.suffix }}
           path: |
             target/sound-parity/matrix.json
-            target/sound-parity/linux-native/
             target/sound-parity/linux-in-house/
-            target/sound-parity/browser-chromium/
             target/sound-parity/browser-in-house/
-            target/sound-parity/windows/
             target/sound-parity/windows-in-house/
-            target/sound-parity/macos/
             target/sound-parity/macos-in-house/
           if-no-files-found: ignore
 
   # The same on Windows (ticket 3031): a hosted runner has no sound device, so it gets
-  # a virtual one, and the job records both backends through WASAPI loopback. The
+  # a virtual one, and the job records the backend through WASAPI loopback. The
   # recordings go to `sound-parity`, which has the oracle and judges them with the
   # rest. Timings that are too noisy to say anything are measured again here.
   sound-parity-windows:
@@ -264,29 +237,27 @@ jobs:
       - name: The output and the backend, with the null output
         run: |
           cargo test -p shuyi-sound-out --locked
-          cargo test -p shuyi-app --features in-house-sound --locked in_house
+          cargo test -p shuyi-app --locked in_house
       - name: A real render endpoint
         shell: pwsh
         run: tools/sound-parity/install-endpoint.ps1
       - name: The corpus
         run: cargo xtask sound-parity corpus --out target/sound-parity
-      - name: Build the probe of each backend
+      - name: Build the probe
         run: |
-          cargo build -p shuyi-app --example sound_probe --no-default-features --features sound-probe --release --locked
-          cp target/release/examples/sound_probe.exe target/sound-parity/probe-old.exe
-          cargo build -p shuyi-app --example sound_probe --features sound-probe,in-house-sound --release --locked
-          cp target/release/examples/sound_probe.exe target/sound-parity/probe-new.exe
+          cargo build -p shuyi-app --example sound_probe --features sound-probe --release --locked
+          cp target/release/examples/sound_probe.exe target/sound-parity/probe.exe
       # A recording the loopback lost frames from is refused and made again (ticket 2047).
       - name: Which recordings are made again
         run: python tools/sound-parity/capture_test.py
-      - name: Record both backends
+      - name: Record the backend
         run: |
           python tools/sound-parity/capture.py windows --set-endpoint --dir target/sound-parity \
-            --probe target/sound-parity/probe-old.exe --new-probe target/sound-parity/probe-new.exe --revision "$REVISION" \
+            --probe target/sound-parity/probe.exe --revision "$REVISION" \
             --take-device
       # Headphones in and out where there are speakers too (ticket 3365): after the
       # device-loss cell, which needs one endpoint, a second, and the default moved to
-      # it and back while the new backend streams music.
+      # it and back while the backend streams music.
       - name: A second render endpoint
         shell: pwsh
         run: tools/sound-parity/install-endpoint.ps1 -Endpoints 2
@@ -300,28 +271,25 @@ jobs:
           PYTHONUNBUFFERED: "1"
         run: |
           python tools/sound-parity/capture.py windows --dir target/sound-parity \
-            --new-probe target/sound-parity/probe-new.exe --move-device
+            --probe target/sound-parity/probe.exe --move-device
       - name: Measure noisy timings again
         run: |
           dir=target/sound-parity
-          for platform in windows windows-in-house; do
-            for attempt in 1 2; do
-              out=$(cargo xtask sound-parity perf "$platform" --dir "$dir" 2>&1) && break
-              echo "$out"
-              # A failed cell stands: measuring again would put a new verdict in its place.
-              echo "$out" | grep -q ': failed:' && break
-              echo "$out" | grep -q inconclusive || break
-              echo "::notice::$platform's timings were inconclusive: measuring again"
-              python tools/sound-parity/capture.py windows --dir "$dir" --probe "$dir/probe-old.exe" \
-                --new-probe "$dir/probe-new.exe" --revision "$REVISION" --perf-only --only "$platform"
-            done
+          for attempt in 1 2; do
+            out=$(cargo xtask sound-parity perf windows-in-house --dir "$dir" 2>&1) && break
+            echo "$out"
+            # A failed cell stands: measuring again would put a new verdict in its place.
+            echo "$out" | grep -q ': failed:' && break
+            echo "$out" | grep -q inconclusive || break
+            echo "::notice::the timings were inconclusive: measuring again"
+            python tools/sound-parity/capture.py windows --dir "$dir" --probe "$dir/probe.exe" \
+              --revision "$REVISION" --perf-only
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: sound-parity-windows${{ inputs.suffix }}
           path: |
-            target/sound-parity/windows/
             target/sound-parity/windows-in-house/
           if-no-files-found: error
 
@@ -329,7 +297,7 @@ jobs:
   # what it plays (ticket 3348, ADR-0179), so the job installs Shuyi Loopback, a device
   # of our own whose input is what its output was given, makes it the default output,
   # proves that a known signal played by the system's own player comes back sample for
-  # sample, and records both backends through it. The recordings go to `sound-parity`,
+  # sample, and records the backend through it. The recordings go to `sound-parity`,
   # which judges them with the rest; noisy timings are measured again here.
   sound-parity-macos:
     name: sound-parity-macos
@@ -368,47 +336,42 @@ jobs:
         run: python3 tools/sound-parity/loopback_test.py target/sound-parity/mac-record target/sound-parity
       - name: The corpus
         run: cargo xtask sound-parity corpus --out target/sound-parity
-      - name: Build the probe of each backend
+      - name: Build the probe
         run: |
-          cargo build -p shuyi-app --example sound_probe --no-default-features --features sound-probe --release --locked
-          cp target/release/examples/sound_probe target/sound-parity/probe-old
-          cargo build -p shuyi-app --example sound_probe --features sound-probe,in-house-sound --release --locked
-          cp target/release/examples/sound_probe target/sound-parity/probe-new
+          cargo build -p shuyi-app --example sound_probe --features sound-probe --release --locked
+          cp target/release/examples/sound_probe target/sound-parity/probe
       # A recording the loopback lost frames from is refused and made again (ticket 2047).
       - name: Which recordings are made again
         run: python3 tools/sound-parity/capture_test.py
-      - name: Record both backends
+      - name: Record the backend
         run: |
           python3 tools/sound-parity/capture.py macos --set-device --dir target/sound-parity \
-            --recorder target/sound-parity/mac-record --probe target/sound-parity/probe-old \
-            --new-probe target/sound-parity/probe-new --revision "$REVISION" --take-device
+            --recorder target/sound-parity/mac-record --probe target/sound-parity/probe \
+            --revision "$REVISION" --take-device
       - name: Measure noisy timings again
         run: |
           dir=target/sound-parity
-          for platform in macos macos-in-house; do
-            for attempt in 1 2; do
-              out=$(cargo xtask sound-parity perf "$platform" --dir "$dir" 2>&1) && break
-              echo "$out"
-              # A failed cell stands: measuring again would put a new verdict in its place.
-              echo "$out" | grep -q ': failed:' && break
-              echo "$out" | grep -q inconclusive || break
-              echo "::notice::$platform's timings were inconclusive: measuring again"
-              python3 tools/sound-parity/capture.py macos --dir "$dir" --recorder "$dir/mac-record" --probe "$dir/probe-old" \
-                --new-probe "$dir/probe-new" --revision "$REVISION" --perf-only --only "$platform"
-            done
+          for attempt in 1 2; do
+            out=$(cargo xtask sound-parity perf macos-in-house --dir "$dir" 2>&1) && break
+            echo "$out"
+            # A failed cell stands: measuring again would put a new verdict in its place.
+            echo "$out" | grep -q ': failed:' && break
+            echo "$out" | grep -q inconclusive || break
+            echo "::notice::the timings were inconclusive: measuring again"
+            python3 tools/sound-parity/capture.py macos --dir "$dir" --recorder "$dir/mac-record" --probe "$dir/probe" \
+              --revision "$REVISION" --perf-only
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: sound-parity-macos${{ inputs.suffix }}
           path: |
-            target/sound-parity/macos/
             target/sound-parity/macos-in-house/
           if-no-files-found: error
 
-  # The in-house backend built where Linux packages are, the Steam Linux Runtime 3.0
+  # The backend built where Linux packages are, the Steam Linux Runtime 3.0
   # ("sniper") SDK, and held to their glibc floor (ticket 3032), as the `export` job
-  # holds a package: CPAL's ALSA path asks for no newer glibc than quad-snd's.
+  # holds a package: CPAL's ALSA path asks for no newer glibc.
   sound-linux-floor:
     name: sound-linux-floor
     if: inputs.ports
@@ -423,24 +386,18 @@ jobs:
           persist-credentials: false
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
-      - name: Build the probe of each backend
-        run: |
-          cargo build -p shuyi-app --example sound_probe --no-default-features --features sound-probe --release --locked
-          cp target/release/examples/sound_probe "$RUNNER_TEMP/probe-old"
-          cargo build -p shuyi-app --example sound_probe --features sound-probe,in-house-sound --release --locked
-          cp target/release/examples/sound_probe "$RUNNER_TEMP/probe-new"
-      - name: What each needs, and the newest glibc it asks for
+      - name: Build the probe
+        run: cargo build -p shuyi-app --example sound_probe --features sound-probe --release --locked
+      - name: What it needs, and the newest glibc it asks for
         run: |
           floor=2.31
-          for probe in probe-old probe-new; do
-            program="$RUNNER_TEMP/$probe"
-            echo "$probe needs:" $(readelf -d "$program" | awk '/NEEDED/ { print $5 }' | tr -d '[]' | sort)
-            newest=$(objdump -T "$program" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -Vu | tail -n 1)
-            echo "$probe asks for glibc $newest at the newest (the floor: $floor)"
-            if [ "$(printf '%s\n%s\n' "$newest" "$floor" | sort -V | tail -n 1)" != "$floor" ]; then
-              echo "::error::$probe asks for GLIBC_$newest, above the floor"; exit 1
-            fi
-          done
+          program=target/release/examples/sound_probe
+          echo "the probe needs:" $(readelf -d "$program" | awk '/NEEDED/ { print $5 }' | tr -d '[]' | sort)
+          newest=$(objdump -T "$program" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -Vu | tail -n 1)
+          echo "the probe asks for glibc $newest at the newest (the floor: $floor)"
+          if [ "$(printf '%s\n%s\n' "$newest" "$floor" | sort -V | tail -n 1)" != "$floor" ]; then
+            echo "::error::the probe asks for GLIBC_$newest, above the floor"; exit 1
+          fi
 
   # macOS (ticket 3032): the output and the backend on Apple silicon, the only Macs
   # Shuyi supports (ticket 3359), and the oldest macOS a program built with them
@@ -460,11 +417,11 @@ jobs:
       - name: The output and the backend, on this architecture
         run: |
           cargo test -p shuyi-sound-out --locked
-          cargo test -p shuyi-app --features in-house-sound --locked in_house
+          cargo test -p shuyi-app --locked in_house
       - name: Build the probe for Apple silicon
         run: |
           bash scripts/install-rust.sh target add aarch64-apple-darwin
-          cargo build -p shuyi-app --example sound_probe --features sound-probe,in-house-sound --release --locked --target aarch64-apple-darwin
+          cargo build -p shuyi-app --example sound_probe --features sound-probe --release --locked --target aarch64-apple-darwin
           lipo -archs target/aarch64-apple-darwin/release/examples/sound_probe
       - name: The oldest macOS it starts on
         # CPAL 0.18.2 imports `AudioHardwareDestroyProcessTap`, which needs 14.2: the

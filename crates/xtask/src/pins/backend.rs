@@ -24,30 +24,23 @@ const ADD_PLUGIN: &str = "miniquad_add_plugin";
 const SAPP: &str = "sapp_jsutils";
 
 /// A crate that must be pinned exactly: its name, the manifest that names
-/// it, and the vendored file whose `NOTICES` row names its version (`None`
-/// for quad-snd, whose plugin rides in macroquad's bundle: the README's
-/// line alone names its version).
+/// it, and the vendored file whose `NOTICES` row names its version.
 struct Pinned {
     name: &'static str,
     manifest: &'static str,
-    vendored: Option<&'static str>,
+    vendored: &'static str,
 }
 
-const PINNED: [Pinned; 3] = [
+const PINNED: [Pinned; 2] = [
     Pinned {
         name: "macroquad",
         manifest: "Cargo.toml",
-        vendored: Some("crates/cli/web/mq_js_bundle.js"),
-    },
-    Pinned {
-        name: "quad-snd",
-        manifest: "crates/app/Cargo.toml",
-        vendored: None,
+        vendored: "crates/cli/web/mq_js_bundle.js",
     },
     Pinned {
         name: "sapp-jsutils",
         manifest: "crates/app/Cargo.toml",
-        vendored: Some("crates/cli/web/sapp_jsutils.js"),
+        vendored: "crates/cli/web/sapp_jsutils.js",
     },
 ];
 
@@ -153,15 +146,14 @@ fn check_pin(pinned: &Pinned, manifest: &str, notices: &str, readme: &str) -> Ve
         )),
         Some(_) => {}
     }
-    if let Some(file) = pinned.vendored {
-        match notices_version(notices, file) {
-            None => errors.push(format!("{NOTICES}: has no row with a version for {file}")),
-            Some(theirs) if theirs != version => errors.push(format!(
-                "{path}:{line}: `{name}` is pinned at {version}, but {NOTICES}'s row says \
-                 {file} is from {theirs}: re-vendor it, or move both"
-            )),
-            Some(_) => {}
-        }
+    let file = pinned.vendored;
+    match notices_version(notices, file) {
+        None => errors.push(format!("{NOTICES}: has no row with a version for {file}")),
+        Some(theirs) if theirs != version => errors.push(format!(
+            "{path}:{line}: `{name}` is pinned at {version}, but {NOTICES}'s row says \
+             {file} is from {theirs}: re-vendor it, or move both"
+        )),
+        Some(_) => {}
     }
     errors
 }
@@ -334,15 +326,15 @@ mod tests {
     use super::*;
 
     const ROOT: &str = "[workspace.dependencies]\nmacroquad = { version = \"=0.4.16\", \
-                        features = [\"audio\"] }\n";
-    const APP: &str = "[dependencies]\n# quad-snd = \"0.1\"\nquad-snd = \"=0.2.8\"\n\n\
+                        features = [\"log-rs\"] }\n";
+    const APP: &str = "[dependencies]\n# gilrs = \"0.1\"\ngilrs = \"0.11.2\"\n\n\
                        [target.'cfg(target_arch = \"wasm32\")'.dependencies]\n\
                        sapp-jsutils = \"=0.1.7\"\n";
     const NOTICES_TEXT: &str = "    EngineFile {\n        file: \"crates/cli/web/mq_js_bundle.js\",\n\
                                 \x20       work: \"macroquad\",\n        version: \"0.4.16\",\n    },\n\
                                 \x20   EngineFile {\n        file: \"crates/cli/web/sapp_jsutils.js\",\n\
                                 \x20       version: \"0.1.7\",\n    },\n";
-    const README: &str = "- Pinned: `macroquad = \"=0.4.16\"`, and `quad-snd = \"=0.2.8\"`.\n\
+    const README: &str = "- Pinned: `macroquad = \"=0.4.16\"`.\n\
                           - Pinned: `sapp-jsutils = \"=0.1.7\"`.\n";
 
     fn pin(name: &str) -> &'static Pinned {
@@ -352,7 +344,7 @@ mod tests {
     #[test]
     fn requirements_are_read_from_any_table_and_comments_are_skipped() {
         assert_eq!(requirement(ROOT, "macroquad"), Some((2, "=0.4.16")));
-        assert_eq!(requirement(APP, "quad-snd"), Some((3, "=0.2.8")));
+        assert_eq!(requirement(APP, "gilrs"), Some((3, "0.11.2")));
         assert_eq!(requirement(APP, "sapp-jsutils"), Some((6, "=0.1.7")));
         assert_eq!(requirement(APP, "macroquad"), None);
         assert_eq!(
@@ -374,17 +366,13 @@ mod tests {
         );
         assert_eq!(notices_version(NOTICES_TEXT, "crates/cli/web/x.js"), None);
         assert_eq!(readme_version(README, "macroquad"), Some("0.4.16"));
-        assert_eq!(readme_version(README, "quad-snd"), Some("0.2.8"));
+        assert_eq!(readme_version(README, "sapp-jsutils"), Some("0.1.7"));
         assert_eq!(readme_version(README, "miniquad"), None);
     }
 
     #[test]
     fn an_exact_pin_equal_to_the_vendored_row_passes() {
-        for (name, manifest) in [
-            ("macroquad", ROOT),
-            ("quad-snd", APP),
-            ("sapp-jsutils", APP),
-        ] {
+        for (name, manifest) in [("macroquad", ROOT), ("sapp-jsutils", APP)] {
             let seen = check_pin(pin(name), manifest, NOTICES_TEXT, README);
             assert!(seen.is_empty(), "{name}: {seen:?}");
         }
@@ -407,9 +395,14 @@ mod tests {
             check_pin(pin("sapp-jsutils"), &caret, NOTICES_TEXT, README).len(),
             1
         );
-        let missing = check_pin(pin("quad-snd"), "[dependencies]\n", NOTICES_TEXT, README);
+        let missing = check_pin(
+            pin("sapp-jsutils"),
+            "[dependencies]\n",
+            NOTICES_TEXT,
+            README,
+        );
         assert_eq!(missing.len(), 1);
-        assert!(missing[0].starts_with("crates/app/Cargo.toml: names no `quad-snd`"));
+        assert!(missing[0].starts_with("crates/app/Cargo.toml: names no `sapp-jsutils`"));
     }
 
     #[test]
@@ -425,17 +418,6 @@ mod tests {
                  row says crates/cli/web/mq_js_bundle.js is from 0.4.16: re-vendor it, or move \
                  both"
                     .to_string(),
-            ]
-        );
-        // quad-snd has no row of its own; the README's line holds it.
-        let snd = APP.replace("=0.2.8", "=0.2.9");
-        assert_eq!(
-            check_pin(pin("quad-snd"), &snd, NOTICES_TEXT, README),
-            vec![
-                "crates/app/Cargo.toml:3: `quad-snd` is pinned at 0.2.9, but \
-                 crates/cli/web/README.md says the vendored JS is from 0.2.8: re-vendor it, \
-                 or move both"
-                    .to_string()
             ]
         );
     }

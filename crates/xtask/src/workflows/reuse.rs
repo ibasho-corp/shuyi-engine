@@ -55,15 +55,8 @@ pub const FALSE_ON_A_PR: [&str; 2] = [
 const NOT_LISTED: [&str; 2] = ["changes", "reuse"];
 
 /// The jobs that skip on a reuse and still run xtask's tests, each with
-/// why its reused result answers for no docs a push changed.
-pub const XTASK_ALLOWED: [(&str, &str); 1] = [(
-    "sound-give-up",
-    "it runs xtask's tests on the tree giving up the sound chain leaves, which no other job \
-     builds, and only when `sound` is set; the footprint's own test, \
-     `giving_up_covers_all_the_chain_added`, reads the docs it edits in `xtask-tests` on \
-     every push, and `tickets` checks the docs and links giving up leaves on every push \
-     (ticket 4239)",
-)];
+/// why its reused result answers for no docs a push changed: none today.
+pub const XTASK_ALLOWED: [(&str, &str); 0] = [];
 
 /// What a `cargo xtask` command reads, as `scripts/ci-changes.sh` classes
 /// the paths, with the paths.
@@ -165,34 +158,20 @@ pub const COMMANDS: &[(&str, Reads)] = &[
         "tutorial-tries",
         Reads::Code("site/tutorial/, site/static/tutorial-tries/ and the book's pages"),
     ),
-    // The sound replacement's: giving it up takes these out.
     (
         "sound-parity budget",
         Reads::Docs("the names in tickets/, for a raise's ticket"),
-    ),
-    (
-        "sound-parity give-up",
-        Reads::Docs("tools/sound-parity/footprint.ron and every file it edits, docs among them"),
     ),
 ];
 
 /// The jobs that skip on a reuse and run a command [`COMMANDS`] classes
 /// [`Reads::Docs`], each with the command and why a reused result of it
 /// answers for no docs a push changed.
-pub const DOCS_ALLOWED: &[(&str, &str, &str)] = &[
-    (
-        "eval",
-        "eval-reference",
-        "the done tickets only make warnings, which never change its result",
-    ),
-    // The sound replacement's: giving it up takes it out.
-    (
-        "sound-give-up",
-        "sound-parity give-up",
-        "giving up is what the job checks, on a tree no other job builds; `tickets` runs the \
-         same edits without `--apply` on every push, so a docs push that breaks one fails there",
-    ),
-];
+pub const DOCS_ALLOWED: &[(&str, &str, &str)] = &[(
+    "eval",
+    "eval-reference",
+    "the done tickets only make warnings, which never change its result",
+)];
 
 /// The `cargo xtask` commands a step's script runs, each as its words up to
 /// the first that ends it (`;`, `|`, `&`, `)`, a redirect).

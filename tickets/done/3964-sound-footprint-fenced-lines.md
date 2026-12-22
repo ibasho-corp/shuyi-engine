@@ -5,13 +5,15 @@ type: infra
 milestone: After MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: done
 blocked_by: ["3079"]
 nick_input: none
-completed:
+completed: 2026-12-22
 ---
 
 # 3964 — The sound give-up footprint quotes no line of a shared file
+
+> **Closed as dropped by 3079 (2026-12-22):** quad-snd is gone, and the footprint, `give-up` and CI's `sound-give-up` job with it, so there is nothing to change.
 
 ## Context
 
@@ -196,24 +198,24 @@ docs 50).
 
 ## Acceptance criteria
 
-- [ ] `tools/sound-parity/footprint.ron` holds no `Replace` or `Cut` of
+- [ ] ~~`tools/sound-parity/footprint.ron` holds no `Replace` or `Cut` of
       a Cargo lock, a file under `crates/xtask/` or
-      `.github/workflows/`, or `crates/cli/src/web.rs`.
-- [ ] Giving up in a throwaway worktree gives the same files as before
+      `.github/workflows/`, or `crates/cli/src/web.rs`.~~ (not done: dropped, 3079 removed the footprint)
+- [ ] ~~Giving up in a throwaway worktree gives the same files as before
       the conversion, byte for byte but the locks (step 1), and CI's `sound-give-up` job
-      passes on the PR.
-- [ ] A test fails a planted chain line outside a fence in a shared
+      passes on the PR.~~ (not done: dropped, 3079 removed the footprint)
+- [ ] ~~A test fails a planted chain line outside a fence in a shared
       file, a planted `Replace` on a file outside `PENDING`, an unclosed
-      fence, and a `PENDING` file with no edit left.
-- [ ] Adding a crate to CI's test lists, an entry to `web.rs`'s shell
+      fence, and a `PENDING` file with no edit left.~~ (not done: dropped, 3079 removed the footprint)
+- [ ] ~~Adding a crate to CI's test lists, an entry to `web.rs`'s shell
       files, or a gate beside `sound footprint`, changes no line of
       `footprint.ron` (a test edits a copy of each file that way and
-      runs `give_up` on it).
-- [ ] `WORDS` and `KEPT` are written once: `grep -n 'SoundProbeBackend'
-      .github/workflows/ci.yml` finds nothing.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally, the whole `cargo test -p xtask` (not a filtered run).
+      runs `give_up` on it).~~ (not done: dropped, 3079 removed the footprint)
+- [ ] ~~`WORDS` and `KEPT` are written once: `grep -n 'SoundProbeBackend'
+      .github/workflows/ci.yml` finds nothing.~~ (not done: dropped, 3079 removed the footprint)
+- [ ] ~~The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.~~ (not done: dropped, 3079 removed the footprint)
+- [ ] ~~The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).~~ (not done: dropped, 3079 removed the footprint)
+- [ ] ~~`gates --fast` and the touched crates' clippy and tests pass locally, the whole `cargo test -p xtask` (not a filtered run).~~ (not done: dropped, 3079 removed the footprint)
 
 ## Tests required
 
@@ -228,6 +230,7 @@ docs 50).
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+Dropped, not built, by 3079 on 2026-12-22, as its *Context* said it would be once
+quad-snd was removed.
+
+Follow-ups: none

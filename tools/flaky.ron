@@ -77,8 +77,7 @@
             ticket: "3968", seen: "2026-12-14", rate: (failed: 1, runs: 1062),
             runs: ["49198236046"],
         ),
-        // The sound gate's jobs and cells (sound-parity.yml), which giving up the
-        // sound replacement removes with the gate. (A macOS runner the job gives up,
+        // The sound gate's jobs and cells (sound-parity.yml). (A macOS runner the job gives up,
         // 4228, needs none: it prints `runner given up`, 4234.)
         // End of the sound gate's entries.
     ],

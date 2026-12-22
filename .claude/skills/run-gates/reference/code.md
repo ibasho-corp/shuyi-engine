@@ -138,7 +138,7 @@ published at the workspace's version, every other member says
 from `[workspace.dependencies]`, pinned with `=` (dev-dependencies stay
 path-only). CI also checks each name is held on crates.io (`--index`,
 which needs the network) and packages the fourteen together
-(`cargo package --no-verify --exclude-lockfile`; see ADR-0152 §3).
+(`cargo package --no-verify`; see ADR-0152 §3).
 
 ```bash
 cargo xtask check-publish

@@ -13,7 +13,7 @@ a2b9a7702e699e4b .github/workflows/release.yml
 7798fc67608aa8a1 .gitignore
 3041d4a0c8bba982 AGENTS.md
 affd7179f0813dc2 CLAUDE.md
-a23b8c4a55fd6746 Cargo.toml
+8d734404fcd59bd9 Cargo.toml
 a67e51a23cb25b07 README.md
 b7bf83dcce2fb717 clippy.toml
 5112cf0131c9f16b crates/game/Cargo.toml
@@ -58,7 +58,7 @@ a2b9a7702e699e4b .github/workflows/release.yml
 7798fc67608aa8a1 .gitignore
 3041d4a0c8bba982 AGENTS.md
 affd7179f0813dc2 CLAUDE.md
-05ebe663f8e29b66 Cargo.toml
+2cfcb88ab26a3ab9 Cargo.toml
 a67e51a23cb25b07 README.md
 b7bf83dcce2fb717 clippy.toml
 17abcbb9db382a95 crates/game/Cargo.toml
@@ -114,7 +114,7 @@ a2b9a7702e699e4b .github/workflows/release.yml
 49ee40e211c25cec .gitignore
 9b1dca8d3e2d6db8 AGENTS.md
 affd7179f0813dc2 CLAUDE.md
-a23b8c4a55fd6746 Cargo.toml
+8d734404fcd59bd9 Cargo.toml
 504013854386f9ac README.md
 b7bf83dcce2fb717 clippy.toml
 5112cf0131c9f16b crates/game/Cargo.toml

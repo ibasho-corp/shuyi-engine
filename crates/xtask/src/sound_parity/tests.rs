@@ -36,11 +36,11 @@ fn extremes(values: &[f64]) -> (f64, f64) {
 /// Works `budget.ron`'s `own` limits out of a calibration (ticket 3942), with the
 /// gate's own median and spread, never by hand: `SHUYI_OWN_CALIBRATION` names a folder
 /// with a folder per job, each holding the job's artifacts as CI uploads them
-/// (`<job>/<platform>/perf.jsonl`). It prints each in-house row's medians and spreads
-/// across the jobs, the limits `old_new`'s rule gives (a quarter past the worst
-/// median, twice the worst spread), how far the CPU's absolute median and its ratio
-/// to the reference moved across the jobs, and the browser's `peak_kib` limits of
-/// `performance` and `old_new` by their own rules.
+/// (`<job>/<platform>/perf.jsonl`). It prints each platform's medians and spreads
+/// across the jobs, the limits the rule gives (a quarter past the worst median, twice
+/// the worst spread), how far the CPU's absolute median and its ratio to the
+/// reference moved across the jobs, and `performance`'s limits of the browser's
+/// `peak_kib` and of every `latency_ms` by their own rule.
 #[test]
 #[ignore = "run by hand over a calibration's artifacts"]
 fn calibrate_own() {
@@ -61,119 +61,34 @@ fn calibrate_own() {
         "macos-in-house",
     ] {
         own_calibration(&jobs, platform);
-        old_new_cpu_calibration(&jobs, platform);
+        performance_calibration(&jobs, platform, "latency_ms");
     }
-    browser_memory_calibration(&jobs);
-    latency_calibration(&jobs);
+    performance_calibration(&jobs, "browser-in-house", "peak_kib");
 }
 
-/// [`calibrate_own`]'s report of every `latency_ms` limit but `own`'s (ticket 4227),
-/// once a run's latency is the mean of markers spread over the output's period:
-/// `performance`'s of each platform, by its rule (1 and twice the worst distance of a
-/// median from 1, at least 1.05; twice the worst spread, at least 0.05), and
-/// `old_new`'s of each in-house platform against quad-snd's, by its own (a quarter past
-/// the worst median, twice the worst spread). Each with the jobs' medians, so a job
-/// past a limit is found by its index.
-fn latency_calibration(jobs: &[PathBuf]) {
-    const LATENCY: &str = "latency_ms";
-    let platforms = [
-        "linux-native",
-        "browser-chromium",
-        "windows",
-        "macos",
-        "linux-in-house",
-        "browser-in-house",
-        "windows-in-house",
-        "macos-in-house",
-    ];
-    for platform in platforms {
-        let (mut medians, mut distance, mut widest) = (Vec::new(), 0.0f64, 0.0f64);
-        for job in jobs {
-            let rows = job_rows(job, platform, "perf.jsonl");
-            let (before, after) = paired(&rows, "a", "b", LATENCY);
-            let same = ratios(&before, &after);
-            if same.pairs > 0 {
-                medians.push(format!("{:.3}", same.median));
-                distance = distance.max((same.median - 1.0).abs());
-                widest = widest.max(same.spread);
-            }
-        }
-        if medians.is_empty() {
-            continue;
-        }
-        eprintln!(
-            "{platform} performance latency_ms over {} jobs: medians {}; at most {distance:.3} \
-             from 1, spreads at most {widest:.3} -> (max_ratio: {:.2}, max_spread: {:.2})",
-            medians.len(),
-            medians.join(", "),
-            up(1.0 + 2.0 * distance).max(1.05),
-            up(2.0 * widest).max(0.05),
-        );
-    }
-    for platform in &platforms[4..] {
-        let (mut medians, mut widest) = (Vec::new(), 0.0f64);
-        for job in jobs {
-            let rows = job_rows(job, platform, "old-new.jsonl");
-            let (before, after) = paired(&rows, "old", "new", LATENCY);
-            let against = ratios(&before, &after);
-            if against.pairs > 0 {
-                medians.push(against.median);
-                widest = widest.max(against.spread);
-            }
-        }
-        if medians.is_empty() {
-            continue;
-        }
-        let (least, most) = extremes(&medians);
-        let each: Vec<String> = medians.iter().map(|m| format!("{m:.3}")).collect();
-        eprintln!(
-            "{platform} old_new latency_ms over {} jobs: medians {least:.3} to {most:.3} ({}), \
-             spreads at most {widest:.3} -> (max_ratio: {:.2}, max_spread: {:.2})",
-            medians.len(),
-            each.join(", "),
-            up(most * 1.25),
-            up(widest * 2.0),
-        );
-    }
-}
-
-/// [`calibrate_own`]'s report of an in-house row's `old_new` `cpu_ms` (ticket 3377):
-/// the median and spread of the gate's paired ratios in each job, the limits
-/// `old_new`'s rule gives, and the median the window alone gives, before quad-snd
-/// was charged the music it decoded ahead of it (`window_cpu_ms`).
-fn old_new_cpu_calibration(jobs: &[PathBuf], platform: &str) {
-    let (mut medians, mut window, mut widest) = (Vec::new(), Vec::new(), 0.0f64);
+/// [`calibrate_own`]'s report of a platform's `performance` limits of `metric`, by its
+/// rule: 1 and twice the worst distance of a median from 1, at least 1.05; twice the
+/// worst spread, at least 0.05. With the jobs' medians, so a job past a limit is found
+/// by its index.
+fn performance_calibration(jobs: &[PathBuf], platform: &str, metric: &str) {
+    let (mut medians, mut distance, mut widest) = (Vec::new(), 0.0f64, 0.0f64);
     for job in jobs {
-        let rows = job_rows(job, platform, "old-new.jsonl");
-        let (old, new) = paired(&rows, "old", "new", "cpu_ms");
-        let against = ratios(&old, &new);
-        if against.pairs == 0 {
-            continue;
+        let rows = job_rows(job, platform, "perf.jsonl");
+        let (before, after) = paired(&rows, "a", "b", metric);
+        let same = ratios(&before, &after);
+        if same.pairs > 0 {
+            medians.push(format!("{:.3}", same.median));
+            distance = distance.max((same.median - 1.0).abs());
+            widest = widest.max(same.spread);
         }
-        medians.push(against.median);
-        widest = widest.max(against.spread);
-        // What each run's window alone ran, before quad-snd was charged its music.
-        let (old, new) = paired_by(&rows, "old", "new", |row| {
-            row["window_cpu_ms"]
-                .as_f64()
-                .or_else(|| row["metrics"]["cpu_ms"].as_f64())
-        });
-        window.push(ratios(&old, &new).median);
     }
-    if medians.is_empty() {
-        return;
-    }
-    let (least, most) = extremes(&medians);
-    let (window_least, window_most) = extremes(&window);
-    let each: Vec<String> = medians.iter().map(|m| format!("{m:.3}")).collect();
     eprintln!(
-        "  old_new cpu_ms over {} jobs: medians {least:.3} to {most:.3} ({}), spreads at most \
-         {widest:.3} -> (max_ratio: {:.2}, max_spread: {:.2}); the window alone {window_least:.3} to \
-         {window_most:.3}",
+        "{platform} performance {metric} over {} jobs: medians {}; at most {distance:.3} from \
+         1, spreads at most {widest:.3} -> (max_ratio: {:.2}, max_spread: {:.2})",
         medians.len(),
-        each.join(", "),
-        up(most * 1.25),
-        up(widest * 2.0),
+        medians.join(", "),
+        up(1.0 + 2.0 * distance).max(1.05),
+        up(2.0 * widest).max(0.05),
     );
 }
 
@@ -241,47 +156,6 @@ fn own_calibration(jobs: &[PathBuf], platform: &str) {
             );
         }
     }
-}
-
-/// [`calibrate_own`]'s report of the browser's memory, now a sampled peak:
-/// `performance`'s rule for each side against the other, and `old_new`'s for the
-/// in-house page against quad-snd's.
-fn browser_memory_calibration(jobs: &[PathBuf]) {
-    for platform in ["browser-chromium", "browser-in-house"] {
-        let (mut distance, mut widest) = (0.0f64, 0.0f64);
-        for job in jobs {
-            let rows = job_rows(job, platform, "perf.jsonl");
-            let (before, after) = paired(&rows, "a", "b", "peak_kib");
-            let same = ratios(&before, &after);
-            if same.pairs > 0 {
-                distance = distance.max((same.median - 1.0).abs());
-                widest = widest.max(same.spread);
-            }
-        }
-        eprintln!(
-            "{platform} performance peak_kib: medians at most {distance:.3} from 1, spreads at \
-             most {widest:.3} -> (max_ratio: {:.2}, max_spread: {:.2})",
-            up(1.0 + 2.0 * distance).max(1.05),
-            up(2.0 * widest).max(0.05),
-        );
-    }
-    let (mut medians, mut widest) = (Vec::new(), 0.0f64);
-    for job in jobs {
-        let rows = job_rows(job, "browser-in-house", "old-new.jsonl");
-        let (before, after) = paired(&rows, "old", "new", "peak_kib");
-        let against = ratios(&before, &after);
-        if against.pairs > 0 {
-            medians.push(against.median);
-            widest = widest.max(against.spread);
-        }
-    }
-    let (least, most) = extremes(&medians);
-    eprintln!(
-        "browser-in-house old_new peak_kib: medians {least:.3} to {most:.3}, spreads at most \
-         {widest:.3} -> (max_ratio: {:.2}, max_spread: {:.2})",
-        up(most * 1.25),
-        up(widest * 2.0),
-    );
 }
 
 /// The reference workload's last mix is pinned: a change to it changes what
@@ -464,7 +338,7 @@ fn a_missing_loop_pass_fails_and_whole_passes_pass() {
     assert!(found.iter().any(|p| p.contains("pass 2")), "{found:?}");
 }
 
-/// quad-snd's native mix: inside the block holding a pass's end, the next pass
+/// A mix that isn't gapless: inside the block holding a pass's end, the next pass
 /// lands on top. A smear allows that block, and nothing else.
 #[test]
 fn a_smear_forgives_the_block_of_a_boundary_and_nothing_else() {
@@ -629,7 +503,7 @@ fn pins() -> Pins {
 fn meta(revision: &str, corpus: &str, scenarios: &str) -> Meta {
     Meta {
         revision: revision.to_owned(),
-        backend: "quad-snd".to_owned(),
+        backend: "in-house".to_owned(),
         corpus_sha256: corpus.to_owned(),
         scenarios_sha256: scenarios.to_owned(),
         environment: Value::Null,
@@ -759,7 +633,7 @@ fn a_boundary_is_only_left_out_of_the_repeat_and_checks_nothing() {
 }
 
 #[test]
-fn the_loops_repeat_leaves_out_quad_snds_gap_at_a_join() {
+fn a_loops_repeat_leaves_out_a_gap_at_a_join() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let plan: Plan =
         read_ron(&root.join(TOOL).join("scenarios.ron")).unwrap_or_else(|e| panic!("{e}"));
@@ -770,7 +644,7 @@ fn the_loops_repeat_leaves_out_quad_snds_gap_at_a_join() {
         .unwrap_or_else(|| panic!("no loop"));
     let passes = signal("loop.wav").repeat(3);
     let whole = recording(10, &passes);
-    // Ticket 2048's evidence: one Windows run had 441 frames of zeros at the second join.
+    // As in ticket 2048's evidence: 441 frames of zeros at the second join.
     let mut gapped = passes;
     let join = frame_index(1000);
     gapped[join..join + 441 * 2].fill(0);
@@ -793,7 +667,7 @@ fn the_loops_repeat_leaves_out_quad_snds_gap_at_a_join() {
 /// `slowdown:` cell, even above its limit: one ended at a frame did (ticket 2068).
 #[test]
 fn a_slowdown_must_show_as_most_of_the_doubling() {
-    let mut budget = new_backend_budget();
+    let mut budget = one_platform_budget();
     let limit = Limit {
         max_ratio: 1.25,
         max_spread: 0.52,
@@ -824,10 +698,10 @@ fn a_slowdown_must_show_as_most_of_the_doubling() {
     assert_eq!(status("burn-doubled", 80.0), "passed");
 }
 
-/// Job 2 of calibration run 49724715213, quad-snd's Ogg decodes on macOS (ticket
-/// 4044): the slowed runs did their own decodes faster, as their sounds' frees fell
-/// in the spin before them, and the cell says so beside its failure. Its samples to
-/// the millisecond: the run read 1.414.
+/// Job 2 of calibration run 49724715213, Ogg decodes on macOS (ticket 4044): the
+/// slowed runs did their own decodes faster, as another thread's work fell in the spin
+/// before them, and the cell says so beside its failure. Its samples to the
+/// millisecond: the run read 1.414.
 #[test]
 fn a_slowdown_cell_says_how_fast_the_slowed_runs_own_work_was() {
     let a = [
@@ -839,7 +713,7 @@ fn a_slowdown_cell_says_how_fast_the_slowed_runs_own_work_was() {
     let burn = [
         422.0, 683.0, 616.0, 440.0, 457.0, 444.0, 481.0, 500.0, 439.0,
     ];
-    let mut budget = new_backend_budget();
+    let mut budget = one_platform_budget();
     let limit = Limit {
         max_ratio: 1.29,
         max_spread: 0.70,
@@ -906,7 +780,6 @@ fn a_gate_without_budget_or_samples_fails_closed() {
         decoders: BTreeMap::new(),
         mixer: BTreeMap::new(),
         mixer_memory: ron::from_str("(max_held_frames: 1)").unwrap_or_else(|e| panic!("{e}")),
-        old_new: BTreeMap::new(),
         own: BTreeMap::new(),
         device_loss_ms: BTreeMap::new(),
         device_move_ms: BTreeMap::new(),
@@ -950,72 +823,55 @@ fn the_corpus_is_what_its_manifest_pins() {
     }
 }
 
-/// ADR-0068's fence: going back stays possible. 3084 took out the default's
-/// check when it made the new backend the default (ADR-0203); 3079 takes out
-/// the rest.
+/// quad-snd is gone (ticket 3079) and nothing brings it back: not the lock, not
+/// macroquad's `audio`, which is quad-snd, nor the patch the two sounds needed.
 #[test]
-fn quad_snd_stays_selectable() {
+fn nothing_brings_quad_snd_back() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let table = |path: &str| -> toml::Table {
         let text = fs::read_to_string(root.join(path)).unwrap_or_else(|e| panic!("{path}: {e}"));
         toml::from_str(&text).unwrap_or_else(|e| panic!("{path}: {e}"))
     };
-    let app = table("crates/app/Cargo.toml");
-    let quad_snd = app["dependencies"].get("quad-snd");
-    assert!(
-        quad_snd.is_some_and(|dep| dep.get("optional").is_none()),
-        "only 3079 removes quad-snd; an optional one comes back with no feature (ADR-0203)"
-    );
-    let has = |list: Option<&toml::Value>, name: &str| {
-        list.and_then(toml::Value::as_array)
-            .is_some_and(|items| items.iter().any(|item| item.as_str() == Some(name)))
-    };
+    let lock = table("Cargo.lock");
+    let locked: Vec<&str> = lock["package"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|package| package["name"].as_str())
+        .collect();
+    assert!(locked.contains(&"macroquad") && locked.contains(&"cpal"));
+    for gone in ["quad-snd", "quad-alsa-sys", "audrey"] {
+        assert!(!locked.contains(&gone), "{gone} is in Cargo.lock");
+    }
     let workspace = table("Cargo.toml");
     let macroquad = &workspace["workspace"]["dependencies"]["macroquad"];
-    assert!(
-        has(macroquad.get("features"), "audio"),
-        "only 3079 removes macroquad's audio (ADR-0068)"
-    );
+    assert!(macroquad.get("features").is_none(), "{macroquad:?}");
+    assert!(workspace.get("patch").is_none(), "{:?}", workspace["patch"]);
 }
 
-/// 3084's default reaches a game by either door: `shuyi-app`'s own default
-/// features, and `shuyi`'s `in-house-sound`, on by default, which turns that
-/// one on; and the example games, which pick their kits, name it (ADR-0203).
+/// `in-house-sound` does nothing now, and stays a default feature of `shuyi-app` and
+/// `shuyi` for good: a game that names it still builds (ADR-0252 §2). The semver check
+/// leaves it out (`api.rs`), so this holds its name.
 #[test]
-fn the_in_house_sound_is_the_default_by_either_door() {
+fn the_in_house_sound_feature_stays_and_does_nothing() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let feature = |path: &str, name: &str| -> Vec<String> {
+    for (path, turns_on) in [
+        ("crates/app/Cargo.toml", &[][..]),
+        // It turned `app` on before, and still does.
+        ("crates/shuyi/Cargo.toml", &["app"][..]),
+    ] {
         let text = fs::read_to_string(root.join(path)).unwrap_or_else(|e| panic!("{path}: {e}"));
         let table: toml::Table = toml::from_str(&text).unwrap_or_else(|e| panic!("{path}: {e}"));
-        table["features"]
-            .get(name)
-            .and_then(toml::Value::as_array)
-            .into_iter()
-            .flatten()
-            .filter_map(|item| item.as_str().map(str::to_owned))
-            .collect()
-    };
-    let has = |list: &[String], item: &str| list.iter().any(|one| one == item);
-    assert!(has(
-        &feature("crates/app/Cargo.toml", "default"),
-        "in-house-sound"
-    ));
-    let shuyi = "crates/shuyi/Cargo.toml";
-    assert!(has(&feature(shuyi, "default"), "in-house-sound"));
-    let own = feature(shuyi, "in-house-sound");
-    assert!(has(&own, "shuyi-app?/in-house-sound"), "{own:?}");
-    for game in ["hello-grid", "snake", "trails"] {
-        let window = feature(&format!("examples/{game}/Cargo.toml"), "window");
-        assert!(has(&window, "shuyi/in-house-sound"), "{game}: {window:?}");
-    }
-    // docs.rs builds the API check's list alone in both, as the default's backend
-    // doesn't build outside this workspace.
-    for path in ["crates/app/Cargo.toml", "crates/shuyi/Cargo.toml"] {
-        let text = fs::read_to_string(root.join(path)).unwrap_or_else(|e| panic!("{path}: {e}"));
-        let table = crate::docs_rs::table(&text)
-            .unwrap_or_else(|e| panic!("{path}: {e}"))
-            .unwrap_or_else(|| panic!("{path}: no docs.rs table"));
-        assert!(table.no_default_features, "{path}");
+        let feature = |name: &str| -> Vec<&str> {
+            table["features"][name]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(toml::Value::as_str)
+                .collect()
+        };
+        assert_eq!(feature("in-house-sound"), turns_on, "{path}");
+        assert!(feature("default").contains(&"in-house-sound"), "{path}");
     }
 }
 
@@ -1099,12 +955,10 @@ fn an_ogg_file_decodes_near_its_source_and_its_oracle_is_held_to_the_sample() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// `rows` of old, new and slowed times over a sound of 10 seconds.
-fn decode_rows(pairs: usize, old: f64, new: f64, burn: f64) -> Vec<Value> {
+/// `pairs` decodes of `ms` milliseconds, of a sound of 10 seconds.
+fn decode_rows(pairs: usize, ms: f64) -> Vec<Value> {
     (0..pairs)
-        .map(|pair| {
-            json!({"file": "ogg", "pair": pair, "old": old, "new": new, "burn": burn, "audio_ms": 10_000})
-        })
+        .map(|pair| json!({"file": "ogg", "pair": pair, "ms": ms, "audio_ms": 10_000}))
         .collect()
 }
 
@@ -1113,49 +967,21 @@ fn decoder_limits(text: &str) -> BTreeMap<String, decoders::DecoderLimit> {
 }
 
 #[test]
-fn decoder_speed_is_judged_against_the_old_path_and_the_sounds_length() {
-    let limits = decoder_limits(
-        r#"{"ogg": (ratio: Some((max_ratio: 1.05, max_spread: 0.1, slows: true)), max_share: 0.1)}"#,
-    );
-    let verdicts = |old, new, burn, pairs| {
-        let cells = decoders::speed_cells("p", &decode_rows(pairs, old, new, burn), &limits, true);
-        [
-            "decoder-speed:ogg",
-            "decoder-slowdown:ogg",
-            "decoder-share:ogg",
-        ]
-        .map(|check| decoder_cell_status(&cells, check).to_owned())
+fn decoding_is_held_to_a_share_of_the_sounds_length() {
+    let limits = decoder_limits(r#"{"ogg": (max_share: 0.1)}"#);
+    let status = |rows: &[Value]| {
+        let cells = decoders::speed_cells("p", rows, &limits);
+        assert_eq!(cells.len(), 1, "{cells:?}");
+        assert_eq!(cells[0]["mandatory"], json!(true));
+        decoder_cell_status(&cells, "decoder-share:ogg").to_owned()
     };
+    assert_eq!(status(&decode_rows(9, 100.0)), "passed");
     assert_eq!(
-        verdicts(100.0, 100.0, 200.0, 9),
-        ["passed", "passed", "passed"]
-    );
-    assert_eq!(verdicts(100.0, 200.0, 400.0, 9)[0], "failed", "a slowdown");
-    assert_eq!(verdicts(100.0, 100.0, 100.0, 9)[1], "failed", "not caught");
-    assert_eq!(
-        verdicts(9000.0, 2000.0, 4000.0, 9)[2],
+        status(&decode_rows(9, 2000.0)),
         "failed",
         "too slow to play"
     );
-    assert_eq!(verdicts(100.0, 100.0, 200.0, 8)[0], "inconclusive");
-    let none = decoders::speed_cells("p", &[], &limits, true);
-    assert_eq!(decoder_cell_status(&none, "decoder-speed:ogg"), "failed");
-}
-
-#[test]
-fn where_old_and_new_are_not_the_same_work_only_the_share_is_a_verdict() {
-    let limits = decoder_limits(r#"{"ogg": (ratio: None, max_share: 0.1)}"#);
-    let cells = decoders::speed_cells("p", &decode_rows(9, 10.0, 500.0, 900.0), &limits, true);
-    assert_eq!(
-        decoder_cell_status(&cells, "decoder-speed:ogg"),
-        "unsupported"
-    );
-    assert_eq!(cells[0]["mandatory"], json!(false));
-    assert_eq!(
-        decoder_cell_status(&cells, "decoder-slowdown:ogg"),
-        "absent"
-    );
-    assert_eq!(decoder_cell_status(&cells, "decoder-share:ogg"), "passed");
+    assert_eq!(status(&[]), "failed", "no samples");
 }
 
 #[test]
@@ -1169,40 +995,36 @@ fn a_platform_without_decoder_evidence_fails_closed() {
         decoders: BTreeMap::new(),
         mixer: BTreeMap::new(),
         mixer_memory: ron::from_str("(max_held_frames: 1)").unwrap_or_else(|e| panic!("{e}")),
-        old_new: BTreeMap::new(),
         own: BTreeMap::new(),
         device_loss_ms: BTreeMap::new(),
         device_move_ms: BTreeMap::new(),
         pulse_latency_ms: BTreeMap::new(),
         platforms: BTreeMap::new(),
     };
-    let cells = decoder_speed_cells("linux-native", &dir, &budget);
+    let cells = decoder_speed_cells("linux-in-house", &dir, &budget);
     assert_eq!(cells[0]["status"], "failed");
     assert_eq!(cells[0]["detail"], "no budget");
 }
 
-/// A budget holding a new backend's `cpu_ms` to at most 1.5 times the old one's.
-fn new_backend_budget() -> Budget {
-    let limit = Limit {
-        max_ratio: 1.5,
-        max_spread: 0.2,
-        slows: false,
-    };
-    let metrics = BTreeMap::from([("cpu_ms".to_owned(), limit)]);
+/// A budget whose one platform is `new`, held to [`own_limits`].
+fn one_platform_budget() -> Budget {
+    let one = |text: &str| ron::from_str(text).unwrap_or_else(|e| panic!("{e}"));
     Budget {
         version: 1,
         raises: Vec::new(),
         correctness: tolerance(),
-        performance: BTreeMap::new(),
-        decoders: BTreeMap::new(),
-        mixer: BTreeMap::new(),
+        performance: BTreeMap::from([("new".to_owned(), BTreeMap::new())]),
+        decoders: BTreeMap::from([(
+            "new".to_owned(),
+            decoder_limits(r#"{"ogg": (max_share: 0.1)}"#),
+        )]),
+        mixer: BTreeMap::from([("new".to_owned(), one("(max_share: 0.1, min_slowdown: 1.5)"))]),
         mixer_memory: ron::from_str("(max_held_frames: 1)").unwrap_or_else(|e| panic!("{e}")),
-        old_new: BTreeMap::from([("new".to_owned(), metrics)]),
         own: BTreeMap::from([("new".to_owned(), own_limits())]),
         device_loss_ms: BTreeMap::from([("new".to_owned(), 1000.0)]),
         device_move_ms: BTreeMap::from([("new".to_owned(), 1000.0)]),
         pulse_latency_ms: BTreeMap::from([("new".to_owned(), vec![20, 30])]),
-        platforms: BTreeMap::from([("new".to_owned(), Contract::NewBackend)]),
+        platforms: BTreeMap::from([("new".to_owned(), Contract::Captured)]),
     }
 }
 
@@ -1215,7 +1037,7 @@ fn jsonl(rows: &[Value]) -> String {
     })
 }
 
-/// A new backend's own limits: its CPU at most 1.5 times the reference's, its memory
+/// A platform's own limits: its CPU at most 1.5 times the reference's, its memory
 /// at most 20,000 KiB, each with a spread of 0.2 at most (ticket 3942).
 fn own_limits() -> BTreeMap<String, Own> {
     BTreeMap::from([
@@ -1236,7 +1058,7 @@ fn own_limits() -> BTreeMap<String, Own> {
     ])
 }
 
-/// What an in-house row's timings hold: each side's CPU and memory, the reference's
+/// What a platform's timings hold: each side's CPU and memory, the reference's
 /// CPU, the most a run's numbers move from the middle as a share of it, and whether
 /// the reference runs are there.
 #[derive(Clone, Copy)]
@@ -1258,7 +1080,7 @@ impl Default for OwnRuns {
     }
 }
 
-/// `perf.jsonl` of an in-house row in a new folder: nine pairs, each a run of side
+/// `perf.jsonl` of a platform in a new folder: nine pairs, each a run of side
 /// `a`, one of the reference and one of side `b`, as `capture.py` writes them, with
 /// no gap and no stall; the sides' runs alternate above and below the middle by
 /// `jitter`, the reference's stay at it, and the slowed runs come after.
@@ -1294,11 +1116,11 @@ fn own_rows(name: &str, runs: OwnRuns) -> PathBuf {
     dir
 }
 
-/// An in-house row's speed is held by limits of its own (ticket 3942): its CPU over
+/// A platform's speed is held by limits of its own (ticket 3942): its CPU over
 /// the same job's reference, which a slower runner moves too, and its memory in KiB.
 #[test]
-fn a_new_backend_is_held_to_limits_of_its_own() {
-    let budget = new_backend_budget();
+fn a_platform_is_held_to_limits_of_its_own() {
+    let budget = one_platform_budget();
     let verdicts = |name: &str, runs: OwnRuns| {
         let cells = own_cells("new", &own_rows(name, runs), &budget);
         [
@@ -1348,7 +1170,7 @@ fn an_own_ratio_says_its_median_and_what_it_divided() {
     let cells = own_cells(
         "new",
         &own_rows("own-detail", OwnRuns::default()),
-        &new_backend_budget(),
+        &one_platform_budget(),
     );
     let detail = cells
         .iter()
@@ -1367,7 +1189,7 @@ fn an_own_ratio_says_its_median_and_what_it_divided() {
 /// runner and is held over the reference, memory and latency in their own unit.
 #[test]
 fn an_own_limit_of_the_wrong_kind_fails() {
-    let mut budget = new_backend_budget();
+    let mut budget = one_platform_budget();
     budget.own.insert(
         "new".to_owned(),
         BTreeMap::from([
@@ -1392,10 +1214,10 @@ fn an_own_limit_of_the_wrong_kind_fails() {
     assert_eq!(status_of(&cells, "own:peak_kib"), "failed");
 }
 
-/// The budget's `own` reads either kind of limit, and every in-house row has one,
+/// The budget's `own` reads either kind of limit, and every captured platform has one,
 /// its CPU over the reference (ticket 3942).
 #[test]
-fn every_new_backend_has_its_own_limits() {
+fn every_captured_platform_has_its_own_limits() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let budget: Budget =
         read_ron(&root.join(TOOL).join("budget.ron")).unwrap_or_else(|e| panic!("{e}"));
@@ -1406,7 +1228,7 @@ fn every_new_backend_has_its_own_limits() {
     assert!(matches!(parsed["a"], Own::Absolute { .. }), "{parsed:?}");
     assert!(matches!(parsed["b"], Own::Ratio { .. }), "{parsed:?}");
     for (platform, contract) in &budget.platforms {
-        if !matches!(contract, Contract::NewBackend) {
+        if !matches!(contract, Contract::Captured) {
             continue;
         }
         let own = budget
@@ -1426,16 +1248,16 @@ fn every_new_backend_has_its_own_limits() {
     }
 }
 
-/// A new backend with no `own` row fails: its limits are mandatory.
+/// A platform with no `own` row fails: its limits are mandatory.
 #[test]
-fn a_new_backend_without_its_own_limits_fails() {
-    let mut budget = new_backend_budget();
+fn a_platform_without_its_own_limits_fails() {
+    let mut budget = one_platform_budget();
     budget.own.clear();
     let runs = own_rows("own-none", OwnRuns::default());
     let cells = speed_cells("new", &runs, &budget);
     assert_eq!(status_of(&cells, "own"), "failed");
     let empty = empty_folder("own-empty");
-    let cells = own_cells("new", &empty, &new_backend_budget());
+    let cells = own_cells("new", &empty, &one_platform_budget());
     assert_eq!(status_of(&cells, "own"), "failed", "no samples");
 }
 
@@ -1447,7 +1269,7 @@ fn an_inconclusive_own_cell_is_listed_to_measure_again() {
         jitter: 0.3,
         ..OwnRuns::default()
     };
-    let cells = speed_cells("new", &own_rows("own-again", noisy), &new_backend_budget());
+    let cells = speed_cells("new", &own_rows("own-again", noisy), &one_platform_budget());
     let listed = failures(&matrix(&cells)).join("\n");
     assert!(listed.contains("new own:cpu_ms: inconclusive"), "{listed}");
     assert!(
@@ -1456,30 +1278,15 @@ fn an_inconclusive_own_cell_is_listed_to_measure_again() {
     );
 }
 
-/// A new backend with no old one beside it (ticket 3942): its folder holds only its
-/// own recordings, no `old-new.jsonl`, and the budget no old row and no `old_new`. Every
-/// cell of its speed passes, `own`'s and the decoders' and mixer's among them, with no
-/// ratio to an old one; without its `own` row, or with its CPU doubled against an
-/// unchanged reference, the gate fails.
+/// Every cell of a platform's speed passes on good timings, `own`'s and the decoders'
+/// and mixer's among them (ticket 3942); without its `own` row, without its
+/// `decoders.jsonl` or `mixer.jsonl`, or with its CPU doubled against an unchanged
+/// reference, the gate fails.
 #[test]
-fn a_new_backend_alone_is_held_by_its_own_limits() {
-    let alone = || {
-        let mut budget = new_backend_budget();
-        budget.old_new.clear();
-        budget.performance.insert("new".to_owned(), BTreeMap::new());
-        budget.decoders.insert(
-            "new".to_owned(),
-            decoder_limits(r#"{"ogg": (ratio: None, max_share: 0.1)}"#),
-        );
-        budget.mixer.insert(
-            "new".to_owned(),
-            ron::from_str("(max_share: 0.1, min_slowdown: 1.5)").unwrap_or_else(|e| panic!("{e}")),
-        );
-        budget
-    };
+fn a_platforms_speed_is_its_own_limits_its_decoders_and_its_mixer() {
     let folder = |name: &str, runs: OwnRuns| {
         let dir = own_rows(name, runs);
-        let decodes = jsonl(&decode_rows(9, 0.0, 100.0, 200.0));
+        let decodes = jsonl(&decode_rows(9, 100.0));
         fs::write(dir.join("decoders.jsonl"), decodes).unwrap_or_else(|e| panic!("{e}"));
         let mixes: Vec<Value> = (0..9)
             .map(|pair| json!({"pair": pair, "render": 100.0, "burn": 200.0, "audio_ms": 10_000}))
@@ -1493,7 +1300,7 @@ fn a_new_backend_alone_is_held_by_its_own_limits() {
         cells.extend(device_loss_cell("new", dir, budget));
         cells
     };
-    let mut budget = alone();
+    let mut budget = one_platform_budget();
     budget.device_loss_ms.clear();
     let dir = folder("alone", OwnRuns::default());
     let cells = judged(&dir, &budget);
@@ -1512,12 +1319,6 @@ fn a_new_backend_alone_is_held_by_its_own_limits() {
     ] {
         assert!(checks.contains(&check), "{check}: {checks:?}");
     }
-    assert!(
-        !checks
-            .iter()
-            .any(|check| check.starts_with("old-new") || check.starts_with("decoder-speed")),
-        "nothing old to divide by: {checks:?}"
-    );
     budget.own.clear();
     assert!(
         !failures(&matrix(&judged(&dir, &budget))).is_empty(),
@@ -1530,85 +1331,18 @@ fn a_new_backend_alone_is_held_by_its_own_limits() {
             ..OwnRuns::default()
         },
     );
-    let mut budget = alone();
-    budget.device_loss_ms.clear();
+    let budget = one_platform_budget();
     let cells = judged(&doubled, &budget);
     assert_eq!(status_of(&cells, "own:cpu_ms"), "failed");
+    let cells = speed_cells("new", &own_rows("no-files", OwnRuns::default()), &budget);
+    assert_eq!(status_of(&cells, "decoder-share"), "failed");
+    assert_eq!(status_of(&cells, "mixer-share"), "failed");
 }
 
-/// The decoders and the mixer are measured on the old backend's row while it is
-/// recorded (ticket 3942): the in-house row then gets none of their cells, and the
-/// old row's ratio fails without the old side's samples. Once it has no old backend,
-/// the in-house row judges their shares from its own folder, and a missing file fails.
+/// A gap or a stalled stream in either side's runs fails `perf:underruns`.
 #[test]
-fn the_decoders_and_mixer_are_judged_on_the_old_row_while_there_is_one() {
-    let budget = new_backend_budget();
-    let runs = own_rows("beside", OwnRuns::default());
-    let checks: Vec<String> = speed_cells("new", &runs, &budget)
-        .iter()
-        .filter_map(|cell| cell["check"].as_str().map(str::to_owned))
-        .collect();
-    assert!(
-        !checks
-            .iter()
-            .any(|check| check.starts_with("decoder") || check.starts_with("mixer")),
-        "{checks:?}"
-    );
-    let limits = decoder_limits(
-        r#"{"ogg": (ratio: Some((max_ratio: 1.05, max_spread: 0.1, slows: true)), max_share: 0.1)}"#,
-    );
-    let no_old: Vec<Value> = decode_rows(9, 100.0, 100.0, 200.0)
-        .into_iter()
-        .map(|mut row| {
-            row.as_object_mut().map(|row| row.remove("old"));
-            row
-        })
-        .collect();
-    let cells = decoders::speed_cells("p", &no_old, &limits, true);
-    assert_eq!(
-        decoder_cell_status(&cells, "decoder-speed:ogg"),
-        "inconclusive"
-    );
-    assert!(
-        !failures(&matrix(&cells)).is_empty(),
-        "the gate doesn't pass it"
-    );
-    let mut alone = new_backend_budget();
-    alone.old_new.clear();
-    alone.decoders.insert("new".to_owned(), limits);
-    alone.mixer.insert(
-        "new".to_owned(),
-        ron::from_str("(max_share: 0.1, min_slowdown: 1.5)").unwrap_or_else(|e| panic!("{e}")),
-    );
-    let cells = speed_cells("new", &runs, &alone);
-    assert_eq!(
-        status_of(&cells, "decoder-share"),
-        "failed",
-        "no decoders.jsonl"
-    );
-    assert_eq!(status_of(&cells, "mixer-share"), "failed", "no mixer.jsonl");
-    let only_share = decoders::speed_cells("new", &no_old, &alone.decoders["new"], false);
-    assert_eq!(
-        decoder_cell_status(&only_share, "decoder-share:ogg"),
-        "passed"
-    );
-    assert_eq!(
-        decoder_cell_status(&only_share, "decoder-speed:ogg"),
-        "absent"
-    );
-    assert_eq!(
-        decoder_cell_status(&only_share, "decoder-slowdown:ogg"),
-        "absent"
-    );
-}
-
-/// The in-house row's gaps stay judged once `old-new:underruns` goes: `perf:underruns`
-/// reads its sides `a` and `b` (ticket 3942).
-#[test]
-fn a_gap_in_an_in_house_rows_own_runs_fails_it_with_no_old_backend() {
-    let mut budget = new_backend_budget();
-    budget.old_new.clear();
-    budget.performance.insert("new".to_owned(), BTreeMap::new());
+fn a_gap_in_a_platforms_own_runs_fails_it() {
+    let budget = one_platform_budget();
     let clear = own_rows("gapless", OwnRuns::default());
     assert_eq!(
         status_of(&performance_cells("new", &clear, &budget), "perf:underruns"),
@@ -1639,24 +1373,9 @@ fn a_gap_in_an_in_house_rows_own_runs_fails_it_with_no_old_backend() {
 
 /// A new folder for a test called `name`.
 fn empty_folder(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("xtask-old-new-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("xtask-sound-gate-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("{e}"));
-    dir
-}
-
-/// `old-new.jsonl` in a new folder: nine pairs, with these numbers.
-fn old_new_rows(name: &str, old: f64, new: f64, gaps: f64) -> PathBuf {
-    let dir = empty_folder(name);
-    let mut text = String::new();
-    for pair in 0..9 {
-        for (side, cpu, underruns) in [("old", old, 0.0), ("new", new, gaps)] {
-            let row = json!({"side": side, "pair": pair, "metrics": {"cpu_ms": cpu, "underruns": underruns}});
-            text.push_str(&row.to_string());
-            text.push('\n');
-        }
-    }
-    fs::write(dir.join("old-new.jsonl"), text).unwrap_or_else(|e| panic!("{e}"));
     dir
 }
 
@@ -1764,9 +1483,9 @@ fn a_gap_names_the_outputs_silent_callbacks_overloads_and_slowest_callback() {
 #[test]
 fn what_the_output_said_is_read_from_the_rows() {
     let rows = [
-        serde_json::json!({"side": "new", "metrics": {"xruns": 1.0, "silent_callbacks": 0.0, "took_most_ms": 0.5}}),
-        serde_json::json!({"side": "new", "metrics": {"xruns": 2.0, "silent_callbacks": 1.0, "took_most_ms": 1.25}}),
-        serde_json::json!({"side": "new", "metrics": {"underruns": 0.0}}),
+        serde_json::json!({"side": "a", "metrics": {"xruns": 1.0, "silent_callbacks": 0.0, "took_most_ms": 0.5}}),
+        serde_json::json!({"side": "b", "metrics": {"xruns": 2.0, "silent_callbacks": 1.0, "took_most_ms": 1.25}}),
+        serde_json::json!({"side": "a", "metrics": {"underruns": 0.0}}),
     ];
     let said = OutputSaid::of(&rows);
     assert_eq!(
@@ -1799,43 +1518,27 @@ fn perf_rows(name: &str, stalled: u32) -> PathBuf {
         }
     }
     fs::write(dir.join("perf.jsonl"), &text).unwrap_or_else(|e| panic!("{e}"));
-    let old_new = text
-        .replace(r#""side":"a""#, r#""side":"old""#)
-        .replace(r#""side":"b""#, r#""side":"new""#);
-    fs::write(dir.join("old-new.jsonl"), old_new).unwrap_or_else(|e| panic!("{e}"));
     dir
 }
 
-/// A stalled stream frame fails both `underruns` cells with no gap in the
-/// recording, and their detail names the track (ticket 3320).
+/// A stalled stream frame fails the `underruns` cell with no gap in the recording, and
+/// its detail names the track (ticket 3320).
 #[test]
-fn a_stalled_stream_fails_the_underruns_cells_and_names_its_track() {
-    let mut budget = new_backend_budget();
-    budget.performance.insert("new".to_owned(), BTreeMap::new());
-    let kept_up = perf_rows("kept-up", 0);
-    let perf = performance_cells("new", &kept_up, &budget);
+fn a_stalled_stream_fails_the_underruns_cell_and_names_its_track() {
+    let budget = one_platform_budget();
+    let perf = performance_cells("new", &perf_rows("kept-up", 0), &budget);
     assert_eq!(status_of(&perf, "perf:underruns"), "passed");
-    let old_new = old_new_cells("new", &kept_up, &budget);
-    assert_eq!(status_of(&old_new, "old-new:underruns"), "passed");
-    let stalled = perf_rows("stalled", 700);
-    for (cells, check) in [
-        (
-            performance_cells("new", &stalled, &budget),
-            "perf:underruns",
-        ),
-        (old_new_cells("new", &stalled, &budget), "old-new:underruns"),
-    ] {
-        assert_eq!(status_of(&cells, check), "failed", "{check}");
-        let detail = cells
-            .iter()
-            .find(|cell| cell["check"] == check)
-            .and_then(|cell| cell["detail"].as_str())
-            .unwrap_or_default();
-        assert!(
-            detail.ends_with("the feeder fell behind: music_b.ogg stalled 700 frames"),
-            "{check}: {detail}"
-        );
-    }
+    let cells = performance_cells("new", &perf_rows("stalled", 700), &budget);
+    assert_eq!(status_of(&cells, "perf:underruns"), "failed");
+    let detail = cells
+        .iter()
+        .find(|cell| cell["check"] == "perf:underruns")
+        .and_then(|cell| cell["detail"].as_str())
+        .unwrap_or_default();
+    assert!(
+        detail.ends_with("the feeder fell behind: music_b.ogg stalled 700 frames"),
+        "{detail}"
+    );
 }
 
 /// A scenario's log says which tracks stalled, and a failed scenario's message says
@@ -1857,76 +1560,36 @@ fn a_failed_scenario_says_which_stream_stalled_in_it() {
     assert_eq!(stalls_note(Path::new("run-0"), &quiet), None);
 }
 
-#[test]
-fn a_new_backend_is_held_to_the_old_ones_speed_and_to_no_gaps() {
-    let budget = new_backend_budget();
-    let good = old_new_rows("good", 10.0, 12.0, 0.0);
-    let cells = old_new_cells("new", &good, &budget);
-    assert_eq!(status_of(&cells, "old-new:underruns"), "passed");
-    assert_eq!(status_of(&cells, "old-new:cpu_ms"), "passed");
-    let slow = old_new_rows("slow", 10.0, 16.0, 0.0);
-    let cells = old_new_cells("new", &slow, &budget);
-    assert_eq!(status_of(&cells, "old-new:cpu_ms"), "failed");
-    let gaps = old_new_rows("gaps", 10.0, 12.0, 1.0);
-    let cells = old_new_cells("new", &gaps, &budget);
-    assert_eq!(status_of(&cells, "old-new:underruns"), "failed");
-}
-
 /// A run with no value of a metric, such as a timing whose marker went unheard
 /// (ticket 4227), leaves its pair out of both sides: every other pair still sets each
 /// run against the other side's run of its own pair, never the next one's.
 #[test]
 fn a_run_without_a_value_leaves_its_pair_out_of_both_sides() {
-    let budget = new_backend_budget();
-    let dir = empty_folder("unpaired");
-    let mut text = String::new();
+    let mut rows = Vec::new();
     for pair in 0..10u32 {
-        // Each pair a little slower than the last, new always 1.1 of old.
-        let old = 10.0 + 2.0 * f64::from(pair);
-        let rows = [
-            (
-                "old",
-                if pair == 0 {
-                    json!({"underruns": 0.0})
-                } else {
-                    json!({"cpu_ms": old, "underruns": 0.0})
-                },
-            ),
-            ("new", json!({"cpu_ms": old * 1.1, "underruns": 0.0})),
-        ];
-        for (side, metrics) in rows {
-            text.push_str(&json!({"side": side, "pair": pair, "metrics": metrics}).to_string());
-            text.push('\n');
-        }
+        // Each pair a little slower than the last, `b` always 1.1 of `a`.
+        let a = 10.0 + 2.0 * f64::from(pair);
+        let unheard = json!({"underruns": 1.0});
+        let metrics = if pair == 0 {
+            unheard
+        } else {
+            json!({"cpu_ms": a})
+        };
+        rows.push(json!({"side": "a", "pair": pair, "metrics": metrics}));
+        rows.push(json!({"side": "b", "pair": pair, "metrics": {"cpu_ms": a * 1.1}}));
     }
-    fs::write(dir.join("old-new.jsonl"), text).unwrap_or_else(|e| panic!("{e}"));
-    let rows: Vec<Value> = fs::read_to_string(dir.join("old-new.jsonl"))
-        .unwrap_or_default()
-        .lines()
-        .filter_map(|line| serde_json::from_str(line).ok())
-        .collect();
-    let (old, new) = paired(&rows, "old", "new", "cpu_ms");
-    assert_eq!(old.len(), 9);
-    let against = ratios(&old, &new);
+    let (before, after) = paired(&rows, "a", "b", "cpu_ms");
+    assert_eq!(before.len(), 9);
+    let same = ratios(&before, &after);
     assert!(
-        (against.median - 1.1).abs() < 1e-9 && against.spread < 1e-9,
-        "{against:?}"
-    );
-    let cells = old_new_cells("new", &dir, &budget);
-    let detail = cells
-        .iter()
-        .find(|cell| cell["check"] == "old-new:cpu_ms")
-        .and_then(|cell| cell["detail"].as_str())
-        .unwrap_or_default();
-    assert!(
-        detail.contains("median ratio 1.100, spread 0.000, 9 pairs"),
-        "{detail}"
+        (same.median - 1.1).abs() < 1e-9 && same.spread < 1e-9,
+        "{same:?}"
     );
 }
 
 #[test]
 fn a_backend_must_come_back_when_its_device_does() {
-    let budget = new_backend_budget();
+    let budget = one_platform_budget();
     let report = |name: &str, text: &str| {
         let dir = empty_folder(name);
         fs::write(dir.join("device-loss.json"), text).unwrap_or_else(|e| panic!("{e}"));
@@ -1967,7 +1630,7 @@ fn a_backend_must_come_back_when_its_device_does() {
 /// still sound at the end of each recording (ticket 3365).
 #[test]
 fn streamed_music_must_be_heard_on_each_endpoint_the_default_moves_to() {
-    let budget = new_backend_budget();
+    let budget = one_platform_budget();
     let report = |name: &str, text: &str| {
         let dir = empty_folder(&format!("device-move-{name}"));
         fs::write(dir.join("device-move.json"), text).unwrap_or_else(|e| panic!("{e}"));
@@ -2024,7 +1687,7 @@ fn streamed_music_must_be_heard_on_each_endpoint_the_default_moves_to() {
 /// recording that began after it says 0 whatever the backend took.
 #[test]
 fn a_device_loss_time_counts_only_on_a_clock_that_saw_the_loss() {
-    let budget = new_backend_budget();
+    let budget = one_platform_budget();
     let report = |name: &str, text: &str| {
         let dir = empty_folder(name);
         fs::write(dir.join("device-loss.json"), text).unwrap_or_else(|e| panic!("{e}"));
@@ -2074,7 +1737,7 @@ fn a_device_loss_time_counts_only_on_a_clock_that_saw_the_loss() {
 /// with nothing said (ticket 3350), and every value is played.
 #[test]
 fn under_pulse_latency_a_backend_is_heard_or_says_why_not() {
-    let budget = new_backend_budget();
+    let budget = one_platform_budget();
     let report = |name: &str, rows: &[&str]| {
         let dir = empty_folder(name);
         let text = rows.join("\n") + "\n";
@@ -2137,7 +1800,7 @@ fn under_pulse_latency_a_backend_is_heard_or_says_why_not() {
 
 #[test]
 fn a_report_that_is_not_there_fails() {
-    let budget = new_backend_budget();
+    let budget = one_platform_budget();
     let empty = empty_folder("no-report");
     let cell = device_loss_cell("new", &empty, &budget).unwrap_or_else(|| panic!("a limit"));
     assert_eq!(cell["status"], "failed", "no evidence is a failure");
@@ -2151,52 +1814,31 @@ fn a_report_that_is_not_there_fails() {
 fn the_timings_a_job_measures_again_are_every_one_the_gate_judges() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let empty = empty_folder("perf-only");
-    let named = |platform: &str| perf_failures(&root, platform, &empty).join("\n");
-    // A captured platform's: its own timings, and its decoders' and mixer's.
-    let reference = named("windows");
-    for check in ["perf", "decoder-speed", "mixer-share"] {
+    // Its own pairs, its own limits (ticket 3942), its decoders and its mixer.
+    let named = perf_failures(&root, "windows-in-house", &empty).join("\n");
+    for check in ["perf", "own", "decoder-share", "mixer-share"] {
         assert!(
-            reference.contains(&format!("windows {check}:")),
-            "{reference}"
+            named.contains(&format!("windows-in-house {check}:")),
+            "{named}"
         );
     }
-    // A new backend's: its own pairs, its own limits (ticket 3942) and against the
-    // old; the decoders are the old one's while it is recorded.
-    let new = named("windows-in-house");
-    assert!(new.contains("windows-in-house old-new:"), "{new}");
-    assert!(new.contains("windows-in-house own:"), "{new}");
-    assert!(!new.contains("decoder-speed"), "{new}");
 }
 
 #[test]
-fn a_new_backend_without_its_evidence_or_a_budget_fails_closed() {
-    let budget = new_backend_budget();
-    let empty = empty_folder("closed");
-    let cells = old_new_cells("new", &empty, &budget);
-    assert_eq!(status_of(&cells, "old-new"), "failed");
-    // A platform with no `old_new` row has no old backend to divide by (ticket 3942):
-    // no cell, and `own` holds its speed.
-    assert_eq!(
-        old_new_cells("another", &empty, &budget),
-        Vec::<Value>::new()
-    );
-}
-
-#[test]
-fn the_windows_port_needs_its_evidence_and_the_budget_says_so() {
+fn every_platform_needs_its_evidence_and_the_budget_says_so() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let budget: Budget =
         read_ron(&root.join(TOOL).join("budget.ron")).unwrap_or_else(|e| panic!("{e}"));
-    assert!(matches!(
-        budget.platforms.get("windows"),
-        Some(Contract::Captured)
-    ));
-    for platform in ["windows-in-house", "browser-in-house"] {
+    for platform in [
+        "linux-in-house",
+        "browser-in-house",
+        "windows-in-house",
+        "macos-in-house",
+    ] {
         assert!(
-            matches!(budget.platforms.get(platform), Some(Contract::NewBackend)),
+            matches!(budget.platforms.get(platform), Some(Contract::Captured)),
             "{platform}"
         );
-        assert!(budget.old_new.contains_key(platform), "{platform}");
         assert!(budget.performance.contains_key(platform), "{platform}");
     }
     // Nothing recorded under an empty folder, and it fails: never a skip.
@@ -2204,10 +1846,67 @@ fn the_windows_port_needs_its_evidence_and_the_budget_says_so() {
     let plan: Plan =
         read_ron(&root.join(TOOL).join("scenarios.ron")).unwrap_or_else(|e| panic!("{e}"));
     let pins = pins();
-    let cells = platform_cells(&empty, "windows", &plan, &budget, &pins);
+    let cells = platform_cells(&empty, "windows-in-house", &plan, &budget, &pins);
     assert_eq!(cells.len(), 1);
     assert_eq!(cells[0]["check"], "capture");
     assert_eq!(cells[0]["status"], "failed");
+}
+
+// -- the workflow --
+
+/// Where `upload-artifact` roots an artifact of `paths`: the one folder it was given,
+/// or the deepest folder that holds them all.
+fn artifact_root(paths: &[&str]) -> String {
+    let split = |path: &str| -> Vec<String> {
+        let parts = path.trim().trim_end_matches('/').split('/');
+        parts.map(str::to_owned).collect()
+    };
+    let mut paths = paths.iter().map(|path| split(path));
+    let mut root = paths.next().unwrap_or_default();
+    for path in paths {
+        let same = root.iter().zip(&path).take_while(|(a, b)| a == b).count();
+        root.truncate(same);
+    }
+    root.join("/")
+}
+
+/// Each recording the judge downloads comes back to the folder it was uploaded from,
+/// where the gate looks for it. Ticket 3079 left Windows and macOS one folder each to
+/// upload, where two had shared a parent, and their files came back a folder too high:
+/// the gate saw no run of either.
+#[test]
+fn every_recording_comes_back_to_the_folder_it_was_made_in() {
+    use serde_norway::Value as Yaml;
+
+    assert_eq!(artifact_root(&["a/b/c/"]), "a/b/c");
+    assert_eq!(artifact_root(&["a/b/c/", "a/b/d/", "a/b/m.json"]), "a/b");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let path = root.join(".github/workflows/sound-parity.yml");
+    let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{e}"));
+    let workflow: Yaml = serde_norway::from_str(&text).unwrap_or_else(|e| panic!("{e}"));
+    // Each step of `action`: its artifact's name and its paths.
+    let steps = |action: &str| -> Vec<(String, String)> {
+        let jobs = workflow["jobs"].as_mapping().into_iter().flatten();
+        jobs.filter_map(|(_, job)| job["steps"].as_sequence())
+            .flatten()
+            .filter(|step| step["uses"].as_str().is_some_and(|u| u.contains(action)))
+            .map(|step| {
+                let with = |key: &str| step["with"][key].as_str().unwrap_or("").to_owned();
+                (with("name"), with("path"))
+            })
+            .collect()
+    };
+    let uploads = steps("/upload-artifact@");
+    let downloads = steps("/download-artifact@");
+    assert_eq!(downloads.len(), 2, "Windows' and macOS's: {downloads:?}");
+    for (name, into) in downloads {
+        let (_, paths) = uploads
+            .iter()
+            .find(|(uploaded, _)| *uploaded == name)
+            .unwrap_or_else(|| panic!("no job uploads {name}"));
+        let paths: Vec<&str> = paths.lines().collect();
+        assert_eq!(artifact_root(&paths), into, "{name}");
+    }
 }
 
 // -- mutants --
@@ -2264,130 +1963,8 @@ fn the_mutants_workflow_tests_every_sound_adapter_with_its_feature() {
     assert_eq!((lists, runs), (6, 2), "the lists and runs this test knows");
 }
 
-// -- giving up --
-
-#[test]
-fn giving_up_covers_all_the_chain_added() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    assert_eq!(give_up::run(&root, false), Vec::<String>::new());
-}
-
-#[test]
-fn a_file_naming_the_chain_outside_the_footprint_is_caught() {
-    let owned = ["tools/sound-parity".to_owned()];
-    let files = |names: &[&str]| -> Vec<String> { names.iter().map(|n| (*n).to_owned()).collect() };
-    let clean = files(&[
-        "tools/sound-parity/a.ron",
-        "tickets/open/1.md",
-        "docs/adr/1.md",
-    ]);
-    let none = BTreeMap::new();
-    assert_eq!(give_up::uncovered(&clean, &owned, &none).len(), 0);
-    let stray = files(&["crates/new/Cargo.toml"]);
-    assert_eq!(give_up::uncovered(&stray, &owned, &none).len(), 1);
-    // An edit counts only if it leaves nothing of the chain behind.
-    let mut edited = BTreeMap::new();
-    edited.insert("crates/new/Cargo.toml".to_owned(), "clean".to_owned());
-    assert_eq!(give_up::uncovered(&stray, &owned, &edited).len(), 0);
-    edited.insert(
-        "crates/new/Cargo.toml".to_owned(),
-        "shuyi-sound = 1".to_owned(),
-    );
-    assert_eq!(give_up::uncovered(&stray, &owned, &edited).len(), 1);
-}
-
-#[test]
-fn only_the_kept_lines_may_stay() {
-    let (file, line) = give_up::KEPT[0];
-    let files = [file.to_owned()];
-    let after = |text: &str| BTreeMap::from([(file.to_owned(), text.to_owned())]);
-    let owned: [String; 0] = [];
-    // The kept line alone passes, with what surrounds it.
-    let kept = format!("[features]\n# Does nothing.\n{line}\n");
-    assert_eq!(give_up::uncovered(&files, &owned, &after(&kept)).len(), 0);
-    // The same line anywhere else, or anything else naming it, doesn't.
-    let elsewhere = ["crates/new/Cargo.toml".to_owned()];
-    let there = BTreeMap::from([(elsewhere[0].clone(), kept.clone())]);
-    assert_eq!(give_up::uncovered(&elsewhere, &owned, &there).len(), 1);
-    let comment = format!("# `in-house-sound` does nothing.\n{line}\n");
-    assert_eq!(
-        give_up::uncovered(&files, &owned, &after(&comment)).len(),
-        1
-    );
-    let still = "in-house-sound = [\"dep:shuyi-sound\"]\n";
-    assert_eq!(give_up::uncovered(&files, &owned, &after(still)).len(), 1);
-}
-
-#[test]
-fn an_edit_that_no_longer_matches_is_an_error() {
-    let replace = |find: &str| give_up::Edit::Replace {
-        file: "f".to_owned(),
-        find: find.to_owned(),
-        with: "x".to_owned(),
-    };
-    assert_eq!(replace("b").apply("abc"), Ok("axc".to_owned()));
-    assert!(replace("z").apply("abc").is_err());
-    assert!(replace("a").apply("aa").is_err());
-    let cut = |from: &str, to: &str| give_up::Edit::Cut {
-        file: "f".to_owned(),
-        from: from.to_owned(),
-        to: to.to_owned(),
-    };
-    assert_eq!(cut("b", "d").apply("abcde"), Ok("ade".to_owned()));
-    assert!(cut("d", "b").apply("abcde").is_err());
-    assert!(cut("z", "b").apply("abcde").is_err());
-}
-
-#[test]
-fn an_edit_reads_an_action_by_its_name_whatever_its_pin() {
-    let job = "      - uses: actions/checkout@\n        with:\n";
-    let edit = give_up::Edit::Replace {
-        file: "f".to_owned(),
-        find: format!("before\n{job}"),
-        with: String::new(),
-    };
-    for pin in [
-        "3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
-        "0000000000000000000000000000000000000000 # v8.0.0",
-    ] {
-        let file = format!("before\n      - uses: actions/checkout@{pin}\n        with:\nafter");
-        assert_eq!(edit.apply(&file), Ok("after".to_owned()), "{pin}");
-    }
-    // Another action is not the same key.
-    let other = "before\n      - uses: actions/cache@3d3c42e5 # v4\n        with:\n";
-    assert!(edit.apply(other).is_err());
-}
-
-#[test]
-fn an_edit_reads_a_dependency_by_its_name_whatever_its_version() {
-    let edit = give_up::Edit::Replace {
-        file: "f".to_owned(),
-        find: "\nsha2 = { version = \"\", default-features = false }\n".to_owned(),
-        with: "\n".to_owned(),
-    };
-    for version in ["0.10", "0.11", "1.0.0-rc.1"] {
-        let file = format!(
-            "[deps]\nsha2 = {{ version = \"{version}\", default-features = false }}\nron = 1\n"
-        );
-        assert_eq!(
-            edit.apply(&file),
-            Ok("[deps]\nron = 1\n".to_owned()),
-            "{version}"
-        );
-    }
-    // Another dependency, or other features, is not a match.
-    assert!(
-        edit.apply("\nsha3 = { version = \"0.11\", default-features = false }\n")
-            .is_err()
-    );
-    assert!(
-        edit.apply("\nsha2 = { version = \"0.11\", default-features = true }\n")
-            .is_err()
-    );
-}
-
 /// Ticket 2397: `future_region` passes the intro once and the region after it, and
-/// fails quad-snd's whole-file loop, which plays the intro again at its join.
+/// fails a whole-file loop, which plays the intro again at its join.
 #[test]
 fn the_regions_scenario_holds_the_intro_once_and_catches_a_whole_file_loop() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -2435,7 +2012,6 @@ fn only_the_shapes_run_takes_are_read() {
         |words: &[&str]| super::reads(&words.iter().map(|w| (*w).to_owned()).collect::<Vec<_>>());
     assert!(read(&["gate", "--dir", "d", "--revision", "abc"]));
     assert!(read(&["corpus", "--out", "d", "--oracle"]));
-    assert!(read(&["give-up", "--apply"]));
     assert!(!read(&["gate", "--dir", "d"]));
     assert!(!read(&["mixer", "extra"]));
 }

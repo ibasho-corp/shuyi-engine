@@ -6,17 +6,12 @@ PulseAudio null sink of its own, in a temporary home, so nothing else is heard
 and nothing is heard elsewhere, it records the sink's monitor while the probe
 (`crates/app/examples/sound_probe.rs`) plays:
 
-    capture.py native --dir D [--probe BIN] [--new-probe BIN [--take-device]] --revision SHA
-    capture.py windows --dir D [--probe BIN] [--new-probe BIN] --revision SHA [--set-endpoint]
-    capture.py macos --dir D [--probe BIN] [--new-probe BIN [--take-device]] --recorder BIN --revision SHA [--set-device]
-    capture.py browser --dir D [--page DIR] [--new-page DIR] --revision SHA
-    (either with --perf-only: the timings again, the recordings kept)
+    capture.py native --dir D --probe BIN --revision SHA [--take-device]
+    capture.py windows --dir D --probe BIN --revision SHA [--set-endpoint] [--take-device]
+    capture.py macos --dir D --probe BIN --recorder BIN --revision SHA [--set-device] [--take-device]
+    capture.py browser --dir D --page DIR --revision SHA
+    (each with --perf-only: the timings again, the recordings kept)
     capture.py encode --dir D       (by hand, on Linux) the Ogg fixtures
-
-Each run needs the old probe (`--probe`, quad-snd's), the in-house one
-(`--new-probe`), or both; the browser the same of `--page` and `--new-page`. The
-in-house one alone (ticket 3994) is recorded alone: its runs and timings, and its
-decoders and mixer into its own folder, with no `old-new.jsonl`.
 
 Natively ALSA's default device is routed to the sink, as a player's system
 would. On Windows there is no such sink to make: it records the default render
@@ -78,21 +73,24 @@ OGGENC = ["--quiet", "--quality=6", "--serial=2573"]
 # Chromium's real output path: the full browser in new-headless mode (the
 # headless shell has no sound), SwiftShader as in tools/web-check/check.py.
 CHROMIUM_ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
-# What the in-house probe plays without (ticket 3032). `PULSE_LATENCY_MSEC` is there for
-# quad-snd, which would otherwise get the null sink's largest blocks; the in-house
-# output asks for about 20 ms itself, and under the variable for half its latency
-# (ticket 3350: blocks as long as it stalled CPAL's stream on ALSA's PulseAudio plugin,
-# one callback and nothing heard, in CI run 45163539957). Its timings are a player's
-# who doesn't set it, as a player's system doesn't; `write_pulse_latency` plays under it.
-IN_HOUSE_WITHOUT = ("PULSE_LATENCY_MSEC",)
-# The values of `PULSE_LATENCY_MSEC` the in-house probe plays `onset` under for the
+# The orders whose runs are timings, each played once the last page's output stream has
+# left the sink (`Browser.stream_gone`).
+TIMED = ("perf", "reference")
+# What the probe plays without (ticket 3032). `PULSE_LATENCY_MSEC` is there for the
+# recorder's streams; the output asks for about 20 ms itself, and under the variable for
+# half its latency (ticket 3350: blocks as long as it stalled CPAL's stream on ALSA's
+# PulseAudio plugin, one callback and nothing heard, in CI run 45163539957). Its timings
+# are a player's who doesn't set it, as a player's system doesn't; `write_pulse_latency`
+# plays under it.
+PROBE_WITHOUT = ("PULSE_LATENCY_MSEC",)
+# The values of `PULSE_LATENCY_MSEC` the probe plays `onset` under for the
 # `pulse-latency` cell (ticket 3350): the sink's own, and those the advice against
 # crackling under Wine and Proton gives. Through ALSA's PulseAudio plugin a stream
 # whose blocks are as long as that latency stalls, and the output asks for half.
 PULSE_LATENCIES = (20, 30, 60, 100)
 # What it plays with: the sink's rate, which the plugin's default of 48,000 Hz isn't,
 # so that PulseAudio's resampler isn't what the scenarios measure (ticket 3032).
-IN_HOUSE_WITH = {"SHUYI_SOUND_PROBE_RATE": str(RATE)}
+PROBE_WITH = {"SHUYI_SOUND_PROBE_RATE": str(RATE)}
 # How the sink is made, and made again after `write_native_device_loss` took it away.
 NULL_SINK = ["module-null-sink", f"sink_name={SINK}", f"rate={RATE}", "channels=2", "format=s16le"]
 # The silence a recording starts with before anything plays, in frames.
@@ -103,24 +101,19 @@ QUIET = 8
 GAP_FRAMES = RATE // 200
 
 
-# How quad-snd's ALSA output starts the line it prints when it underruns, spelt its way.
-UNDERRUN = "Underrun occured"
-
-
 # The device macOS plays to and records from (ticket 3348): our own loopback, whose
 # input is what its output played, at the sink's rate alone (`install-loopback.sh`).
 MAC_DEVICE = "Shuyi Loopback"
 # The loopback's zero-time-stamp period, in frames (`loopback.c`'s `PERIOD`): the span
 # of the ring the system mixes each client's output into. A client late for its cycle
-# has that cycle played from a period before (ticket 3360): in CI run 47036426504
-# quad-snd's `mute` sounded 512 frames of its tone again after its stop, an exact
-# copy, and in 3348's scratch run the in-house output's late cycle did the same.
+# has that cycle played from a period before (ticket 3360), an exact copy, as the
+# output's late cycle did in 3348's scratch run.
 MAC_PERIOD = 16384
 # The fewest frames of a copy that count: no corpus sound loops in a length that
 # divides `MAC_PERIOD`, so its sound never repeats exactly at that distance.
 REPLAY_FRAMES = 64
-# The device's I/O cycle on the runner, in frames: both backends' callbacks ask for it
-# (the in-house output's `ahead_ms` of 11.6). A cycle the system wrote nothing for
+# The device's I/O cycle on the runner, in frames: the output's callbacks ask for it
+# (its `ahead_ms` of 11.6). A cycle the system wrote nothing for
 # reads as that many exact zeros; up to `DROPPED_CYCLES` of them in a row amid sound
 # are a dropout, not the backend's silence: over the 1,444 recordings of calibration
 # run 47066589433 every such run was 2 or 3 cycles, and none was the sound's own.
@@ -135,9 +128,8 @@ MARKER_FRAMES = int(0.3 * RATE)
 MARKER_TAIL = RATE // 50
 # How far from its step a marker's onset may be and still be its own, in seconds. Up
 # to the probe's `MARKER_APART` after it, past which the next marker has played, and
-# up to a little before it: quad-snd plays a marker taken just before its block's edge
-# at once, and the recording's start, read on the wall clock, is a few milliseconds
-# off (calibration run 50445414520 read quad-snd's Linux markers 5 ms early). A sound
+# up to a little before it, as the recording's start, read on the wall clock, is a few
+# milliseconds off (calibration run 50445414520 read markers 5 ms early). A sound
 # taken for the wrong marker is at least 0.35 s off.
 MARKER_APART = 0.45
 MARKER_EARLY = 0.05
@@ -458,13 +450,12 @@ def skipped(pcm: Path, cycle: int = MAC_CYCLE, markers: int = MARKERS) -> list[t
     """Where a timing's recording has exact zeros while everything plays, past its last
     of `markers` markers (`last_marker`: their silences between them are their own), that
     begin or end on the playing process's cycle, counted from its onset (its first
-    callback's sound, the first marker's: a later marker's onset falls on a cycle only
-    if its backend starts each sound on one, which nothing checks for quad-snd), as
+    callback's sound, the first marker's: a later marker's onset needn't fall on one), as
     (first frame, frames): `REPLAY_FRAMES` to `DROPPED_CYCLES` cycles of
     them, whole cycles or not. Core Audio ran that process's I/O late and wrote nothing
     from the cycle it missed to where it took the process up again, mid-cycle, with no
-    loss the recorder saw: the in-house backend's timings in run 47208743491 and
-    calibration 49738004272, and quad-snd's in run 48854251082 (ticket 3363). What a
+    loss the recorder saw, as in run 47208743491 and calibration 49738004272 (ticket
+    3363). What a
     timing plays never sounds exact zeros on both channels that long."""
     runs, onset = zeros_amid_sound(pcm)
     window = everything_plays(last_marker(pcm, markers))
@@ -478,12 +469,11 @@ def skipped(pcm: Path, cycle: int = MAC_CYCLE, markers: int = MARKERS) -> list[t
 
 
 def output_owns(lines: list[str]) -> str:
-    """Why zeros in what the in-house backend played are its own, as it said them, or
+    """Why zeros in what the backend played are its own, as it said them, or
     nothing: its buffer ran dry (`dry_callbacks`, ticket 3089), a callback was silent
     for the mix's lock (`silent_callbacks`), one ran its whole period (`took_most_ms`:
     it, not the system, made the device late), or a stream stalled (ticket 3320). Such
-    a gap is counted and named, never recorded again (ticket 3363). quad-snd says
-    none of them."""
+    a gap is counted and named, never recorded again (ticket 3363)."""
     said = []
     for line in lines:
         with contextlib.suppress(ValueError):
@@ -503,10 +493,9 @@ def output_owns(lines: list[str]) -> str:
 
 
 def output_xruns(lines: list[str]) -> int:
-    """How many times the in-house output said the system ran its device's I/O late (its
+    """How many times the output said the system ran its device's I/O late (its
     `output` line's `xruns`; on macOS a Core Audio overload of the probe's own cycle,
-    which leaves a block of zeros and a block out of place in what was played). quad-snd
-    says nothing of the kind, and says its underruns on stdout instead."""
+    which leaves a block of zeros and a block out of place in what was played)."""
     for line in lines:
         with contextlib.suppress(ValueError):
             event = json.loads(line)
@@ -516,11 +505,10 @@ def output_xruns(lines: list[str]) -> int:
 
 
 def refuse_xruns(lines: list[str]) -> None:
-    """A scenario the in-house output said its device ran late in is no evidence of the
-    sound, as one quad-snd underran in isn't (ticket 2048): it is recorded again
-    (ticket 3360). A timing counts its own gaps instead."""
+    """A scenario the output said its device ran late in is no evidence of the sound: it
+    is recorded again (ticket 3360). A timing counts its own gaps instead."""
     if xruns := output_xruns(lines):
-        raise LostFrames(f"the in-house output's device ran late {xruns} times")
+        raise LostFrames(f"the output's device ran late {xruns} times")
 
 
 # The most recordings of one play that may lose frames before the step fails.
@@ -766,10 +754,6 @@ class Native:
         )
         time.sleep(0.3)
         recorder.stop()
-        # quad-snd says on its stdout when ALSA ran dry: the sink got a hole, not the sound.
-        underruns = [line for line in process.stdout.splitlines() if line.startswith(UNDERRUN)]
-        if refuse and underruns:
-            raise LostFrames(f"quad-snd underran {len(underruns)} times ({'; '.join(underruns)})")
         if refuse:
             refuse_xruns([line[len(PREFIX):] for line in process.stderr.splitlines() if line.startswith(PREFIX)])
         sys.stdout.write(process.stdout)
@@ -880,7 +864,7 @@ def process_threads(pid: int) -> dict[int, Thread]:
 NO_THREADS = "each thread's cycles are read on Windows alone"
 # The thread the probe runs on, which Rust names nowhere: the first to start of those
 # without a name. The others without one are the system's (COM's, the audio engine's
-# client side) and quad-snd's, summed.
+# client side), summed.
 MAIN_THREAD = "main"
 UNNAMED_THREADS = "unnamed"
 # The cycles no thread read at the window's end accounts for: the process's less every
@@ -1085,8 +1069,7 @@ class Mac(Metered):
             where = ", ".join(f"{frames} frames at frame {at}" for at, frames in copies[:5])
             raise LostFrames(f"the system played a cycle again a period late ({where})")
         # Whole cycles of nothing amid sound that the output didn't say were its own:
-        # the system's, as the in-house output showed in calibration run 47066589433,
-        # and quad-snd can say none.
+        # the system's, as calibration run 47066589433 showed.
         owned = output_owns(lines)
         if order.startswith(("scenario ", "perf ")) and not owned and (gaps := dropped(record)):
             where = ", ".join(f"{frames} frames at frame {at}" for at, frames in gaps[:5])
@@ -1186,18 +1169,13 @@ class Browser:
     playwright: object = None
     version: str = field(default="")
 
-    def open(self, beside: Browser | None = None) -> None:
-        """Serves its page, in a browser of its own, or in `beside`'s: Playwright's
-        API starts once in a thread."""
+    def open(self) -> None:
+        """Serves its page, in a browser of its own."""
         sys.path.insert(0, str(TOOL.parent / "web-check"))
         from check import serve
         from playwright.sync_api import sync_playwright
 
         self.server = serve(self.stage)
-        if beside is not None:
-            self.browser = beside.browser
-            self.version = beside.version
-            return
         self.playwright = sync_playwright().start()
         self.browser = self.playwright.chromium.launch(
             channel="chromium",
@@ -1215,7 +1193,22 @@ class Browser:
             self.browser.close()
             self.playwright.stop()
 
+    def stream_gone(self) -> None:
+        """Waits until no closed page's output stream is left on the sink (ticket 3079).
+        Chromium keeps one for about 5 seconds and gives it to the next page that opens
+        one like it, and a stream used again is heard about 14 ms later than a new one,
+        which is what a player who starts a game has. The reference run between two
+        timings took about as long, so whether the next timing had a new stream was the
+        runner's speed, and a job's latencies fell in two groups."""
+        deadline = time.monotonic() + TIMEOUT
+        while subprocess.run(["pactl", "list", "short", "sink-inputs"], env=self.target.env, capture_output=True, text=True, check=True).stdout.strip():
+            if time.monotonic() > deadline:
+                raise SystemExit(f"the last page's output stream is still on the sink after {TIMEOUT} seconds")
+            time.sleep(0.1)
+
     def play(self, order: str, record: Path, perf: dict[str, float] | None = None) -> list[str]:
+        if order.split()[0] in TIMED:
+            self.stream_gone()
         (self.stage / "probe.txt").write_text(order, encoding="utf-8", newline="\n")
         lines: list[str] = []
         recorder = Recorder(self.target, record)
@@ -1342,7 +1335,7 @@ def sound_facts(pcm: Path, start: float, walls: list[float]) -> tuple[dict[str, 
 def output_path(metrics: dict[str, float]) -> dict[str, float]:
     """The markers' way through the output, `path_ms`: their latency less the time
     their plays waited for the callbacks that took them (`taken_ms`, said by the
-    in-house probe natively), both the markers' mean. That wait is anywhere in the
+    probe natively), both the markers' mean. That wait is anywhere in the
     output's period, as a play's moment falls (ticket 3385); the path is the output's
     buffer and the system's own, which a change to the sound's timing moves and a
     play's moment never does."""
@@ -1386,49 +1379,6 @@ def one_perf(player: Native | Metered | Browser, base: Path, side: str, pair: in
     row["threads"] = split if isinstance(split, dict) else NO_THREADS
     if tracks is not None:
         row["streams"] = tracks
-    # The music its backend decoded before the window, which `old-new` charges it.
-    if ahead := decoded_ahead(lines):
-        row["decoded_ahead"] = ahead
-    return row
-
-
-# The name `cpu_ms`'s charge for music decoded before the window has among a row's
-# threads, so that the log's shares sum to what is held (ticket 3377).
-CHARGED = "music-load, before the window"
-
-
-def decoded_ahead(lines: list[str]) -> list[dict[str, object]]:
-    """The tracks a run's backend decoded whole before the window, as the probe timed
-    one more decode of each after it (ticket 3377): quad-snd natively, which loads
-    each track whole on a `music-load` thread. Each says what the decode ran for on
-    its own thread, in `cpu_ms`'s unit, the track's length and the window's, both in
-    milliseconds. None from a backend that decodes as it plays."""
-    events = (json.loads(line) for line in lines)
-    return [event for event in events if event["event"] == "decoded_ahead"]
-
-
-def charge_decoding(row: dict[str, object]) -> dict[str, object]:
-    """`row` with its `cpu_ms` charged the music its backend decoded before the window
-    (ticket 3377): of each track's whole decode, the share the window played, its
-    length over the track's. A stream decodes a looped track again each time round,
-    so a window longer than a track is charged more than one decode. What the window
-    itself ran stays as `window_cpu_ms`, each track's charge as `charged`, and the
-    charge joins the row's threads as [`CHARGED`]. A row that decoded nothing ahead,
-    the in-house backend's, which decodes inside the window, is left as it is."""
-    ahead = row.get("decoded_ahead")
-    if not ahead:
-        return row
-    charged = {
-        str(track["cue"]): float(track["cpu_ms"]) * float(track["window_ms"]) / float(track["length_ms"])
-        for track in ahead
-    }
-    charge = sum(charged.values())
-    metrics = row["metrics"]
-    row["window_cpu_ms"] = metrics["cpu_ms"]
-    metrics["cpu_ms"] = metrics["cpu_ms"] + charge
-    row["charged"] = charged
-    if isinstance(row.get("threads"), dict):
-        row["threads"][CHARGED] = charge
     return row
 
 
@@ -1449,7 +1399,7 @@ def markers_said(steps: list[dict[str, float]], latencies: list[float]) -> list[
 def read_probe(lines: list[str]) -> tuple[dict[str, float], list[dict[str, float]], list[dict[str, object]] | None]:
     """A run's metrics from the probe's lines, its steps (each its `wall` clock, its
     moment `at` and, where the probe says it, its play's wait for the callback,
-    `taken_ms`), and the tracks the in-house feeder fed (`None` where nothing counts
+    `taken_ms`), and the tracks the feeder fed (`None` where nothing counts
     them). The timed workload's steps are its markers (ticket 4227): where each says
     its wait, `taken_ms` is their mean, as the run's latency is. Beside a gap,
     the output's dry callbacks (ticket 3089) and the tracks' stalled frames (ticket
@@ -1507,7 +1457,7 @@ def one_reference(player: Native | Metered | Browser, base: Path, pair: int) -> 
 
 
 # The files `--perf-only` writes again, each through `timings` (ticket 4229).
-TIMINGS = ("perf.jsonl", "old-new.jsonl", "decoders.jsonl", "mixer.jsonl")
+TIMINGS = ("perf.jsonl", "decoders.jsonl", "mixer.jsonl")
 
 
 @contextlib.contextmanager
@@ -1531,52 +1481,37 @@ def timings(base: Path, name: str) -> Iterator[TextIO]:
     partial.replace(final)
 
 
-def write_perf(player: Native | Metered | Browser, base: Path, reference: bool = False) -> None:
+def write_perf(player: Native | Metered | Browser, base: Path) -> None:
     """Warm up, then pairs in turn, a, b, b, a: drift falls on neither, and neither
     side lines up with every other run. The slowed runs come after, so they can't.
-    With `reference` (the in-house rows, ticket 3942), one run of the reference
-    workload between each pair's two sides, its side `reference`, so that it and both
-    sides share the same moment of the runner."""
+    One run of the reference workload between each pair's two sides (ticket 3942), its
+    side `reference`, so that it and both sides share the same moment of the runner."""
     for _ in range(WARMUP):
         one_perf(player, base, "warmup", -1, 0)
-    if reference:
-        one_reference(player, base, -1)
+    one_reference(player, base, -1)
+    rows: list[dict[str, object]] = []
     with timings(base, "perf.jsonl") as out:
+
+        def write(row: dict[str, object]) -> None:
+            rows.append(row)
+            out.write(json.dumps(row) + "\n")
+            out.flush()
+
         for pair in range(PAIRS):
             first, second = ("a", "b") if pair % 2 == 0 else ("b", "a")
-            out.write(json.dumps(one_perf(player, base, first, pair, 0)) + "\n")
-            if reference:
-                out.write(json.dumps(one_reference(player, base, pair)) + "\n")
-            out.write(json.dumps(one_perf(player, base, second, pair, 0)) + "\n")
-            out.flush()
+            write(one_perf(player, base, first, pair, 0))
+            write(one_reference(player, base, pair))
+            write(one_perf(player, base, second, pair, 0))
         for pair in range(PAIRS):
-            out.write(json.dumps(one_perf(player, base, "burn", pair, BURN)) + "\n")
-            out.flush()
-
-
-def write_old_new(old: Native | Metered | Browser, new: Native | Metered | Browser, base: Path) -> None:
-    """The old backend against the new, the same workload in turn, a, b, b, a, each
-    side's `cpu_ms` charged the music it decoded before the window (ticket 3377):
-    quad-snd's natively, as the in-house backend decodes its own inside it."""
-    for _ in range(WARMUP):
-        one_perf(new, base, "warmup", -1, 0)
-    rows: list[dict[str, object]] = []
-    with timings(base, "old-new.jsonl") as out:
-        for pair in range(PAIRS):
-            sides = (("old", old), ("new", new))
-            for side, player in sides if pair % 2 == 0 else reversed(sides):
-                row = charge_decoding(one_perf(player, base, side, pair, 0))
-                rows.append(row)
-                out.write(json.dumps(row) + "\n")
-                out.flush()
+            write(one_perf(player, base, "burn", pair, BURN))
     # Where each side's cycles go, for the log (ticket 3376).
-    for line in thread_table(rows):
-        print(f"{base.name} old-new threads: {line}", file=sys.stderr, flush=True)
+    for line in thread_table([row for row in rows if row["side"] in ("a", "b")]):
+        print(f"{base.name} threads: {line}", file=sys.stderr, flush=True)
 
 
 def write_decoders(player: Native | Metered | Browser, base: Path) -> None:
-    """The old path's whole decodes against `shuyi-sound`'s, a process per pair, each
-    swapping which side goes first. The recording says nothing here."""
+    """`shuyi-sound`'s whole decodes, a process per pair. The recording says nothing
+    here."""
     record = base / "decoders.pcm"
     for pair in range(WARMUP):
         player.play(f"decoders {pair}\n", record)
@@ -1593,8 +1528,8 @@ def write_decoders(player: Native | Metered | Browser, base: Path) -> None:
 
 
 def write_mixer(player: Native | Metered | Browser, base: Path) -> None:
-    """The mixer's offline render, a process per pair: nothing old to compare with,
-    so the gate reads its share of the sound's length. The recording says nothing."""
+    """The mixer's offline render, a process per pair: the gate reads its share of the
+    sound's length. The recording says nothing."""
     record = base / "mixer.pcm"
     for pair in range(WARMUP):
         player.play(f"mixer {pair}\n", record)
@@ -1619,41 +1554,30 @@ def recorded(args: argparse.Namespace, platform: str) -> Path:
     return base
 
 
-def write_backends(args: argparse.Namespace, old: Native | Metered | None, new: Native | Metered | None, platforms: tuple[str, str]) -> None:
-    """quad-snd's recordings, timings, decodes and mixes on one system, then with
-    `--new-probe` the in-house backend's recordings and timings and the two in turn
-    (tickets 3031, 3032), as `--only` and `--perf-only` say. With no old probe (ticket
-    3994) the in-house backend's decodes and mixes are its own folder's, and there is
-    nothing to take turns with."""
-    for player, platform, backend, probe in ((old, platforms[0], "quad-snd", args.probe), (new, platforms[1], "in-house", args.new_probe)):
-        if player is None or args.only not in (None, platform):
-            continue
-        base = recorded(args, platform)
-        for number in range(0 if args.perf_only else RUNS):
-            run = base / f"run-{number}"
-            write_run(player, run, backend)
-            write_meta(run, args.revision, backend, {"probe_bytes": probe.stat().st_size, "build_seconds": args.build_seconds})
-        write_perf(player, base, reference=player is new)
-        if player is new and old is not None:
-            write_old_new(old, new, base)
-        else:
-            write_decoders(player, base)
-            write_mixer(player, base)
+def write_platform(args: argparse.Namespace, player: Native | Metered, platform: str) -> None:
+    """One system's recordings, timings, decodes and mixes, or with `--perf-only` its
+    timings again, the recordings kept."""
+    base = recorded(args, platform)
+    for number in range(0 if args.perf_only else RUNS):
+        run = base / f"run-{number}"
+        write_run(player, run, "in-house")
+        write_meta(run, args.revision, "in-house", {"probe_bytes": args.probe.stat().st_size, "build_seconds": args.build_seconds})
+    write_perf(player, base)
+    write_decoders(player, base)
+    write_mixer(player, base)
 
 
 def native(args: argparse.Namespace) -> int:
-    """quad-snd on the null sink, and with `--new-probe` the in-house backend beside it
-    (ticket 3032): the same scenarios, its own timings, and the two in turn. Either may
-    be recorded alone (ticket 3994)."""
+    """The probe on the null sink (ticket 3032)."""
     shutil.copy(TOOL / "scenarios.ron", args.dir / "scenarios.ron")
+    base = args.dir / "linux-in-house"
     with sink() as target:
-        old = Native(args.probe.resolve(), args.dir.resolve(), target) if args.probe else None
-        new = Native(args.new_probe.resolve(), args.dir.resolve(), target, IN_HOUSE_WITHOUT, IN_HOUSE_WITH) if args.new_probe else None
-        write_backends(args, old, new, ("linux-native", "linux-in-house"))
-        if new is not None and args.only is None and not args.perf_only:
-            write_pulse_latency(new, target, args.dir / "linux-in-house")
-        if new is not None and args.only is None and args.take_device:
-            write_native_device_loss(new, target, args.dir / "linux-in-house")
+        player = Native(args.probe.resolve(), args.dir.resolve(), target, PROBE_WITHOUT, PROBE_WITH)
+        write_platform(args, player, base.name)
+        if not args.perf_only:
+            write_pulse_latency(player, target, base)
+        if args.take_device:
+            write_native_device_loss(player, target, base)
     return 0
 
 
@@ -1679,14 +1603,14 @@ def pulse_latency_row(latency_ms: int, pcm: Path, lines: list[str]) -> dict[str,
     return row
 
 
-def write_pulse_latency(new: Native, target: Sink, base: Path) -> None:
-    """The in-house probe under each of `PULSE_LATENCIES`, which a player sets by hand
+def write_pulse_latency(probe: Native, target: Sink, base: Path) -> None:
+    """The probe under each of `PULSE_LATENCIES`, which a player sets by hand
     (ticket 3350): `onset` recorded on the sink, how long it was heard and what the
     output said, in `pulse-latency.jsonl`. The gate holds each to being heard, or to
     the output saying why it isn't: never silent with nothing said."""
     with (base / "pulse-latency.jsonl").open("w", encoding="utf-8", newline="\n") as out:
         for latency in PULSE_LATENCIES:
-            player = Native(new.probe, new.stage, target, (), {**new.added, "PULSE_LATENCY_MSEC": str(latency)})
+            player = Native(probe.probe, probe.stage, target, (), {**probe.added, "PULSE_LATENCY_MSEC": str(latency)})
             record = base / f"pulse-latency-{latency}.pcm"
             lines = player.play_once("scenario onset\n", record, None, refuse=False)
             row = pulse_latency_row(latency, record, lines)
@@ -2079,7 +2003,7 @@ def write_mac_device_loss(player: Mac, base: Path) -> None:
     """`write_device_loss` on macOS (ticket 3360). Shuyi Loopback can't be taken away
     without starting the sound server again, which ends the recorder's stream too, and
     the runner's other devices give nothing back. So the default output moves instead,
-    as it does when headphones come out: the in-house probe starts on another device,
+    as it does when headphones come out: the probe starts on another device,
     and the default moves to the loopback while it plays. The backend must see the
     default move and build its stream again there (`output.rebuilds`), and the time is
     from the move to the sound, on a recording of the loopback that ran before it
@@ -2201,20 +2125,19 @@ def windows(args: argparse.Namespace) -> int:
             for endpoint in wasapi.render_endpoints():
                 watchdog.at(f"{endpoint} to take the sink's rate")
                 wasapi.set_endpoint_rate(RATE, endpoint)
-            write_device_move(Windows(args.new_probe.resolve(), args.dir.resolve()), args.dir / "windows-in-house", watchdog)
+            write_device_move(Windows(args.probe.resolve(), args.dir.resolve()), args.dir / "windows-in-house", watchdog)
             watchdog.at("the report to be written", notice=True)
         return 0
     if args.set_endpoint:
         wasapi.set_endpoint_rate(RATE)
     keeper = wasapi.Endpoint()
     try:
-        old = Windows(args.probe.resolve(), args.dir.resolve()) if args.probe else None
-        new = Windows(args.new_probe.resolve(), args.dir.resolve()) if args.new_probe else None
-        write_backends(args, old, new, ("windows", "windows-in-house"))
+        player = Windows(args.probe.resolve(), args.dir.resolve())
+        write_platform(args, player, "windows-in-house")
     finally:
         keeper.close()
-    if new is not None and args.only is None and args.take_device:
-        write_device_loss(new, args.dir / "windows-in-house")
+    if args.take_device:
+        write_device_loss(player, args.dir / "windows-in-house")
     return 0
 
 
@@ -2227,62 +2150,36 @@ def macos(args: argparse.Namespace) -> int:
     tool = args.recorder.resolve()
     if args.set_device:
         subprocess.run([str(tool), "use", MAC_DEVICE], check=True)
-    # Both on the job's ledger in `--dir`, which every step that records shares.
-    old = Mac(args.probe.resolve(), args.dir.resolve(), tool) if args.probe else None
-    new = Mac(args.new_probe.resolve(), args.dir.resolve(), tool) if args.new_probe else None
-    write_backends(args, old, new, ("macos", "macos-in-house"))
-    if new is not None and args.only is None and args.take_device:
-        write_mac_device_loss(new, args.dir / "macos-in-house")
+    # On the job's ledger in `--dir`, which every step that records shares.
+    player = Mac(args.probe.resolve(), args.dir.resolve(), tool)
+    write_platform(args, player, "macos-in-house")
+    if args.take_device:
+        write_mac_device_loss(player, args.dir / "macos-in-house")
     return 0
 
 
 def browser(args: argparse.Namespace) -> int:
-    def staged(page: Path, name: str) -> Path:
-        stage = args.dir / name
-        shutil.rmtree(stage, ignore_errors=True)
-        shutil.copytree(page, stage)
-        shutil.copytree(args.dir / "corpus", stage / "corpus")
-        shutil.copy(TOOL / "scenarios.ron", stage / "scenarios.ron")
-        return stage
-
+    """The probe's page in Chromium on the real loader, on the null sink."""
+    stage = args.dir / "page"
+    shutil.rmtree(stage, ignore_errors=True)
+    shutil.copytree(args.page, stage)
+    shutil.copytree(args.dir / "corpus", stage / "corpus")
+    shutil.copy(TOOL / "scenarios.ron", stage / "scenarios.ron")
+    wasm = next(stage.glob("*.wasm"))
     with sink() as target:
-        old = new = None
+        player = Browser(stage, target)
         try:
-            # quad-snd's page only with `--page`: the in-house one may be recorded alone,
-            # in a browser of its own (ticket 3994).
-            if args.page:
-                old = Browser(staged(args.page, "page"), target)
-                old.open()
-                wasm = next(old.stage.glob("*.wasm"))
-            if old is not None and args.only in (None, "browser-chromium"):
-                base = recorded(args, "browser-chromium")
-                for number in range(0 if args.perf_only else RUNS):
-                    run = base / f"run-{number}"
-                    write_run(old, run, "quad-snd-web")
-                    write_meta(run, args.revision, "quad-snd-web", {"probe_bytes": wasm.stat().st_size, "build_seconds": args.build_seconds, "chromium": old.version})
-                write_perf(old, base)
-                write_decoders(old, base)
-                write_mixer(old, base)
-            if args.new_page and args.only in (None, "browser-in-house"):
-                new = Browser(staged(args.new_page, "page-new"), target)
-                new.open(old)
-                new_wasm = next(new.stage.glob("*.wasm"))
-                base = recorded(args, "browser-in-house")
-                for number in range(0 if args.perf_only else RUNS):
-                    run = base / f"run-{number}"
-                    write_run(new, run, "in-house-web")
-                    write_meta(run, args.revision, "in-house-web", {"probe_bytes": new_wasm.stat().st_size, "build_seconds": args.build_seconds, "chromium": new.version})
-                write_perf(new, base, reference=True)
-                if old is not None:
-                    write_old_new(old, new, base)
-                else:
-                    write_decoders(new, base)
-                    write_mixer(new, base)
+            player.open()
+            base = recorded(args, "browser-in-house")
+            for number in range(0 if args.perf_only else RUNS):
+                run = base / f"run-{number}"
+                write_run(player, run, "in-house-web")
+                write_meta(run, args.revision, "in-house-web", {"probe_bytes": wasm.stat().st_size, "build_seconds": args.build_seconds, "chromium": player.version})
+            write_perf(player, base)
+            write_decoders(player, base)
+            write_mixer(player, base)
         finally:
-            if new is not None:
-                new.close()
-            if old is not None:
-                old.close()
+            player.close()
     return 0
 
 
@@ -2311,31 +2208,27 @@ def encode(args: argparse.Namespace) -> int:
 
 
 def refuse_without_a_backend(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
-    """A run with nothing to record is refused before anything starts (ticket 3994):
-    the old probe or page, the in-house one, or both."""
-    if args.mode in ("native", "windows", "macos") and not args.probe and not args.new_probe:
-        parser.error(f"{args.mode} records the old probe (--probe), the in-house one (--new-probe), or both: neither was given")
-    if args.mode == "browser" and not args.page and not args.new_page:
-        parser.error("browser records the old page (--page), the in-house one (--new-page), or both: neither was given")
+    """A run with nothing to record is refused before anything starts (ticket 3994)."""
+    if args.mode in ("native", "windows", "macos") and not args.probe:
+        parser.error(f"{args.mode} records the probe: --probe wasn't given")
+    if args.mode == "browser" and not args.page:
+        parser.error("browser records the probe's page: --page wasn't given")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("mode", choices=["native", "windows", "macos", "browser", "encode"])
     parser.add_argument("--dir", type=Path, default=Path("target/sound-parity"))
-    parser.add_argument("--probe", type=Path, help="native, windows, macos: the old (quad-snd) probe")
-    parser.add_argument("--page", type=Path, help="browser: the old (quad-snd) web page's folder, with the probe's wasm")
+    parser.add_argument("--probe", type=Path, help="native, windows, macos: the probe")
+    parser.add_argument("--page", type=Path, help="browser: the web page's folder, with the probe's wasm")
     parser.add_argument("--revision", default="")
     parser.add_argument("--build-seconds", type=float, default=0.0)
     parser.add_argument("--perf-only", action="store_true", help="only the timings, again")
     parser.add_argument("--set-endpoint", action="store_true", help="on a runner: set the virtual endpoint's format first")
     parser.add_argument("--set-device", action="store_true", help="macos, on a runner: make the loopback device the default output first")
     parser.add_argument("--recorder", type=Path, help="macos: mac-record.m, built")
-    parser.add_argument("--new-probe", type=Path, help="native, windows, macos: the probe of the in-house backend, beside the old one or alone")
-    parser.add_argument("--new-page", type=Path, help="browser: the page of the in-house backend, beside the old one or alone")
-    parser.add_argument("--take-device", action="store_true", help="native, windows, macos, on a runner: take the new backend's device away while it plays (macOS: move the default output to the loopback)")
-    parser.add_argument("--only", help="the one platform of this mode to record, when it is measured again")
-    parser.add_argument("--move-device", action="store_true", help="windows, on a runner with two render endpoints: only move the default between them while the new backend streams music")
+    parser.add_argument("--take-device", action="store_true", help="native, windows, macos, on a runner: take the backend's device away while it plays (macOS: move the default output to the loopback)")
+    parser.add_argument("--move-device", action="store_true", help="windows, on a runner with two render endpoints: only move the default between them while the backend streams music")
     args = parser.parse_args()
     refuse_without_a_backend(parser, args)
     return {"native": native, "windows": windows, "macos": macos, "browser": browser, "encode": encode}[args.mode](args)

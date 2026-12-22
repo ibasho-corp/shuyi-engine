@@ -18,7 +18,7 @@
 //! thread that runs the game, the one `run` installs the hook from: on
 //! native `run` catches it and ends the process, or it is outside that
 //! catch and ends it itself; on the web every panic aborts. A panic on
-//! another thread (quad-snd's own, on a machine with no sound device) is
+//! another thread (a music track's loader, a connection's) is
 //! kept, and not offered to the game as a crash.
 //!
 //! On native, `run` catches a panic of the game's frame: it stops the sound,

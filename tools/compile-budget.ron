@@ -71,10 +71,11 @@ Budget(
     // `simdutf8`, `rustc_version`, `walkdir`, `same-file`, `winapi-util`,
     // `thiserror` 1 and `thiserror-impl` 1, which the lock holds for every
     // platform), the FLAC and MP3 decoders (`claxon`, `nanomp3`,
-    // `nanomp3-core`) and `num-derive`. A game turning the default features off
-    // goes back to quad-snd and builds none of them.
+    // `nanomp3-core`) and `num-derive`.
     // 230: plus `shuyi-ecs`, the front door's optional `ecs` module (ticket
     // 2107), which the lock holds though a game builds it only with the
     // feature.
-    dependencies: 230,
+    // 225: less `quad-snd`, `quad-alsa-sys`, `audrey`, `dasp_frame` and
+    // `audir-sles`, gone with the old sound (ticket 3079).
+    dependencies: 225,
 )

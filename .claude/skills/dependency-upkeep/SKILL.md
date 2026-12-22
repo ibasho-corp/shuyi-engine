@@ -34,7 +34,7 @@ the bot (`AGENTS.md` rule 11). An `ignore` entry in
    (`gh pr checkout <n>`); push your fixes onto it.
 2. **The `backend` group** (macroquad, miniquad, `quad-*`, `sapp-jsutils`,
    `gilrs*`):
-   - macroquad, quad-snd and `sapp-jsutils` are pinned exactly (`=x.y.z`),
+   - macroquad and `sapp-jsutils` are pinned exactly (`=x.y.z`),
      at the versions the vendored JS in `crates/cli/web` is from. The PR
      moves the requirement, the vendored files and the register together:
      `cargo xtask check-pins` rules 5 and 6 fail until it does (ticket
@@ -43,16 +43,16 @@ the bot (`AGENTS.md` rule 11). An `ignore` entry in
      says, its local patches to `mq_js_bundle.js`
      included, and move its `Pinned:` lines;
    - walk [`crates/app/WORKAROUNDS.md`](../../../crates/app/WORKAROUNDS.md),
-     the register of every workaround for macroquad, miniquad, quad-snd and
+     the register of every workaround for macroquad, miniquad and
      `sapp_jsutils`: for each row, check in the new version what its
      *Removed by* says (miniquad's `WM_DROPFILES`, the bundle's drop and
-     wheel, quad-snd's decode, …). One the release fixes is taken out with
+     wheel, …). One the release fixes is taken out with
      its row, and an ADR it names (ADR-0104) is superseded;
    - search the repository for each old version string and update every
      place that names it (`THIRD_PARTY_ASSETS.md`, that README, any table
      in code);
-   - keep `quad-snd` in `crates/app/Cargo.toml` equal to the one
-     macroquad's `audio` feature uses;
+   - never turn on macroquad's `audio` feature: it is quad-snd, which
+     3079 removed, and an xtask test fails it;
    - run `cargo deny check advisories`, and remove an ignore in
      `deny.toml` that no longer matches anything;
    - build Hello, Grid for the web (`cd examples/hello-grid && cargo shuyi
@@ -104,22 +104,13 @@ the bot (`AGENTS.md` rule 11). An `ignore` entry in
 4. **Actions:** if Dependabot left a template's pin behind
    (`cargo xtask check-pins` names it), push the bump onto its branch.
    An action keeps one SHA across the repository.
-5. **A job red for a reason beside the bump.** Three are known:
-   - **The sound give-up footprint** (`sound-give-up`, and the xtask
-     test `giving_up_covers_all_the_chain_added`):
-     `tools/sound-parity/footprint.ron` names actions and dependencies
-     by key (a `uses: owner/action@` line stops at the `@`, a
-     `version = ""` matches any version), so a bump of a pin or a
-     version leaves it right. If it fails, the bump moved other text an
-     edit quotes: run `cargo xtask sound-parity give-up`, and change the
-     quoted text it names to the new text, on the PR's branch.
+5. **A job red for a reason beside the bump.** Two are known:
    - **The compile budget** (`compile-times`: a new game's crates over
      `dependencies` in `tools/compile-budget.ron`). Decide: raise it in
      the same PR, with the new count and the crates the bump adds in the
      comment beside it, when the bump is worth them; or refuse the bump
      (step 7) when it only duplicates crates another dependency still
-     builds at the old version. #289 (lewton 0.10) was refused so: the
-     old backend still builds lewton 0.9.
+     builds at the old version.
    - **A moved error column** (a test pins a parser's error position,
      as `shuyi-assets`' tests pin `ron`'s): check that the message
      itself, beside the position, is unchanged, then update the test's

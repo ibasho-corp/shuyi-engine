@@ -41,7 +41,7 @@ shuyi-ui = { path = "crates/ui", version = "=0.1.0", default-features = false }
 # Exact: `crates/cli/web/mq_js_bundle.js` is this version's loader, and its
 # `gl.js` refuses another miniquad (ticket 3346, `crates/app/WORKAROUNDS.md`).
 # miniquad follows, being exact in macroquad. `cargo xtask check-pins` rule 5.
-macroquad = { version = "=0.4.16", features = ["audio"] }
+macroquad = "=0.4.16"
 serde = { version = "1", default-features = false, features = ["derive", "alloc"] }
 # `ron` and `thiserror` without `std` for the Playdate build (game
 # ADR-0070 §3); a crate that needs their `std` turns it on.
@@ -57,13 +57,6 @@ insta = "1"
 # A game's types describe their shapes for its tools (ADR-0084 §2): a
 # game's `tools` feature turns it on, with `shuyi/schema`.
 schemars = { version = "1", default-features = false, features = ["derive"] }
-
-# Cargo allows one crate of a build to say `links = "alsa"`, on any target, and
-# quad-snd and CPAL each bring one. While both are here quad-snd's bindings are
-# `alsa-sys`'s, under its crate's name and without its `links` (ADR-0142). Ticket
-# 3079 takes it out.
-[patch.crates-io]
-quad-alsa-sys = { path = "tools/sound-parity/quad-alsa-sys-held" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

@@ -1,14 +1,14 @@
 # What `shuyi-app` works around in macroquad
 
-Every workaround and local patch for macroquad, miniquad, quad-snd and
+Every workaround and local patch for macroquad, miniquad and
 `sapp_jsutils`, in one place (ticket 3346). Until
 [ADR-0136](../../docs/adr/0136-replacing-macroquad-winit-wgpu-and-wasm-bindgen.md)'s
 build takes macroquad out (3325–3333), they stay; then each is deleted or
 carried over, and this file says which and where.
 
 The versions they were seen in are the pinned ones: macroquad `=0.4.16`
-(the root `Cargo.toml`, miniquad `=0.4.11` following it), quad-snd
-`=0.2.8` and `sapp-jsutils` `=0.1.7` (`Cargo.toml` here). The vendored JS
+(the root `Cargo.toml`, miniquad `=0.4.11` following it) and
+`sapp-jsutils` `=0.1.7` (`Cargo.toml` here). The vendored JS
 in `crates/cli/web` is from the same versions, and `cargo xtask
 check-pins` rule 5 fails when a requirement is loose or names another
 version than the vendored file's row (`crates/cli/src/notices.rs`'s
@@ -28,8 +28,7 @@ file once or more, written without a `|`.
 *Removed by* names first the upstream release that would fix it, and what
 to check there; then the ticket of ADR-0136 §16 whose winit or
 wasm-bindgen piece takes its place. The macroquad side of every row still
-here goes with macroquad in 3333; the quad-snd rows go with quad-snd in
-3079.
+here goes with macroquad in 3333. quad-snd's rows went with it (3079).
 
 | File | Marker | What it works around (seen in) | Added by | Removed by | Test |
 |---|---|---|---|---|---|
@@ -47,9 +46,6 @@ here goes with macroquad in 3333; the quad-snd rows go with quad-snd in
 | `templates/shuyi-default/base/crates/game/build.rs` | `--allow-undefined` | the same, for a game's binary: a link argument reaches a binary only from its own package's build script, so every game's `build.rs` has it | 2019 | 3331; a game made before keeps its copy, harmless | none: the web build fails to link without it |
 | `deny.toml` | `RUSTSEC-2025-0035` | macroquad's soundness advisory (mutable statics), with no fixed version | ADR-0037 | a macroquad the advisory lists as patched (`cargo deny check advisories`); 3333 | `cargo deny check advisories` |
 | `deny.toml` | `RUSTSEC-2026-0192` | `ttf-parser`, through fontdue through macroquad, is unmaintained | ADR-0037 | a macroquad off `ttf-parser` (`cargo deny check advisories`); 3333 | `cargo deny check advisories` |
-| `crates/app/src/audio.rs` | `quad_snd::Sound::load(ctx, bytes)` | quad-snd 0.2.8 `unwrap`s a sound's decode on native, so a bad file is a panic, caught on purpose | 2249 | a quad-snd whose `Sound::load` returns an error; 3079, quad-snd removed | none |
-| `crates/app/src/audio/native_music.rs` | `Sound::load(&ctx, &bytes)` | quad-snd 0.2.8 decodes a whole OGG inside `Sound::load` (80–580 ms a track) and `unwrap`s it, so music decodes on a worker thread and its panic is caught | game#0215 | a quad-snd that streams and returns an error; 3079 | `a_worker_that_panics_is_an_error_once` |
-| `crates/app/src/audio/native_music.rs` | `pub(crate) struct Contexts(` | quad-snd 0.2.8's mixer threads never exit, so each music context is opened once and pooled | game#0215 | a quad-snd whose context closes its thread; 3079 | none |
 
 ## Plugins
 
@@ -62,7 +58,7 @@ until it does).
 
 | Plugin | Rust side | Passes `sapp_jsutils` objects |
 |---|---|---|
-| `crates/cli/web/mq_js_bundle.js` | none: macroquad's, miniquad's and quad-snd's own Rust (vendored) | no |
+| `crates/cli/web/mq_js_bundle.js` | none: macroquad's and miniquad's own Rust (vendored); its `macroquad_audio` plugin, quad-snd's, has no Rust side since 3079 | no |
 | `crates/cli/web/sapp_jsutils.js` | none: the `sapp-jsutils` crate, vendored | no |
 | `crates/cli/web/storage.js` | `crates/app/src/storage/web.rs` | no |
 | `crates/cli/web/gamepad.js` | `crates/app/src/pads/web.rs` | no |

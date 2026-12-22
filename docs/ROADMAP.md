@@ -2177,13 +2177,10 @@ specifications, never copied. The order, when unparked:
   baseline gate (2573), then PCM/decoder adapters (2210), mixer (3030),
   Windows/web (3031) and its headphones check (3087; its fix 3365), Linux/macOS (3032; its
   macOS capture route 3348 and its recordings 3360, and 3351, which kept ALSA's library a Linux requirement), loop
-  regions (2397), and the new default (3084). Each stage qualifies consumers while retaining the old path,
-  and each can be backed out if a hurdle can't be climbed
-  ([ADR-0068](adr/0068-the-sound-replacement-stays-reversible-at-every-stage.md)).
-  Only final ticket 3079 removes quad-snd, after the complete comparative matrix
-  and device checks pass and the game has run on the new default.
-  Before it, 3942 holds the in-house backend to speed limits of its own, so
-  the gate that stays after the removal needs nothing of quad-snd. Original
+  regions (2397), the new default (3084), speed limits of its own (3942), and
+  quad-snd's removal (3079), once the last comparison passed and the game had run on
+  the new default ([ADR-0252](adr/0252-quad-snd-is-removed.md)). 4222 then makes
+  the gate short. Original
   clean-room codec tickets 2211–2214 were dropped.
 - **Controllers:** the research (2903, done) chose SDL3 for desktop pads,
   with our own start-up for Switch 2 pads

@@ -5,7 +5,7 @@ type: infra
 milestone: "Engine: in-house platform"
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["3079"]
 nick_input: decision
 completed:
@@ -17,14 +17,19 @@ completed:
 
 The sound parity gates (2573, [ADR-0066](../../docs/adr/0066-sound-uses-library-codecs-and-output-with-an-owned-mixer-and-parity-gates.md))
 were built to prove the in-house sound at least as good as quad-snd's
-before quad-snd went. They record both backends on every platform and
-compare them. 3079 removes quad-snd. Its scope also deletes quad-snd's half
-of the gate: the old rows of `tools/sound-parity/budget.ron`, `old_new`, the
-old probes, the old side of `capture.py`, and the quad-snd web page. What is
-left records the in-house backend alone against the expected signals: `own`
-(with `perf:underruns`), `device_loss_ms`, `device_move_ms` and
-`pulse_latency_ms`, every cell mandatory (3942's note in 3079). 3079 only
-deletes. It doesn't reshape what is left or say how long it may take.
+before quad-snd went. Until 3079 they recorded both backends on every platform
+and compared them.
+
+**From 3079 (done):** quad-snd's half of the gate is gone
+([ADR-0252](../../docs/adr/0252-quad-snd-is-removed.md)). What is left records the
+in-house backend alone against the expected signals, on four platforms whose
+names still end in `-in-house` (a rename reads as every limit removed): `own`
+(with `perf:underruns`), `performance`, `decoder-share`, `mixer-share`,
+`device_loss_ms`, `device_move_ms` and `pulse_latency_ms`, every cell mandatory.
+`capture.py` takes one `--probe` or one `--page`. The `loop` scenario still has
+the smear and the `Boundary`s that forgave quad-snd's joins, beside
+`loop_gapless`, which holds every frame. 3079 didn't reshape what is left or say
+how long it may take.
 
 **What it costs now.** CI's `sound-parity` job calls
 `.github/workflows/sound-parity.yml`. `tools/ci-jobs.ron` gives it 2,503
@@ -51,8 +56,8 @@ platform, after a build and a corpus of 3–4 minutes each, and Linux would
 still wait for the others.
 
 The cold read of 2026-12-17 raised 22 questions (13 fact, 8 technical, 1
-look, none product). Most of the facts are what 3079 leaves, which step 1
-reads once 3079 is done. Q1 to Q4 below changed the text.
+look, none product). Most of the facts are what 3079 left, which step 1
+reads. Q1 to Q4 below changed the text.
 
 **Its limits keep needing tickets.** From `git log --numstat` (2026-12-21),
 the gate has added 20,180 lines and the sound it checks about 17,100.
