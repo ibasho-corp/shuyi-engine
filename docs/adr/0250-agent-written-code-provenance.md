@@ -7,6 +7,7 @@
 - **Extends:** ADR-0002 §8 (license text a branch adds outside a notice file fails); ADR-0021 §2 (no copyleft source in a session that edits this repository)
 - **Governs:** `crates/xtask/src/license_text.rs`,
   `crates/xtask/src/license_text/`, `tools/license-text-allow.txt`,
+  `crates/xtask/src/gates.rs`, `.github/workflows/ci.yml`,
   `THIRD_PARTY_ASSETS.md`, `LICENSE-MIT`, `LICENSE-APACHE`
 
 This page is for anyone who wants to use the engine and asks who wrote
@@ -82,9 +83,10 @@ default was recorded as `D-2026-12-19.4`:
    where one team reads and another, that never has, writes.
 6. **A check looks for license text.** `cargo xtask check-license-text`
    reads each line a branch adds, in CI's `tickets` job on every pull
-   request and in the full local gates, and fails one that has a
-   license's name or opening words, an `SPDX-License-Identifier`, or
-   starts with a copyright notice. License text belongs in a notice file
+   request and in the full local gates, and fails one that holds a phrase
+   of its list (the copyleft licenses' names, MIT's and Apache-2.0's
+   opening words, "All rights reserved", an SPDX header), or starts with a
+   copyright notice. License text belongs in a notice file
    (`LICENSE-*` at the root, `*LICENSE*.txt`, `*NOTICE*`); snapshots,
    `tickets/` and `docs/` aren't read.
    [`tools/license-text-allow.txt`](../../tools/license-text-allow.txt)
@@ -97,9 +99,10 @@ default was recorded as `D-2026-12-19.4`:
 - Code pasted with its notice, the common careless copy, doesn't merge.
 - **The check can't see** a snippet whose notice was stripped, one a
   model repeats from memory without it, code renamed or translated from
-  another language, or a phrase broken over two lines. §5 lowers that
-  risk and nothing here removes it. Whoever recognises their code can
-  report it, and it comes out.
+  another language, a license its list doesn't name (`BSD 3-Clause`
+  alone), a phrase broken over two lines, or a file git diffs as binary.
+  §5 lowers that risk and nothing here removes it. Whoever recognises
+  their code can report it, and it comes out.
 - A new comment that names a refused license ("left out: it is under
   …") needs a line in the allow file.
 - If a court finds that a part has no copyright, its MIT and Apache-2.0

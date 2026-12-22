@@ -13,7 +13,7 @@ fn each_phrase_is_found_in_any_case_and_after_any_comment_mark() {
             format!("/* {}", phrase.to_lowercase()),
             format!(" * under the {phrase}, see"),
         ] {
-            assert_eq!(matches(&line), Some(*phrase), "{line}");
+            assert_eq!(matches(&line).next(), Some(*phrase), "{line}");
         }
     }
 }
@@ -29,7 +29,7 @@ fn a_copyright_notice_is_one_at_the_start_of_a_line() {
         " * COPYRIGHT 2031, Someone",
         "<!-- Copyright 2031 Someone -->",
     ] {
-        assert_eq!(matches(line), Some(COPYRIGHT), "{line}");
+        assert_eq!(matches(line).next(), Some(COPYRIGHT), "{line}");
     }
 }
 
@@ -46,7 +46,7 @@ fn prose_about_licenses_passes() {
         "// a GPL program, run as a black box",
         "",
     ] {
-        assert_eq!(matches(line), None, "{line}");
+        assert_eq!(matches(line).next(), None, "{line}");
     }
 }
 
@@ -147,6 +147,20 @@ diff --git a/a b.rs b/a b.rs
     assert_eq!(lines, [at(2, "++ b/x"), at(3, "two"), at(11, "three")]);
 }
 
+#[test]
+fn a_quoted_path_is_its_files_not_the_last_ones() {
+    let diff = "\
++++ b/docs/a.md
+@@ -0,0 +1 @@
++one
++++ \"b/src/a\\\"b\\\\c.rs\"
+@@ -0,0 +1 @@
++two
+";
+    let paths: Vec<_> = parse_diff(diff).into_iter().map(|a| a.path).collect();
+    assert_eq!(paths, ["docs/a.md", "src/a\"b\\c.rs"]);
+}
+
 /// A scratch repository on a branch off `main`, whose commit holds `files`
 /// and an allow file for `crates/ok.rs`.
 fn repository(name: &str, files: &[(&str, &str)]) -> PathBuf {
@@ -181,6 +195,30 @@ fn write(dir: &Path, path: &str, text: &str) {
 fn commit(dir: &Path) {
     git(dir, &["add", "-A"]).expect("add");
     git(dir, &["commit", "-q", "-m", "a commit"]).expect("commit");
+}
+
+#[test]
+fn a_phrase_allowed_in_a_file_lets_no_other_through_on_its_line() {
+    let dir = repository("phrase", &[]);
+    write(&dir, ALLOW, "deny.toml | GPL-3.0  # a test's\n");
+    write(
+        &dir,
+        "deny.toml",
+        "# not GPL-3.0\n# SPDX-License-Identifier: GPL-3.0\n# Copyright (c) 2031 A, GPL-3.0\n",
+    );
+    // The allow file isn't on its own list here.
+    let errors: Vec<_> = run(&dir, Some("main"))
+        .into_iter()
+        .filter(|error| error.starts_with("deny.toml"))
+        .collect();
+    assert_eq!(
+        errors,
+        [
+            "deny.toml:2: SPDX-License-Identifier",
+            "deny.toml:3: a copyright notice",
+        ]
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 const GPL: &str = "// GNU General Public License\n";

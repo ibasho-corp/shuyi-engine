@@ -74,9 +74,9 @@ fn check(repo_root: &Path, base: &str) -> Result<Vec<String>, String> {
     let allow = parse_allow(&text)?;
     let mut errors = Vec::new();
     for added in added_lines(repo_root, base)? {
-        if let Some(phrase) = matches(&added.text)
-            && !allowed(&added.path, phrase, &allow)
-        {
+        // Each phrase of the line, as an entry may allow only one of them.
+        let refused = matches(&added.text).find(|phrase| !allowed(&added.path, phrase, &allow));
+        if let Some(phrase) = refused {
             errors.push(format!("{}:{}: {phrase}", added.path, added.line));
         }
     }
@@ -138,15 +138,16 @@ fn is_notice_file(path: &str) -> bool {
     PLACES.iter().any(|glob| docs_rules::matches(glob, path))
 }
 
-/// The license phrase `text`, one line, holds, or [`COPYRIGHT`] for a
+/// Each license phrase `text`, one line, holds, then [`COPYRIGHT`] for a
 /// notice at its start, after any comment marks.
-pub fn matches(text: &str) -> Option<&'static str> {
+fn matches(text: &str) -> impl Iterator<Item = &'static str> {
     let lower = text.to_lowercase();
+    let notice = is_copyright_notice(&lower).then_some(COPYRIGHT);
     PHRASES
         .iter()
         .copied()
-        .find(|phrase| lower.contains(&phrase.to_lowercase()))
-        .or_else(|| is_copyright_notice(&lower).then_some(COPYRIGHT))
+        .filter(move |phrase| lower.contains(&phrase.to_lowercase()))
+        .chain(notice)
 }
 
 /// Whether `lower`, a line in lower case, starts with `copyright` and then
@@ -214,27 +215,37 @@ pub fn added_lines(repo_root: &Path, base: &str) -> Result<Vec<Added>, String> {
 /// (`++ b/file`) stays a line.
 fn parse_diff(diff: &str) -> Vec<Added> {
     let mut out = Vec::new();
-    let mut path = "";
+    let mut path = String::new();
     let (mut removed, mut added, mut line) = (0, 0, 0);
     for text in diff.lines() {
         if removed > 0 && text.starts_with('-') {
             removed -= 1;
         } else if added > 0 && text.starts_with('+') {
             out.push(Added {
-                path: path.to_owned(),
+                path: path.clone(),
                 line,
                 text: text[1..].to_owned(),
             });
             added -= 1;
             line += 1;
-        } else if let Some(name) = text.strip_prefix("+++ b/") {
-            // git ends a name that has a space with a tab.
-            path = name.trim_end_matches('\t');
+        } else if let Some(name) = text.strip_prefix("+++ ") {
+            path = new_path(name);
         } else if let Some(hunk) = hunk(text) {
             (removed, line, added) = hunk;
         }
     }
     out
+}
+
+/// The path a `+++ ` line names: `b/<path>`, with a tab after one that has a
+/// space, or `"b/<path>"` with a `\` before each quote and backslash.
+fn new_path(name: &str) -> String {
+    let name = name.trim_end_matches('\t');
+    let plain = match name.strip_prefix('"').and_then(|n| n.strip_suffix('"')) {
+        Some(quoted) => quoted.replace("\\\"", "\"").replace("\\\\", "\\"),
+        None => name.to_owned(),
+    };
+    plain.strip_prefix("b/").unwrap_or(&plain).to_owned()
 }
 
 /// `@@ -a,b +c,d @@` as `(b, c, d)`; a count left out is 1.

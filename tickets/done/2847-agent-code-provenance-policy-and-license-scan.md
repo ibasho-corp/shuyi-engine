@@ -176,8 +176,10 @@ game shows, not about this repository's code.
 
 ## Acceptance criteria
 
-- [x] The ADR exists, is listed in `docs/adr/README.md`, quotes Nick's
-      3529 answer, and states the GPL-in-a-session rule.
+- [x] The ADR exists, quotes Nick's 3529 answer, and states the
+      GPL-in-a-session rule.
+- [ ] ~~It is listed in `docs/adr/README.md`.~~ (not done: dropped, the
+      adr-index bot writes the row on `main` after the merge, ADR-0182)
 - [x] The ADR says `LICENSE-MIT`'s copyright line stays, and why.
 - [x] `AGENTS.md` rule 7 links the ADR.
 - [x] A branch adding `// GNU General Public License` to a file under
