@@ -78,10 +78,10 @@ None. Which Rust the engine and its games ask for is technical (the
 - For game makers: where 3511 wrote the oldest Rust the engine needs (the
   docs map's place for what a game needs to build), one sentence that a
   game asks for the same Rust, and that its pin is for its checks.
-- **Either order with 3747:** if 3747 is done, `shuyi doctor` inside a
-  game compares the toolchain with the game's `rust-version`, and its test
-  fakes follow the new value. If not, nothing to do: 3747 reads whatever the
-  game says.
+- **From 3747 (done):** `shuyi doctor` compares the `rustc` it reads, in a
+  game the pinned one, with the `rust-version` of the `shuyi` it was built
+  from, which is the engine's minimum and so the game's `rust-version`. Its
+  tests compute their versions from that value: nothing to change here.
 - **Either order with 2523:** if 2523 is done, its skill's *the game's
   Rust* step raises a game's `rust-version` only when the new engine's root
   `rust-version` is above it. If not, its ticket carries that clause.

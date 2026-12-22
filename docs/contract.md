@@ -91,6 +91,10 @@ as Hello, Grid's `--stage` and `--seed`) go to `run`, `scene`,
 An option the game doesn't offer, one missing its value and one given a value it
 doesn't take are refused with `SH0001` on every path, MCP's `start` among them.
 
+Every command answers `--help` and `-h`, anywhere among its arguments,
+with its usage (the one its `SH0001` carries) and exit 0, and does nothing
+else (ticket 3747).
+
 From a game's folder, `cargo shuyi <op>` runs them (the alias the
 templates write in `.cargo/config.toml`, or the engine's for its own
 examples).
@@ -101,8 +105,8 @@ server (`shuyi --help` lists them under *commands*, and each has its
 `--help`). `repos` makes the game's repositories on the developer's
 GitHub account, and `reveal` its reveal kit. Two act on the other
 worktrees of the game's git repository, each with `--json` (an answer
-`{ok, result, code, error, help}`) and never removing a worktree
-(ticket 3403):
+`{ok, result, code, error, help}`, and `limits` when it has any) and never
+removing a worktree (ticket 3403):
 
 - `trim-targets [--idle-days N] [--dry-run] [--stale-hashes] [--merged]`
   deletes the `incremental` folders of the idle worktrees' `target/`
@@ -117,6 +121,8 @@ worktrees of the game's git repository, each with `--json` (an answer
   `result` is a line per worktree (`worktrees`), the counts (`idle`,
   `kept`, `freed` in bytes, `skipped`, `stale`), `dry_run`, `notes` and
   `summary` ([ADR-0121](adr/0121-a-worktrees-build-output-kept-compressed-and-trimmed.md)).
+  In a game in no git repository there is nothing to trim: it passes,
+  with no `result` and a limit that says why (ticket 3747).
 - `seed-target --into <worktree>`, run in the warm checkout, starts the
   new worktree's `target/debug/` from this one's (ticket 2078), in the
   layout this one was last built in (ticket 3461): `result`
@@ -1644,7 +1650,10 @@ stage's `"outcome": { "Won": { "turn": 3 } }`.
   `/outcome/Won/turn` the turn a won stage ended on. The answer leaves
   the scene out. A pointer that names nothing fails with `SH0005`, and
   its message names the pointer and the keys of the deepest object it
-  reached (``no value at `/hero/z`: /hero has the keys x, y``).
+  reached (``no value at `/hero/z`: /hero has the keys x, y``). On the
+  command line, a pointer that Git Bash rewrote into a path under Git's
+  folder is read back, and the answer's `limits` says so
+  ([SH0005](../crates/cli/errors/SH0005.md)).
 - `scene --shape` answers the data's JSON Schema, `shape`, in serialize
   mode, as the game derived it (`schemars::JsonSchema`): every key the
   data may hold, and each enum's variants. A game that builds its data
