@@ -49,6 +49,10 @@ Measured on 2026-12-21:
 3. **No file is replaced.** The draft is made in one job, which fails
    when a release or a draft of the name exists. No workflow passes
    `--clobber`. One `SHA256SUMS` covers every file, and each is attested.
+   Before the draft is made public, its files are checked against that
+   `SHA256SUMS`: the publish waits for a person, and any writer can change
+   a draft. The site serves a release's `llms-full.txt` only when
+   `release.yml` attested it for the tag.
 4. **The crates go out through trusted publishing,** in the `release`
    environment, with a token for that run alone. The job's `if:` reads the
    event itself: a pushed tag, never a run started by hand. When it is run
@@ -78,8 +82,10 @@ Measured on 2026-12-21:
   log after its draft is deleted.
 - The call of `binaries.yml` grants `contents: write`, which only a job
   the call skips asks for: GitHub refuses the call otherwise.
-- A run that stopped between its draft and the publish needs the draft
-  deleted by hand before it goes on.
+- A run that stopped while it made its draft needs what is there deleted
+  by hand before it goes on. One that stopped later keeps the draft. When
+  a draft is lost, even after the crates went out, running every job again
+  makes it anew: the crates already live are left out.
 
 ## Alternatives considered
 

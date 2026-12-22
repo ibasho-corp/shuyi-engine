@@ -184,16 +184,27 @@ has the choices, `docs/releasing.md` the use.
   Linux, macOS, the web and Windows, `llms-full.txt`, `CHANGELOG.md` and
   `SHA256SUMS`. Every sum matched, and `gh attestation verify` passed on
   all ten files it lists. The draft is deleted; the attestations stay
-  public. Since that run, the temporary `push` trigger went and the
-  `hello` jobs' names got shorter.
+  public.
+- **Changed since that run, and not rehearsed again:** the temporary
+  `push` trigger went, and the `hello` jobs' names got shorter. From
+  CodeRabbit's review: `binaries.yml` takes the planned commit and fails on
+  another, a tag's `draft` job checks that the tag still names that commit,
+  `draft` hands the digest of `SHA256SUMS` to `public`, which checks the
+  draft against it, and a rehearsal's local tag replaces an older one.
+  What a rehearsal's draft holds and attests is the same. `public`'s check
+  was run by hand on the rehearsal's files: it passed on them, and failed
+  on a changed file, on new sums and on an added file.
 - **Not run by any rehearsal:** `publish`, `public` and `installs`, which
   only a pushed tag starts, so 2005 runs them first. The steps of
   `installs` are `binaries.yml`'s own from before, moved.
 - **What the dry run doesn't check:** `shuyi-app` and `shuyi`, left out
   (2005 takes them in), and whether each package compiles (4247).
 - `fetch-released-docs.sh` was also run on a public repository whose
-  releases have no `llms-full.txt`: a notice each, and no failure. Its
-  test, with a stub `gh`, runs on CI's Linux.
+  releases have no `llms-full.txt`: a notice each, and no failure. It
+  serves only a file `release.yml` attested for the tag; the same `gh
+  attestation verify` was tried on the rehearsal's file, which passed for
+  its branch and failed for a tag. Its test, with a stub `gh`, runs on CI's
+  Linux and macOS. No real release has gone through it yet.
 
 Deviations:
 - "The gates" of step 1 are `main`'s CI on the commit, which `game-green`

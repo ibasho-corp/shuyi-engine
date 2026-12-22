@@ -1853,8 +1853,9 @@ fn the_docs_search_reads_each_learn_page_as_its_twin_does() {
 }
 
 /// `gh` as `site/fetch-released-docs.sh` calls it: `api` answers from
-/// `$STUB_DIR/releases.json` through the caller's `--jq`, and `release
-/// download` writes a file saying which release it is of.
+/// `$STUB_DIR/releases.json` through the caller's `--jq`, `release download`
+/// writes a file saying which release it is of, and `attestation verify`
+/// refuses the ones of v6 made by hand.
 #[cfg(unix)]
 const STUB_GH: &str = r#"#!/usr/bin/env bash
 set -euo pipefail
@@ -1865,6 +1866,11 @@ case "$1" in
     tag="$3"
     while [ "$1" != --dir ]; do shift; done
     echo "the docs of $tag" >"$2/llms-full.txt"
+    ;;
+  attestation)
+    [ "$2" = verify ] && [ -f "$3" ] || exit 2
+    [[ "$*" == *"--signer-workflow owner/engine/.github/workflows/release.yml"* ]] || exit 2
+    [[ "$*" == *"--source-ref refs/tags/v"* && "$*" != *"refs/tags/v6."* ]]
     ;;
   *) exit 2 ;;
 esac
@@ -1902,9 +1908,21 @@ fn fetch_released(name: &str, releases: &str) -> (bool, String, PathBuf) {
 
 /// The newest release of each minor version that has the file gives it; one
 /// without it is skipped with a notice (ticket 4250).
+///
+/// Only the stub needs `jq`, which CI's images have; a machine without it
+/// skips the test and says so.
 #[cfg(unix)]
 #[test]
 fn released_docs_are_each_minors_newest_and_a_release_without_them_is_skipped() {
+    let jq = std::process::Command::new("jq").arg("--version").output();
+    if !jq.is_ok_and(|out| out.status.success()) {
+        assert!(
+            std::env::var_os("CI").is_none(),
+            "the released docs' test needs jq on PATH"
+        );
+        eprintln!("skipped: the released docs' test needs jq on PATH");
+        return;
+    }
     let release = |tag: &str, draft: bool, file: &str| {
         serde_json::json!({
             "tag_name": tag, "draft": draft, "prerelease": false, "assets": [{"name": file}],
@@ -1933,6 +1951,12 @@ fn released_docs_are_each_minors_newest_and_a_release_without_them_is_skipped() 
     let (ok, said, public) = fetch_released("none", "[]");
     assert!(ok, "{said}");
     assert_eq!(released(&public), Vec::<String>::new());
+
+    // A file release.yml didn't attest for the tag is never served.
+    let by_hand = serde_json::json!([release("v6.0.0", false, "llms-full.txt")]);
+    let (ok, said, _) = fetch_released("by-hand", &by_hand.to_string());
+    assert!(!ok, "{said}");
+    assert!(said.contains("isn't the one release.yml built"), "{said}");
 
     // An answer that can't be read fails, and never writes an empty list.
     let (ok, said, _) = fetch_released("broken", "{");

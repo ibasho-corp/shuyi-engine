@@ -59,7 +59,8 @@ The workflow is `.github/workflows/release.yml`
 - `llms-full.txt`, Learn as it was at the tag. The site's next build
   copies the newest release's of each minor version to
   `/v<x.y>/llms-full.txt` (`site/fetch-released-docs.sh`), and `llms.txt`
-  lists it. A release without the file is skipped with a notice. No
+  lists it. A release without the file is skipped with a notice, and one
+  whose file `release.yml` didn't attest for the tag fails the build. No
   release starts that build: `gh workflow run pages.yml` does, or the next
   push to `main`.
 
@@ -81,13 +82,22 @@ A pushed tag `vX.Y.Z` runs `release.yml`. A failure stops it there:
 3. `publish` waits for the `release` environment's reviewer, gets a
    short-lived token through crates.io's trusted publishing, and publishes
    the crates. No crates.io token is stored.
-4. `public` makes the draft public, and `installs` runs both install
-   scripts and `cargo binstall --dry-run` against it.
+4. `public` checks that the draft still holds the attested files, then
+   makes it public. `installs` runs both install scripts and `cargo
+   binstall --dry-run` against it.
 
 No file of a release is replaced: a run that finds a release or a draft
-of its name fails. When a run stopped after making its draft and before
-`publish`, delete the draft (`gh release delete <tag>`, which leaves the
-tag), then run the failed jobs again.
+of its name fails. When a run stopped:
+
+- **In `draft`:** delete the part of a draft it left, if any (`gh release
+  delete <tag>`, which leaves the tag), then run the failed jobs again
+  (`gh run rerun <id> --failed`).
+- **After `draft`:** keep the draft, and run the failed jobs again. They
+  don't make another one.
+- **The draft is gone, or `public` says its files aren't the attested
+  ones:** delete what is left of it, then run every job again (`gh run
+  rerun <id>`). It makes a new draft, and `publish` leaves out the crates
+  that are out already.
 
 Until 3079 takes quad-snd out, `package` leaves out `shuyi-app` and
 `shuyi`, whose packages can't be resolved; until 4247, it passes
@@ -174,7 +184,7 @@ new version and the rest are not.
 2. **A failure outside the code** (the network, a rate limit, a timeout,
    the index slow to show a crate): once the index shows every crate that
    went out, run the workflow's failed jobs again
-   (`gh run rerun <id> --failed`), never all of them. On the pinned Rust,
+   (`gh run rerun <id> --failed`). On the pinned Rust,
    `cargo publish --workspace` refuses the whole run when a version it
    would publish is already on crates.io ("crate … already exists on
    crates.io index"), before it uploads anything. So the job, run again,

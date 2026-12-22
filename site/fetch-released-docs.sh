@@ -7,8 +7,10 @@
 #                                     each minor version, the copy of its
 #                                     newest release that has one
 #
-# A release without the file is skipped with a notice, and with no release
-# at all it writes nothing. A failed call of `gh` fails the build, so a
+# Each copy must be the one release.yml attested for that tag: a file put on
+# a release by hand would be served as the engine's own docs, so it fails the
+# build. A release without the file is skipped with a notice, and with no
+# release at all it writes nothing. A failed call of `gh` fails the build, so a
 # released version's page never vanishes by accident. `gh` reads
 # GITHUB_REPOSITORY and GH_TOKEN; xtask's tests put a stub in its place.
 set -euo pipefail
@@ -34,5 +36,11 @@ while read -r x y z holds; do
   fi
   mkdir -p "$to"
   gh release download "v$x.$y.$z" --repo "$repo" --pattern "$file" --dir "$to"
+  if ! gh attestation verify "$to/$file" --repo "$repo" \
+    --signer-workflow "$repo/.github/workflows/release.yml" \
+    --source-ref "refs/tags/v$x.$y.$z" >/dev/null; then
+    echo "::error::$file of the release v$x.$y.$z isn't the one release.yml built and attested"
+    exit 1
+  fi
   echo "v$x.$y: $file of v$x.$y.$z"
 done <<<"$releases"

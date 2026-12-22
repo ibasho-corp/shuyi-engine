@@ -32,6 +32,12 @@ on:
           commit, named as a prerelease.
         type: string
         default: ""
+      sha:
+        description: >-
+          The commit the caller planned. The run fails when the tag names
+          another one by now.
+        type: string
+        default: ""
       called:
         description: >-
           Leave it out. A called workflow keeps its caller's event, so this
@@ -79,8 +85,14 @@ jobs:
         id: plan
         env:
           CALLED_TAG: ${{ inputs.tag }}
+          CALLED_SHA: ${{ inputs.sha }}
         run: |
           set -euo pipefail
+          sha=$(git rev-parse HEAD)
+          if [ -n "$CALLED_SHA" ] && [ "$sha" != "$CALLED_SHA" ]; then
+            echo "::error::checked out $sha, but the caller planned $CALLED_SHA: did the tag move?"
+            exit 1
+          fi
           # The workspace's version, from the root Cargo.toml.
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
           # What `shuyi --version` says: the crate's version, whatever the
@@ -100,7 +112,7 @@ jobs:
             echo "tag=$tag"
             echo "version=$version"
             echo "program=$program"
-            echo "sha=$(git rev-parse HEAD)"
+            echo "sha=$sha"
           } >> "$GITHUB_OUTPUT"
           echo "Release: $tag" >> "$GITHUB_STEP_SUMMARY"
 

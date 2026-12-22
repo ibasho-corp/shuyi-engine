@@ -177,6 +177,8 @@ jobs:
     uses: ./.github/workflows/binaries.yml
     with:
       tag: ${{ needs.plan.outputs.rehearsal == 'false' && needs.plan.outputs.tag || '' }}
+      # It checks the tag out again: a tag moved since fails there.
+      sha: ${{ needs.plan.outputs.sha }}
 
   hello:
     name: hello (${{ matrix.target }})
@@ -212,10 +214,12 @@ jobs:
           fetch-depth: 0
       - run: bash scripts/install-rust.sh
       # A rehearsal's commit has no tag: one in this checkout alone, never
-      # pushed, gives the changelog the section the release will have.
+      # pushed, gives the changelog the section the release will have. `-f`:
+      # after a release, an older commit has the version's tag until the
+      # version is raised.
       - name: Tag a rehearsal's checkout
         if: needs.plan.outputs.rehearsal == 'true'
-        run: git tag "v$VERSION"
+        run: git tag -f "v$VERSION"
       - name: Write CHANGELOG.md and the release's text
         run: |
           set -euo pipefail
@@ -253,6 +257,9 @@ jobs:
       id-token: write
       attestations: write
       artifact-metadata: write
+    outputs:
+      # What `public` holds the draft to.
+      sums: ${{ steps.files.outputs.sums }}
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -283,6 +290,7 @@ jobs:
       # Four archives, a package an export target, CHANGELOG.md and
       # llms-full.txt. A package's debug file and its reports stay out.
       - name: The files and their checksums
+        id: files
         run: |
           set -euo pipefail
           (cd archives && sha256sum -c SHA256SUMS)
@@ -298,6 +306,7 @@ jobs:
             echo "::error::$count files, not $want"
             exit 1
           fi
+          echo "sums=$(sha256sum release/SHA256SUMS | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
       # Where each file was built, which `gh attestation verify <file>
       # --repo ibasho-corp/shuyi-engine` checks.
       - name: Attest the files
@@ -310,6 +319,12 @@ jobs:
           flags=(--verify-tag --title "$TAG")
           if [ "$REHEARSAL" = true ]; then
             flags=(--prerelease --target "$SHA" --title "$TAG (a rehearsal: delete it)")
+          else
+            tagged=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)
+            if [ "$tagged" != "$SHA" ]; then
+              echo "::error::$TAG names $tagged now, but these files were built from $SHA"
+              exit 1
+            fi
           fi
           gh release create "$TAG" --draft --notes-file docs-out/notes.md "${flags[@]}" release/*
           gh release view "$TAG" --json assets --jq '.assets[].name' | sort > held.txt
@@ -350,21 +365,26 @@ jobs:
           VERSION: ${{ needs.plan.outputs.version }}
         run: |
           set -euo pipefail
+          mapfile -t crates < <(cargo xtask check-publish --order)
           live=()
           if [ "$GITHUB_RUN_ATTEMPT" -gt 1 ]; then
-            for crate in $(cargo xtask check-publish --order); do
+            for crate in "${crates[@]}"; do
               versions=$(curl -fsSL --retry 40 --retry-delay 10 --retry-all-errors "https://index.crates.io/sh/uy/$crate")
               if grep -qF "\"vers\":\"$VERSION\"" <<< "$versions"; then
                 echo "$crate $VERSION is out already"
                 live+=(--exclude "$crate")
               fi
             done
+            if [ "${#live[@]}" -eq $((2 * ${#crates[@]})) ]; then
+              echo "Every crate is out: nothing left to publish."
+              exit 0
+            fi
           fi
           cargo publish --workspace --locked "${live[@]}"
 
   public:
     name: public
-    needs: [plan, publish]
+    needs: [plan, draft, publish]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -372,7 +392,21 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       TAG: ${{ needs.plan.outputs.tag }}
+      SUMS: ${{ needs.draft.outputs.sums }}
     steps:
+      # The publish waits for a person, so the draft may be hours old, and
+      # any writer of the repository can change it.
+      - name: The draft holds the files that were attested
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --dir held
+          cd held
+          if [ "$(sha256sum SHA256SUMS | cut -d ' ' -f 1)" != "$SUMS" ]; then
+            echo "::error::the draft's SHA256SUMS is not the one the draft job attested"
+            exit 1
+          fi
+          sha256sum -c SHA256SUMS
+          diff <(awk '{ print $2 }' SHA256SUMS | sort) <(find . -type f ! -name SHA256SUMS -printf '%f\n' | sort)
       - name: Make the draft public
         run: gh release edit "$TAG" --draft=false
 
