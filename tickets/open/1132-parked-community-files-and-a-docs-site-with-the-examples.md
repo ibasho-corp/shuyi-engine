@@ -69,9 +69,8 @@ take it out of *Still open*.
   accepted, the DCO sign-off if chosen, and that the gates are the
   review. It covers how AI-assisted work is judged and that issues come
   first for large changes. It links the ADR on agent-written code and
-  provenance that 2847 writes (the GPL-in-a-session rule and the
-  license-text check); if 2847 is not done yet, it says only that
-  AI-assisted work is judged by the gates.
+  provenance (ADR-0250, written by 2847: the GPL-in-a-session rule and
+  the license-text check).
 - `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), and issue and PR
   templates.
 - **From 3529 (done):** the code of conduct, the issue forms and the PR

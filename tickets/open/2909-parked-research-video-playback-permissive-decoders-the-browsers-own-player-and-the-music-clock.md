@@ -274,6 +274,9 @@ skill), not a choice made here.
   the ADR written, the build tickets and the edits to the five tickets
   and `docs/ROADMAP.md` become a follow-up ticket with this one's note
   and milestone, blocked by this one; the PR says so.
+- **From 2847 (done):** GPL and LGPL source (FFmpeg, GStreamer) is never
+  pasted into, or opened in, a session that edits this repository
+  (ADR-0250 §5): read their documentation.
 
 **Out (do not do):**
 - building any of it: the tickets it writes do;

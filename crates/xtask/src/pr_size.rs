@@ -517,7 +517,7 @@ pub fn repo_of(dir: &Path) -> Result<PathBuf, String> {
 }
 
 /// The base a run counts from: `--base`, else `origin/main`, else `main`.
-fn base_of(repo_root: &Path, base: Option<&str>) -> String {
+pub(crate) fn base_of(repo_root: &Path, base: Option<&str>) -> String {
     base.map_or_else(
         || {
             if git(repo_root, &["rev-parse", "--verify", "-q", "origin/main"]).is_ok() {

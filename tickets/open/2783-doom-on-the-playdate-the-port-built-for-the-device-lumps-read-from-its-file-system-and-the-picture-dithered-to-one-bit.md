@@ -98,6 +98,9 @@ how it plays with the d-pad and crank (if the crank is used, below).
   too if Nick has one.
 - **This repository**: the PR moves the ticket to `done/`, and the
   ROADMAP's demos part says where DOOM runs.
+- **From 2847 (done):** GPL source is never pasted into, or opened in,
+  a session that edits this repository (ADR-0250 §5): the port is worked
+  in sessions of its own repository, and the PR here in another.
 
 **Out (do not do):**
 - A render of DOOM at 400 × 240: the original 320 × 200 only.

@@ -148,6 +148,9 @@ How DOOM fits the engine's rules (ADR-0002, ADR-0003 §2):
   the port's link to the demos part of `docs/ROADMAP.md`, and names
   every engine ticket the port found it needed (written with the
   `write-ticket` skill, open, in that PR).
+- **From 2847 (done):** GPL source is never pasted into, or opened in,
+  a session that edits this repository (ADR-0250 §5): the port is worked
+  in sessions of its own repository, and the PR here in another.
 
 **Out (do not do):**
 - Rewriting DOOM, in Rust or otherwise, or using its code inside this

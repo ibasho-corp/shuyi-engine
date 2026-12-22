@@ -76,6 +76,9 @@ None.
   run.
 - **This repository**: the PR moves the ticket to `done/`; the ROADMAP's
   demos part says DOOM's demos replay through the engine.
+- **From 2847 (done):** GPL source is never pasted into, or opened in,
+  a session that edits this repository (ADR-0250 §5): the port is worked
+  in sessions of its own repository, and the PR here in another.
 
 **Out (do not do):**
 - Demos of DOOM's commercial WADs in CI: the repository has none. A

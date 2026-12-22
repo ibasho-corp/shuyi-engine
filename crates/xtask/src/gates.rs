@@ -503,6 +503,7 @@ pub const GATES: &[Gate] = &[
         "cargo xtask check-install",
         "cargo xtask check-readme",
         "cargo xtask check-merges",
+        "cargo xtask check-license-text",
         "cargo xtask docs-rules",
     ]),
     // `check-publish --index` needs the network: CI's `checks` job runs it.

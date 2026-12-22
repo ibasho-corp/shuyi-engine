@@ -662,6 +662,7 @@ fn a_parsers_refusal_names_the_command_and_its_arguments() {
         "check-publish",
         "seed-target",
         "check-merges",
+        "check-license-text",
         "ticket-lint",
         "tickets ready",
         "tickets peers",
