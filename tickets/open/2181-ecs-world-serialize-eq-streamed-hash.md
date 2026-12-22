@@ -6,12 +6,14 @@ milestone: After MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: []
+blocked_by: ["2005"]
 nick_input: none
 completed:
 ---
 
 # 2181 — An ECS world works with lockstep, the dead-end solver and history, and its hash streams
+
+> **For 0.2.0** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.8): work on the ECS starts once 0.1.0 is out.
 
 ## Context
 

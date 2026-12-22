@@ -5,8 +5,8 @@ type: infra
 milestone: After MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
-blocked_by: []
+status: blocked
+blocked_by: ["3079"]
 nick_input: none
 completed:
 ---
@@ -58,9 +58,10 @@ CI's `sound-give-up` job (`ci.yml:852-903`) adds a second copy of the
 chain's words and of `give_up::KEPT`'s seven lines, one of them a whole
 `features = [...]` line of `crates/app/Cargo.toml`.
 
-The footprint has no end date: 3079, which removes quad-snd and with it
-the footprint, stays parked until the game is proven on the new sound
-(D-2026-12-14.1). Nothing fixed this before: `tickets/done`
+3079 removes quad-snd, and the footprint with it, before 0.1.0
+(D-2026-12-21.2). So this ticket waits for it: **once 3079 is done, close
+this one unbuilt**. It is worth building only if 3079 meets a hurdle and
+quad-snd stays. Nothing fixed this before: `tickets/done`
 holds the footprint's tickets (2057 made actions and versions match by
 key, so Dependabot no longer breaks it; 3597 made the gate run on every
 PR), and neither took a shared line out of a quote.

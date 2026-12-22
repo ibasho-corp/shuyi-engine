@@ -7,12 +7,14 @@ tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
-blocked_by: []
+blocked_by: ["2005"]
 nick_input: none
 completed:
 ---
 
 # 2194 — Make an ECS world's dump and hash independent of a component's map iteration order
+
+> **For 0.2.0** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.8): work on the ECS starts once 0.1.0 is out.
 
 ## Context
 

@@ -60,8 +60,8 @@ other published crate, `shuyi-cli` included, reaches either one.
 
 ## Nick input
 
-None. The default sound waits on purpose (`D-2026-12-14.1`), and nothing
-here depends on when it is done.
+None. quad-snd goes before the release (3079, `D-2026-12-21.2`), and this
+ticket works in either order with it.
 
 ## Scope
 
@@ -113,8 +113,11 @@ here depends on when it is done.
   - **Either order with 4250:** if 4250 is done, take the `--no-verify`
     out of `release.yml`'s dry run, for every crate but `shuyi-app` and
     `shuyi`; if not, nothing to do (4250's dry run compiles the packages).
-- When the old sound library goes (3079), and how `shuyi-app` is
-  published before that (2005).
+- Removing the old sound library (3079).
+  - **Either order with 3079:** if 3079 is done, nothing says
+    `links = "alsa"` twice: `shuyi-app` and `shuyi` join the compiled
+    step, and `check-publish`'s path rule above isn't needed; if not,
+    3079 moves them there and removes the rule.
 
 **Estimated size:** about 600 lines (code about 200, tests about 150, docs about 60, metadata and workflow about 190), moved and copied files aside.
 

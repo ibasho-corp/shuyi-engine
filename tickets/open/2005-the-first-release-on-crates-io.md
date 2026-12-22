@@ -6,7 +6,7 @@ milestone: MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2002", "2919", "1129", "1133", "1134", "2801", "2804", "2010", "2011", "2012", "2013", "2509", "2513", "2808", "2812", "2041", "3085", "2577", "2250", "2251", "2823", "2824", "2825", "2826", "2827", "3069", "2814", "2820", "2828", "2817", "2822", "2777", "2576", "2544", "2391", "2388", "2389", "2082", "2083", "2084", "2085", "2086", "2087", "2088", "2089", "2412", "2906", "2347", "2348", "3218", "2405", "2409", "2133", "2136", "2239", "3041", "3044", "2262", "2090", "2095", "2096", "3503", "3537", "3539", "2098", "3406", "3407", "3504", "3510", "3511", "3512", "3442", "3518", "3520", "2020", "2847", "2842", "2872", "2843", "2893", "3459", "3551", "3467", "3471", "3562", "3582", "3591", "2099", "2161", "3529", "3556", "3901", "3902", "3903", "2139", "2170", "2231", "2359", "3282", "3567", "3568", "3723", "3284", "3813", "3289", "3292", "3905", "3906", "2172", "2173", "2176", "3761", "2877", "3933", "3952", "3955", "4212", "4247", "4248", "4249", "4250", "3747"]
+blocked_by: ["2002", "2919", "1129", "1133", "1134", "2801", "2804", "2010", "2011", "2012", "2013", "2509", "2513", "2808", "2812", "2041", "3085", "2577", "2250", "2251", "2823", "2824", "2825", "2826", "2827", "3069", "2814", "2820", "2828", "2817", "2822", "2777", "2576", "2544", "2391", "2388", "2389", "2082", "2083", "2084", "2085", "2086", "2087", "2088", "2089", "2412", "2906", "2347", "2348", "3218", "2405", "2409", "2133", "2136", "2239", "3041", "3044", "2262", "2090", "2095", "2096", "3503", "3537", "3539", "2098", "3406", "3407", "3504", "3510", "3511", "3512", "3442", "3518", "3520", "2020", "2847", "2842", "2872", "2843", "2893", "3459", "3551", "3467", "3471", "3562", "3582", "3591", "2099", "2161", "3529", "3556", "3901", "3902", "3903", "2139", "2170", "2231", "2359", "3282", "3567", "3568", "3723", "3284", "3813", "3289", "3292", "3905", "3906", "2172", "2173", "2176", "3761", "2877", "3933", "3952", "3955", "4212", "4247", "4248", "4249", "4250", "3747", "3079"]
 nick_input: sign-off
 completed:
 ---
@@ -141,7 +141,8 @@ decision or a split):
 in `shuyi-app` and in `shuyi` (ADR-0203), and broke no game's code (2084,
 ADR-0068). While quad-snd is in the graph, every build needs the root
 `Cargo.toml`'s `[patch.crates-io]` of `quad-alsa-sys` (ADR-0142), which a
-published crate can't carry and `shuyi new` writes into a game.
+published crate can't carry and `shuyi new` writes into a game. 3079
+removes quad-snd and the patch before the release (`D-2026-12-21.2`).
 
 **The cut of 2026-12-16** ([`decisions.md`](../../docs/decisions.md),
 D-2026-12-16.2 and D-2026-12-16.4): 0.1.0 ships soon, before Shuyi Crew
@@ -162,6 +163,9 @@ which join `blocked_by` as splits (`D-2026-12-14.3`):
 - 4249: a new game, `modules` and `add` on an engine from crates.io;
 - 4250: the release workflow and its dry run, `CHANGELOG.md`, the docs at
   a version, Hello, Grid's packages and the `shuyi` archives.
+
+3079, quad-snd's removal, joined the same day by Nick's answer
+(`D-2026-12-21.2`).
 
 3747 joined the same day: it holds the small failures the release's smoke
 test (3459) found in a new agent's first hour.
@@ -239,6 +243,10 @@ The sign-off also:
     `shuyi-contract` its crates.io metadata and its place in the publish
     order).
 - **From 3510 (done)** (ADR-0152), how `shuyi-app` is published:
+  - **Settled by 3079, which this release now waits for**
+    (`D-2026-12-21.2`): with quad-snd gone the conflict below goes too.
+    Check that `cargo package` of `shuyi-app` and `shuyi` verifies, and
+    skip the workarounds.
   - **`shuyi-app`'s package can't resolve with its lockfile.** Its
     package carries quad-snd and, behind `in-house-sound`, CPAL, and
     both say `links = "alsa"`. The root's `[patch.crates-io]` of

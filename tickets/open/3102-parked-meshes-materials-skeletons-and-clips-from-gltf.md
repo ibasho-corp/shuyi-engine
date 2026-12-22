@@ -14,7 +14,7 @@ completed:
 
 # 3102 — Meshes, materials, skeletons and clips from glTF
 
-> **Parked** (Nick, 2026-12-16, `docs/decisions.md`, D-2026-12-16.6): genre coverage waits until Shuyi Crew and Shuyi Studio are fully ready, so the sprint of 2026-12-15's free movement, its action kit and its 3D slice pause. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Parked** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.4): 3D is "still a ways out". Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
 
 > **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): **From 4007 (done):** `shuyi blender run` checks each `.glb` or `.gltf` a script promises for glTF 2.0 only (`gltf_2` in `crates/cli/src/contract/blender.rs`, `SH3026`, ADR-0227 §4). This ticket replaces that check with a load as its meshes, under the same code, and drops the answer's limit that names 3102.
 

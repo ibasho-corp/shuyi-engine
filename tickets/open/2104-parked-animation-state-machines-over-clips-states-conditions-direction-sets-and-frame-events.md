@@ -1,20 +1,20 @@
 ---
 id: "2104"
-title: "Parked: Animation state machines over clips: states, conditions on parameters, exits when a clip ends, direction sets and frame events, as data"
+title: "Animation state machines over clips: states, conditions on parameters, exits when a clip ends, direction sets and frame events, as data"
 type: feature
 milestone: "Engine: animation"
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: blocked
-blocked_by: ["2231", "2335"]
+status: todo
+blocked_by: ["2231", "2335", "2005"]
 nick_input: none
 completed:
 ---
 
 # 2104 — Animation state machines over clips
 
-> **Parked** (Nick, 2026-12-16, `docs/decisions.md`, D-2026-12-16.6): it waits with 1119, which that decision parked by name with it: genre coverage waits until Shuyi Crew and Shuyi Studio are fully ready. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.3): real-time work starts once 0.1.0 is out. It no longer waits for Shuyi Crew and Shuyi Studio. 2005 in `blocked_by` holds it until then.
 
 > **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): animation moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
@@ -125,6 +125,10 @@ None.
 - tweens on sprites (`shuyi_core::ease::Tween`, 2109);
 - editing the graph as boxes and wires: the graph panel part above only
   shows it (a follow-up if a game asks).
+
+**Estimated size:** about 1,500 lines (code 700, tests 550, docs 250).
+
+**Split:** past 1,000 lines, split off the direction sets and the frame events into a new ticket; the states and transitions stay.
 
 ## Implementation steps
 

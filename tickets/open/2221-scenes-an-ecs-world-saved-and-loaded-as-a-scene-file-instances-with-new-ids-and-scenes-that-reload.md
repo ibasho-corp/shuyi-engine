@@ -6,12 +6,14 @@ milestone: After MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2107", "2179", "2220", "2907"]
+blocked_by: ["2107", "2179", "2220", "2907", "2005"]
 nick_input: none
 completed:
 ---
 
 # 2221 — Scenes
+
+> **For 0.2.0** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.8): work on the ECS starts once 0.1.0 is out.
 
 ## Context
 

@@ -7,8 +7,8 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: []
-nick_input: decision
+blocked_by: ["2005"]
+nick_input: none
 completed:
 ---
 
@@ -35,24 +35,16 @@ nine of those and writes down what happened. It adds no Rust.
 
 ## Nick input
 
-**Decision**, asked before anything runs. On 2026-11-25 you put the blind
-benchmark after the maze-chase comparison with Bevy, and that is still
-four tickets away. A small version needs none of them.
+None. Nick said yes to all nine runs on 2026-12-21, "as long as it's a
+one time thing" (`docs/decisions.md`, D-2026-12-21.5): three told to use
+Shuyi, three Bevy, three no engine, one at a time, an hour each at most,
+on Nick's Claude plan. The yes covers this one round. A second round, or
+the full benchmark (3432), asks again.
 
-> May a small blind test run now, on your Claude plan? Nine fresh agents
-> each make the same small grid game from one line: three told to use
-> Shuyi, three told to use Bevy, three told no engine. They run one at a
-> time and stop at an hour each. The last such run took 15 minutes, so
-> expect about three hours of your plan, nine at the very most.
->
-> - **Yes, all nine (recommended).** Three each shows whether a result was
->   luck.
-> - **Yes, but three**, one of each. Cheaper, and only a hint.
-> - **No, keep the order.** It waits for the maze chase, as you said.
-
-The full benchmark (3432) keeps its own questions. Record the answer in
-`docs/decisions.md` (the `ask-nick` skill). On a no, this ticket closes
-with nothing run.
+**When:** right after 0.1.0 is out, before the real-time work starts. There
+is one round, so it measures what a stranger gets: the published crates,
+with the first hour's known faults fixed (3747). What it finds can then
+order the real-time work.
 
 ## Scope
 
@@ -95,18 +87,19 @@ with nothing run.
 
 ## Implementation steps
 
-1. Ask Nick, and record the answer.
+1. Check that 0.1.0 is on crates.io.
 2. Write the brief, the rubric and the three prompts in the report before
    the first run, so no result can bend them.
-3. Run a first round of three, one per arm. Fix only the method if it
-   broke, say so in the report, and start again.
+3. Try the method once with a throwaway one-line prompt that names no
+   engine and asks for no game, so a broken method costs none of the nine.
+   Then run three, one per arm.
 4. Run the rest, then the marks, then the table.
 5. Read each Shuyi transcript as the smoke test's §4 does, and file or
    name the tickets.
 
 ## Acceptance criteria
 
-- [ ] Nick's answer is in `docs/decisions.md`, given before the first run.
+- [ ] Nine runs at most, all after 0.1.0 was published.
 - [ ] The report has a row for every run started, with every number above
   or why it is missing.
 - [ ] The prompts differ only in the engine's name and link.

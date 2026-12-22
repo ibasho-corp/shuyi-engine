@@ -1906,7 +1906,7 @@ that remove those breaks come before the first release.
   after the release: games never see quad-snd or gilrs. The
   `in-house-sound` feature keeps its name for good, and no feature is
   named for quad-snd (2084). The release ships with quad-snd as the
-  default.
+  default. **Narrowed by:** D-2026-12-21.2.
 - `D-2026-11-14.3` (releases, parking) A breaking release after the MVP is fine for 3D (31xx) and other work
   of that size. Parked work that would break stays parked; when it is
   unparked, its ticket says whether it needs a breaking release.
@@ -2678,7 +2678,7 @@ Asked how big the world is and where it runs, he answered:
   - 2753 (the 3D skin), 2754 (the single-player crawler example and
     template) and 2755 (its bots) stay parked, and so do the rest of
     networking and 1150's MMO-scale research: dozens of players are not
-    MMO scale. **Narrowed by:** D-2026-11-28.28.
+    MMO scale. **Narrowed by:** D-2026-11-28.28, D-2026-12-21.7.
 - **The new tickets:** `D-2026-11-28.18` (examples, networking) 2631–2637 (the shared world, its views, sign-in,
   chat, the server's world host and its files), 2638 (a country check on
   the server, below), 2797 (party battles
@@ -3907,7 +3907,7 @@ that agents added 8 of the 9 tickets that joined it in the window
 - **The default sound stays unpublishable on purpose** `D-2026-12-14.1` (sound, releases, game) until the game
   is proven on it. 3079 stays parked; a retro or a ticket doesn't
   report the crates.io build of the default sound as a problem before
-  then.
+  then. **Revised by:** D-2026-12-21.2.
 - **3559 is answered by the decision of 2026-11-28:** `D-2026-12-14.2` (process) sessions pick as
   before (its option C), and 3558 and 3464 stay `After MVP` (option C).
 - **A follow-up joins the release on its own:** `D-2026-12-14.3` (releases, process) a ticket that is a
@@ -4152,7 +4152,7 @@ and it would hold the release for docs a game can do without.
   guides' planned directions, the genre packs, tier 2's kinds of game)
   starts once Shuyi Crew and Shuyi Studio are fully ready. Process
   investment is meant to pay off there: the line where it does is the
-  point where they are ready.
+  point where they are ready. **Narrowed by:** D-2026-12-21.3, D-2026-12-21.4.
 - **The release drops 15 process blockers and the cookbook.**
   `D-2026-12-16.4` (releases) 2035, 2786, 3560, 3563, 3580, 3583, 3904,
   3907, 3916, 3934, 3935, 3936, 3937, 3938 and 3960 leave 2005's
@@ -4181,7 +4181,7 @@ Shuyi Studio are ready, under D-2026-12-16.3:
   slice) are parked until Nick unparks them once Shuyi Crew and Shuyi
   Studio are fully ready. The tickets that wait on 1119 (2104, 2123,
   1121) wait with it. The sprint's other lanes (the look, the game kit,
-  the assets, the agent's loop and the release) go on.
+  the assets, the agent's loop and the release) go on. **Revised by:** D-2026-12-21.3, D-2026-12-21.4.
 
 ## 2026-12-16: Windows sound takes a buffer of about 32 ms, so the audio engine's early pulls never cut it
 
@@ -4418,3 +4418,69 @@ the engine and its backlog:
   `sonnet-5.6 / gpt-6.1-terra`; the OpenAI halves stay as they were. The
   few tickets that named Haiku move to Sonnet, and those that named Fable
   move to Opus. Done tickets keep theirs as history (`D-2026-12-13.3`).
+
+## 2026-12-21: quad-snd goes before 0.1.0, real time starts after it, and one blind round is allowed
+
+Source: Nick, in the same session, answering the questions of the audit
+and retro of PRs #949 to #1109.
+
+Asked whether the new sound is proven, so that the old sound library can
+go before 0.1.0:
+
+> "p much we can discard quad-snd imo tbh fr fr"
+
+Asked what ends the pause on real-time games and 3D:
+
+> "for real time we can start post 0.1.0 launch I think. For 3D it's
+> still a ways out."
+
+Asked whether nine comparison runs may use Nick's Claude plan, at up to an
+hour each:
+
+> "now? sure. As long as it's a one time thing. But when should it
+> happen"
+
+Asked whether Visions of Shuyi drops Intel Macs, as the engine did:
+
+> "absolutely"
+
+**Rules:**
+
+- **quad-snd goes before 0.1.0.** `D-2026-12-21.2` (sound, releases, game)
+  The new sound counts as proven. 3079 is unparked and joins 2005's
+  `blocked_by`, and its own checks still decide whether the removal is
+  safe to merge.
+- **Real-time work starts once 0.1.0 is out.** `D-2026-12-21.3` (parking,
+  scope) 1119, 1120, 1121, 1122, 2104, 2123, 2124, 2185, 2186, 2187, 3610
+  and 4164 are unparked and wait for 2005, not for Shuyi Crew or Shuyi
+  Studio. The genre packs still wait under D-2026-12-16.3.
+- **3D stays parked.** `D-2026-12-21.4` (parking, scope) 3101, 3102, 3103
+  and 4101 wait until Nick unparks them, with no date.
+- **One blind round, once.** `D-2026-12-21.5` (benchmarks, money) 2935's
+  nine runs may use Nick's Claude plan. They run right after 0.1.0 is out,
+  so the one round measures what a stranger gets. Another round asks again.
+- **Visions of Shuyi has no Intel Mac build.** `D-2026-12-21.6` (targets,
+  game) It follows D-2026-11-29.4: Macs from the M1 on. game#0936 does it.
+
+## 2026-12-21: delve waits for trails online, and the ECS waits for 0.2.0
+
+Source: Nick, in the same session. Asked whether delve pauses until
+trails, the small online game, is on a real server:
+
+> "agree"
+
+Asked whether the ECS stops after one small step, 2108:
+
+> "defer ECS to a 0.2.0 release probably"
+
+**Rules:**
+
+- **Delve waits for trails online.** `D-2026-12-21.7` (examples,
+  networking) 3601 to 3609 and the pieces made for delve (2631 to 2638,
+  2741 to 2752, 2797 and 3272) start once trails runs on a real server
+  (2618) and is played from its title screen (2790).
+- **The ECS is for 0.2.0.** `D-2026-12-21.8` (features, releases) No work
+  on `shuyi-ecs` starts before 0.1.0 is out: 2108, 2153 to 2156, 2168,
+  2181, 2192, 2194, 2221, 2294 and 4256 wait for 2005. What is built
+  already ships in 0.1.0 as it is, behind `shuyi`'s `ecs` feature, which
+  is off by default.

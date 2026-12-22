@@ -1,20 +1,20 @@
 ---
 id: "1122"
-title: "Parked: Collision and movement kit: tile collision, boxes, pixel-stepping movers and triggers"
+title: "Collision and movement kit: tile collision, boxes, pixel-stepping movers and triggers"
 type: feature
 milestone: "Engine: real time"
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
-blocked_by: ["2137", "2139"]
+status: todo
+blocked_by: ["2137", "2139", "2005"]
 nick_input: none
 completed:
 ---
 
 # 1122 — Collision and movement kit
 
-> **Parked** (Nick, 2026-12-16, `docs/decisions.md`, D-2026-12-16.6): genre coverage waits until Shuyi Crew and Shuyi Studio are fully ready, so the sprint of 2026-12-15's free movement, its action kit and its 3D slice pause. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.3): real-time work starts once 0.1.0 is out. It no longer waits for Shuyi Crew and Shuyi Studio. 2005 in `blocked_by` holds it until then.
 
 > **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): the pure kit only, with no camera, so it waits only for Nick to unpark it. The top-down controller, the `stage-top-down` part and the stage-field example moved to 3610.
 
@@ -109,6 +109,10 @@ plain values and pure functions that name neither `shuyi_core::arena`
 rule of 2904's ADR). The broad phase gives each box its own id (the
 `BoxId` 2124 reads), `Trigger` events name boxes by that id, and a game
 maps it to its things in whichever store it uses.
+
+**Estimated size:** about 1,400 lines (code 600, tests 550, docs 250).
+
+**Split:** past 1,000 lines, split off the triggers and the example's walls into a new ticket; the boxes, the tiles and the movers stay.
 
 ## Implementation steps
 

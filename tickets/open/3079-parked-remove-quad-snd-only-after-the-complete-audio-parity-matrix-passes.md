@@ -1,11 +1,12 @@
 ---
 id: "3079"
-title: "Parked: Remove quad-snd only after the complete audio parity matrix passes"
+title: "Remove quad-snd only after the complete audio parity matrix passes"
 type: infra
-milestone: "Engine: in-house platform"
+milestone: MVP
+tier: 1
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2902", "2573", "3032", "2397", "2234", "2378", "3084", "3942", "3994", "3385"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 3079 — Remove quad-snd after complete parity
 
-> **Parked** (D-2026-12-14.1): until the game is proven on the new sound; Nick says when.
+> **Unparked** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.2): the new sound counts as proven, and quad-snd goes before 0.1.0.
 
 ## Context
 
@@ -51,8 +52,9 @@ Missing mandatory automated evidence still blocks removal.
   workspace. Preserve raw PCM, stats, hashes and gate/baseline revisions.
   Only after correctness, equal-work CPU/speed, bounded memory, underrun,
   deployment/package and device checks pass does the removal go ahead.
-- Start only once the game has moved its pin to 3084's default and run on it:
-  name the game's PR in the completion notes. If it found a hurdle, this waits.
+- The game runs on 3084's default: game#1241 is done, and its `Cargo.toml` names
+  `in-house-sound` at the pin `702605f1` (read 2026-12-21). Name the game's PR in
+  the completion notes. If the game has found a hurdle since, this waits.
 - The removal is one commit holding nothing else. Before merging, on a scratch
   branch, revert that commit and let CI pass: quad-snd back, its matrix passing,
   the exact version from `Cargo.lock`. Record that run. Take out with the removal
@@ -120,6 +122,9 @@ Missing mandatory automated evidence still blocks removal.
   value as `from`, `to: None`), with two sightings (the final comparative
   matrix's runs, step 1) and this ticket.
 
+- **Either order with 4247:** if 4247 is done, `shuyi-app` and `shuyi` join
+  its compiled package step in CI, and `check-publish`'s path rule for those
+  two goes; if not, 4247 compiles them from the start.
 - **Either order with 3908:** if 3908 is done, the removal deletes its
   `sound_chain` output and the give-up parts of its filter with the chain;
   if not, 3908 does what is left of its filter without them.
@@ -129,6 +134,8 @@ Missing mandatory automated evidence still blocks removal.
 
 **Out (do not do):** weakening parity budgets, silently abandoning a port,
 new codecs/mixers/DSP, future GBA implementation, replacing SDK audio.
+
+**Estimated size:** about 900 lines written (code 200, tests 200, docs 300, budget and workflows 200); the thousands it deletes don't count.
 
 ## Implementation steps
 

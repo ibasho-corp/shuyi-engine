@@ -1,12 +1,12 @@
 ---
 id: "2124"
-title: "Parked: Collision queries in fixed point: segment casts against tiles and boxes, point and overlap queries, mover probes, and filters by layer"
+title: "Collision queries in fixed point: segment casts against tiles and boxes, point and overlap queries, mover probes, and filters by layer"
 type: feature
 milestone: "Engine: real time"
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["1122"]
 nick_input: none
 completed:
@@ -14,7 +14,7 @@ completed:
 
 # 2124 — Collision queries: casts, overlaps, probes and filters
 
-> **Parked** (Nick, 2026-12-16, `docs/decisions.md`, D-2026-12-16.6): genre coverage waits until Shuyi Crew and Shuyi Studio are fully ready, so the sprint of 2026-12-15's free movement, its action kit and its 3D slice pause. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.3): real-time work starts once 0.1.0 is out. It no longer waits for Shuyi Crew and Shuyi Studio. It waits for the release through the tickets in `blocked_by`.
 
 > **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): real-time core moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
@@ -251,6 +251,10 @@ None.
   and 1127's platformer uses it. 2738's shooter (a ticket 2738 writes)
   finds its hits with `overlap_rect` if this ticket is done, and with
   1122's broad phase if not: nothing to do here either way.
+
+**Estimated size:** about 1,300 lines (code 550, tests 550, docs 200).
+
+**Split:** past 1,000 lines, split off the mover probes and the overlap queries into a new ticket; the casts stay.
 
 ## Implementation steps
 

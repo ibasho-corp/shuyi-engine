@@ -1,12 +1,12 @@
 ---
 id: "1121"
-title: "Parked: Analog sticks as axes and the pointer in a tick game: a dead zone, mouse buttons as bindable inputs, and the pointer in world pixels in TickInput"
+title: "Analog sticks as axes and the pointer in a tick game: a dead zone, mouse buttons as bindable inputs, and the pointer in world pixels in TickInput"
 type: feature
 milestone: "Engine: real time"
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["1120", "2405", "2415"]
 nick_input: none
 completed:
@@ -14,7 +14,7 @@ completed:
 
 # 1121 — Pointer and analog input
 
-> **Parked** (Nick, 2026-12-16, `docs/decisions.md`, D-2026-12-16.6): it waits with 1119, which that decision parked by name with it: genre coverage waits until Shuyi Crew and Shuyi Studio are fully ready. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.3): real-time work starts once 0.1.0 is out. It no longer waits for Shuyi Crew and Shuyi Studio. It waits for the release through the tickets in `blocked_by`.
 
 > **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): twin-stick aim is in scope: the right stick as an aim axis, and the pointer mapped through 1120's camera to world pixels, with a test that both turn a mover. **Either order with 3610:** if 3610 is done, wire both into its `stage-top-down` part; if not, 3610 does.
 
@@ -135,6 +135,10 @@ player a viewport belongs to, are 2406's. The parked 3023 (ADR-0012 §5)
 adds a surface id to 2405's pointer events, in that surface's
 coordinates. Pointer mapping is one chain: window to console pixels
 (2405) on a surface (3023), to a world layer's viewport (here).
+
+**Estimated size:** about 1,300 lines (code 650, tests 450, docs 200).
+
+**Split:** past 1,000 lines, split off the pointer in world pixels and the cursor's rule into a new ticket; the stick axes stay.
 
 ## Implementation steps
 

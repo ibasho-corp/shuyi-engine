@@ -237,6 +237,7 @@ These tickets, in order:
 | 2035 | cargo xtask golden --breaks: a changed or removed golden value fails CI's determinism job without a Breaking: line naming its table |
 | 3529 (done) | Nick decides the project's legal stance: the EU Cyber Resilience Act, agent-written code, the starter code's license, the community files now, a trademark and the DCO |
 | 2847 | Agent-written code has a provenance policy, and a PR that adds license text outside a notice file fails |
+| 3079 | quad-snd is gone: the engine plays through its own sound output alone, so every crate builds from crates.io |
 | 2842 (done) | Every entry-point type has a tested example, and docs.rs shows every public feature |
 | 2843 (done) | The README is a front door, and the site has how-to pages and search |
 | 2786 | A cookbook of about 25 small tested examples, one task each, and shuyi-audio and shuyi-save skills in the pack |
@@ -288,7 +289,8 @@ two overnight runs.
 - **Paused on 2026-12-16** ([`decisions.md`](decisions.md),
   D-2026-12-16.6): free movement and the action kit (1119, 1122, 2124,
   2185, 2186, 2187), 1120 and 3610, and the 3D slice (3101, 3102, 3103,
-  4101), until Shuyi Crew and Shuyi Studio are fully ready.
+  4101). Since 2026-12-21 the first two start once 0.1.0 is out, and 3D
+  stays parked (D-2026-12-21.3 and D-2026-12-21.4).
 - **Not measured:** no baseline and no overnight run. The first scores
   are now 4005, on games Shuyi can make today, and the look's judge is
   4257.
@@ -724,7 +726,7 @@ and the amendments to open tickets its PR lists:
 | 4213 | xtask has one git runner and one list of the files a branch changed |
 | 4214 | A new worktree's first builds start warm, whoever made it |
 | 4218 (done) | The macOS Ogg decode's injected-slowdown cell is caught on every run |
-| 3964 | The sound give-up footprint quotes no line of a shared file |
+| 3964 | The sound give-up footprint quotes no line of a shared file (only if 3079 meets a hurdle; closed unbuilt once 3079 is done) |
 | 3966 | Bookkeeping costs no commits: CI measures the size and the `Size:` line says only why, and `Coordinated:` agreements live in the PR body |
 | 3967 | A guard that enforces a product rule waits for Nick's answer when the rule goes past his words |
 | 3969 | A ticket its own session works next is filed in the PR that works it, and a failure the notes leave unexplained becomes a ticket |
@@ -874,7 +876,7 @@ Nick ran a sweep of the engine through Lauren Tan's four "delusional" prompts. T
 
 An outside reviewer read the repository without building it and judged it "well built at the function level and very narrow in what it can do", with "a process that's eating the roadmap". Five agents checked each claim against the code. Most held. Two did not: the 240k lines of tooling include `shuyi-cli`, which ships to game makers (code for this repository alone is about 106k), and the README, not the code, calls free movement, 3D and online play parked, after Nick unparked them on 2026-11-28.
 
-Nick answered the review's advice the same day ([`decisions.md`](decisions.md), 2026-12-16): no person reads or reviews the code; 0.1.0 ships soon, before Shuyi Crew and Shuyi Studio are ready, without its 15 process blockers and the cookbook; and genre coverage waits until Crew and Studio are fully ready.
+Nick answered the review's advice the same day ([`decisions.md`](decisions.md), 2026-12-16): no person reads or reviews the code; 0.1.0 ships soon, before Shuyi Crew and Shuyi Studio are ready, without its 15 process blockers and the cookbook; and genre coverage waits until Crew and Studio are fully ready. On 2026-12-21 Nick took real time out of that wait: it starts once 0.1.0 is out (D-2026-12-21.3).
 
 **What it makes, said plainly.**
 
@@ -939,7 +941,7 @@ Each feature on bevy.org (read 2026-10-20), and where it lives:
 
 | Bevy's homepage | Here | State |
 | --------------- | ---- | ----- |
-| Data driven: an ECS, components as structs, systems as functions, queries, resources, change detection, a parallel scheduler | 2904 (researched: an ECS of our own, ADR-0189), 2107 (`shuyi-ecs`), 2108 (in a game, with an example), 4256 (parallel, with the same hashes). Opt-in; the arena stays the default (ADR-0003 §4) | after MVP |
+| Data driven: an ECS, components as structs, systems as functions, queries, resources, change detection, a parallel scheduler | 2904 (researched: an ECS of our own, ADR-0189), 2107 (`shuyi-ecs`), 2108 (in a game, with an example), 4256 (parallel, with the same hashes). Opt-in; the arena stays the default (ADR-0003 §4) | 0.2.0 (D-2026-12-21.8) |
 | 2D renderer: sprite sheets, dynamic texture atlases, cameras, textures, materials | 1123 and 2231 (sprite sheets and clips), 2222 (atlases), 2335–2338 (rotation, shapes, tints and blends, nine-slice), 3282 (draw order), 1120 (cameras), 2327 (materials and a game's shaders) | 2231 and 3282 in the MVP (2026-12-01); 2222 and 2335–2338 after MVP; the rest tier 2 |
 | 3D renderer: lights, shadows, cameras, meshes, materials, glTF | 3101–3109 | parked |
 | Render graph | 3325 (`shuyi-gpu` over wgpu, not tied to one API; 3034's research done), 2331 (the graph) | parked |
@@ -984,12 +986,12 @@ Research 3236 gained a question on anti-aliasing in the smooth tier.
 | Grid arcade in real time (snake) | Made today on `TickSim` (2137, 2739) | 2776 | done; the maze chase open |
 | Cellular simulations (falling sand, Life) | Possible today: `TickSim` and painted pictures (2399) | none needed | possible |
 | Arcade physics-lite: brick breakers, shooters, bullet hell, pool | No fixed-point numbers or collision yet | 2139, 1122, 2124, 2738, 2158 (round and convex bodies) | 2139 in the MVP (2026-12-01); the rest tier 2 |
-| Platformers, top-down adventures, twin-stick and action RPGs | No | 1119–1125, 1127, 2756–2764, 2157 (poses and parents) | parked: real time |
+| Platformers, top-down adventures, twin-stick and action RPGs | No | 1119–1125, 1127, 2756–2764, 2157 (poses and parents) | after 0.1.0 |
 | Fighting games | No | 2756, 2123, 2406, 1147, 2793 (moves, motion inputs) | parked |
 | Racing | No | 2795 (a top-down racer), on 1119, 1122, 2335, 2122, 2124, 2158 | parked |
 | Tower defense | No | 2796 (on the grid), on 2776's flow fields | parked |
 | Idle and incremental games | No | 2794 (big numbers, time away) | parked |
-| ECS simulations, colony games, rules that react | No ECS yet (chosen: ADR-0189) | 2107, 2108, 2221, 2153 (relations), 2154 (observers), 2155 (states), 2294 (prefabs); 2166 (an event queue) and 2167 (states with enter and exit hooks), for any stage; 2168 (transforms) | after MVP |
+| ECS simulations, colony games, rules that react | No ECS yet (chosen: ADR-0189) | 2107, 2108, 2221, 2153 (relations), 2154 (observers), 2155 (states), 2294 (prefabs); 2166 (an event queue) and 2167 (states with enter and exit hooks), for any stage; 2168 (transforms) | 0.2.0 (D-2026-12-21.8) |
 | Moddable, data-driven games | Scripts (2101) | 2145, 2156 (script systems), 2146 | after MVP; 2146 parked |
 | Skeletal 2D characters that blend, layer and deform | No | 2105, 2134, 2159 (layers, blend spaces), 2160 (mesh deform), 3262 (textured triangles) | parked; 3262 after MVP |
 | Vector-looking 2D: shapes, gradients, SVG art | Pixel tier: sprites, rectangles | 2336, 3263 (arcs, gradients, panels), 2293 (more formats, SVG), 3236 | after MVP; smooth tier parked |
@@ -1212,7 +1214,7 @@ real-time step:
 | Game | The chain |
 | ---- | --------- |
 | Snake | 2511 and 2115 (done), 2114, then 2137 (1119's tick part), then 2739 (the arcade template and a snake example). Unparked on 2026-10-30. The web build works today; the Playdate build needs 3010 |
-| A platformer | 2137, then 1119, 1120, 1122, 1123 and 2231, 1124 and 2360 (all parked but 2137), then 1127 (the platformer and its template) |
+| A platformer | 2137, then 1119, 1120, 1122, 1123 and 2231, 1124 and 2360 (after 0.1.0, but for 2137, which is done), then 1127 (the platformer and its template) |
 
 Until then, the agent eval (2524, 2525) measures the end goal on
 turn-based games, and 2511 and 2512 keep the lines a game's author owns
@@ -1252,8 +1254,8 @@ able to run DOOM". The order:
    browser) and 2783 (DOOM on the Playdate). DOOM's music, 2784, is
    parked with MIDI.
 
-The rest of real time stays parked, 1119 among them (now fixed-point
-numbers and the entity arena, after 2137). The small games of the gallery (2736–2738) and the roguelike
+The rest of real time starts once 0.1.0 is out, 1119 among it (now
+fixed-point numbers and the entity arena, after 2137; D-2026-12-21.3). The small games of the gallery (2736–2738) and the roguelike
 (2735) are the eval's reference answers once they are unparked.
 
 ### From the audit and retro of 2026-12-21
@@ -1270,8 +1272,8 @@ PRs #949–#1109. What they found:
 - nothing yet compares an agent's game made with Shuyi against one made
   without it.
 
-The five tickets the release waits for are 4247 to 4250, split out of
-2005, and 3747.
+Of these, the release waits for 4247 to 4250, split out of 2005, and
+3747. It also waits for 3079, quad-snd's removal (D-2026-12-21.2).
 
 **What a player or a maker meets:**
 
@@ -1298,7 +1300,7 @@ The five tickets the release waits for are 4247 to 4250, split out of
 | 3855 | A damaged or missing file is an error that names it, never an empty file, and animations, fonts and atlases read every picture format the game turned on |
 | 3856 | A game's own rules for its data tables run whenever the file is read, so a bad value is shown at its line and a reload keeps the last good one |
 | 2653 | An online game joins a server's room with one type from shuyi-net, which handles the hello, the wait when rooms are full, the resync and the leaving |
-| 4164 | In any real-time game, a press made a little too early or too late still counts (split off 2434, parked with the action kit) |
+| 4164 | In any real-time game, a press made a little too early or too late still counts (split off 2434; after 0.1.0, with the action kit) |
 | 4256 | An ECS game's systems that share nothing run on several threads, with the same result as one by one (split off 2108) |
 | 3389 | In the browser, music keeps playing while a slow frame or a loading level holds the page (a recording first shows whether it cuts today) |
 
@@ -1335,7 +1337,7 @@ The five tickets the release waits for are 4247 to 4250, split out of
 | 2899 | A maker who asks for a small moving game gets one built from what already ships, by a worked example in the stage-field skill that CI runs |
 | 4255 | The pages a maker reads before picking the engine give today's rebuild times, linker and Macs, and a check tells when they go stale |
 | 3615 | The first example people see has sprites, animation, music, sounds and a screen effect, made only with engine calls |
-| 2935 | Nine fresh agents make the same small game with Shuyi, with Bevy and with no engine named, and a report says how each did. Nick says first whether it may run |
+| 2935 | Nine fresh agents make the same small game with Shuyi, with Bevy and with no engine named, and a report says how each did. Nick said yes to this one round, right after 0.1.0 |
 | 4257 | A game an agent made gets a score for how it looks, from one picture of all its screens, by a judge that doesn't know who made it |
 
 **The repository's own work, made smaller:**
@@ -1994,7 +1996,9 @@ On 2026-11-28 Nick chose the example after trails
 ([`decisions.md`](decisions.md)): *delve*, a first-person dungeon world
 drawn in pictures, one shared world for dozens of players, sign-in
 through GitHub or Discord, free-text chat with mute and block, on an
-always-free host. It starts when trails is built fully. It unparks the
+always-free host. It starts when trails is built fully, runs on a real
+server (2618) and is played from its title screen (2790; D-2026-12-21.7).
+It unparks the
 crawler and party-RPG pieces it needs (2741–2752) and the message log
 (2766); the 3D skin (2753), the single-player crawler example (2754),
 its bots (2755) and the rest of networking stay parked. The order:

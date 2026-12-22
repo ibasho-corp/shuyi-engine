@@ -1,20 +1,20 @@
 ---
 id: "4164"
-title: "Parked: An action buffer and a grace period for any tick game: a press a little early still counts, and so does one a little late"
+title: "An action buffer and a grace period for any tick game: a press a little early still counts, and so does one a little late"
 type: feature
 milestone: "Engine: real time"
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: blocked
-blocked_by: []
+status: todo
+blocked_by: ["2005"]
 nick_input: none
 completed:
 ---
 
 # 4164 — An action buffer and a grace period
 
-> **Parked** (the audit of 2026-12-21, under Nick's D-2026-12-16.3 and D-2026-12-16.6, `docs/decisions.md`): it was split off 2434, whose animation states (2104) the second parked. New genre and direction work waits until Shuyi Crew and Shuyi Studio are fully ready, and this is for action games. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.3): real-time work starts once 0.1.0 is out. It no longer waits for Shuyi Crew and Shuyi Studio. 2005 in `blocked_by` holds it until then.
 
 ## Context
 

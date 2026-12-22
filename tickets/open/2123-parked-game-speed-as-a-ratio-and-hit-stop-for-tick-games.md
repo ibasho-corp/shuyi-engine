@@ -1,20 +1,20 @@
 ---
 id: "2123"
-title: "Parked: Game speed as a ratio for tick games, hit-stop as simulation state, and the view and UI on real time"
+title: "Game speed as a ratio for tick games, hit-stop as simulation state, and the view and UI on real time"
 type: feature
 milestone: "Engine: real time"
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: blocked
-blocked_by: ["2137"]
+status: todo
+blocked_by: ["2137", "2005"]
 nick_input: none
 completed:
 ---
 
 # 2123 — Game speed and hit-stop for tick games
 
-> **Parked** (Nick, 2026-12-16, `docs/decisions.md`, D-2026-12-16.6): it waits with 1119, which that decision parked by name with it: genre coverage waits until Shuyi Crew and Shuyi Studio are fully ready. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.3): real-time work starts once 0.1.0 is out. It no longer waits for Shuyi Crew and Shuyi Studio. 2005 in `blocked_by` holds it until then.
 
 > **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): **Either order with 4104:** if 4104 is done, its impacts may name a hit-stop; if not, 4104 adds it.
 
@@ -332,6 +332,10 @@ None.
   simulation step, so it follows the speed already, and the ADR above
   says what it does in a hit-stop;
 - drawing between steps (2361), beyond the either-order part above.
+
+**Estimated size:** about 1,200 lines (code 400, tests 500, docs and the ADR 300).
+
+**Split:** past 1,000 lines, split off `Freeze`, the hit-stop, into a new ticket; the ADR covers both.
 
 ## Implementation steps
 
