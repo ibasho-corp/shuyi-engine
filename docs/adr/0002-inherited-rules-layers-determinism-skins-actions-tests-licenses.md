@@ -17,6 +17,7 @@
 - **Extended by [ADR-0078](0078-pictures-a-skin-paints-at-run-time-kept-in-the-frames-buffer-with-a-revision-rgba-indexed-or-one-bit-and-dithered-at-paint-time.md):** §4
 - **Extended by [ADR-0143](0143-the-rngs-helpers-streams-and-forks-are-frozen-too.md):** §2 (the RNG's outputs are frozen)
 - **Extended by [ADR-0227](0227-blender-runs-outside-the-engine.md):** §8 (an outside program under a copyleft license, run by the tools and never linked or shipped)
+- **Extended by [ADR-0250](0250-agent-written-code-provenance.md):** §8 (license text a branch adds outside a notice file fails)
 <!-- /changed-by -->
 
 ## Context

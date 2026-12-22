@@ -15,6 +15,7 @@
 - **Extended by [ADR-0147](0147-desktop-pads-through-sdl3-with-our-own-start-up-for-switch-2-pads.md):** §1 (the controllers choice it left open)
 - **Narrowed by [ADR-0147](0147-desktop-pads-through-sdl3-with-our-own-start-up-for-switch-2-pads.md):** §4 and §6 (`shuyi-pads` and the platform crates; its other decisions stand)
 - **Amended by [ADR-0202](0202-a-backend-is-read-against-the-systems-documentation-of-what-its-library-calls.md):** §2 (a backend is read against the system's documentation of what its library calls, whose source may be read to find which)
+- **Extended by [ADR-0250](0250-agent-written-code-provenance.md):** §2 (no copyleft source in a session that edits this repository)
 <!-- /changed-by -->
 
 ## Context
