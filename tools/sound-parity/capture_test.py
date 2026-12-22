@@ -1036,6 +1036,74 @@ class Reference(unittest.TestCase):
             capture.one_reference(player, Path("."), 0)
 
 
+class NewStream(unittest.TestCase):
+    """Each of the browser's timings opens a new output stream (ticket 3079): Chromium
+    keeps a closed page's for about 5 seconds and hands it to the next page, which is
+    then heard about 14 ms later."""
+
+    def setUp(self):
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        # Streams the sink still has: how many more looks each closed page's is seen for.
+        self.left = 0
+        # Each page opened: its order, and whether a stream was left for it to reuse.
+        self.opened: list[tuple[str, bool]] = []
+        test = self
+
+        class Page:
+            mouse = mock.Mock()
+
+            def on(self, event: str, told: object) -> None:
+                if event == "console":
+                    self.told = told
+
+            def goto(self, url: str, wait_until: str) -> None:
+                for event in ("ready", "playing", "played", "done"):
+                    self.told(SimpleNamespace(text=f'{PREFIX}{{"event":"{event}"}}'))
+
+            def wait_for_timeout(self, ms: int) -> None: ...
+
+            def close(self) -> None:
+                test.left = 3
+
+        def new_page(viewport: object) -> Page:
+            order = (self.folder / "probe.txt").read_text(encoding="utf-8").split()[0]
+            self.opened.append((order, self.left > 0))
+            return Page()
+
+        def pactl(words: list[str], **_: object) -> SimpleNamespace:
+            self.assertEqual(words, ["pactl", "list", "short", "sink-inputs"])
+            self.left = max(0, self.left - 1)
+            return SimpleNamespace(stdout="7\t0\t12\tprotocol-native.c\tfloat32le 2ch 44100Hz\n" if self.left else "")
+
+        self.player = capture.Browser(self.folder, SimpleNamespace(env={}))
+        self.player.browser = SimpleNamespace(new_page=new_page)
+        self.player.server = SimpleNamespace(server_address=("127.0.0.1", 1))
+        self.enterContext(mock.patch.object(capture, "Recorder", lambda target, path: SimpleNamespace(start=0.0, flowing=lambda: None, stop=lambda: None)))
+        self.enterContext(mock.patch.object(capture, "sound_facts", lambda *_: ({"latency_ms": 39.0, "underruns": 0.0}, [])))
+        self.enterContext(mock.patch.object(capture, "chrome_cpu_ms", lambda: 1.0))
+        self.enterContext(mock.patch.object(capture, "chrome_kib", lambda: 1.0))
+        self.enterContext(mock.patch.object(capture.subprocess, "run", pactl))
+        self.enterContext(mock.patch.object(capture.time, "sleep", lambda seconds: None))
+        self.enterContext(contextlib.redirect_stderr(io.StringIO()))
+
+    def test_no_timing_opens_while_a_closed_pages_stream_is_left(self):
+        self.player.play("scenario onset\n", self.folder / "onset.pcm")
+        self.assertGreater(self.left, 0)
+        capture.write_perf(self.player, self.folder)
+        timings = self.opened[1:]
+        self.assertEqual(len(timings), capture.WARMUP + 1 + 4 * capture.PAIRS)
+        self.assertEqual({order for order, _ in timings}, {"perf", "reference"})
+        self.assertFalse([order for order, reused in timings if reused])
+
+    def test_a_stream_that_never_goes_stops_the_step(self):
+        clock = iter(range(0, 1000, 10))
+        self.enterContext(mock.patch.object(capture.time, "monotonic", lambda: next(clock)))
+        self.enterContext(mock.patch.object(capture.subprocess, "run", lambda *_, **__: SimpleNamespace(stdout="7\t0\n")))
+        with self.assertRaisesRegex(SystemExit, "still on the sink"):
+            self.player.play("perf 0\n", self.folder / "perf.pcm")
+        self.assertEqual(self.opened, [])
+
+
 class Peak(unittest.TestCase):
     """The browser's peak memory is the largest of its readings while it plays (ticket
     3942), not the one at its end."""

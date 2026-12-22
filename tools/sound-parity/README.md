@@ -321,6 +321,12 @@ it on Linux, Windows and macOS. Each run's row keeps its markers (`markers`: eac
 moment, latency and wait), to see that the waits spread over the period. Read a drift
 of `latency_ms` against `path_ms` and `taken_ms` before any limit moves.
 
+In the browser each timing waits until the last page's output stream has left the sink
+(`Browser.stream_gone`, ticket 3079). Chromium keeps a closed page's stream for about 5
+seconds and hands it to the next page, whose sound is then heard about 14 ms later than
+on a new stream, as a player who starts a game has. The reference run between two
+timings takes about as long, so before this a job's latencies could fall in two groups.
+
 On Windows, where `cpu_ms` is the process's cycles (`QueryProcessCycleTime`), the
 capture also reads each of its threads' cycles at the same two moments
 (`QueryThreadCycleTime`, ticket 3376), and each row of `perf.jsonl`

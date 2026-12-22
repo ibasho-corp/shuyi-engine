@@ -161,27 +161,6 @@ then current-tree regression suite, native/web exports, dependency/feature
 and request/notice audits. Manual: required listening/device checks from
 3031/3032 remain additional evidence, never substitutes for automation.
 
-## Progress
-
-- Done: the removal, ADR-0252, the notes, and 4250's packaging workarounds taken out.
-  Pull request #1115 is open at 4b0ce3d6a, its land lock held since
-  2026-12-22T07:55:17Z. CodeRabbit was asked once and skipped it (101 files, its limit
-  is 100): don't ask again.
-- Done: CI run 51005255814 failed on the artifacts' download paths. Fixed in 4b0ce3d6a,
-  with a test; the next run judged all four platforms, so the layout is right.
-- Failing: `sound-parity / sound-parity` (and `ci-result`) in CI run 51015387846. 308 of
-  310 mandatory cells pass; two are inconclusive after all three attempts, none failed:
-  `browser-in-house` `perf:latency_ms` (median ratio 1.039, spread 0.576) and
-  `own:latency_ms` (median 51.41 ms, spread 0.281; limits 66 and 0.10).
-- Learned: in each attempt of that run the browser's latencies fall in two groups, near
-  39 ms and near 53 ms. In run 51005255814 all 18 were from 49.9 to 55.5 ms (spread
-  0.029). The medians are alike. The cause isn't known: 3079 gave the browser's in-house
-  side a browser of its own in `capture.py`, which is one suspect, and the runner is
-  another. Neither was tested.
-- Next: find the cause of the two groups before touching a limit (hard rule 6). Then fix
-  it, push through `shuyi-crew land`, refresh the pull request's body, wait for green
-  checks, and delete this section.
-
 ## Completion notes
 
 **What was done**
@@ -264,6 +243,32 @@ run of Windows or macOS: with one folder each to upload, their artifacts are roo
 that folder, and the judge downloaded them a folder too high. That run's own
 recordings, put where they belong, pass the whole gate, 310 of 310 mandatory cells.
 `every_recording_comes_back_to_the_folder_it_was_made_in` holds the paths now.
+
+**The browser's latency in two groups.** The gate's second run on CI (51015387846)
+passed 308 of 310 mandatory cells and found the two of the in-house sound's latency in
+Chromium inconclusive in all three attempts, their runs near 39 or near 53 ms. The
+cause was in the measuring, not in the sound, and older than this ticket: Chromium keeps
+a closed page's output stream for about 5 seconds (`kStreamCloseDelaySeconds`) and hands
+it to the next page, which is then heard about 14 ms later than on a new stream. The
+reference run between a pair's two sides took about as long, so on that runner the
+side after it often had a new stream, and the other, right after a timing, never did. On six runners of a
+rehearsal (run 51028765475, the sink's streams listed beside each run), all 120 runs on
+a kept stream read 47.2 to 57.3 ms and all 204 on a new one 33.8 to 42.6, whatever the
+pause that led to it; one of the six showed both groups in the gate's own order. The
+browser of its own was not the cause: the other 33 gate jobs whose samples were
+read, from 2026-12-20 on, this branch's two others among them (the first run, and the
+re-run of the failed job on the same commit), read 47 to 57 ms in all their runs.
+`capture.py` now waits before each of the browser's timings until no stream is left on
+the sink, so each has a new one, as a player has. Over 14 captures on seven runners
+(run 51036844701) every timing read 34.6 to 43.5 ms, medians 37.8 to 39.6, with a spread
+of 0.075 at most against the limit of 0.10; CPU and memory moved as before
+(one capture's CPU pairs were inconclusive, 0.096 against 0.09, as one of the 38 older
+ones was at 0.095, and CI measures those again). So
+`own.browser-in-house.latency_ms.max` came down from 66 to 50 by the budget's own rule,
+and no limit went up. A browser started anew for each timing gave the same latency (run
+51032443588) but noisier CPU and memory, so it wasn't kept. The table's 51 to 53 ms for
+Chromium above is of the kept stream. `NewStream` in `capture_test.py` fails if a timing
+opens while a stream is left.
 
 **The game ran on the default:** game#1241, `ibasho-corp/visions-of-shuyi#1016`
 (merged 2026-12-13), at its pin `702605f1`. Its open long-run issue

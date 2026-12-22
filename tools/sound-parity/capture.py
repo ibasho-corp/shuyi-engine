@@ -73,6 +73,9 @@ OGGENC = ["--quiet", "--quality=6", "--serial=2573"]
 # Chromium's real output path: the full browser in new-headless mode (the
 # headless shell has no sound), SwiftShader as in tools/web-check/check.py.
 CHROMIUM_ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
+# The orders whose runs are timings, each played once the last page's output stream has
+# left the sink (`Browser.stream_gone`).
+TIMED = ("perf", "reference")
 # What the probe plays without (ticket 3032). `PULSE_LATENCY_MSEC` is there for the
 # recorder's streams; the output asks for about 20 ms itself, and under the variable for
 # half its latency (ticket 3350: blocks as long as it stalled CPAL's stream on ALSA's
@@ -1190,7 +1193,22 @@ class Browser:
             self.browser.close()
             self.playwright.stop()
 
+    def stream_gone(self) -> None:
+        """Waits until no closed page's output stream is left on the sink (ticket 3079).
+        Chromium keeps one for about 5 seconds and gives it to the next page that opens
+        one like it, and a stream used again is heard about 14 ms later than a new one,
+        which is what a player who starts a game has. The reference run between two
+        timings took about as long, so whether the next timing had a new stream was the
+        runner's speed, and a job's latencies fell in two groups."""
+        deadline = time.monotonic() + TIMEOUT
+        while subprocess.run(["pactl", "list", "short", "sink-inputs"], env=self.target.env, capture_output=True, text=True, check=True).stdout.strip():
+            if time.monotonic() > deadline:
+                raise SystemExit(f"the last page's output stream is still on the sink after {TIMEOUT} seconds")
+            time.sleep(0.1)
+
     def play(self, order: str, record: Path, perf: dict[str, float] | None = None) -> list[str]:
+        if order.split()[0] in TIMED:
+            self.stream_gone()
         (self.stage / "probe.txt").write_text(order, encoding="utf-8", newline="\n")
         lines: list[str] = []
         recorder = Recorder(self.target, record)

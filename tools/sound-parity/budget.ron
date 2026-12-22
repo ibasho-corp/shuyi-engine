@@ -417,10 +417,15 @@
         // the largest of readings every 20 ms, 1,283,100 to 1,299,576 KiB (0.003).
         // Latency, the mean of six markers (ticket 4227), 50.82 to 52.61 ms over
         // calibration run 50490312851 (0.050); one play a run read 51.4 to 54.4 (0.109).
+        // Those were on an output stream Chromium kept from the page before, about 14 ms
+        // later than a new one, which each timing has since 3079 (`capture.py`'s
+        // `stream_gone`): medians 37.84 to 39.58 ms over the 14 captures of run
+        // 51036844701 on seven runners, spreads at most 0.075. `max` is the rule's over
+        // them; the rule's spread, 0.15, would loosen, so 0.10 stays.
         "browser-in-house": {
             "cpu_ms": (max_ratio: 1.51, max_spread: 0.09),
             "peak_kib": (max: 1624470, max_spread: 0.01),
-            "latency_ms": (max: 66, max_spread: 0.10),
+            "latency_ms": (max: 50, max_spread: 0.10),
         },
         // CPU 0.339 to 0.452 of the reference's (spread at most 0.334, a virtual machine
         // shared with others): across the jobs the ratio moved 0.282 and the absolute
