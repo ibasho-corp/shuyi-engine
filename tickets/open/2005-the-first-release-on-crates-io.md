@@ -222,7 +222,11 @@ The sign-off also:
 **In:**
 - **The rehearsal, before the release commit is chosen:**
   - 4250's dry run is green at a commit of `main`, and its draft holds
-    every file the release will.
+    every file the release will. **From 4250 (done):** `gh workflow run
+    release.yml --ref main` starts it (`docs/releasing.md`, *Rehearsing a
+    release*). Its `package` job leaves out `shuyi-app` and `shuyi`:
+    before the tag, take both `--exclude`s out, once quad-snd is gone
+    (3079), as the publish leaves nothing out.
   - The agent eval runs once on `main`, each ready task one time, so that
     a fault of the harness isn't first met on release day. It has run
     twice so far, once failing. It uses Nick's Claude subscription and is

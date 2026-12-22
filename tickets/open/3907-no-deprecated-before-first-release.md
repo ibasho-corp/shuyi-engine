@@ -142,9 +142,9 @@ None.
   `cargo xtask api-text --check --require-index` passes at the release
   commit, so no skip in a PR's run can let an item ship. The release
   workflow runs it too.
-  - **Either order with 4250:** if 4250 is done, add the step to
-    `.github/workflows/release.yml`, after `cargo xtask game-green` and
-    before anything is published; if not, nothing to do (4250 adds it).
+  - **From 4250 (done):** `.github/workflows/release.yml` exists: add the
+    step to its `gates` job, which runs after `cargo xtask game-green`
+    and before anything is published.
 - **The spelling message** (`api_text.rs:402`) depends on the item's
   crate: unreleased, "rename it to `{us}` and write a `Breaking:` line
   with a `migration` block; before the crate's first release no alias

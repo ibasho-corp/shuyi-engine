@@ -732,7 +732,8 @@ the shape of <https://llmstxt.org/>:
 - `llms.txt`: [`llms-header.md`](llms-header.md), written by hand, with
   its `install_line` shortcodes expanded the same way, the version and the
   commit, then a list of links for each section of Learn,
-  the contract, the API docs, the released versions' copies and the
+  the contract, the API docs, the released versions' copies
+  (`fetch-released-docs.sh` takes them from the GitHub Releases) and the
   optional reading;
 - `llms-full.txt`: every twin but a project's (a section whose `_index.md`
   has `extra.project = true`), which teaches people from nothing, a how-to

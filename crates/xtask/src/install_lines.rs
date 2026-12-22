@@ -11,8 +11,9 @@
 //!
 //! It also holds `.github/workflows/binaries.yml`, which makes the archives
 //! the scripts download, to the rules of a release workflow: no permission
-//! at the top, `contents: write` on its upload job alone, and its three
-//! triggers.
+//! at the top, `contents: write` on its upload job alone, called by
+//! `release.yml` or started by hand, and never on a push: a tag would build
+//! the archives twice.
 
 use std::fs;
 use std::path::Path;
@@ -166,18 +167,16 @@ pub fn workflow(text: &str) -> Vec<String> {
     };
     let mut errors = Vec::new();
     let on = yaml.get("on");
-    for trigger in ["push", "workflow_call", "workflow_dispatch"] {
+    for trigger in ["workflow_call", "workflow_dispatch"] {
         if on.and_then(|on| on.get(trigger)).is_none() {
             errors.push(format!("{WORKFLOW}: no `{trigger}` trigger"));
         }
     }
-    let tags = on
-        .and_then(|on| on.get("push"))
-        .and_then(|push| push.get("tags"))
-        .and_then(serde_norway::Value::as_sequence)
-        .is_some_and(|tags| tags.iter().any(|tag| tag.as_str() == Some("v*")));
-    if !tags {
-        errors.push(format!("{WORKFLOW}: `push` is not on the tags `v*`"));
+    if on.and_then(|on| on.get("push")).is_some() {
+        errors.push(format!(
+            "{WORKFLOW}: a `push` trigger: release.yml calls it on a tag, which would build \
+             the archives twice"
+        ));
     }
     let top = yaml.get("permissions");
     if !top
@@ -362,7 +361,7 @@ mod tests {
 
     #[test]
     fn the_workflows_rules() {
-        let good = "on:\n  push:\n    tags: [\"v*\"]\n  workflow_call:\n  workflow_dispatch:\n\
+        let good = "on:\n  workflow_call:\n  workflow_dispatch:\n\
                     permissions: {}\njobs:\n  build:\n    permissions:\n      contents: read\n\
                     \x20 release:\n    permissions:\n      contents: write\n";
         assert_eq!(workflow(good), Vec::<String>::new());
@@ -373,10 +372,14 @@ mod tests {
         );
         let two = good.replace("contents: read", "contents: write");
         assert_eq!(workflow(&two).len(), 1, "{:?}", workflow(&two));
-        let untagged = good.replace("[\"v*\"]", "[\"*\"]");
+        let pushed = good.replace("on:\n", "on:\n  push:\n    tags: [\"v*\"]\n");
+        let errors = workflow(&pushed);
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].contains("a `push` trigger"), "{errors:?}");
+        let uncalled = good.replace("  workflow_call:\n", "");
         assert_eq!(
-            workflow(&untagged),
-            [format!("{WORKFLOW}: `push` is not on the tags `v*`")]
+            workflow(&uncalled),
+            [format!("{WORKFLOW}: no `workflow_call` trigger")]
         );
     }
 
@@ -395,7 +398,7 @@ mod tests {
         };
         let with = |plan: &str, build: &str| {
             format!(
-                "on:\n  push:\n    tags: [\"v*\"]\n  workflow_call:\n  workflow_dispatch:\n\
+                "on:\n  workflow_call:\n  workflow_dispatch:\n\
                  permissions: {{}}\njobs:\n{plan}{build}\
                  \x20 release:\n    permissions:\n      contents: write\n"
             )

@@ -3,7 +3,8 @@
 What a release publishes and how, and what to do when a publish stops
 part way. Why it works this way is
 [ADR-0152](adr/0152-publishing-the-engine-crates-the-workspaces-list-exact-pins.md).
-The release workflow itself is 2005's.
+The workflow is `.github/workflows/release.yml`
+([ADR-0251](adr/0251-the-release-workflow.md)), below.
 
 ## What a release publishes
 
@@ -13,12 +14,18 @@ The release workflow itself is 2005's.
 - Each engine crate's dependencies on the others are pinned exactly to
   that version, through `[workspace.dependencies]`, so a game never
   mixes two releases.
-- The release workflow runs `cargo publish --workspace`, and cargo
+- The release workflow runs `cargo publish --workspace --locked`, and cargo
   publishes the crates in their dependency order.
 - The version and `CHANGELOG.md` change at release time only: the
   version is chosen from the `Breaking:` lines since the last tag, and
   `cargo xtask changelog` writes `CHANGELOG.md`. A ticket's PR edits
   neither.
+- `CHANGELOG.md` is a file of the GitHub Release, not of the repository:
+  the workflow writes it from the tags and the history. The Release's
+  text is its section of the tag's version (`cargo xtask changelog
+  --format keep-a-changelog --release <X.Y.Z>`), cut at 120,000 bytes
+  with a line naming the file, as GitHub refuses a text over 125,000
+  characters.
 - The changelog is per release; the change feed
   ([`change-feed.md`](change-feed.md)) is per push to `main`, published
   by each build of the site, and a release changes nothing in it.
@@ -38,15 +45,73 @@ The release workflow itself is 2005's.
   fresh runner of each OS. Its `setup (no Rust)` job takes Rust away
   from a Linux runner, installs `shuyi` with the script, runs `shuyi
   setup` (which must list Rust and change nothing) and `shuyi setup
-  --yes`, then `shuyi doctor`, which must pass (ticket 3582). A pull
+  --yes`, then `shuyi doctor`, which must pass (ticket 3582).
+  `release.yml` calls it; no push starts it. A pull
   request that changes the workflow, a script, `crates/cli/Cargo.toml`
   or `doctor`'s code (`crates/cli/src/contract/doctor/`) runs all of it
   but the Release.
 - `gh workflow run binaries.yml --ref <branch>` makes a draft
   prerelease of the branch's commit (`v<version>-pre.<commit>`), for
   trying the archives before a release; delete it once read.
+- Hello, Grid's packages, also on the Release: one for each entry of
+  `cargo shuyi export --plan` that CI builds, through `export.yml`. Their
+  debug files stay out.
+- `llms-full.txt`, Learn as it was at the tag. The site's next build
+  copies the newest release's of each minor version to
+  `/v<x.y>/llms-full.txt` (`site/fetch-released-docs.sh`), and `llms.txt`
+  lists it. A release without the file is skipped with a notice, and one
+  whose file `release.yml` didn't attest for the tag fails the build. No
+  release starts that build: `gh workflow run pages.yml` does, or the next
+  push to `main`.
 
 A version on crates.io can never be replaced or deleted, only yanked.
+
+## What the workflow does
+
+A pushed tag `vX.Y.Z` runs `release.yml`. A failure stops it there:
+
+1. `plan` runs `cargo xtask game-green` on the commit, then checks that
+   the tag is `v` and the workspace's version. `gates` checks what can go
+   red after `main`'s CI was green: the advisories (`cargo deny`) and the
+   crates' names on crates.io. Every other gate ran in that CI, which
+   `game-green` requires.
+2. The files are built from nothing, with no cache, and `package` runs
+   `cargo publish --dry-run`. `draft` writes one `SHA256SUMS`, attests every
+   file it lists, and uploads them to a draft. Anyone can check a file:
+   `gh attestation verify <file> --repo ibasho-corp/shuyi-engine`.
+3. `publish` waits for the `release` environment's reviewer, gets a
+   short-lived token through crates.io's trusted publishing, and publishes
+   the crates. No crates.io token is stored.
+4. `public` checks that the draft still holds the attested files, then
+   makes it public. `installs` runs both install scripts and `cargo
+   binstall --dry-run` against it.
+
+No file of a release is replaced: a run that finds a release or a draft
+of its name fails. When a run stopped:
+
+- **In `draft`:** delete the part of a draft it left, if any (`gh release
+  delete <tag>`, which leaves the tag), then run the failed jobs again
+  (`gh run rerun <id> --failed`).
+- **After `draft`:** keep the draft, and run the failed jobs again. They
+  don't make another one.
+- **The draft is gone, or `public` says its files aren't the attested
+  ones:** delete what is left of it, then run every job again (`gh run
+  rerun <id>`). It makes a new draft, and `publish` leaves out the crates
+  that are out already.
+
+Until 3079 takes quad-snd out, `package` leaves out `shuyi-app` and
+`shuyi`, whose packages can't be resolved; until 4247, it passes
+`--no-verify`.
+
+## Rehearsing a release
+
+`gh workflow run release.yml --ref <branch>` runs the same jobs up to the
+draft on the branch's commit, and can't publish: `publish` runs on a
+pushed tag alone. A commit that isn't green is a warning. The draft is
+named `v<version>-pre.<commit>`. Read it (`gh release view <name>`), check
+an archive's attestation, then delete it (`gh release delete <name>`). The
+attestations stay, in GitHub's list and Sigstore's public log: they name
+the files and their digests.
 
 ## Before a release
 
@@ -101,11 +166,9 @@ its tests pinned to it, and this repository's own CI passed on it.
    causes becomes a ticket, and a break holds the release as step 3's
    do.
 
-Until 2005 writes the release workflow, these steps are run by hand:
-nothing enforces them. 2005's `release.yml` then runs step 2's command
-as its first step, before `cargo publish`, and stops on a failure.
-Steps 3 and 4 stay a session's work, not the workflow's: a release
-ticket's `blocked_by` holds their breaks.
+`release.yml` runs step 2's command first, and stops on a failure. Steps
+3 and 4 are a session's work, not the workflow's: a release ticket's
+`blocked_by` holds their breaks.
 
 ## A publish that stopped part way
 
@@ -119,19 +182,15 @@ new version and the rest are not.
    down which have the new version. The index can take a minute or two
    to show a crate that just went out.
 2. **A failure outside the code** (the network, a rate limit, a timeout,
-   the index slow to show a crate): publish the rest from the same
-   commit, with one `--exclude` for each crate already live:
-
-   ```bash
-   cargo publish --workspace --locked --exclude shuyi-alloc-count --exclude shuyi-core
-   ```
-
-   Don't just run the job again. On the pinned Rust, `cargo publish
-   --workspace` refuses the whole run when a version it would publish
-   is already on crates.io ("crate … already exists on crates.io
-   index"), before it uploads anything. It doesn't skip it. Run it from
-   the release workflow with the same tag, never from a machine: the
-   workflow's trusted publisher is the only credential.
+   the index slow to show a crate): once the index shows every crate that
+   went out, run the workflow's failed jobs again
+   (`gh run rerun <id> --failed`). On the pinned Rust,
+   `cargo publish --workspace` refuses the whole run when a version it
+   would publish is already on crates.io ("crate … already exists on
+   crates.io index"), before it uploads anything. So the job, run again,
+   reads the index and passes one `--exclude` for each crate already
+   live. Never publish from a machine: the workflow's trusted publisher is
+   the only credential.
 3. **A failure that needs a code change** (a package that doesn't
    build, a wrong file in a package, a crate crates.io refuses):
    - Never change a version that is live.
@@ -146,7 +205,7 @@ new version and the rest are not.
      note at the top: the version is incomplete and yanked, use the
      next one.
 4. **What comes after the crates** waits until every crate is live: the
-   GitHub release, its `llms-full.txt` and the exported packages.
+   GitHub Release stays a draft, its files with it, until `public` runs.
 5. **Never yank to undo a release that worked.** A yank doesn't remove a
    version from games that already locked it. It only keeps new
    resolves off it, and a release that went out whole has nothing to

@@ -108,11 +108,11 @@ ticket works in either order with it.
   crates.io (4249).
   - **Either order with 4249:** if 4249 is done, its tests' registry
     stops passing `--no-verify`; if not, nothing to do.
-- Turning `publish` on and the release workflow (4250). CI keeps its
-  `sed` and `--allow-dirty` until then.
-  - **Either order with 4250:** if 4250 is done, take the `--no-verify`
-    out of `release.yml`'s dry run, for every crate but `shuyi-app` and
-    `shuyi`; if not, nothing to do (4250's dry run compiles the packages).
+- The release workflow's other jobs.
+  - **From 4250 (done):** the workspace's `publish` is on, and CI's
+    package step has no `sed` and no `--allow-dirty`. `release.yml`'s
+    `package` job runs `cargo publish --dry-run --no-verify` without
+    `shuyi-app` and `shuyi`: take its `--no-verify` out here.
 - Removing the old sound library (3079).
   - **Either order with 3079:** if 3079 is done, nothing says
     `links = "alsa"` twice: `shuyi-app` and `shuyi` join the compiled
