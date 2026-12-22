@@ -138,7 +138,7 @@ Playdate: none, the package holds what it held: the audio bake's mark stays out 
 
 Guard: `a_whole_folder_is_removed_only_where_the_list_says_why_it_is_safe` reads every source of `shuyi-cli` outside its tests
 
-Follow-ups: none
+Follow-ups: 4086
 
 Coordinated: 3747 (shares `docs/contract.md` on other lines; whoever lands second merges `main`)
 Coordinated: 3079 (shares the book's `targets-and-export.md` on other lines; this ticket lands after it)
