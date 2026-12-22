@@ -257,6 +257,29 @@ mod tests {
         fs::remove_dir_all(&root).unwrap();
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn a_link_to_the_project_or_from_it_is_judged_both_ways() {
+        use std::os::unix::fs::symlink;
+        let root = project("link");
+        let other = project("linked");
+        let always = |_: &Path| true;
+        // The folder leads to the project, though its path doesn't hold it.
+        symlink(&root, other.join("back")).unwrap();
+        let led = emptiable(&root, &other.join("back"), always);
+        assert_eq!(led, Err(Unfit::Project));
+        // The path holds the project, though the project leads elsewhere.
+        fs::create_dir_all(root.join("holder")).unwrap();
+        symlink(&other, root.join("holder/game")).unwrap();
+        let held = emptiable(&root.join("holder/game"), &root.join("holder"), always);
+        assert_eq!(held, Err(Unfit::Project));
+        // A path through a file is no missing folder.
+        let through = emptiable(&root, &root.join("files/data.ron/out"), always);
+        assert!(matches!(through, Err(Unfit::Failed(_))), "{through:?}");
+        fs::remove_dir_all(&root).unwrap();
+        fs::remove_dir_all(&other).unwrap();
+    }
+
     /// Each file of the crate that removes a whole folder outside its tests:
     /// how many times, and why none of those can remove a maker's files.
     /// A new one of a path someone gave goes through [`readied`].

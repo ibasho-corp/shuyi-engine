@@ -699,6 +699,8 @@ fn audio_is_never_baked_over_a_folder_no_bake_made() {
         assert!(error.contains(&format!("--audio `{audio}`")), "{error}");
         assert!(!dir.join("target").exists(), "`{audio}`: nothing written");
     }
+    let said = on_the_command_line(&game, &dir, &["--audio", "out"]);
+    assert_eq!(said["code"], codes::WRONG_ARGUMENTS.0, "no target: {said}");
     // Arguments that are wrong, and a check, remove nothing: not even from
     // a folder an earlier bake made.
     for marked in [false, true] {
