@@ -15,6 +15,7 @@
 - **Extended by [ADR-0244](0244-security-releases.md):** (a security fix is a patch release of every crate)
 - **Amended by [ADR-0251](0251-the-release-workflow.md):** §1 (the workspace's `publish` is on before 2005), §3 (CI packages the crates with no change to its checkout), §5 (`CHANGELOG.md` is a file of the GitHub Release, not of the repository)
 - **Amended by [ADR-0252](0252-quad-snd-is-removed.md):** §3 (every package keeps its lockfile, `shuyi-app`'s and `shuyi`'s too)
+- **Extended by [ADR-0254](0254-version-policy.md):** §5 (how the `Breaking:` lines choose the next version)
 <!-- /changed-by -->
 
 ## Context
