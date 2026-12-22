@@ -161,6 +161,27 @@ then current-tree regression suite, native/web exports, dependency/feature
 and request/notice audits. Manual: required listening/device checks from
 3031/3032 remain additional evidence, never substitutes for automation.
 
+## Progress
+
+- Done: the removal, ADR-0252, the notes, and 4250's packaging workarounds taken out.
+  Pull request #1115 is open at 4b0ce3d6a, its land lock held since
+  2026-12-22T07:55:17Z. CodeRabbit was asked once and skipped it (101 files, its limit
+  is 100): don't ask again.
+- Done: CI run 51005255814 failed on the artifacts' download paths. Fixed in 4b0ce3d6a,
+  with a test; the next run judged all four platforms, so the layout is right.
+- Failing: `sound-parity / sound-parity` (and `ci-result`) in CI run 51015387846. 308 of
+  310 mandatory cells pass; two are inconclusive after all three attempts, none failed:
+  `browser-in-house` `perf:latency_ms` (median ratio 1.039, spread 0.576) and
+  `own:latency_ms` (median 51.41 ms, spread 0.281; limits 66 and 0.10).
+- Learned: in each attempt of that run the browser's latencies fall in two groups, near
+  39 ms and near 53 ms. In run 51005255814 all 18 were from 49.9 to 55.5 ms (spread
+  0.029). The medians are alike. The cause isn't known: 3079 gave the browser's in-house
+  side a browser of its own in `capture.py`, which is one suspect, and the runner is
+  another. Neither was tested.
+- Next: find the cause of the two groups before touching a limit (hard rule 6). Then fix
+  it, push through `shuyi-crew land`, refresh the pull request's body, wait for green
+  checks, and delete this section.
+
 ## Completion notes
 
 **What was done**
