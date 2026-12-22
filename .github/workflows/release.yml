@@ -29,6 +29,8 @@ name: Release
 
 on:
   push:
+    # The trial of ticket 4250, taken out before the merge.
+    branches: ["t4250-the-release-workflow-rehearsed-before-a-tag"]
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
   workflow_dispatch:
 
