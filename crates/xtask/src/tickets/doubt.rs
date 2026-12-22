@@ -507,7 +507,8 @@ fn crate_uses(root: &Path) -> Result<BTreeMap<String, BTreeSet<String>>, String>
     let mut folders = BTreeMap::new();
     let mut depends = BTreeMap::new();
     for manifest in listed.lines().filter(|m| m.matches('/').count() == 2) {
-        // A crate git tracks but the working tree deleted is no crate.
+        // A crate git tracks but the working tree deleted (as CI's
+        // `sound-give-up` job deletes `crates/sound-out`) is no crate.
         let text = match fs::read_to_string(root.join(manifest)) {
             Ok(text) => text,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,

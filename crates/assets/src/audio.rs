@@ -807,8 +807,8 @@ pub fn without_extension(file: &str) -> &str {
     }
 }
 
-/// The sample rate every file must have, so that it plays as it was made
-/// wherever the output runs at the same rate.
+/// The sample rate every file must have: quad-snd (native) plays at
+/// 44.1 kHz and resamples anything else crudely.
 pub const SAMPLE_RATE: u32 = 44_100;
 
 /// The end of a sound effect's file name (`sfx/coin.sfx.ron`).
@@ -829,9 +829,9 @@ pub(crate) fn is_sfx(name: &str) -> bool {
 /// WAV (a game's hook decoded or rendered them) is checked as a WAV, and
 /// one whose format's feature is off (`flac`, `mp3`, `sfx`) is told to
 /// turn it on. A `.sfx.ron` file's first problem is given with its line
-/// (`line 3: hz 30000 is over 12000`). A file the game can't read plays
-/// nothing, with a warning in its log alone, so this runs before any file
-/// ships.
+/// (`line 3: hz 30000 is over 12000`). quad-snd panics on native, and
+/// never finishes loading on the web, on a file it can't read, so this
+/// runs before any file ships.
 pub fn format_problem(name: &str, bytes: &[u8]) -> Option<String> {
     if is_sfx(name) {
         return decode::sfx_problem(bytes, decode::SFX_PROBLEM);
@@ -915,7 +915,7 @@ fn wav_chunk(bytes: &[u8], want: [u8; 4]) -> Option<(usize, usize)> {
 /// A WAV's (channels, sample rate), from its `fmt ` chunk.
 fn wav_format(bytes: &[u8]) -> Option<(u16, u32)> {
     let (fmt, _) = wav_chunk(bytes, *b"fmt ")?;
-    // 1 = integer PCM, 3 = float: what the engine's decoder reads.
+    // 1 = integer PCM, 3 = float: what quad-snd's decoder reads.
     let encoding = u16_at(bytes, fmt)?;
     [1, 3]
         .contains(&encoding)

@@ -63,6 +63,8 @@
             path: "shuyi_ui::audio::Samples::from_u8",
             why: "a rate then a channel count, as every audio API writes a format: swapped, the count is a rate's (thousands) where only 1 or 2 is taken, and it fails",
         ),
+        // The sound replacement's (ADR-0068): `tools/sound-parity/footprint.ron`
+        // takes these out on giving up.
         (
             path: "shuyi_sound::mix::Region::new",
             why: "a start then an end, as its doc says: swapped, the end comes before the start and `new` returns `None`",

@@ -2,7 +2,7 @@
 //! `tools/sound-parity/budget.ron` loosens only with a higher `version` and an
 //! entry in its `raises` naming two sightings and a ticket.
 //!
-//! Every number the gate reads is flattened into a path (`own.windows-in-house.cpu_ms.max_ratio`)
+//! Every number the gate reads is flattened into a path (`old_new.windows-in-house.cpu_ms.max_ratio`)
 //! with the way it loosens: a ceiling going up, a floor going down, or any
 //! number going away. A new path (a new platform's first limits) and a
 //! tightened one need nothing.
@@ -21,7 +21,7 @@ use super::{Budget, Contract, Limit, Own, TOOL};
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct Raise {
     /// The number's path, as [`flatten`] names it:
-    /// `own.windows-in-house.cpu_ms.max_ratio`.
+    /// `old_new.windows-in-house.cpu_ms.max_ratio`.
     path: String,
     /// Its value before.
     from: f64,
@@ -223,6 +223,7 @@ fn flatten(budget: &Budget) -> Numbers {
         decoders,
         mixer,
         mixer_memory,
+        old_new,
         own,
         device_loss_ms,
         device_move_ms,
@@ -231,21 +232,27 @@ fn flatten(budget: &Budget) -> Numbers {
     } = budget;
     let mut out = Numbers::new();
     tolerance(&mut out, correctness);
-    for (platform, metrics) in performance {
-        for (metric, the_limit) in metrics {
-            limit(
-                &mut out,
-                &format!("performance.{platform}.{metric}"),
-                the_limit,
-            );
+    for (section, rows) in [("performance", performance), ("old_new", old_new)] {
+        for (platform, metrics) in rows {
+            for (metric, the_limit) in metrics {
+                limit(
+                    &mut out,
+                    &format!("{section}.{platform}.{metric}"),
+                    the_limit,
+                );
+            }
         }
     }
     for (platform, kinds) in decoders {
         for (kind, decoder) in kinds {
-            let DecoderLimit { max_share } = decoder;
+            let DecoderLimit { ratio, max_share } = decoder;
+            let path = format!("decoders.{platform}.{kind}");
+            if let Some(ratio) = ratio {
+                limit(&mut out, &format!("{path}.ratio"), ratio);
+            }
             put(
                 &mut out,
-                format!("decoders.{platform}.{kind}.max_share"),
+                format!("{path}.max_share"),
                 *max_share,
                 Direction::Ceiling,
             );
@@ -300,7 +307,7 @@ fn flatten(budget: &Budget) -> Numbers {
     for (platform, contract) in platforms {
         // A platform whose cells are mandatory must stay so.
         let mandatory = match contract {
-            Contract::Captured => 1.0,
+            Contract::Captured | Contract::NewBackend => 1.0,
             Contract::Blocked(_) => 0.0,
         };
         let path = format!("platforms.{platform}.mandatory");
@@ -309,7 +316,7 @@ fn flatten(budget: &Budget) -> Numbers {
     out
 }
 
-/// A platform's own limits (ticket 3942), `own.<platform>.<metric>.<field>`:
+/// A new backend's own limits (ticket 3942), `own.<platform>.<metric>.<field>`:
 /// every number a ceiling.
 fn own_limits(out: &mut Numbers, own: &BTreeMap<String, BTreeMap<String, Own>>) {
     for (platform, metrics) in own {

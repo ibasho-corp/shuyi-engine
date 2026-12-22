@@ -15,11 +15,14 @@ const FULL: &str = r#"(
     },
     decoders: {
         "linux-native": {
-            "ogg": (max_share: 0.03),
+            "ogg": (ratio: Some((max_ratio: 1.05, max_spread: 0.05, slows: true)), max_share: 0.03),
         },
     },
     mixer: { "linux-native": (max_share: 0.13, min_slowdown: 1.5) },
     mixer_memory: (max_held_frames: 4224),
+    old_new: {
+        "windows-in-house": { "cpu_ms": (max_ratio: 5.32, max_spread: 0.60, slows: true) },
+    },
     own: {
         "windows-in-house": {
             "cpu_ms": (max_ratio: 0.67, max_spread: 0.31),
@@ -83,7 +86,7 @@ fn own<'a>(budget: &'a mut Budget, metric: &str) -> &'a mut Own {
         .expect("the fixture's row")
 }
 
-/// A platform's own limits' loosenings (ticket 3942): each number a ceiling.
+/// A new backend's own limits' loosenings (ticket 3942): each number a ceiling.
 fn own_loosenings() -> Vec<(&'static str, Edit)> {
     vec![
         ("own.windows-in-house.cpu_ms.max_ratio", |b| {
@@ -128,6 +131,30 @@ fn limit_loosenings() -> Vec<(&'static str, Edit)> {
                 .and_then(|m| m.get_mut("ogg"));
             row.expect("the fixture's row").max_share = 0.04;
         }),
+        ("decoders.linux-native.ogg.ratio.max_ratio", |b| {
+            let row = b
+                .decoders
+                .get_mut("linux-native")
+                .and_then(|m| m.get_mut("ogg"));
+            let ratio = row.expect("the fixture's row").ratio.as_mut();
+            ratio.expect("the fixture's ratio").max_ratio = 1.1;
+        }),
+        ("decoders.linux-native.ogg.ratio.max_spread", |b| {
+            let row = b
+                .decoders
+                .get_mut("linux-native")
+                .and_then(|m| m.get_mut("ogg"));
+            let ratio = row.expect("the fixture's row").ratio.as_mut();
+            ratio.expect("the fixture's ratio").max_spread = 0.1;
+        }),
+        ("decoders.linux-native.ogg.ratio.slows", |b| {
+            let row = b
+                .decoders
+                .get_mut("linux-native")
+                .and_then(|m| m.get_mut("ogg"));
+            let ratio = row.expect("the fixture's row").ratio.as_mut();
+            ratio.expect("the fixture's ratio").slows = false;
+        }),
         ("mixer.linux-native.max_share", |b| {
             let row = b.mixer.get_mut("linux-native");
             row.expect("the fixture's row").max_share = 0.2;
@@ -144,6 +171,27 @@ fn other_loosenings() -> Vec<(&'static str, Edit)> {
     vec![
         ("mixer_memory.max_held_frames", |b| {
             b.mixer_memory.max_held_frames = 8192;
+        }),
+        ("old_new.windows-in-house.cpu_ms.max_ratio", |b| {
+            let row = b
+                .old_new
+                .get_mut("windows-in-house")
+                .and_then(|m| m.get_mut("cpu_ms"));
+            row.expect("the fixture's row").max_ratio = 6.0;
+        }),
+        ("old_new.windows-in-house.cpu_ms.max_spread", |b| {
+            let row = b
+                .old_new
+                .get_mut("windows-in-house")
+                .and_then(|m| m.get_mut("cpu_ms"));
+            row.expect("the fixture's row").max_spread = 0.7;
+        }),
+        ("old_new.windows-in-house.cpu_ms.slows", |b| {
+            let row = b
+                .old_new
+                .get_mut("windows-in-house")
+                .and_then(|m| m.get_mut("cpu_ms"));
+            row.expect("the fixture's row").slows = false;
         }),
         ("device_loss_ms.windows-in-house", |b| {
             b.device_loss_ms
@@ -205,11 +253,17 @@ fn the_flattening_names_every_field() {
             "correctness.silent_tone",
             "correctness.timing_ms",
             "decoders.linux-native.ogg.max_share",
+            "decoders.linux-native.ogg.ratio.max_ratio",
+            "decoders.linux-native.ogg.ratio.max_spread",
+            "decoders.linux-native.ogg.ratio.slows",
             "device_loss_ms.windows-in-house",
             "device_move_ms.windows-in-house",
             "mixer.linux-native.max_share",
             "mixer.linux-native.min_slowdown",
             "mixer_memory.max_held_frames",
+            "old_new.windows-in-house.cpu_ms.max_ratio",
+            "old_new.windows-in-house.cpu_ms.max_spread",
+            "old_new.windows-in-house.cpu_ms.slows",
             "own.windows-in-house.cpu_ms.max_ratio",
             "own.windows-in-house.cpu_ms.max_spread",
             "own.windows-in-house.peak_kib.max",
@@ -262,10 +316,10 @@ fn each_loosening_passes_with_its_entry_and_a_higher_version() {
 
 #[test]
 fn a_removed_limit_needs_an_entry_with_no_value() {
-    let path = "performance.linux-native.cpu_ms.max_ratio";
+    let path = "old_new.windows-in-house.cpu_ms.max_ratio";
     let mut head = full();
     head.version = 4;
-    head.performance.clear();
+    head.old_new.clear();
     let errors = against_full(&head);
     assert_eq!(errors.len(), 3, "{errors:?}");
     assert!(
@@ -276,14 +330,14 @@ fn a_removed_limit_needs_an_entry_with_no_value() {
     // An entry with a value doesn't match a removal.
     let paths = ["max_ratio", "max_spread", "slows"];
     let from =
-        |name: &str| flatten(&full())[&format!("performance.linux-native.cpu_ms.{name}")].value;
-    head.raises = vec![raise(path, 1.05, Some(6.0), &["1", "2"], "3364")];
+        |name: &str| flatten(&full())[&format!("old_new.windows-in-house.cpu_ms.{name}")].value;
+    head.raises = vec![raise(path, 5.32, Some(6.0), &["1", "2"], "3364")];
     assert_eq!(against_full(&head).len(), 3);
 
     head.raises = paths
         .iter()
         .map(|name| {
-            let path = format!("performance.linux-native.cpu_ms.{name}");
+            let path = format!("old_new.windows-in-house.cpu_ms.{name}");
             raise(&path, from(name), None, &["1", "2"], "3364")
         })
         .collect();
@@ -366,27 +420,6 @@ fn tightening_and_a_new_platform_need_nothing() {
     head.platforms
         .insert("macos".to_owned(), Contract::Captured);
     assert_eq!(against_full(&head), Vec::<String>::new());
-}
-
-/// A base from while quad-snd was recorded beside the in-house sound still reads
-/// (ticket 3079): its `NewBackend` rows are mandatory ones, and its `old_new` limits and
-/// decoder ratios are numbers this gate no longer has.
-#[test]
-fn a_base_with_quad_snds_half_still_reads() {
-    let old = FULL
-        .replace(
-            "(max_share: 0.03)",
-            "(ratio: Some((max_ratio: 1.05, max_spread: 0.05, slows: true)), max_share: 0.03)",
-        )
-        .replace(
-            "    own: {",
-            "    old_new: {\n        \"windows-in-house\": { \"cpu_ms\": (max_ratio: 5.32, \
-             max_spread: 0.60, slows: true) },\n    },\n    own: {",
-        )
-        .replace("Captured", "NewBackend");
-    assert!(old.contains("old_new") && old.contains("ratio: Some"));
-    let base: Budget = ron::from_str(&old).expect("the old budget reads");
-    assert_eq!(flatten(&base), flatten(&full()));
 }
 
 #[test]

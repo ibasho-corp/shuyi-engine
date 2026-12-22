@@ -73,7 +73,7 @@ text = "a module: an ECS a stage keeps its things in, beside the default arena: 
 
 [[crate]]
 name = "shuyi_sound"
-text = "decoded sound, its WAV, Ogg Vorbis, FLAC and MP3 adapters and the integer mixer every game on `shuyi-app` plays through"
+text = "decoded sound, its WAV, Ogg Vorbis, FLAC and MP3 adapters and an integer mixer, which only the backend of `shuyi-app`'s `in-house-sound` feature plays through yet"
 
 [[crate]]
 name = "shuyi_sound_out"

@@ -37,9 +37,10 @@
 //!   surface, `stack_high_water` and `main!` among it. Its doc-hidden
 //!   `device` module is not checked, and of `main!` only that it exists: a
 //!   change to its arms shows in neither tool.
-//! - `shuyi-app` and `shuyi` without `in-house-sound`, which does nothing: a
-//!   test of the sound gates holds its name (ADR-0252 §2). A base from while
-//!   quad-snd was there can't build it outside the workspace.
+//! - `shuyi-app` without `in-house-sound`, as that one brings CPAL, which
+//!   needs the root's patch (ADR-0075), and the semver check builds a crate
+//!   outside this workspace. `shuyi` without its own `in-house-sound`, which
+//!   turns that one on (ADR-0203).
 //!
 //! - A crate of [`UNCHECKED`] (a proc-macro crate, ticket 3506) is listed
 //!   and never semver-checked, as `cargo-semver-checks` reads library
@@ -168,7 +169,8 @@ pub const API_CRATES: &[ApiCrate] = &[
             "std", "harness", "link", "heap", "capture", "schema", "grid", "dialogue", "bots",
         ]),
     },
-    // Without `in-house-sound`, which does nothing (above).
+    // Its `in-house-sound` can't be built outside this workspace (ADR-0075): the rest,
+    // which is what the semver check's own choice comes to without it.
     ApiCrate {
         name: "shuyi-app",
         features: Features::Only(&[
@@ -184,7 +186,7 @@ pub const API_CRATES: &[ApiCrate] = &[
         name: "shuyi-cli",
         features: Features::Only(&["toy", "jis", "corners"]),
     },
-    // Without `in-house-sound`, as `shuyi-app`.
+    // Its `in-house-sound` turns on `shuyi-app`'s (ADR-0203), left out above.
     ApiCrate {
         name: "shuyi",
         features: Features::Only(&[

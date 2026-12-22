@@ -11,10 +11,10 @@
 //! whose one line says what to do: `scenario <name>`, `perf <burn>` for
 //! the timed workload, `<burn>` being the slowdown it injects in percent (0
 //! for none), `reference` for the fixed workload its CPU is a ratio to
-//! ([`reference`], ticket 3942), or `decoders <pair>` for `shuyi-sound`'s whole
-//! decodes, or `mixer <pair>` for the mixer's offline render, `<pair>` numbering the
-//! run, or, natively, `latency` for how long a play takes to reach the device's
-//! buffer. Every line it says starts
+//! ([`reference`], ticket 3942), or `decoders <pair>` for the old path's whole decodes against
+//! `shuyi-sound`'s, the side first going by `<pair>`, or `mixer <pair>` for the
+//! mixer's offline render, or, on the in-house backend natively, `latency` for how
+//! long a play takes to reach the device's buffer. Every line it says starts
 //! `shuyi-sound-probe: ` and ends in a JSON object: on stderr natively, on the console
 //! on the web.
 //!
@@ -27,6 +27,9 @@ mod reference;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
+use quad_snd::AudioContext;
+#[cfg(not(feature = "in-house-sound"))]
+use quad_snd::Sound;
 use serde::Deserialize;
 use shuyi_app::SoundProbeBackend;
 use shuyi_assets::audio::{AudioManifest, CreditRef, Files, MusicCue, SoundCue};
@@ -63,21 +66,30 @@ const PERF_SETTLE: f64 = 1.5;
 /// these, each at its own moment of the period: what a game hears on average.
 const MARKERS: u32 = 6;
 /// How far apart two markers' moments are at the least, in seconds. The marker
-/// sounds for 0.3 s and the next one may wait up to a period less, so each onset still comes after the last marker's sound has ended.
+/// sounds for 0.3 s and the next one may wait a period less, 93 ms on quad-snd
+/// natively, so each onset still comes after the last marker's sound has ended.
 const MARKER_APART: f64 = 0.45;
-/// How long the stretch is that each marker's moment falls in, in seconds: 4,096
-/// frames at the sink's 44,100 Hz, several of any output's periods. The six moments
-/// take a sixth of it each. The limits in `budget.ron` were calibrated on it (ticket
-/// 4227), so it changes only with a new calibration.
-const MARKER_SPREAD: f64 = 4096.0 / 44_100.0;
-/// How far apart the markers' stretches begin, in seconds: whole stretches, five of
-/// them between two, which keeps the markers [`MARKER_APART`] apart.
-const MARKER_EVERY: f64 = 6.0 * MARKER_SPREAD;
+/// quad-snd's native mix block, in seconds: 4,096 frames at the sink's 44,100 Hz,
+/// the longest period of any backend's output.
+const QUAD_SND_BLOCK: f64 = 4096.0 / 44_100.0;
+/// How long the stretch is that each marker's moment falls in, in seconds: one of
+/// quad-snd's blocks, many of every other output's periods.
+const MARKER_SPREAD: f64 = QUAD_SND_BLOCK;
+/// How far apart the markers' stretches begin, in seconds: whole blocks of
+/// quad-snd's, so each stretch lies at one place in them, and the six moments, a
+/// sixth of the stretch each, cover a block evenly. quad-snd's wait is its block's
+/// sawtooth to 1.7 ms (calibration run 50455582119, on Linux): with stretches 0.55
+/// s apart, which drifted 7 ms a marker against the block, a run's mean moved by
+/// 9.6 ms from one run to the next. Five blocks between stretches keep the markers
+/// [`MARKER_APART`] apart.
+const MARKER_EVERY: f64 = 6.0 * QUAD_SND_BLOCK;
 // The next stretch begins far enough past the last that its marker is the least apart.
 const _: () = assert!(MARKER_EVERY - MARKER_SPREAD >= MARKER_APART);
-/// How many whole decodes the decoder measure is the mean of, and how long
+/// How many whole decodes one decoder measure is the sum of, the slowdown it
+/// injects into a third measure of the new side, in percent, and how long
 /// `corpus/long`, which they decode, plays, in milliseconds.
-const DECODER_DECODES: u32 = 6;
+const DECODER_DECODES: u32 = 3;
+const DECODER_BURN: u32 = 100;
 const DECODER_AUDIO_MS: u32 = 10_000;
 /// The mixer's measure: the voices it mixes (as the most a backend makes when a
 /// manifest doesn't say), how long a sound it renders, in milliseconds, in blocks of
@@ -91,6 +103,27 @@ const MIXER_BURN: u32 = 100;
 /// How long the sound plays on after the measure, in seconds, so that what is
 /// still on its way to the sink isn't cut off with the process.
 const PERF_DRAIN: f64 = 0.5;
+/// How long quad-snd's decodes wait, untimed, before each measure, in seconds
+/// (ticket 4044). quad-snd hands each decoded sound to its audio thread, which frees
+/// it at its next callback once deleted: unwaited, the WAV decodes' eight sounds were
+/// freed during the Ogg decodes in the runs without a slowdown, but before them in
+/// the slowed runs, whose spin after the WAV decodes gave the thread its time. On
+/// macOS that made the slowed runs' own Ogg decodes 0.876 of the others' (median of
+/// 40 jobs), and the doubling read as little as 1.41. The in-house decodes free
+/// nothing on another thread, and read 0.999.
+#[cfg(not(feature = "in-house-sound"))]
+const PERF_FREED: f64 = 0.25;
+/// The least a scenario settles on quad-snd natively, in milliseconds, its clock
+/// starting no sooner after the loads (ticket 3998). quad-snd's output opens with the
+/// first sound loaded, and a sound it takes as the loads end can play with nothing
+/// queued ahead of it: on Windows, 19 markers of 200 in calibration run 49484649929
+/// played at once, and the sound after each a whole buffer later, 4,096 frames,
+/// against a marker. None did in a scenario that settled first. On Linux and macOS
+/// the marker waited about 35 ms longer than the sound after it. Half a second: each
+/// of the 19 played within 12 ms of its step, so the output was steady that soon
+/// after the loads.
+const OLD_SETTLE_MS: u32 = 500;
+
 /// The part of `scenarios.ron` the probe reads; the gate reads the rest.
 #[derive(Deserialize)]
 struct Plan {
@@ -104,7 +137,8 @@ struct Plan {
 #[derive(Deserialize)]
 struct Scenario {
     name: String,
-    /// Done before the clock starts, with `settle` milliseconds to finish.
+    /// Done before the clock starts, with `settle` milliseconds to finish
+    /// ([`settle_ms`]: no less than [`OLD_SETTLE_MS`] on quad-snd natively).
     #[serde(default)]
     setup: Vec<Action>,
     #[serde(default)]
@@ -186,7 +220,7 @@ async fn run() -> Result<(), String> {
             let pair: u32 = pair.parse().map_err(|e| format!("pair {pair}: {e}"))?;
             mixer(pair).await
         }
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(all(feature = "in-house-sound", not(target_arch = "wasm32")))]
         ["latency"] => latency().await,
         _ => Err(format!("probe.txt says {order:?}")),
     }
@@ -276,6 +310,23 @@ fn wall_seconds() -> f64 {
     }
 }
 
+/// Whether this probe plays through quad-snd natively, where [`OLD_SETTLE_MS`] holds.
+const OLD_NATIVE: bool = cfg!(all(
+    not(feature = "in-house-sound"),
+    not(target_arch = "wasm32")
+));
+
+/// How long `scenario` settles before its clock starts, in milliseconds: its own
+/// `settle`, and on quad-snd natively no less than [`OLD_SETTLE_MS`], so that its
+/// marker waits in the output as every later sound does (ticket 3998).
+fn settle_ms(scenario: &Scenario) -> u32 {
+    if OLD_NATIVE {
+        scenario.settle.max(OLD_SETTLE_MS)
+    } else {
+        scenario.settle
+    }
+}
+
 async fn play_scenario(plan: &Plan, scenario: &Scenario) -> Result<(), String> {
     let mut backend = SoundProbeBackend::default();
     let mut player = player(plan, &mut backend).await?;
@@ -287,7 +338,7 @@ async fn play_scenario(plan: &Plan, scenario: &Scenario) -> Result<(), String> {
     }
     player.play(&mut backend, &requests, &music, seconds());
     wait_for_gesture().await;
-    let settle = seconds() + f64::from(scenario.settle) / 1000.0;
+    let settle = seconds() + f64::from(settle_ms(scenario)) / 1000.0;
     while seconds() < settle {
         player.play(&mut backend, &[], &[], seconds());
         tick().await;
@@ -336,14 +387,14 @@ async fn play_scenario(plan: &Plan, scenario: &Scenario) -> Result<(), String> {
     Ok(())
 }
 
-/// When the output's system first called for samples, and first took sound:
+/// When the in-house output's system first called for samples, and first took sound:
 /// in milliseconds from the output's open (`*_from_open_ms`), and on the
 /// scenario's clock, whose 0 is its first step (`*_at_ms`, below 0 before it). `null`
 /// for one that never came. A sound asked for at 0 is heard no sooner than
 /// `first_sound_at_ms`. Last, how long the game's thread waited as the output
 /// opened: on the device's rate (`rate_hold_ms`) and on the open (`open_hold_ms`).
 fn say_firsts(backend: &SoundProbeBackend, started: f64) {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(feature = "in-house-sound", not(target_arch = "wasm32")))]
     {
         let (call, sound) = backend.output_firsts();
         let opened = backend.output_opened();
@@ -387,15 +438,15 @@ fn say_firsts(backend: &SoundProbeBackend, started: f64) {
             r#"{{"event":"firsts","opened_at_ms":{opened_at},"first_callback_from_open_ms":{call_open},"first_sound_from_open_ms":{sound_open},"first_callback_at_ms":{call_at},"first_sound_at_ms":{sound_at},"rate_hold_ms":{rate_hold},"open_hold_ms":{open_hold}}}"#
         ));
     }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(not(all(feature = "in-house-sound", not(target_arch = "wasm32"))))]
     let _ = (backend, started);
 }
 
-/// What the output went through natively: streams built again, callbacks
+/// What the in-house output went through natively: streams built again, callbacks
 /// silent for the lock, callbacks that found the buffer empty, and whether its
 /// thread was raised. A gap in a recording with no dry callback isn't the output's.
 fn say_output(backend: &SoundProbeBackend) {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(feature = "in-house-sound", not(target_arch = "wasm32")))]
     {
         let (rebuilds, silent) = backend.output_stats();
         let (dry, raised) = backend.output_dry();
@@ -437,17 +488,17 @@ fn say_output(backend: &SoundProbeBackend) {
             &backend.stream_stats(),
         ));
     }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(not(all(feature = "in-house-sound", not(target_arch = "wasm32"))))]
     let _ = backend;
 }
 
-/// The output and its tracks now, at a step's moment `at` (ticket 3365): the
+/// The in-house output and tracks now, at a step's moment `at` (ticket 3365): the
 /// output's counts so far, the loudest sample the mix gave it since the step before
 /// (`mix_peak`, of 32,767), the tracks playing and each one fed now. Beside what a
 /// listener heard at that moment, it says *when* a sound stopped, and whether the mix
 /// stopped giving it or what was below the mix stopped playing it.
 fn say_state(backend: &mut SoundProbeBackend, at: u32) {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(feature = "in-house-sound", not(target_arch = "wasm32")))]
     {
         let (rebuilds, _) = backend.output_stats();
         let (calls, frames) = backend.output_calls();
@@ -461,13 +512,13 @@ fn say_state(backend: &mut SoundProbeBackend, at: u32) {
             r#"{{"event":"state","at":{at},"rebuilds":{rebuilds},"errors":{errors},"stalls":{stalls},"callbacks":{calls},"frames":{frames},"device":"{device}","rebuilt_because":"{rebuilt}","mix_peak":{peak},"streams_playing":{playing},"tracks":[{tracks}]}}"#
         ));
     }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(not(all(feature = "in-house-sound", not(target_arch = "wasm32"))))]
     let _ = (backend, at);
 }
 
 /// Each track's file, the frames a mix waited on its ring and its lowest margin, as
 /// JSON objects joined by commas.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(feature = "in-house-sound", not(target_arch = "wasm32")))]
 fn tracks_json(tracks: &[(String, u64, Option<usize>)]) -> String {
     let tracks: Vec<String> = tracks
         .iter()
@@ -482,12 +533,12 @@ fn tracks_json(tracks: &[(String, u64, Option<usize>)]) -> String {
     tracks.join(",")
 }
 
-/// What the feeder went through (ticket 3320): whether its thread was
+/// What the in-house feeder went through (ticket 3320): whether its thread was
 /// raised, and for each track the frames a mix waited on its ring (`stalled`) and
 /// the fewest frames its ring held when the worker came round (`lowest`, its
 /// margin; `null` if it never came round after the first fill). A stall delays the
 /// track: a gap where the output never ran dry may be one.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(feature = "in-house-sound", not(target_arch = "wasm32")))]
 fn streams_line(raised: bool, tracks: &[(String, u64, Option<usize>)]) -> String {
     format!(
         r#"{{"event":"streams","raised":{raised},"tracks":[{}]}}"#,
@@ -560,8 +611,8 @@ fn request(
 /// could (ticket 4227): the `n`th at `n` times [`MARKER_EVERY`], and a moment of its
 /// own within [`MARKER_SPREAD`] past that. The spread is cut in a stretch for each
 /// marker, and each marker takes one, in an order and at a place in it that `seed`
-/// draws: over a run the plays fall all over the output's period, and no two runs
-/// alike.
+/// draws: over a run the plays fall all over the output's period, evenly over
+/// quad-snd's block, and no two runs alike.
 fn marker_moments(seed: u64) -> Vec<f64> {
     let mut chance = Chance(seed);
     let mut stretches: Vec<(u64, u32)> = (0..MARKERS).map(|n| (chance.next(), n)).collect();
@@ -614,7 +665,7 @@ async fn play_markers(
 
 /// A marker's play and its step, whose wall clock `capture.py` sets against the
 /// marker's onset in the recording for its latency; `at` is its moment after the
-/// first could play, in milliseconds. Natively, the step
+/// first could play, in milliseconds. On the in-house backend natively, the step
 /// also says when the callback that took the play came, from the step's own moment
 /// (`taken_ms`): what the play's moment within the output's period decides, which
 /// `capture.py` takes off the latency for the output's own path (ticket 3385). Both
@@ -627,15 +678,15 @@ fn play_marker(
     requests: &[SoundRequest],
     at: f64,
 ) {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(feature = "in-house-sound", not(target_arch = "wasm32")))]
     let asked = std::time::Instant::now();
     player.play(backend, requests, &[], seconds());
     // The step's moment, on both clocks at once.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(feature = "in-house-sound", not(target_arch = "wasm32")))]
     let stepped = std::time::Instant::now();
     let wall = wall_seconds();
     let taken = String::new();
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(feature = "in-house-sound", not(target_arch = "wasm32")))]
     let taken = backend.taken_ms_since(asked).map_or(taken, |taken| {
         let playing = (stepped - asked).as_secs_f64() * 1000.0;
         format!(r#","taken_ms":{:.3}"#, taken - playing)
@@ -659,6 +710,14 @@ async fn perf(plan: &Plan, burn: u32) -> Result<(), String> {
         ogg = read("corpus/long.ogg").await?;
     }
     measure("file_io_ms", burned(timed, burn) * 1000.0);
+
+    #[cfg(not(feature = "in-house-sound"))]
+    let ctx = {
+        let timed = seconds();
+        let ctx = AudioContext::new();
+        measure("context_ms", burned(timed, burn) * 1000.0);
+        ctx
+    };
 
     let mut backend = SoundProbeBackend::default();
     let mut player = player(plan, &mut backend).await?;
@@ -714,6 +773,8 @@ async fn perf(plan: &Plan, burn: u32) -> Result<(), String> {
         tick().await;
         burned(tick_started, burn);
     }
+    #[cfg(all(not(feature = "in-house-sound"), not(target_arch = "wasm32")))]
+    let window_ms = (seconds() - started) * 1000.0;
     if let (Some(before), Some(after)) = (cpu, cpu_ns()) {
         #[allow(clippy::cast_precision_loss)]
         measure("cpu_ms", (after - before) as f64 / 1e6);
@@ -726,12 +787,134 @@ async fn perf(plan: &Plan, burn: u32) -> Result<(), String> {
     }
     player.stop_all(&mut backend);
     say_output(&backend);
-    // Before the decodes, whose whole files pile up: this is what playing holds.
+    // Before the decodes: quad-snd frees each on its mixer thread, so how many
+    // pile up in the allocator depends on that thread's timing, and identical runs
+    // peaked anywhere from 33 to 82 MB. This is what playing holds.
     if let Some(kib) = peak_kib() {
         measure("peak_kib", kib);
     }
 
-    perf_decodes(&wav, &ogg, burn)
+    #[cfg(not(feature = "in-house-sound"))]
+    perf_decodes_old(&ctx, &wav, &ogg, burn).await;
+    #[cfg(all(not(feature = "in-house-sound"), not(target_arch = "wasm32")))]
+    decode_ahead(plan, ctx, window_ms)?;
+    #[cfg(feature = "in-house-sound")]
+    perf_decodes_new(&wav, &ogg, burn)?;
+    Ok(())
+}
+
+/// The workload's music, decoded once more the way quad-snd loads it natively (ticket
+/// 3377): whole, on a `music-load` thread, as `native_music`'s `Music::load` does
+/// before the clock starts. The in-house backend decodes as it plays, inside the
+/// window, so its `cpu_ms` holds its music's decoding and quad-snd's doesn't: each
+/// track says what its decode ran for on its own thread, in `cpu_ms`'s unit
+/// ([`thread_cpu`]), its length and the window's, and `capture.py` charges the old
+/// side of `old-new` the share of it the window played. The browser decodes ahead on
+/// both pages, so it charges nothing there.
+#[cfg(all(not(feature = "in-house-sound"), not(target_arch = "wasm32")))]
+fn decode_ahead(plan: &Plan, mut ctx: AudioContext, window_ms: f64) -> Result<(), String> {
+    for cue in ["music_a", "music_b"] {
+        let (file, length_ms) = plan
+            .music
+            .get(cue)
+            .ok_or_else(|| format!("no music cue {cue} in the plan"))?;
+        let path = format!("corpus/{file}");
+        let bytes = std::fs::read(&path).map_err(|e| format!("{path}: {e}"))?;
+        let decoding = std::thread::Builder::new()
+            .name("music-load".to_owned())
+            .spawn(move || {
+                let before = thread_cpu();
+                let sound = Sound::load(&ctx, &bytes);
+                let ran = thread_cpu()
+                    .zip(before)
+                    .map(|(after, before)| after - before);
+                (ctx, sound, ran)
+            })
+            .map_err(|e| format!("the music-load thread didn't start: {e}"))?;
+        let (back, sound, ran) = decoding
+            .join()
+            .map_err(|_| format!("{path}: quad-snd's decode failed"))?;
+        ctx = back;
+        sound.delete(&ctx);
+        let ran = ran.ok_or_else(|| "this system says no thread's own time".to_owned())?;
+        say(&format!(
+            r#"{{"event":"decoded_ahead","cue":"{cue}","cpu_ms":{ran:.3},"length_ms":{length_ms},"window_ms":{window_ms:.1}}}"#
+        ));
+    }
+    Ok(())
+}
+
+/// What the calling thread has run for, in the unit `cpu_ms` has on this system:
+/// millions of cycles on Windows, as `capture.py` reads the process's
+/// (`QueryThreadCycleTime`, the thread's own); elsewhere milliseconds, of its
+/// `schedstat` on Linux as [`cpu_ns`] reads each thread's, and of its CPU clock on
+/// macOS. `None` where the system says nothing.
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    any(test, not(feature = "in-house-sound"))
+))]
+#[allow(clippy::cast_precision_loss)]
+fn thread_cpu() -> Option<f64> {
+    #[cfg(target_os = "linux")]
+    let ran = {
+        let stat = std::fs::read_to_string("/proc/thread-self/schedstat").ok()?;
+        stat.split_whitespace().next()?.parse::<u64>().ok()
+    };
+    #[cfg(windows)]
+    let ran = thread_cycles();
+    #[cfg(target_os = "macos")]
+    let ran = thread_clock_ns();
+    #[cfg(not(any(target_os = "linux", windows, target_os = "macos")))]
+    let ran: Option<u64> = None;
+    // Nanoseconds to milliseconds, or cycles to millions of them.
+    ran.map(|ran| ran as f64 / 1e6)
+}
+
+/// The calling thread's cycles so far (`QueryThreadCycleTime`).
+// The platform's `unsafe` (game ADR-0034): one system call, as the backend's own.
+#[cfg(all(windows, any(test, not(feature = "in-house-sound"))))]
+#[allow(unsafe_code)]
+fn thread_cycles() -> Option<u64> {
+    use std::ffi::c_void;
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetCurrentThread() -> *mut c_void;
+        fn QueryThreadCycleTime(thread: *mut c_void, cycles: *mut u64) -> i32;
+    }
+    let mut cycles = 0_u64;
+    // SAFETY: `GetCurrentThread` returns a pseudo-handle that needs no closing and
+    // stays valid on this thread, and `cycles` is a live `u64` the call writes once.
+    let read = unsafe { QueryThreadCycleTime(GetCurrentThread(), &raw mut cycles) };
+    (read != 0).then_some(cycles)
+}
+
+/// The calling thread's CPU time so far, in nanoseconds (`clock_gettime` of
+/// `CLOCK_THREAD_CPUTIME_ID`, `<time.h>`).
+// The platform's `unsafe` (game ADR-0034): one system call, as the backend's own.
+#[cfg(all(target_os = "macos", any(test, not(feature = "in-house-sound"))))]
+#[allow(unsafe_code)]
+fn thread_clock_ns() -> Option<u64> {
+    /// `struct timespec` on a 64-bit Apple system: two `long`s.
+    #[repr(C)]
+    struct Timespec {
+        seconds: i64,
+        nanoseconds: i64,
+    }
+    /// `CLOCK_THREAD_CPUTIME_ID` in `<time.h>`.
+    const THREAD_CLOCK: u32 = 16;
+    unsafe extern "C" {
+        fn clock_gettime(clock: u32, time: *mut Timespec) -> i32;
+    }
+    let mut time = Timespec {
+        seconds: 0,
+        nanoseconds: 0,
+    };
+    // SAFETY: `time` is a live `timespec` the call writes once, and the clock is
+    // one `<time.h>` names.
+    let read = unsafe { clock_gettime(THREAD_CLOCK, &raw mut time) };
+    let seconds = u64::try_from(time.seconds).ok()?;
+    let nanoseconds = u64::try_from(time.nanoseconds).ok()?;
+    (read == 0).then_some(seconds * 1_000_000_000 + nanoseconds)
 }
 
 /// The reference workload ([`reference`]): its passes, one a tick of the loop as the
@@ -764,15 +947,40 @@ async fn run_reference() -> Result<(), String> {
     Ok(())
 }
 
-/// The workload's whole decodes.
-fn perf_decodes(wav: &[u8], ogg: &[u8], burn: u32) -> Result<(), String> {
+/// The workload's whole decodes, the old backend's way.
+#[cfg(not(feature = "in-house-sound"))]
+#[cfg_attr(not(target_arch = "wasm32"), allow(clippy::unused_async))]
+async fn perf_decodes_old(ctx: &AudioContext, wav: &[u8], ogg: &[u8], burn: u32) {
+    for (metric, bytes) in [("decode_wav_ms", wav), ("decode_ogg_ms", ogg)] {
+        // Every side the same: what the audio thread still frees is freed first.
+        let freed = seconds() + PERF_FREED;
+        while seconds() < freed {
+            tick().await;
+        }
+        let timed = seconds();
+        for _ in 0..PERF_DECODES {
+            let sound = Sound::load(ctx, bytes);
+            // The browser decodes in the background; natively it is done.
+            #[cfg(target_arch = "wasm32")]
+            while !sound.is_loaded() {
+                tick().await;
+            }
+            sound.delete(ctx);
+        }
+        say_measure(metric, burned(timed, burn) * 1000.0);
+    }
+}
+
+/// The workload's whole decodes, the new backend's way.
+#[cfg(feature = "in-house-sound")]
+fn perf_decodes_new(wav: &[u8], ogg: &[u8], burn: u32) -> Result<(), String> {
     for (metric, kind, bytes) in [
         ("decode_wav_ms", Kind::Wav, wav),
         ("decode_ogg_ms", Kind::Ogg, ogg),
     ] {
         let timed = seconds();
         for _ in 0..PERF_DECODES {
-            decode_whole(kind, bytes)?;
+            decode_new(kind, bytes)?;
         }
         say_measure(metric, burned(timed, burn) * 1000.0);
     }
@@ -788,7 +996,7 @@ fn say_measure(metric: &str, value: f64) {
 
 /// How long a play takes to reach the device's buffer, a hundred times at a phase of
 /// its own, at no volume, so that it can be measured on a machine someone is at.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(feature = "in-house-sound", not(target_arch = "wasm32")))]
 async fn latency() -> Result<(), String> {
     use shuyi_platform::audio::player::Backend;
 
@@ -834,7 +1042,7 @@ enum Kind {
 }
 
 /// `bytes` decoded whole by `shuyi-sound`.
-fn decode_whole(kind: Kind, bytes: &[u8]) -> Result<(), String> {
+fn decode_new(kind: Kind, bytes: &[u8]) -> Result<(), String> {
     let limits = Limits::default();
     let pcm = match kind {
         Kind::Wav => WavSource::new(bytes, &limits).and_then(|mut s| read_all(&mut s, &limits)),
@@ -844,23 +1052,63 @@ fn decode_whole(kind: Kind, bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
-/// `shuyi-sound`'s whole decodes: one line per kind of file, in milliseconds per
-/// decode, which the gate reads as a share of the sound's length. One decode goes
-/// untimed first, as a process's first pays for what later ones find ready (ticket
-/// 2044).
+/// [`DECODER_DECODES`] whole decodes by `shuyi-sound`, in milliseconds, with
+/// `burn` percent more.
+fn timed_new(kind: Kind, bytes: &[u8], burn: u32) -> Result<f64, String> {
+    let timed = seconds();
+    for _ in 0..DECODER_DECODES {
+        decode_new(kind, bytes)?;
+    }
+    Ok(burned(timed, burn) * 1000.0)
+}
+
+/// [`DECODER_DECODES`] whole decodes by the old path, in milliseconds.
+#[cfg_attr(not(target_arch = "wasm32"), allow(clippy::unused_async))]
+async fn timed_old(ctx: &AudioContext, bytes: &[u8]) -> f64 {
+    use quad_snd::Sound;
+
+    let timed = seconds();
+    for _ in 0..DECODER_DECODES {
+        let sound = Sound::load(ctx, bytes);
+        // The browser decodes in the background; natively it is done.
+        #[cfg(target_arch = "wasm32")]
+        while !sound.is_loaded() {
+            tick().await;
+        }
+        sound.delete(ctx);
+    }
+    (seconds() - timed) * 1000.0
+}
+
+/// Old against new on the same bytes in the same process, then the new side
+/// slowed: one line per kind of file, in milliseconds per decode. Each side
+/// decodes once untimed first, as a process's first decode pays for what later
+/// ones find ready, then they take turns old, new, new, old (new first by
+/// `pair`), so neither is always measured just after the other (ticket 2044).
 async fn decoders(pair: u32) -> Result<(), String> {
     let wav = read("corpus/long.wav").await?;
     let ogg = read("corpus/long.ogg").await?;
+    let ctx = AudioContext::new();
     wait_for_gesture().await;
+    let per_decode = |ms: f64, measures: u32| ms / f64::from(measures * DECODER_DECODES);
     for (file, kind, bytes) in [("wav", Kind::Wav, &wav), ("ogg", Kind::Ogg, &ogg)] {
-        decode_whole(kind, bytes)?;
-        let timed = seconds();
-        for _ in 0..DECODER_DECODES {
-            decode_whole(kind, bytes)?;
-        }
-        let ms = (seconds() - timed) * 1000.0 / f64::from(DECODER_DECODES);
+        timed_old(&ctx, bytes).await;
+        timed_new(kind, bytes, 0)?;
+        let (old, new) = if pair.is_multiple_of(2) {
+            let first = timed_old(&ctx, bytes).await;
+            let new = timed_new(kind, bytes, 0)? + timed_new(kind, bytes, 0)?;
+            (first + timed_old(&ctx, bytes).await, new)
+        } else {
+            let first = timed_new(kind, bytes, 0)?;
+            let old = timed_old(&ctx, bytes).await + timed_old(&ctx, bytes).await;
+            (old, first + timed_new(kind, bytes, 0)?)
+        };
+        let burn = timed_new(kind, bytes, DECODER_BURN)?;
         say(&format!(
-            r#"{{"event":"decode","file":"{file}","pair":{pair},"ms":{ms:.3},"audio_ms":{DECODER_AUDIO_MS}}}"#
+            r#"{{"event":"decode","file":"{file}","pair":{pair},"old":{:.3},"new":{:.3},"burn":{:.3},"audio_ms":{DECODER_AUDIO_MS}}}"#,
+            per_decode(old, 2),
+            per_decode(new, 2),
+            per_decode(burn, 1),
         ));
     }
     Ok(())
@@ -1013,9 +1261,37 @@ fn block_on(future: impl Future<Output = ()>) {
 mod tests {
     use super::*;
 
+    /// The scenarios the gates play, read as the test runs: no build reads them.
+    fn plan() -> Plan {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tools/sound-parity/scenarios.ron"
+        );
+        let text = std::fs::read_to_string(path).expect("scenarios.ron is there");
+        ron::de::from_str(&text).expect("scenarios.ron reads")
+    }
+
+    /// Every scenario's clock starts at least [`OLD_SETTLE_MS`] after the loads on
+    /// quad-snd natively, so that no marker plays before quad-snd's output holds a
+    /// buffer ahead of it (ticket 3998); on the other backends at its own `settle`.
+    #[test]
+    fn a_scenarios_clock_starts_once_quad_snds_output_is_steady() {
+        let plan = plan();
+        assert!(plan.scenarios.iter().any(|s| s.settle < OLD_SETTLE_MS));
+        for scenario in &plan.scenarios {
+            let settle = settle_ms(scenario);
+            if OLD_NATIVE {
+                assert!(settle >= OLD_SETTLE_MS, "{}: {settle} ms", scenario.name);
+                assert!(settle >= scenario.settle, "{}: {settle} ms", scenario.name);
+            } else {
+                assert_eq!(settle, scenario.settle, "{}", scenario.name);
+            }
+        }
+    }
+
     /// The perf workload's markers (ticket 4227) each fall in a stretch of their own
-    /// of the spread, every stretch taken once, so their moments cover the spread and
-    /// every shorter period; each comes
+    /// of the spread, every stretch taken once, at one place in quad-snd's blocks, so
+    /// their moments cover its block evenly and every shorter period; each comes
     /// [`MARKER_APART`] after the last at the least, so no onset is lost under the
     /// marker before; and runs differ.
     #[test]
@@ -1042,10 +1318,31 @@ mod tests {
             assert_eq!(every, ["0", "1", "2", "3", "4", "5"], "{seed}: {moments:?}");
             orders.insert(taken.join(""));
         }
-        assert!(
-            (MARKER_SPREAD - 0.092_88).abs() < 1e-4,
-            "what the limits were calibrated on"
-        );
+        let blocks = MARKER_EVERY / QUAD_SND_BLOCK;
+        assert!((blocks - blocks.round()).abs() < 1e-9, "{blocks} blocks");
+        assert!((MARKER_SPREAD - 0.092_88).abs() < 1e-4, "quad-snd's block");
         assert!(orders.len() > 100, "{} orders of 200", orders.len());
+    }
+
+    /// The decode ahead is charged what its own thread ran (ticket 3377): a thread's
+    /// own time rises with its work, and not while it sleeps, as other threads run.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_threads_own_time_counts_its_work_and_not_its_sleep() {
+        let ran = || thread_cpu().expect("this system says a thread's own time");
+        let wait = std::time::Duration::from_millis(50);
+        let start = ran();
+        std::thread::sleep(wait);
+        let slept = ran() - start;
+        let start = ran();
+        let clock = std::time::Instant::now();
+        while clock.elapsed() < wait {
+            core::hint::spin_loop();
+        }
+        let worked = ran() - start;
+        assert!(
+            worked > 0.0 && worked > slept * 10.0,
+            "worked {worked}, slept {slept}"
+        );
     }
 }

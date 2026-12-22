@@ -26,7 +26,12 @@ The profiles are the engine's
 for its own backend, with phones and the Switch planned.
 
 On the macroquad backend, sound plays through the engine's own mixer and its output on each
-system.
+system. The engine's old sound library, quad-snd, is still there until it leaves the engine: a
+game goes back to it by turning `shuyi`'s default features off and naming the rest
+(`default-features = false, features = ["std", "app", "system-languages", "grid", "dialogue",
+"cinematic", "bots"]`), and `default-features = false` on `shuyi-app` where it names it. While
+both are in the engine, a game's root `Cargo.toml` keeps the `[patch.crates-io]` line of
+`quad-alsa-sys` that `shuyi new` wrote, which lets the two share a build.
 
 **Exporting** means making the package a player downloads. The order to work in is: list your
 targets, check against them, and export.
@@ -716,8 +721,8 @@ account, so a game asks before it sends one anywhere ([the
 logs](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/platform-backends.md#logs)).
 
 At the next start the game's load hears of it once, in `Setup::last_crash`: whether the player sees
-anything, and in what words, is up to the game. A panic the game survived, like one on a
-thread of its own, keeps its report but isn't offered as a crash. A game that gives `Start::crash_record` a function
+anything, and in what words, is up to the game. A panic the game survived, like a sound library's on a
+machine with no sound card, keeps its report but isn't offered as a crash. A game that gives `Start::crash_record` a function
 writing its record of play (the record its `replay` reads) gets that in the report too, on a computer,
 so a crash can be replayed to the panic; a game on the short path gives it to `BasicGame::crash_record`.
 A release build adds the record only if the game asks, with `CrashReports::with_record_in_release` or

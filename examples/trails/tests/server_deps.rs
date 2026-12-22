@@ -10,7 +10,15 @@ use std::process::Command;
 
 /// The crates the server build must not link: the window, the audio, and
 /// the macroquad backend.
-const DENIED: &[&str] = &["macroquad", "miniquad", "shuyi-app", "shuyi-sound-out"];
+const DENIED: &[&str] = &[
+    "macroquad",
+    "miniquad",
+    "shuyi-app",
+    "quad-snd",
+    // The in-house sound's output: giving up the sound replacement takes
+    // this line out (`tools/sound-parity/footprint.ron`).
+    "shuyi-sound-out",
+];
 
 /// Each package of the server build's dependency tree, by name.
 fn server_tree() -> Vec<String> {

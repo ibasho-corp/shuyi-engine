@@ -95,7 +95,8 @@ fn judged(cells: &[(&str, &str)]) -> Job {
 fn the_checked_in_ledger_parses_and_names_open_tickets() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let text = std::fs::read_to_string(root.join(LEDGER)).unwrap();
-    // An empty ledger is a valid one.
+    // An empty ledger is a valid one (as giving up the sound replacement
+    // leaves it).
     let ledger = parse(&text).unwrap();
     let open: Vec<String> = std::fs::read_dir(root.join("tickets/open"))
         .unwrap()
@@ -997,7 +998,8 @@ fn every_workflow_installs_the_nextest_the_ledgers_parser_reads() {
     }
     assert_eq!(errors, Vec::<String>::new());
     // The install whose logs the ledger reads: CI's `test` job. (How many
-    // others there are changes.)
+    // others there are changes, as giving up the sound replacement removes
+    // the mutation run of its adapters.)
     let ci = std::fs::read_to_string(root.join("ci.yml")).unwrap();
     assert!(
         ci.contains(&format!("{INSTALL_TOOL} cargo-nextest@{NEXTEST}")),

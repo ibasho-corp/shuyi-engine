@@ -383,7 +383,8 @@ fn the_workflows_install_the_api_jobs_tools_and_run_api_text() {
 fn site_crates_pairs_each_crate_of_api_toml_with_its_check() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let crates = site_crates(&root).unwrap();
-    // Not a count, which each new crate would change.
+    // Not a count: the `sound-give-up` job runs the tests with the sound
+    // crates removed from api.toml.
     for Documented { row, entry } in &crates {
         assert_eq!(entry.name.replace('-', "_"), row.name);
     }

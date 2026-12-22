@@ -1,4 +1,4 @@
-# The sound gates (CI's `sound-parity` job, CI only)
+# The sound parity gates (CI's `sound-parity` job, CI only)
 
 On a pull request or a push that changes a sound path, the `sound-parity` job
 records what the backend really emits, natively and in Chromium, and holds it to expected

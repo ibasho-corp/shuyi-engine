@@ -564,7 +564,9 @@ jobs:
             echo "::error::hello-grid exited $code after a panic on purpose, not 101"
             exit 1
           fi
-          # Exactly one report is the panic on purpose.
+          # The runner has no sound card, so quad-snd's own threads panic
+          # too ("Can't open PCM device") and write reports of their own:
+          # exactly one report is the panic on purpose.
           mapfile -t reports < <(grep -l 'message: "a panic on purpose (SHUYI_PANIC_AT_FRAME)"' "$data"/shuyi-hello-grid/crash-*.ron)
           if [ "${#reports[@]}" != 1 ]; then
             echo "::error::not one report of the panic on purpose under $data: ${reports[*]}"
@@ -577,7 +579,7 @@ jobs:
           grep -q 'top_screen: Some("title"),' "${reports[0]}"
           grep -q 'record: None,' "${reports[0]}"
           grep -q 'fatal: true,' "${reports[0]}"
-          # A report of another thread's panic is kept, and none is fatal (3095).
+          # quad-snd's threads' reports are kept, and none is fatal (3095).
           survived=$(grep -L 'message: "a panic on purpose (SHUYI_PANIC_AT_FRAME)"' "$data"/shuyi-hello-grid/crash-*.ron || true)
           for report in $survived; do
             if grep -q 'fatal: true,' "$report"; then
@@ -1025,11 +1027,12 @@ jobs:
         run: bash scripts/setup-linux.sh
       - run: cargo xtask exercises
 
-  # What the sound backend really emits (ticket 2573, ADR-0066), recorded from
-  # a PulseAudio null sink natively and from Chromium on the real loader, held
-  # to expected signals, to itself and to its speed.
-  # tools/sound-parity/README.md says what each cell means. No cell may be
-  # skipped: missing, stale or silent evidence fails.
+  # The first gate on leaving quad-snd (ticket 2573, ADR-0066): what the
+  # backend really emits, recorded from a PulseAudio null sink natively and
+  # from Chromium on the real loader, held to expected signals, to itself and
+  # to its speed. tools/sound-parity/README.md says what each cell means. No
+  # replacement work starts without it passing, and no cell may be skipped:
+  # missing, stale or silent evidence fails.
   # sound-parity.yml holds its jobs: the Linux and web recordings with the
   # judge of every cell, and the Windows (ticket 3031) and macOS (ticket 3360)
   # recordings before it. calibrate.yml runs the same jobs N times (ticket 2064).
@@ -1047,6 +1050,52 @@ jobs:
     uses: ./.github/workflows/sound-parity.yml
     with:
       ports: ${{ github.event_name != 'pull_request' }}
+
+  # Nick can scrap the sound replacement in one session at any stage until
+  # quad-snd is removed (ADR-0068): this really does it, and builds what is
+  # left, so the way back can't rot while nobody is looking. Every push runs
+  # it, as a mention of the chain in any file can break it. What is left's
+  # docs, links, platform facts, skill loaders and mentions are checked in
+  # `tickets`, on every push (ticket 4239): a docs-only push reuses this
+  # job's result.
+  sound-give-up:
+    name: sound-give-up
+    needs: changes
+    if: needs.changes.outputs.sound == 'true' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      # Depth 2 holds the merge ref's first parent, the base's tip, which
+      # `check-docs` holds the ADR index to (ticket 3565).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - run: bash scripts/install-rust.sh
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+      - name: Set up Linux
+        run: bash scripts/setup-linux.sh
+      - name: Give up, in this checkout
+        run: cargo xtask sound-parity give-up --apply
+      # The book's project is games of their own, each with its lock: giving up
+      # takes the sound crates out of them, and Cargo drops what only those needed
+      # as each resolves again, as the root's does in the next step (ticket 3084).
+      - name: The book's project resolves again without it
+        run: |
+          for step in site/tutorial/*/; do
+            (cd "$step" && cargo metadata --format-version 1 > /dev/null)
+          done
+          cargo xtask tutorial-steps --locks
+          cargo xtask tutorial-steps --check
+      - name: What is left builds, for the desktop and the web
+        run: |
+          cargo check --workspace --all-targets
+          cargo check -p shuyi-app --target wasm32-unknown-unknown
+      - name: What is left passes its checks
+        run: |
+          cargo test -p shuyi-app -p xtask
+          cargo xtask check-layers
 
   # `shuyi new` (tickets 1129 and 2501): a game made with each short name
   # of the engine's template (templates/shuyi-default), on this checkout of
@@ -2353,6 +2402,12 @@ jobs:
         run: cargo xtask-process charter --check
       - name: Check Markdown links
         run: cargo xtask-process check-links
+      # The sound replacement's footprint covers every file that names it
+      # (ticket 3597): a second's read, so every PR runs it, as a mention in
+      # any file breaks giving up, which `sound-give-up` runs only on a
+      # sound PR or a push (#803 named it in a doc and turned main red).
+      - name: Check the sound replacement's footprint
+        run: cargo xtask-process sound-parity give-up
       # Nothing the engine ships names or needs its siblings (tickets 3756
       # and 3771, ADR-0214): no shipped crate, template or pack skill step.
       # The engine's own hooks, workflows and gates may run Shuyi Crew, and
@@ -2425,6 +2480,37 @@ jobs:
       - run: bash scripts/install-tool.sh typos@1.53.0
       - name: Check spelling
         run: typos
+      # Last: it changes this checkout. What giving up the sound replacement
+      # leaves keeps its docs, links and platform facts (ticket 4239): here,
+      # on every push, not in `sound-give-up`, whose result a docs-only push
+      # reuses. A page linking a file giving up removes passes on the tree
+      # and fails here. The light binary is run as built: giving up edits
+      # xtask's sources, which `cargo run` would build again. `cargo
+      # metadata` resolves the lock again without the chain's crates, as
+      # `sound-give-up`'s build does, before the platform facts read it.
+      - name: Give up the sound replacement, and check the docs of what is left
+        if: ${{ !cancelled() }}
+        run: |
+          cargo xtask-process sound-parity give-up --apply
+          cargo metadata --format-version 1 > /dev/null
+          xtask=target/process/debug/xtask
+          "$xtask" check-docs
+          "$xtask" check-links
+          "$xtask" check-platform-facts
+          pwsh -File scripts/sync-agent-skills.ps1 -Check
+      # Bar the lines `give_up::KEPT` names: `shuyi-app` keeps its feature, doing
+      # nothing, so a game that turned it on still builds, and the API check
+      # holds its name (ADR-0068 §8, ticket 2091), and docs.rs's list is the
+      # API check's (ticket 2872).
+      - name: Nothing of it is left outside the record
+        run: |
+          if git grep -I -E 'sound-parity|sound_parity|sound_probe|sound-probe|SoundProbeBackend|in-house-sound|shuyi-sound|shuyi_sound' \
+            -- . ':!tickets' ':!docs/adr' ':!docs/research' ':!docs/decisions.md' ':!docs/ROADMAP.md' \
+            ':!crates/xtask/tests/fixtures/conflict-pairs.ron' ':!tools/conflict-weights.ron' \
+            | grep -v -x -F               -e 'crates/app/Cargo.toml:in-house-sound = []'               -e 'crates/app/Cargo.toml:features = ["link", "capture", "in-house-sound", "system-languages", "dialogue", "net"]'               -e 'crates/xtask/src/api.rs:            "in-house-sound",'               -e 'crates/xtask/src/api/tests.rs:            "in-house-sound",'               -e 'crates/shuyi/Cargo.toml:in-house-sound = []'               -e 'crates/shuyi/Cargo.toml:    "in-house-sound",'               -e 'crates/xtask/src/modules.rs:    "in-house-sound",'; then
+            echo "::error::Giving up left these behind"
+            exit 1
+          fi
 
   # The website (ticket 2801, ADR-0048): Zola's check of its internal links
   # and anchors (`@/…`; no network), and site/check-build.sh: two base URLs
@@ -2628,7 +2714,7 @@ jobs:
           REUSE: ${{ needs.changes.outputs.reuse }}
           JOBS: >-
             lint clippy msrv test checks wasm export export-web export-linux render
-            web-render web-tutorial sound-parity templates perspectives
+            web-render web-tutorial sound-parity sound-give-up templates perspectives
             tutorial tutorial-tries exercises playtest mcp-client skills eval compile-times
             no-std determinism trails-server bench modules coverage
         run: bash scripts/ci-reuse.sh wait
@@ -2639,7 +2725,7 @@ jobs:
   ci-result:
     name: ci-result
     if: always()
-    needs: [changes, lint, clippy, msrv, test, xtask-tests, checks, wasm, export, export-web, export-linux, render, web-render, web-tutorial, sound-parity, templates, perspectives, tutorial, tutorial-tries, exercises, playtest, mcp-client, skills, eval, compile-times, no-std, determinism, trails-server, bench, modules, api, api-label, coverage, tickets, site, crew, reuse]
+    needs: [changes, lint, clippy, msrv, test, xtask-tests, checks, wasm, export, export-web, export-linux, render, web-render, web-tutorial, sound-parity, sound-give-up, templates, perspectives, tutorial, tutorial-tries, exercises, playtest, mcp-client, skills, eval, compile-times, no-std, determinism, trails-server, bench, modules, api, api-label, coverage, tickets, site, crew, reuse]
     runs-on: ubuntu-latest
     # `actions: read` reads the attempt before a re-run (ticket 2064).
     permissions:

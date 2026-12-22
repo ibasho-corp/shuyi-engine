@@ -974,4 +974,11 @@ cargo xtask sound-parity budget --base <rev>
     without a higher `version` and a `raises` entry of its path and values
     naming two sightings and a ticket in tickets/.
 
+== sound-parity give-up | ci
+cargo xtask sound-parity give-up [--apply]
+    CI runs this, and --apply in a checkout of its own.
+    Check that tools/sound-parity/footprint.ron covers all the sound
+    replacement added; with --apply, take it all out. Only on Nick's word:
+    the give-up-sound-replacement skill says what else that session does.
+
 == end

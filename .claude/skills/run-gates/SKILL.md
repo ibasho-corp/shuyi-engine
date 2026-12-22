@@ -63,6 +63,7 @@ and `cargo xtask check-context --write` writes this table.
 | skill loaders | tickets | fast if touched | tickets.md |
 | tutorial steps | checks | fast | tutorial.md |
 | lint copy | checks | fast | code.md |
+| sound footprint | tickets | fast | tickets.md |
 | sound budget | xtask-tests | fast | tickets.md |
 | siblings | tickets | fast | tickets.md |
 | no bpy | tickets | fast | tickets.md |
@@ -107,6 +108,7 @@ and `cargo xtask check-context --write` writes this table.
 | msrv | msrv | CI only | code.md |
 | docs.rs | checks | CI only | docs-rs.md |
 | sound parity | sound-parity | CI only | sound-parity.md |
+| sound give-up | sound-give-up | CI only | ci-fails.md |
 | playtest | playtest | CI only | ci-fails.md |
 | fuzz | fuzz | CI only | ci-fails.md |
 | mutants | mutants | CI only | mutants.md |

@@ -9,12 +9,13 @@
 // amplitude; a `Level`'s `rms` is the root mean square of what is expected.
 //
 // A `Boundary` is where a looped sound comes round. It checks nothing: it only
-// leaves that moment out of the comparison of two runs, as quad-snd's native loop
-// wasn't gapless there. The checks of each scenario still hold.
+// leaves that moment out of the comparison of two runs, because quad-snd's native
+// loop isn't gapless there (`loop` below), and a copy that started a mixing block
+// later has its glitch a block later. The checks of each scenario still hold.
 //
-// `backends` says which backends a scenario holds on, natively (`in-house`) and in
-// the browser (`in-house-web`); none is every one, and `[]` is a scenario played
-// only by a step of its own. A backend not named reports `unsupported`.
+// `backends` says which backends a scenario holds on: `mute` pins today's
+// fallback, and the `future` ones wait for a replacement (`[]`: unsupported
+// on every backend so far). A backend not named reports `unsupported`.
 (
     sounds: {
         "marker": ("marker.wav", false),
@@ -63,10 +64,11 @@
         ),
         (
             // Three whole passes of the file, sample by sample: two boundaries,
-            // each landing on its exact frame. The smear forgave quad-snd's native
-            // mix, whose loops weren't gapless, inside the 4,096-frame block holding a
-            // pass's end. That was pinned here, and not as correct:
-            // `loop_gapless` is what the backend is held to.
+            // each landing on its exact frame. The smear is what quad-snd does
+            // natively: inside the 4,096-frame block holding a pass's end, the
+            // next pass lands on top of it or the block falls silent, so its
+            // loops aren't gapless. That is pinned here, and not as correct:
+            // `loop_gapless` is what a replacement is held to.
             name: "loop",
             steps: [
                 (at: 0, do: Start(1, "loop", 1.0)),
@@ -76,7 +78,8 @@
             expect: [
                 Waveform(file: "loop.wav", repeats: 3, class: Exact, smear: 4096),
                 Silent(from: 1950, to: 2400),
-                // Its joins (ticket 2049).
+                // Its joins: on Windows quad-snd leaves none, 127 or 441 frames of
+                // zeros there, as its blocks fall (ticket 2049).
                 Boundary(at: 500),
                 Boundary(at: 1000),
                 Boundary(at: 1500),
@@ -85,7 +88,7 @@
         (
             // The same, with every frame held.
             name: "loop_gapless",
-            backends: Some(["in-house", "in-house-web"]),
+            backends: Some(["quad-snd-web", "in-house", "in-house-web"]),
             steps: [
                 (at: 0, do: Start(1, "loop", 1.0)),
                 (at: 1700, do: Stop(1)),
@@ -310,6 +313,29 @@
             ],
         ),
         (
+            // Today's fallback where a backend can't pause: the sound runs on
+            // muted. A true pause is `future_pause`.
+            name: "mute",
+            backends: Some(["quad-snd", "quad-snd-web"]),
+            steps: [
+                (at: 0, do: Sound("marker", 1.0)),
+                (at: 500, do: Start(1, "tone_loop", 1.0)),
+                (at: 1100, do: Pause),
+                (at: 1800, do: Resume),
+                (at: 2400, do: Stop(1)),
+            ],
+            end: 2900,
+            expect: [
+                Tone(from: 650, to: 1000, ch: Left, hz: 440.0, amp: 0.5),
+                Silent(from: 1250, to: 1700),
+                Tone(from: 1950, to: 2300, ch: Left, hz: 440.0, amp: 0.5),
+                Silent(from: 2600, to: 2800),
+                Warned("can't pause"),
+                Boundary(at: 1500),
+                Boundary(at: 2500),
+            ],
+        ),
+        (
             name: "wav_44k",
             steps: [(at: 0, do: Sound("wav_44k", 1.0))],
             end: 1900,
@@ -386,7 +412,9 @@
                 Silent(from: 1700, to: 2000),
             ],
         ),
-        // What quad-snd couldn't do (ADR-0056, 2902): expected signals of their own.
+        // What a replacement must do that quad-snd can't (ADR-0056, 2902):
+        // expected signals of their own, not today's mute or whole decode.
+        // Their stages add the steps and put themselves in `backends`.
         (
             // The tone stops at the pause and goes on from there: 600 ms of it
             // before, 400 ms after, then the file ends; a mute would end early.
@@ -424,8 +452,8 @@
         (
             // `intro_loop.ogg`: the 440 Hz intro once, then the 880 Hz region
             // again and again, with no 440 Hz after the first pass. It comes round
-            // at 2500 and 3500, from its file's own tags (2397); a backend that
-            // loops the whole file brings the intro back at 2500.
+            // at 2500 and 3500, from its file's own tags (2397); quad-snd loops the
+            // whole file, so the intro comes back at 2500 there.
             name: "future_region",
             backends: Some(["in-house", "in-house-web"]),
             setup: [Load("intro_loop")],

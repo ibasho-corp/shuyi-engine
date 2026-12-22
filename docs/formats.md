@@ -159,9 +159,9 @@ than `MAX_TURN`.
 - the backend's decoders. `shuyi-app` hands PNG bytes to macroquad's
   `Image::from_file_with_format` (`crates/app/src/render.rs`,
   `crates/app/src/lib.rs`; `image` 0.24 with `png` 0.17), and sound bytes
-  to `shuyi-sound`'s adapters (`crates/app/src/audio/in_house.rs`; `hound`,
-  `lewton`, `claxon` and `nanomp3`), whose tests hold that a damaged file
-  is an error;
+  to quad-snd (`crates/app/src/audio.rs`; `audrey` with `lewton` and
+  `hound`). For music, `crates/app/src/audio/native_music.rs` catches a
+  panic in quad-snd's `Sound::load`;
 - the files `shuyi-ui` and `shuyi-core` read from storage:
   `Profiles::from_ron` (`crates/ui/src/profiles.rs`), the key bindings
   (`crates/ui/src/input/bindings.rs`) and `SaveHeader`
@@ -462,7 +462,8 @@ What each one reads:
   the tag and the file, and it loops whole. A backend plays a
   millisecond `ms` at frame `ms × rate / 1000`, rounded down
   (`LoopRegion::frames`), and a file's own region at its exact frames.
-  A backend that can only loop whole files plays the whole track, and the log says so once. The pack holds the two fields since
+  A backend that can only loop whole files (quad-snd) plays the whole
+  track, and the log says so once. The pack holds the two fields since
   version 20.
 - **The animation set** reads its picture from its own folder:
   `anim/water.ron` names `water.png`, the bundle's `anim/water.png`
@@ -884,8 +885,11 @@ reaches them:
   `Backend::load_sound_file` calls on every target. A file that doesn't
   decode is a warning and never reaches the backend, and a WAV is never
   over `audio::MAX_DECODED_BYTES` (256 MiB, about 25 minutes of stereo).
-- **Music.** `shuyi-app` streams a FLAC or MP3 track, never decoded
-  whole: `shuyi-sound`'s `FlacSource` and `Mp3Source`
+- **Music.** On native, a FLAC or MP3 track is decoded to that WAV on
+  the music's worker thread; on the web, the browser decodes the file as
+  it is (Web Audio's `decodeAudioData`), off the page's thread. The
+  in-house backend (`shuyi-app`'s `in-house-sound`) streams one instead,
+  never decoded whole: `shuyi-sound`'s `FlacSource` and `Mp3Source`
   (its `flac` and `mp3` features, over the same `claxon` and `nanomp3`)
   decode a block or a frame at a time ahead of the mix, to the samples
   `decode_to_wav` makes, and a loop starts the decoder again from the

@@ -1,4 +1,4 @@
-//! [`Macroquad`]: the [`Platform`] over macroquad and gilrs
+//! [`Macroquad`]: the [`Platform`] over macroquad, gilrs and quad-snd
 //! (ADR-0008 §2): the window it presents frames in, the keyboard and the
 //! controllers, the mouse and touches ([`pointer`](crate::pointer)), the
 //! window's focus ([`focus`](crate::focus)), its own
@@ -43,7 +43,6 @@ use shuyi_ui::player_files::Folder;
 use shuyi_ui::{Game, GameData, PlatformFacts, RawInputEvent};
 
 use crate::audio;
-use crate::audio::in_house::InHouse;
 use crate::drops;
 use crate::focus::WindowFocus;
 use crate::ime::{Ime, ImeCall, caret_px};
@@ -66,9 +65,10 @@ use crate::window::{
 use crate::{AppConfig, keys, storage};
 use shuyi_platform::Millis;
 
-/// The sound device: the shared player on the engine's own mixer and output. Before
-/// the game has loaded there is nothing to play.
-type Sound = PlayerDevice<InHouse>;
+/// The sound device: the shared player on this build's backend. Before the game
+/// has loaded there is nothing to play. On quad-snd it mutes what it holds, as
+/// quad-snd can't pause (ADR-0056).
+type Sound = PlayerDevice<audio::Chosen>;
 
 /// The macroquad backend.
 pub(crate) struct Macroquad {
@@ -178,7 +178,7 @@ impl Macroquad {
             stream: InputStream::default(),
             cursor: IdleCursor::default(),
             pointed: (Pointed::default(), CursorLook::default()),
-            sound: Sound::new(InHouse::default()),
+            sound: Sound::new(audio::Chosen::default()),
             text_input: config.text_input.take(),
             started: false,
             frame_cap: (FrameCap::DEFAULT, 0),

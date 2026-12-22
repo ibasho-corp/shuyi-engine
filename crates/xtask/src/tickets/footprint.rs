@@ -804,7 +804,8 @@ pub fn read_repo(root: &Path) -> Result<(Resources, Repo, Vec<String>), String> 
     let mut crates = BTreeMap::new();
     for manifest in tracked.iter().filter(|t| matches("crates/*/Cargo.toml", t)) {
         // A crate deleted and not yet committed is no crate: the working
-        // tree is what is read (ticket 3770).
+        // tree is what is read (ticket 3770; CI's `sound-give-up` deletes
+        // crates and runs these commands).
         let text = match fs::read_to_string(root.join(manifest)) {
             Ok(text) => text,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {

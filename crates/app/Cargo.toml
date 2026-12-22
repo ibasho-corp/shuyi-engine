@@ -11,11 +11,15 @@ repository.workspace = true
 # What docs.rs documents: the features the API gate checks, its entry
 # in `API_CRATES` (crates/xtask/src/api.rs), which a test holds this
 # list to (ticket 2872). `--cfg docsrs` labels each item with them.
-# Not `in-house-sound`, which does nothing and which the gate leaves out.
+# Not `in-house-sound`, which the API gate leaves out too: its
+# dependencies need the root's patch (ADR-0075).
 [package.metadata.docs.rs]
 features = ["link", "capture", "sound-probe", "system-languages", "dialogue", "net"]
 rustdoc-args = ["--cfg", "docsrs"]
 targets = ["x86_64-unknown-linux-gnu"]
+# The list alone: the default features turn on a backend docs.rs can't build
+# outside this workspace (ADR-0203).
+no-default-features = true
 
 # The workspace lints (`[workspace.lints]` in the root Cargo.toml), copied
 # because one differs and Cargo can't override a single inherited lint:
@@ -77,13 +81,17 @@ link = ["shuyi-platform/link", "dep:image", "dep:getrandom"]
 capture = ["shuyi-platform/capture", "shuyi-ui/raster", "dep:image"]
 # `sound-probe`: names the sound backend for the example `sound_probe`, the
 # parity gates' probe (ticket 2573, ADR-0066). The gates' own: what it
-# names is hidden and not covered by semver (ADR-0252). Off by default;
+# names is hidden and not covered by semver (ADR-0068). Off by default;
 # never in a shipped build, and no game turns it on.
 sound-probe = []
-# `in-house-sound`: does nothing. It chose the engine's own sound while quad-snd was
-# there beside it, and its name stays for good, on by default, as a game may name it
-# (ADR-0252 §2, ticket 3079).
-in-house-sound = []
+# `in-house-sound`: the sound replacement's backend, over `shuyi-sound`'s mixer and
+# `shuyi-sound-out`, in quad-snd's place (ticket 3031, ADR-0068): the one switch. On
+# by default (ticket 3084, ADR-0203); a build on quad-snd turns the default features
+# off. Every build needs the root Cargo.toml's patch of `quad-alsa-sys` while quad-snd
+# is in the graph (ADR-0142), which `shuyi new` writes. The name stays for good, and
+# does nothing once it is the only backend (ADR-0068); no feature is ever named for
+# quad-snd.
+in-house-sound = ["dep:shuyi-sound", "dep:shuyi-sound-out"]
 # `net`: `net::WsClient`, a WebSocket client over `ws://` and `wss://` for a
 # game's online play (ticket 2617, ADR-0155): tungstenite on a thread of its
 # own, TLS by rustls over ring, and the system's trusted roots. Off by
@@ -114,9 +122,19 @@ macroquad = { workspace = true, features = ["log-rs"] }
 # The facade every line goes through to the log's sinks (`src/log_sink.rs`,
 # ticket 3041, ADR-0030): the version gilrs already brings, no features.
 log = "0.4"
-# The sound's mixer, adapters and output (ADR-0066).
-shuyi-sound = { workspace = true, features = ["default", "wav", "vorbis", "flac", "mp3"] }
-shuyi-sound-out = { workspace = true }
+# Sound effects play on a quad-snd context of the player's own, where each
+# playback stops alone (ticket 2344), and native music decodes on a worker
+# thread into contexts of its own (ticket 0215, game ADR-0028). The same
+# version macroquad's `audio` feature uses, on every target. Exact: the
+# `macroquad_audio` plugin its `web_snd.rs` imports is in the vendored
+# `crates/cli/web/mq_js_bundle.js` (ticket 3346, `check-pins` rule 5).
+# Not optional while it is selectable: only a feature turns an optional
+# dependency on, and none is named for quad-snd (ADR-0203). macroquad's
+# `audio` keeps it in every build until 3079 either way.
+quad-snd = "=0.2.8"
+# The `in-house-sound` feature's mixer, adapters and output.
+shuyi-sound = { workspace = true, features = ["default", "wav", "vorbis", "flac", "mp3"], optional = true }
+shuyi-sound-out = { workspace = true, optional = true }
 # The link's picture of the window as a PNG, and the capture mode's: the
 # version macroquad already uses, PNG only (the `link` and `capture`
 # features). On every target: the render card's example encodes its
@@ -175,11 +193,13 @@ sapp-jsutils = "=0.1.7"
 [dev-dependencies]
 # The link's listener, the capture mode and the WebSocket client, for
 # clippy and the tests. Without the default features, so a build with them
-# off stays off them.
+# off, the sound probe's on quad-snd, stays off them (ADR-0203).
 shuyi-app = { path = ".", default-features = false, features = ["link", "capture", "net"] }
 # Turns on `storage::conformance_suite` in tests, and the toy game the
 # link's tests attach to.
 shuyi-ui = { path = "../ui", features = ["storage-conformance", "toy"] }
+# The sound probe's decoder timings (ticket 2210): only the example uses it.
+shuyi-sound = { path = "../sound", features = ["wav", "vorbis"] }
 # Ticket 2203's formats, so the tests draw and play them (ticket 2234), and
 # sound effects, so a test sees `run_game` render one (ticket 2225). A
 # game turns on those it uses in its own `Cargo.toml`; this crate has no
@@ -201,9 +221,9 @@ rcgen = { version = "0.14", default-features = false, features = ["crypto", "rin
 socket2 = { version = "0.6", default-features = false }
 
 [[example]]
-# The sound gates' probe (ticket 2573): the shared player on the sound backend,
-# recorded by tools/sound-parity/capture.py in CI's `sound-parity` job, which runs
-# its tests too (ticket 3998).
+# The parity gates' probe (ticket 2573): the shared player on this backend,
+# recorded by tools/sound-parity/capture.py in CI's `sound-parity` job. Its tests
+# run where `sound-probe` is on: the job's quad-snd step (ticket 3998).
 name = "sound_probe"
 required-features = ["sound-probe"]
 test = true

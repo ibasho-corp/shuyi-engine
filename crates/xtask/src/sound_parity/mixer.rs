@@ -1,6 +1,7 @@
 //! The mixer stage's cells (ticket 3030): `shuyi-sound`'s mixer against expected
 //! samples worked out here from the corpus's numbers, by plain arithmetic that
-//! shares no code with it, so the mixer's bugs can't become the answer. What a
+//! shares no code with it. quad-snd has no offline mix to compare with, so nothing
+//! here comes from the old path, and its bugs can't become the answer. What a
 //! rendered stream may hold of the decoded sound, and how much of a sound's length
 //! a mix takes on each platform, are here too.
 

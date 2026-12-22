@@ -177,7 +177,8 @@ pub fn book_manifest(crate_toml: &str, root_toml: &str, root_dir: &str) -> Strin
 /// The `[patch.*]` tables of the engine's root manifest `root_toml`, for a
 /// workspace of its own elsewhere that builds the engine's crates: each path
 /// written from `root_dir` (`/`-separated), as the root's are from it. Cargo
-/// reads a patch from a build's root alone. The root has none today (ADR-0252).
+/// reads a patch from a build's root alone, and a default build needs the
+/// root's while two crates say `links = "alsa"` (ADR-0142, ADR-0203).
 pub fn root_patches(root_toml: &str, root_dir: &str) -> String {
     // Inside a TOML basic string, as the root's paths are.
     let root_dir = root_dir.replace('\\', "\\\\").replace('"', "\\\"");

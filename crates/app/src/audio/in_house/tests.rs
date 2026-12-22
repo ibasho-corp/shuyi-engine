@@ -557,7 +557,8 @@ fn a_sound_removed_stops_and_gives_its_place_back() {
 
 #[test]
 fn samples_written_as_a_wav_read_back_the_same() {
-    // Samples a game made, written as a WAV for a device that reads files, read back by the WAV adapter as the same samples.
+    // Samples a game made, written as a WAV for a device that reads files
+    // (quad-snd's path), read back by the WAV adapter as the same samples.
     let every: Vec<i16> = (i16::MIN..=i16::MAX).step_by(97).collect();
     for (rate, channels) in [(1, 1), (8_000, 2), (11_025, 1), (44_100, 2), (192_000, 1)] {
         for written in [Vec::new(), vec![i16::MIN, i16::MAX], every.clone()] {
@@ -738,8 +739,8 @@ const MP3: &[u8] = include_bytes!("../../../../assets/tests/fixtures/formats/ton
 const MP3_UNTAGGED: &[u8] =
     include_bytes!("../../../../assets/tests/fixtures/formats/tone-untagged.mp3");
 
-/// The samples of the WAV `decode_to_wav` makes of `bytes`, named `name`: the
-/// whole file decoded apart from the streams (ticket 2234).
+/// The samples of the WAV `decode_to_wav` makes of `bytes`, named `name`: what the
+/// quad-snd backend plays (ticket 2234).
 fn decoded_to_wav(name: &str, bytes: &[u8]) -> Vec<i16> {
     let wav = shuyi_assets::audio::decode_to_wav(name, bytes)
         .unwrap_or_else(|| panic!("{name} is decoded"))
@@ -786,8 +787,8 @@ fn a_files_kind_is_what_it_starts_with() {
     }
 }
 
-/// Ticket 2275: a FLAC or MP3 track streams the samples of the whole file
-/// decoded, and says its length as `track_length_ms` does.
+/// Ticket 2275: a FLAC or MP3 track streams the samples the quad-snd backend plays,
+/// and says its length as `track_length_ms` does.
 #[test]
 fn a_flac_or_mp3_track_streams_what_decode_to_wav_makes() {
     let (backend, _side) = backend();

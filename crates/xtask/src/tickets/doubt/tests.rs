@@ -543,7 +543,7 @@ fn creating_one_qualifier_s_name_leaves_a_use_of_another_s_doubted() {
     assert!(found.iter().all(|d| !d.contains("uses")), "{found:?}");
 }
 
-/// A crate's files deleted and not committed yet leave git's index as it was:
+/// CI's `sound-give-up` job deletes a crate's files and leaves git's index:
 /// a manifest git lists but the working tree lacks is no crate.
 #[test]
 fn a_crate_deleted_from_the_working_tree_is_no_crate() {

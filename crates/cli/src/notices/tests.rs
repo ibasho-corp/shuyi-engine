@@ -247,20 +247,19 @@ fn the_same_works_give_the_same_bytes() {
 }
 
 #[test]
-fn hello_grids_web_build_holds_macroquad_and_its_sounds_decoder_and_no_dev_or_build_crate() {
+fn hello_grids_web_build_holds_macroquad_and_quad_snd_and_no_dev_or_build_crate() {
     let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/hello-grid");
     let works = crates(&example, "hello-grid", "wasm32-unknown-unknown", &[]).unwrap();
     let listed = names(&works);
-    for shipped in ["hello-grid", "macroquad", "lewton", "shuyi-core"] {
+    for shipped in ["hello-grid", "macroquad", "quad-snd", "shuyi-core"] {
         assert!(listed.contains(&shipped), "{shipped} in {listed:?}");
     }
     for left_out in ["insta", "autocfg"] {
         assert!(!listed.contains(&left_out), "{left_out} in {listed:?}");
     }
-    // The old sound's own crates are gone (ticket 3079).
-    for gone in ["quad-snd", "audrey"] {
-        assert!(!listed.contains(&gone), "{gone} in {listed:?}");
-    }
+    let snd = find(&works, "quad-snd");
+    assert_eq!(snd.license, "MIT/Apache-2.0");
+    assert!(snd.texts[0].body.contains("Copyright (c) Fedor Logachev"));
     assert_eq!(find(&works, "shuyi-core").texts, engine_texts());
     // A feature of the package is named through it.
     let tools = crates(

@@ -50,9 +50,9 @@ itself, so a game needs no copy of its own.
 - `languages.js`: the system's languages, a miniquad JS plugin over the
   browser's `navigator.languages`, which a game picks its first language
   from. The engine's own code, not vendored. See below.
-- `sound.js`: sound output, a miniquad JS plugin over Web Audio, which
-  every web build plays through. The engine's own code, not vendored. See
-  below.
+- `sound.js`: sound output, a miniquad JS plugin over Web Audio, which a build
+  with `shuyi-app`'s `in-house-sound` feature plays through. The engine's own
+  code, not vendored. See below.
 - `player-files.js`: the files the player keeps, a miniquad JS plugin
   that offers the browser a file (a download: a game's export, the debug
   menu's "Save session") and opens its file picker for a file the game
@@ -145,12 +145,12 @@ every miniquad plugin here has its row in
 it; `cargo xtask check-pins` rule 6 keeps that register whole.
 
 - Source: https://github.com/not-fl3/macroquad, `js/mq_js_bundle.js`.
-- Version: the `macroquad` the workspace pins exactly:
+- Version: the `macroquad` the workspace pins exactly, and the `quad-snd`
+  `shuyi-app` pins, whose `macroquad_audio` plugin (the functions quad-snd's
+  `src/web_snd.rs` imports) the bundle carries:
   - Pinned: `macroquad = "=0.4.16"` (miniquad `=0.4.11` follows, exact in
-    macroquad's own manifest).
-
-  The bundle is one file, so it still carries the `macroquad_audio` plugin
-  of quad-snd, macroquad's sound, which no build calls since ticket 3079.
+    macroquad's own manifest);
+  - Pinned: `quad-snd = "=0.2.8"`.
 
   `cargo xtask check-pins` rule 5 fails a requirement that isn't exact or
   names another version than these lines and `notices.rs`'s row (ticket
@@ -409,7 +409,8 @@ version of the crate and update this note. It comes in Dependabot's
 ## The engine's own `sound.js`
 
 - It and `crates/sound-out/src/sys.rs` list the same `shuyi_sound_*` functions and
-  the same plugin version: `shuyi-cli`'s tests fail otherwise.
+  the same plugin version: `shuyi-cli`'s tests fail otherwise. A build without
+  `in-house-sound` never calls it, and the loader logs that it is unused.
 - **What it needs:** a secure context (HTTPS, or `localhost`), as `AudioWorklet`
   does. No cross-origin isolation, no special headers and no atomics: nothing is
   shared but messages. A page's Content Security Policy has to allow `blob:` in
