@@ -246,6 +246,11 @@ fn trim_targets_outside_git_passes_and_inside_it_is_as_before() {
     let inside = outer.join("target/games/moon");
     write(&inside.join(project::FILE), "()");
     assert!(!outside_git(&inside));
+    let ignored = Project {
+        root: inside,
+        config: crate::project::Config::default(),
+    };
+    assert_eq!(main(&ignored, "trim-targets", &self::args(&[])), Some(3));
     fs::remove_dir_all(&dir).unwrap();
 }
 

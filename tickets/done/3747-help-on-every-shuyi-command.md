@@ -193,4 +193,4 @@ Behaviour: shuyi-cli: `doctor`'s `rust` check fails on a `rustc` older than the 
 Behaviour: shuyi-cli: under Git Bash, `scene --path` reads a rewritten pointer back and says so in `limits`, or fails with `SH0005` naming Git Bash
 Behaviour: shuyi-cli: `trim-targets` in a game in no git repository exits 0, where it answered `SH1010`
 Book: the Quick start says the build from source needs an updated Rust; no other chapter says what changed
-Coordinated: told 3079, 3240, 4077 and 4250 before the first edit (3079 and 4250 land first; `docs/contract.md` shared with 4077 on separate lines)
+Coordinated: told 3079, 3240, 4077 and 4250 before the first edit; this merged `main` after 3079, 3240 and 4250 landed, and lands after 4248 and 4077 (`docs/contract.md` shared with 4077 on separate lines)
