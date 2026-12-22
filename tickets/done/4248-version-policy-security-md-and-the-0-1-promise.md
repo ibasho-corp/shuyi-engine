@@ -186,7 +186,7 @@ Private vulnerability reporting is on (`gh api
 repos/ibasho-corp/shuyi-engine/private-vulnerability-reporting`,
 2026-12-22).
 
-Follow-ups: none
+Follow-ups: 4258 (not of this work: `main`'s sound gate failed once because a macOS runner stalled, and the course put its ticket in this pull request)
 
 Book: none, no public API changed, and the book teaches making a game, not moving one between releases (2523 writes that skill)
 
