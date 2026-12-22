@@ -59,6 +59,14 @@ fn a_game_takes_a_controller_until_it_says_it_takes_none() {
 }
 
 #[test]
+fn a_games_frame_is_at_a_whole_scale_until_it_says_it_fills_the_window() {
+    let data = Data::load(bundle(GOOD), CONSOLE, NO_OWN).unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(data.default_scale(), ScaleMode::Integer);
+    let filled = data.scale(ScaleMode::Fit);
+    assert_eq!(filled.default_scale(), ScaleMode::Fit);
+}
+
+#[test]
 fn what_a_game_leaves_out_is_one_palette_and_no_voices() {
     let data = Data::load(bundle(GOOD), CONSOLE, NO_OWN).unwrap_or_else(|e| panic!("{e:?}"));
     assert!(data.theme_def(()).is_none());

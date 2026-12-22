@@ -294,7 +294,12 @@ Before writing one, look for it in the engine:
   settings, one per row), `KeyBindingsScreen` (rebinding),
   `LayoutPickerScreen` (the first-launch layout choice) and
   `ProfilesScreen` (the people who share a computer). Each takes the
-  game's rows or legend.
+  game's rows or legend. The engine's own settings are ready-made rows:
+  `OptionRow::scale()` lets the player pick sharp pixels or a filled
+  screen, its text keys `options.row.scale`, `options.value.sharp` and
+  `options.value.fill` in `files/en.ron`. Until they pick, the game's own
+  holds: `BasicGame::scale(ScaleMode::Fit)`, or `DEFAULT_SCALE` in its
+  `GameSettings`.
 - **Over a run** (`shuyi::ui::screens::run`, in `shuyi::prelude`, and
   `Label` in `shuyi::prelude::text`): `PauseMenu` (Resume, back
   to the title; Cancel resumes) and `RunOver` (a title and the game's

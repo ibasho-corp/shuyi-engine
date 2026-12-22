@@ -179,6 +179,8 @@ Behaviour: shuyi-ui: the engine's `()` settings form writes one more field, `sca
 
 Book: `site/content/learn/book/saves-and-settings.md` has a paragraph on the setting, its row and `BasicGame::scale`.
 
+Skills: `shuyi-screen` names the Picture row, its text keys and where a game says its own scale.
+
 Game: nothing to adopt, its default already fills the window; offering the row is its own choice.
 
 Coordinated: 3079 (it landed first, and this merged `main` after it; the shared `docs/platform-backends.md` is edited in other paragraphs), 4250 told, no answer; 4077's intent has no file of this ticket's; 3747 told which `crates/ui` files this ticket holds
