@@ -16,7 +16,9 @@
 //! 5. Dependabot's `rust-toolchain` update leaves out the folder of a
 //!    `rust-toolchain.toml`;
 //! 6. the root's `rust-version` is below the pin and `ci.yml` has no `msrv`
-//!    job to build on it.
+//!    job to build on it;
+//! 7. the Quick start doesn't say the root's `rust-version` where it builds
+//!    the tools from source (ticket 3747).
 //!
 //! The TOML files are read line by line (a `[table]` header, then
 //! `key = value` lines), which is all these files use. A missing or
@@ -38,6 +40,7 @@ const TEMPLATE_MANIFEST: &str = "Cargo.toml.tmpl";
 const TEMPLATES: &str = "templates";
 const DEPENDABOT: &str = ".github/dependabot.yml";
 const CI: &str = ".github/workflows/ci.yml";
+const QUICK_START: &str = "site/content/learn/book/quick-start.md";
 /// The CI job that builds on the root's `rust-version` (ADR-0238).
 const MSRV_JOB: &str = "msrv";
 /// The folders whose crates are the workspace's members.
@@ -99,6 +102,8 @@ pub fn run(repo_root: &Path) -> Vec<String> {
     {
         errors.extend(package_rust_version(name, text));
     }
+
+    quick_start(repo_root, &mut errors);
 
     let mut folders = vec!["/".to_owned()];
     folders.extend(toolchains.iter().map(|file| {
@@ -220,6 +225,27 @@ fn msrv_job(repo_root: &Path, name: &str, manifest: &str) -> Option<String> {
     Some(format!(
         "{name}: `rust-version = \"{have}\"` is below the pin, and `{CI}` has no `{MSRV_JOB}` job to build on it; add the job (ADR-0238), or set `rust-version` to the pin's X.Y"
     ))
+}
+
+/// Rule 7: the Quick start's build from source names the oldest Rust that
+/// builds it, the root's `rust-version`.
+fn quick_start(repo_root: &Path, errors: &mut Vec<String>) {
+    let Some((_, manifest)) = read(repo_root, &repo_root.join(MANIFEST), errors) else {
+        return;
+    };
+    let Some(version) = value_of(&manifest, "workspace.package", "rust-version") else {
+        return;
+    };
+    let Some((name, page)) = read(repo_root, &repo_root.join(QUICK_START), errors) else {
+        return;
+    };
+    let says = format!("Rust {version} or newer");
+    let flat = page.split_whitespace().collect::<Vec<_>>().join(" ");
+    if !flat.contains(&says) {
+        errors.push(format!(
+            "{name}: its build from source doesn't say `{says}`, the root's `rust-version`; write it there"
+        ));
+    }
 }
 
 /// Rule 4: a `[package]` takes the workspace's `rust-version`.
@@ -467,6 +493,7 @@ mod tests {
                 );
             }
             fixture.write(DEPENDABOT, DEPENDABOT_OK);
+            fixture.write(QUICK_START, "It needs\nRust 1.98 or newer.\n");
             fixture
         }
 
@@ -474,6 +501,12 @@ mod tests {
             let path = self.0.join(file);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(path, text).unwrap();
+        }
+
+        /// The root's `rust-version`, with the Quick start that names it.
+        fn root_version(&self, version: &str) {
+            self.write(MANIFEST, &WORKSPACE.replace("1.98", version));
+            self.write(QUICK_START, &format!("It needs Rust {version} or newer.\n"));
         }
 
         fn remove(&self, file: &str) {
@@ -595,7 +628,7 @@ mod tests {
     #[test]
     fn the_root_rust_version_below_the_pin_passes_with_the_msrv_job() {
         let fixture = Fixture::new("root-below-msrv");
-        fixture.write(MANIFEST, &WORKSPACE.replace("1.98", "1.97"));
+        fixture.root_version("1.97");
         fixture.write(
             CI,
             "jobs:\n  clippy:\n    runs-on: ubuntu-latest\n  msrv:\n    name: msrv\n",
@@ -606,7 +639,7 @@ mod tests {
     #[test]
     fn the_root_rust_version_below_the_pin_without_the_msrv_job_fails() {
         let fixture = Fixture::new("root-below");
-        fixture.write(MANIFEST, &WORKSPACE.replace("1.98", "1.97"));
+        fixture.root_version("1.97");
         // A step or a deeper key named `msrv` is no job.
         fixture.write(
             CI,
@@ -626,7 +659,7 @@ mod tests {
     #[test]
     fn a_rust_version_above_the_pin_fails() {
         let fixture = Fixture::new("root-above");
-        fixture.write(MANIFEST, &WORKSPACE.replace("1.98", "1.99"));
+        fixture.root_version("1.99");
         assert_eq!(
             fixture.run(),
             [
@@ -638,7 +671,7 @@ mod tests {
     #[test]
     fn a_rust_version_that_is_not_x_y_fails() {
         let fixture = Fixture::new("root-bad-version");
-        fixture.write(MANIFEST, &WORKSPACE.replace("1.98", "1.98.1"));
+        fixture.root_version("1.98.1");
         assert_eq!(
             fixture.run(),
             [
@@ -678,6 +711,21 @@ mod tests {
                 "templates/grid/crates/game/Cargo.toml.tmpl: `[package]` has no `rust-version.workspace = true`; write it so the crate takes the workspace's `rust-version`",
             ]
         );
+    }
+
+    #[test]
+    fn a_quick_start_that_names_another_rust_fails() {
+        let fixture = Fixture::new("quick-start");
+        fixture.write(QUICK_START, "It needs Rust 1.97 or newer.\n");
+        assert_eq!(
+            fixture.run(),
+            [
+                "site/content/learn/book/quick-start.md: its build from source doesn't say `Rust 1.98 or newer`, the root's `rust-version`; write it there"
+            ]
+        );
+        fixture.remove(QUICK_START);
+        let errors = fixture.run();
+        assert_eq!(errors.len(), 1, "{errors:?}");
     }
 
     #[test]

@@ -158,7 +158,8 @@ so there is nothing to trim, and nothing went wrong.
 
 ## Progress
 
-- Steps 1–4 (code): help in `crates/cli/src/help.rs`, `new`'s `-` folder, the `rust` check and `setup`'s update, `contract/pointer.rs`, `trim-targets` outside git, SH0005.md; targeted tests pass. Next: Quick start and its check, docs, clippy, gates, completion notes.
+- Steps 1–4 (code): help in `crates/cli/src/help.rs`, `new`'s `-` folder, the `rust` check and `setup`'s update, `contract/pointer.rs`, `trim-targets` outside git, SH0005.md; targeted tests pass.
+- Quick start's Rust line and check-toolchain rule 7; check-book and check-toolchain pass. Next: docs rules, clippy, gates, completion notes.
 - Told the course's runs before the first edit: 3079, 3240, 4077, 4250 (3079 and 4250 land first; merge origin/main).
 
 ## Completion notes
