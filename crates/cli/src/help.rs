@@ -1,5 +1,5 @@
 //! `--help` and `-h` of every command, answered in one place before the
-//! command's own parser runs (ticket 3747): the usage its `SH0001` carries,
+//! command's own parser runs: the usage its `SH0001` carries,
 //! and exit 0, writing nothing.
 
 use crate::contract::{self, Op};

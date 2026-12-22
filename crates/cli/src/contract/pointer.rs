@@ -1,4 +1,4 @@
-//! The one reader of a JSON Pointer given on a command line (ticket 3747).
+//! The one reader of a JSON Pointer given on a command line.
 //! Git Bash on Windows rewrites an argument that starts with `/` into a
 //! path under Git's own folder before `cargo` sees it, so `--path /won`
 //! arrives as `C:/Program Files/Git/won`. [`read`] reads it back.

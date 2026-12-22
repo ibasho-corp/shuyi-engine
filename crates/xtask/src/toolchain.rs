@@ -18,7 +18,7 @@
 //! 6. the root's `rust-version` is below the pin and `ci.yml` has no `msrv`
 //!    job to build on it;
 //! 7. the Quick start doesn't say the root's `rust-version` where it builds
-//!    the tools from source (ticket 3747).
+//!    the tools from source.
 //!
 //! The TOML files are read line by line (a `[table]` header, then
 //! `key = value` lines), which is all these files use. A missing or
