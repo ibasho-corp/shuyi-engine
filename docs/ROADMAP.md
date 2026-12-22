@@ -42,7 +42,7 @@ Nick's Chapter 1 playtest (game ticket 0804):
 ## Phase 2: the MVP, parity with the game
 
 <!-- Left before the release: written on main by the adr-index bot (cargo xtask roadmap) from tickets/; no PR edits it. -->
-*6 tickets are left before the first release (2005).*
+*5 tickets are left before the first release (2005).*
 
 | Ticket | What | Ready |
 | --- | --- | --- |
@@ -51,7 +51,6 @@ Nick's Chapter 1 playtest (game ticket 0804):
 | 4247 | Every published crate builds from its own package, and CI proves it | ready |
 | 4248 | The version policy is an ADR, SECURITY.md says how to report, and the README says what 0.1 promises | ready |
 | 4249 | A game on an engine from crates.io: new names the released version, and modules and add work without a checkout | ready |
-| 4250 | The release workflow is written and rehearsed before the first tag: checks, a draft with every file, then the publish | ready |
 <!-- End of the list. -->
 
 The engine does everything the game needs today, from this repository,
@@ -1335,7 +1334,7 @@ Of these, the release waits for 4247 to 4250, split out of 2005, and
 | 4247 | Each crate on crates.io compiles from what was uploaded, so the first `cargo install shuyi-cli` works, and CI builds the packages before release day |
 | 4248 | A game maker can read what a 0.1 release may break and what it keeps, and anyone can see how to report a security problem |
 | 4249 | A new game uses the released engine version, and `shuyi modules` and `shuyi add` still work on it |
-| 4250 | The release is tried from start to end without publishing, so the first real tag isn't its first run |
+| 4250 (done) | The release is tried from start to end without publishing, so the first real tag isn't its first run |
 | 3747 | A new agent's first hour has none of the small failures the first smoke test hit |
 | 2897 | A visitor sees a game first, a shared link has a picture, no card claims a feature that isn't built, and the search finds half-typed words |
 | 2898 | A newcomer who types the book's box pusher from its pages gets a game that compiles at every step, and every hint in it works |
