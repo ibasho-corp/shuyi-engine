@@ -259,7 +259,7 @@ browser of its own was not the cause: the other 33 gate jobs whose samples were
 read, from 2026-12-20 on, this branch's two others among them (the first run, and the
 re-run of the failed job on the same commit), read 47 to 57 ms in all their runs.
 `capture.py` now waits before each of the browser's timings until no stream is left on
-the sink, so each has a new one, as a player has. Over 14 captures on seven runners
+the sink, so each has a new one, as a player has. Over 16 captures on eight runners
 (run 51036844701) every timing read 34.6 to 43.5 ms, medians 37.8 to 39.6, with a spread
 of 0.075 at most against the limit of 0.10; CPU and memory moved as before
 (one capture's CPU pairs were inconclusive, 0.096 against 0.09, as one of the 38 older

@@ -419,8 +419,8 @@
         // calibration run 50490312851 (0.050); one play a run read 51.4 to 54.4 (0.109).
         // Those were on an output stream Chromium kept from the page before, about 14 ms
         // later than a new one, which each timing has since 3079 (`capture.py`'s
-        // `stream_gone`): medians 37.84 to 39.58 ms over the 14 captures of run
-        // 51036844701 on seven runners, spreads at most 0.075. `max` is the rule's over
+        // `stream_gone`): medians 37.84 to 39.58 ms over the 16 captures of run
+        // 51036844701 on eight runners, spreads at most 0.075. `max` is the rule's over
         // them; the rule's spread, 0.15, would loosen, so 0.10 stays.
         "browser-in-house": {
             "cpu_ms": (max_ratio: 1.51, max_spread: 0.09),
