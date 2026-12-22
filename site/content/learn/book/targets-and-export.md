@@ -190,8 +190,8 @@ optimized, as you would for players. Serve that folder over HTTP and open it in 
 opened from the disk can't load its `.wasm`. The engine's examples on this site are such folders.
 
 The folder belongs to the build. Each build replaces everything in it, so a file from an older
-build can't ship, and keep nothing of your own there: `web.dist` that holds your project or a
-repository is refused. A server already running in the folder keeps serving the new build.
+build can't ship, and keep nothing of your own there: `web.dist` that holds your project, a
+repository or a `Cargo.toml` is refused. A server already running in the folder keeps serving the new build.
 
 ## Export
 
