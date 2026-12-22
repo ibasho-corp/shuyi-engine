@@ -13,6 +13,7 @@
 - **Extended by [ADR-0073](0073-the-mixers-seams-commands-as-words-in-a-safe-ring-streams-through-a-workers-ring-and-a-bank-of-sounds.md):** (it chose the owned integer mixer)
 - **Extended by [ADR-0075](0075-in-house-sound-output-cpal-beside-quad-snd-a-worklet-fed-by-messages-and-a-virtual-endpoint-for-windows-evidence.md)**
 - **Extended by [ADR-0142](0142-in-house-sound-on-linux-and-macos-quad-snds-alsa-bindings-are-alsa-syss.md):** (CPAL's output on Linux and macOS)
+- **Extended by [ADR-0252](0252-quad-snd-is-removed.md):** (its last step, the removal)
 <!-- /changed-by -->
 
 ## Context

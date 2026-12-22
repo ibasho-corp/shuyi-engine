@@ -42,11 +42,10 @@ Nick's Chapter 1 playtest (game ticket 0804):
 ## Phase 2: the MVP, parity with the game
 
 <!-- Left before the release: written on main by the adr-index bot (cargo xtask roadmap) from tickets/; no PR edits it. -->
-*5 tickets are left before the first release (2005).*
+*4 tickets are left before the first release (2005).*
 
 | Ticket | What | Ready |
 | --- | --- | --- |
-| 3079 | Remove quad-snd only after the complete audio parity matrix passes | ready |
 | 3747 | A new agent's first hour has none of the small failures the first smoke test hit | ready |
 | 4247 | Every published crate builds from its own package, and CI proves it | ready |
 | 4248 | The version policy is an ADR, SECURITY.md says how to report, and the README says what 0.1 promises | ready |
@@ -241,7 +240,7 @@ These tickets, in order:
 | 2035 | cargo xtask golden --breaks: a changed or removed golden value fails CI's determinism job without a Breaking: line naming its table |
 | 3529 (done) | Nick decides the project's legal stance: the EU Cyber Resilience Act, agent-written code, the starter code's license, the community files now, a trademark and the DCO |
 | 2847 (done) | Agent-written code has a provenance policy, and a PR that adds license text outside a notice file fails |
-| 3079 | quad-snd is gone: the engine plays through its own sound output alone, so every crate builds from crates.io |
+| 3079 (done) | quad-snd is gone: the engine plays through its own sound output alone, so every crate builds from crates.io |
 | 2842 (done) | Every entry-point type has a tested example, and docs.rs shows every public feature |
 | 2843 (done) | The README is a front door, and the site has how-to pages and search |
 | 2786 | A cookbook of about 25 small tested examples, one task each, and shuyi-audio and shuyi-save skills in the pack |
@@ -730,7 +729,7 @@ and the amendments to open tickets its PR lists:
 | 4213 | xtask has one git runner and one list of the files a branch changed |
 | 4214 | A new worktree's first builds start warm, whoever made it |
 | 4218 (done) | The macOS Ogg decode's injected-slowdown cell is caught on every run |
-| 3964 | The sound give-up footprint quotes no line of a shared file (only if 3079 meets a hurdle; closed unbuilt once 3079 is done) |
+| 3964 (done) | The sound give-up footprint quotes no line of a shared file (only if 3079 meets a hurdle; closed unbuilt once 3079 is done) |
 | 3966 | Bookkeeping costs no commits: CI measures the size and the `Size:` line says only why, and `Coordinated:` agreements live in the PR body |
 | 3967 | A guard that enforces a product rule waits for Nick's answer when the rule goes past his words |
 | 3969 | A ticket its own session works next is filed in the PR that works it, and a failure the notes leave unexplained becomes a ticket |

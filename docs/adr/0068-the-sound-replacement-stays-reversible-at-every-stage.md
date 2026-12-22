@@ -11,6 +11,7 @@
 - **Amended by [ADR-0136](0136-replacing-macroquad-winit-wgpu-and-wasm-bindgen.md):** (3034's research runs before 3079; the tickets it writes wait for 3079)
 - **Extended by [ADR-0142](0142-in-house-sound-on-linux-and-macos-quad-snds-alsa-bindings-are-alsa-syss.md):** (the held `quad-alsa-sys` leaves with quad-snd)
 - **Amended by [ADR-0203](0203-the-in-house-sound-is-the-default-by-either-door-quad-snd-a-plain-dependency-and-every-game-patches-its-alsa-bindings.md):** §8 (quad-snd stays a plain dependency until 3079)
+- **Superseded by [ADR-0252](0252-quad-snd-is-removed.md):** (nothing is left to give up; its §8, the features' kept names, is said again here)
 <!-- /changed-by -->
 
 ## Context
