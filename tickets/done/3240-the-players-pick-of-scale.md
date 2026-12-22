@@ -181,6 +181,6 @@ Book: `site/content/learn/book/saves-and-settings.md` has a paragraph on the set
 
 Game: nothing to adopt, its default already fills the window; offering the row is its own choice.
 
-Coordinated: 3079 (it lands first, and this merges `main` after it; the shared `docs/platform-backends.md` is edited in other paragraphs), 4250 told, no answer; 4077's intent has no file of this ticket's; 3747 told which `crates/ui` files this ticket holds
+Coordinated: 3079 (this lands first, and it merges `main` after; the shared `docs/platform-backends.md` is edited in other paragraphs), 4250 told, no answer; 4077's intent has no file of this ticket's; 3747 told which `crates/ui` files this ticket holds
 
 Follow-ups: none new; 3242 (the check compares a short-path game's scale), 4161, 4162, 2314 and 2351 say what they take from here
