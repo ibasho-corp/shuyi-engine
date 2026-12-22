@@ -1,6 +1,5 @@
-//! `cargo xtask sound-parity`: the first gate on leaving quad-snd (ticket
-//! 2573, ADR-0066). `tools/sound-parity/README.md` says how to run it and
-//! what each stage needs.
+//! `cargo xtask sound-parity`: the gates on what the sound backend really emits
+//! (ticket 2573, ADR-0066). `tools/sound-parity/README.md` says how to run them.
 //!
 //! - `corpus` writes the test signals into `--out`, each checked against its
 //!   hash in `tools/sound-parity/corpus.ron`, and with `--oracle` what a
@@ -18,14 +17,11 @@
 //!   corpus's numbers, as `gate` does too ([`mixer`]): no capture and no oracle.
 //! - `budget --base <rev>` fails a limit of `budget.ron` loosened against the
 //!   base's with no higher `version` and no `raises` entry ([`budget`]).
-//! - `give-up [--apply]` takes the whole replacement out, on Nick's word alone
-//!   ([`give_up`], ADR-0068).
 
 mod budget;
 mod compare;
 mod corpus;
 mod decoders;
-mod give_up;
 mod mixer;
 #[cfg(test)]
 mod tests;
@@ -40,7 +36,6 @@ use serde_json::{Value, json};
 
 use self::compare::{Expect, Fault, Log, Recording, Tolerance};
 use self::corpus::sha256;
-use self::give_up::read_ron;
 
 const TOOL: &str = "tools/sound-parity";
 /// A matrix's own version: a reader refuses any other.
@@ -97,24 +92,20 @@ pub(crate) struct Budget {
     mixer: mixer::MixerLimits,
     /// What a stream may hold decoded.
     mixer_memory: mixer::MixerMemory,
-    /// Each new backend's verdicts against the old one, by metric, while there is an
-    /// old one: a platform with no row is held by `own` alone (ticket 3942).
-    #[serde(default)]
-    old_new: BTreeMap<String, BTreeMap<String, Limit>>,
-    /// Each new backend's limits of its own, by metric (ticket 3942): what holds its
-    /// speed whether or not the old one is recorded beside it. Missing reads as
-    /// empty, so that a budget from before it still reads (the `budget` check reads
-    /// the base's): a new backend with no row fails its `own` cells all the same.
+    /// Each platform's limits of its own, by metric (ticket 3942): what holds its
+    /// speed. Missing reads as empty, so that a budget from before it still reads (the
+    /// `budget` check reads the base's): a platform with no row fails its `own` cells
+    /// all the same.
     #[serde(default)]
     own: BTreeMap<String, BTreeMap<String, Own>>,
-    /// How long each new backend with a device to lose may take to be heard again,
+    /// How long each platform with a device to lose may take to be heard again,
     /// in milliseconds.
     device_loss_ms: BTreeMap<String, f64>,
-    /// How long each new backend whose system has a default endpoint to move may take
+    /// How long each platform whose system has a default endpoint to move may take
     /// to be heard on the new one, in milliseconds (ticket 3365).
     #[serde(default)]
     device_move_ms: BTreeMap<String, f64>,
-    /// The values of `PULSE_LATENCY_MSEC` each new backend that plays through ALSA's
+    /// The values of `PULSE_LATENCY_MSEC` each platform that plays through ALSA's
     /// `PulseAudio` plugin must be heard under, or say why it isn't (ticket 3350).
     pulse_latency_ms: BTreeMap<String, Vec<u32>>,
     /// Which platforms a parity claim needs, and who establishes the others.
@@ -134,7 +125,7 @@ pub(crate) struct Limit {
     pub(crate) slows: bool,
 }
 
-/// A limit of a new backend's own on a metric of its timed workload (ticket 3942),
+/// A limit of a platform's own on a metric of its timed workload (ticket 3942),
 /// with the most the interquartile range over the median may be: past it the
 /// verdict is inconclusive, and CI measures it again.
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
@@ -154,14 +145,11 @@ const OWN_RATIO: &str = "cpu_ms";
 
 #[derive(Debug, Clone, Deserialize)]
 enum Contract {
-    /// Its capture runs in CI: every cell of it is mandatory.
+    /// Its capture runs in CI: every cell of it is mandatory. `NewBackend` was the
+    /// in-house sound's name while quad-snd was recorded beside it (ticket 3079): the
+    /// `budget` check still reads a base's.
+    #[serde(alias = "NewBackend")]
     Captured,
-    /// A new backend, captured in CI beside the one it would replace on the same
-    /// platform while that one is there: every cell is mandatory. Its speed is held
-    /// by `own`, and by `old_new` while there is an old backend. The decoders and the
-    /// mixer are measured on the old one's row while it is recorded, as they are the
-    /// same code, and on its own row once there is no old one to divide by.
-    NewBackend,
     /// Nothing captures it yet: this ticket has to establish that before
     /// that port's output work starts.
     Blocked(String),
@@ -227,9 +215,14 @@ fn reads(args: &[String]) -> bool {
             | ["perf", _, "--dir", _]
             | ["decoders", "--dir", _]
             | ["budget", "--base", _]
-            | ["mixer" | "give-up"]
-            | ["give-up", "--apply"]
+            | ["mixer"]
     )
+}
+
+/// A RON file read as `T`, its path in the error.
+fn read_ron<T: for<'a> Deserialize<'a>>(path: &Path) -> Result<T, String> {
+    let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    ron::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// Runs `cargo xtask sound-parity <args>`: what failed, if anything.
@@ -263,8 +256,6 @@ pub(crate) fn run(root: &Path, args: &[String]) -> Vec<String> {
         ["decoders", "--dir", dir] => decoder_failures(root, Path::new(dir)),
         ["mixer"] => mixer_failures(root),
         ["budget", "--base", rev] => budget::run(root, rev),
-        ["give-up"] => give_up::run(root, false),
-        ["give-up", "--apply"] => give_up::run(root, true),
         _ => vec![format!("sound-parity: don't know {args:?}")],
     }
 }
@@ -301,21 +292,11 @@ fn perf_failures(root: &Path, platform: &str, dir: &Path) -> Vec<String> {
     failures(&json!({"schema": SCHEMA, "cells": cells}).to_string())
 }
 
-/// A platform's speed beyond its own pairs: a new backend's own limits, and the old
-/// one's while it is recorded beside it; the decoders and the mixer on the old
-/// backend's row, or on the new one's once it has no old one (ticket 3942).
+/// A platform's speed beyond its own pairs: its own limits, the decoders and the mixer.
 fn speed_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Value> {
-    if !matches!(budget.platforms.get(platform), Some(Contract::NewBackend)) {
-        let mut cells = decoder_speed_cells(platform, base, budget);
-        cells.extend(mixer_speed_cells(platform, base, budget));
-        return cells;
-    }
-    let mut cells = old_new_cells(platform, base, budget);
-    cells.extend(own_cells(platform, base, budget));
-    if !budget.old_new.contains_key(platform) {
-        cells.extend(decoder_speed_cells(platform, base, budget));
-        cells.extend(mixer_speed_cells(platform, base, budget));
-    }
+    let mut cells = own_cells(platform, base, budget);
+    cells.extend(decoder_speed_cells(platform, base, budget));
+    cells.extend(mixer_speed_cells(platform, base, budget));
     cells
 }
 
@@ -482,7 +463,7 @@ fn gate(root: &Path, dir: &Path, revision: &str) -> Result<(), Vec<String>> {
             Contract::Blocked(who) => {
                 cells.push(cell(platform, "capture", false, "unsupported", who));
             }
-            Contract::Captured | Contract::NewBackend => {
+            Contract::Captured => {
                 cells.extend(platform_cells(dir, platform, &plan, &budget, &pins));
             }
         }
@@ -756,70 +737,6 @@ fn pulse_latency_cell(platform: &str, base: &Path, budget: &Budget) -> Option<Va
     Some(cell(platform, "pulse-latency", true, status, &detail))
 }
 
-/// A new backend against the old on its platform, from `base/old-new.jsonl`: the same
-/// workload in turn. Nothing here is equal work to the sample, so each metric has a
-/// limit of its own, and a gap in the new one's recording is a failure. None for a
-/// platform with no `old_new` row: no old backend to divide by (ticket 3942), and
-/// `own` holds its speed.
-fn old_new_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Value> {
-    let Some(limits) = budget.old_new.get(platform) else {
-        return Vec::new();
-    };
-    let path = base.join("old-new.jsonl");
-    let rows: Vec<Value> = fs::read_to_string(&path)
-        .unwrap_or_default()
-        .lines()
-        .filter_map(|line| serde_json::from_str(line).ok())
-        .collect();
-    if rows.is_empty() {
-        let why = format!("no samples in {}", path.display());
-        return vec![cell(platform, "old-new", true, "failed", &why)];
-    }
-    let side = |name: &str, metric: &str| -> Vec<f64> {
-        rows.iter()
-            .filter(|row| row["side"] == name)
-            .filter_map(|row| row["metrics"][metric].as_f64())
-            .collect()
-    };
-    // A stalled stream is heard as a gap is: the track stops while the rest plays on.
-    let gaps: f64 = side("new", "underruns").iter().sum();
-    let stalled: f64 = side("new", "stalled_frames").iter().sum();
-    let status = if gaps == 0.0 && stalled == 0.0 && !side("new", "underruns").is_empty() {
-        "passed"
-    } else {
-        "failed"
-    };
-    let stalls = stalls_of(rows.iter().filter(|row| row["side"] == "new"));
-    let output = OutputSaid::of(rows.iter().filter(|row| row["side"] == "new"));
-    let detail = gaps_detail(
-        gaps,
-        &side("new", "dry_callbacks"),
-        &output,
-        stalls.as_ref(),
-    );
-    let mut cells = vec![cell(platform, "old-new:underruns", true, status, &detail)];
-    for (metric, limit) in limits {
-        let (old, new) = paired(&rows, "old", "new", metric);
-        let against = ratios(&old, &new);
-        let detail = format!(
-            "new against old: median ratio {:.3}, spread {:.3}, {} pairs, new {:.2}, old {:.2}",
-            against.median,
-            against.spread,
-            against.pairs,
-            median(&new),
-            median(&old),
-        );
-        cells.push(cell(
-            platform,
-            &format!("old-new:{metric}"),
-            true,
-            judge(&against, *limit),
-            &detail,
-        ));
-    }
-    cells
-}
-
 /// The verdicts from `base/mixer.jsonl`; no budget for a platform is a failure.
 fn mixer_speed_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Value> {
     let rows: Vec<Value> = fs::read_to_string(base.join("mixer.jsonl"))
@@ -833,9 +750,7 @@ fn mixer_speed_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Value>
     }
 }
 
-/// The verdicts from `base/decoders.jsonl`; no budget for a platform is a failure. A
-/// new backend's row, which has no old path to divide by, is judged on its share alone
-/// (ticket 3942).
+/// The verdicts from `base/decoders.jsonl`; no budget for a platform is a failure.
 fn decoder_speed_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Value> {
     let path = base.join("decoders.jsonl");
     let rows: Vec<Value> = fs::read_to_string(&path)
@@ -844,19 +759,13 @@ fn decoder_speed_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Valu
         .filter_map(|line| serde_json::from_str(line).ok())
         .collect();
     let Some(limits) = budget.decoders.get(platform) else {
-        return vec![cell(platform, "decoder-speed", true, "failed", "no budget")];
+        return vec![cell(platform, "decoder-share", true, "failed", "no budget")];
     };
-    let new_backend = matches!(budget.platforms.get(platform), Some(Contract::NewBackend));
     if rows.is_empty() {
         let why = format!("no samples in {}", path.display());
-        let check = if new_backend {
-            "decoder-share"
-        } else {
-            "decoder-speed"
-        };
-        return vec![cell(platform, check, true, "failed", &why)];
+        return vec![cell(platform, "decoder-share", true, "failed", &why)];
     }
-    decoders::speed_cells(platform, &rows, limits, !new_backend)
+    decoders::speed_cells(platform, &rows, limits)
 }
 
 /// A platform's numbered runs, in order.
@@ -1243,8 +1152,8 @@ fn stalls_of<'a>(rows: impl IntoIterator<Item = &'a Value>) -> Option<BTreeMap<S
     counted.then_some(stalls)
 }
 
-/// The performance verdicts from `base/perf.jsonl`: old against old, which
-/// must pass, and old against a slowed old, which must not.
+/// The performance verdicts from `base/perf.jsonl`: the backend against itself, which
+/// must pass, and against itself slowed, which must not.
 fn performance_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Value> {
     let path = base.join("perf.jsonl");
     let rows: Vec<Value> = fs::read_to_string(&path)
@@ -1339,8 +1248,7 @@ fn performance_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Value>
 /// without its doubling, against the median of `others`, the runs with none (ticket
 /// 4044). The probe doubles a phase by spinning as long again, so a doubling read as
 /// less than `MIN_SLOWDOWN` is either noise in the pairs or slowed runs that did their
-/// own work faster: quad-snd's macOS Ogg decodes, whose sounds the audio thread
-/// freed in the spin rather than during them, did it in 0.876 of the time.
+/// own work faster, as work left to another thread is done in the spin.
 fn own_work(slowed: &[f64], others: &[f64]) -> String {
     let others = median(others);
     if slowed.is_empty() || others <= 0.0 {
@@ -1352,7 +1260,7 @@ fn own_work(slowed: &[f64], others: &[f64]) -> String {
     )
 }
 
-/// A new backend's limits of its own (ticket 3942), from `base/perf.jsonl`'s sides
+/// A platform's limits of its own (ticket 3942), from `base/perf.jsonl`'s sides
 /// `a` and `b` pooled, the runs `performance_cells` judges against each other: its
 /// memory and latency at most `max` in their own unit, and its CPU at most
 /// `max_ratio` of the reference workload's, run in the same pairs, as a runner's
@@ -1445,24 +1353,8 @@ fn own_verdict(rows: &[Value], metric: &str, own: Own) -> (&'static str, String)
 /// with no value, such as a timing whose marker went unheard (ticket 4227), leaves its
 /// pair out of both sides, never shifting every pair after it onto another's runs.
 fn paired(rows: &[Value], before: &str, after: &str, metric: &str) -> (Vec<f64>, Vec<f64>) {
-    paired_by(rows, before, after, |row| row["metrics"][metric].as_f64())
-}
-
-/// [`paired`], each run's value read by `value`.
-fn paired_by(
-    rows: &[Value],
-    before: &str,
-    after: &str,
-    value: impl Fn(&Value) -> Option<f64>,
-) -> (Vec<f64>, Vec<f64>) {
-    let runs = |side: &str| -> Vec<(u64, f64)> {
-        rows.iter()
-            .filter(|row| row["side"] == side)
-            .filter_map(|row| Some((row["pair"].as_u64()?, value(row)?)))
-            .collect()
-    };
-    let later = runs(after);
-    runs(before)
+    let later = own_runs(rows, after, metric);
+    own_runs(rows, before, metric)
         .into_iter()
         .filter_map(|(pair, earlier)| {
             let (_, other) = later.iter().find(|(p, _)| *p == pair)?;

@@ -1,5 +1,4 @@
-//! The sound device behind the `in-house-sound` feature (ADR-0066, ADR-0075): the
-//! shared player's rules over `shuyi-sound`'s mixer and `shuyi-sound-out`'s output.
+//! The sound device (ADR-0066, ADR-0075): the shared player's rules over `shuyi-sound`'s mixer and `shuyi-sound-out`'s output.
 //!
 //! The mixer stays on the game's thread until the first play, so that sounds loading
 //! at the start go straight into its bank, and then moves to the callback, which only
@@ -48,7 +47,7 @@ use shuyi_sound_out::{HandOut, HandTo, Output, OutputConfig, OutputError, handov
 use shuyi_ui::audio::{Samples, SharedSamples};
 
 #[cfg(not(target_arch = "wasm32"))]
-use super::native_music::Pending;
+use super::pending::Pending;
 
 mod kept;
 use kept::Kept;

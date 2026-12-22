@@ -63,8 +63,7 @@ pub fn run(root: &Path) -> Vec<String> {
         }
         match std::fs::read_to_string(root.join(path)) {
             Ok(text) => files.push((path.to_owned(), text)),
-            // Listed but deleted, as CI's sound give-up job leaves its
-            // files: nothing to scan.
+            // Listed but deleted, and not committed yet: nothing to scan.
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
             Err(e) => errors.push(format!("{path}: {e}")),
         }

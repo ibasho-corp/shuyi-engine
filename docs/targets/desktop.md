@@ -92,9 +92,8 @@ glibc's own libraries and `libgcc_s.so.1` (CI's `sound-parity` job checks
 ALSA's; 3071 audits the whole list), so the system's loader refuses to
 start it where one is missing, before any of the game's code runs. Every
 desktop Linux and SteamOS has them, and Steam's runtime carries them; a
-bare container or server may lack ALSA's. That holds
-with either sound backend, quad-snd or the in-house one: both link ALSA,
-and neither loads it at run time ([ADR-0142](../adr/0142-in-house-sound-on-linux-and-macos-quad-snds-alsa-bindings-are-alsa-syss.md)).
+bare container or server may lack ALSA's. The
+sound's output links ALSA, and doesn't load it at run time ([ADR-0142](../adr/0142-in-house-sound-on-linux-and-macos-quad-snds-alsa-bindings-are-alsa-syss.md)).
 It stays so: a Linux game doesn't start silent without ALSA's library
 ([decision of 2026-12-03](../decisions.md#2026-12-03-a-linux-game-needs-alsas-library-and-tells-the-player-when-its-missing)).
 So the package says it first ([ADR-0193](../adr/0193-a-linux-package-starts-through-a-launcher.md)).

@@ -17,8 +17,8 @@
 //! 4. a crate that the root's `[workspace.dependencies]` and a template's
 //!    both name, with a different version requirement in each. `shuyi-*`
 //!    entries (placeholders) are skipped; an entry must keep to one line;
-//! 5. `macroquad` (the root's `[workspace.dependencies]`), `quad-snd` or
-//!    `sapp-jsutils` (`crates/app/Cargo.toml`) without an exact (`=`)
+//! 5. `macroquad` (the root's `[workspace.dependencies]`) or `sapp-jsutils`
+//!    (`crates/app/Cargo.toml`) without an exact (`=`)
 //!    requirement, or pinned at another version than the vendored JS in
 //!    `crates/cli/web` is from: its `Pinned:` line in that folder's README,
 //!    and for the bundle and `sapp_jsutils.js` their rows in
@@ -766,7 +766,7 @@ serde = { version = \"1\", features = [\"derive\"] }
     const BACKEND_FILES: [(&str, &str); 6] = [
         (
             "crates/app/Cargo.toml",
-            "[dependencies]\nquad-snd = \"=0.2.8\"\nsapp-jsutils = \"=0.1.7\"\n",
+            "[dependencies]\nsapp-jsutils = \"=0.1.7\"\n",
         ),
         (
             "crates/cli/src/notices.rs",
@@ -775,7 +775,7 @@ serde = { version = \"1\", features = [\"derive\"] }
         ),
         (
             "crates/cli/web/README.md",
-            "- Pinned: `macroquad = \"=0.4.16\"`, `quad-snd = \"=0.2.8\"`.\n\
+            "- Pinned: `macroquad = \"=0.4.16\"`.\n\
              - Pinned: `sapp-jsutils = \"=0.1.7\"`.\n",
         ),
         (

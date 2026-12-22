@@ -22,7 +22,7 @@ held-sys = { path = "tools/held-sys" }
 missing_docs = "warn"
 "#;
 
-/// A crate's manifest, with a feature to leave out.
+/// A crate's manifest.
 const CRATE: &str = r#"[package]
 name = "shuyi-thing"
 version.workspace = true
@@ -38,22 +38,14 @@ workspace = true
 [features]
 default = ["one"]
 one = ["dep:shared"]
-two = []
-# The feature to leave out.
-other-backend = ["dep:mixer", "dep:output", "dep:shared", "dep:plain"]
+# A feature with a comment.
+two = ["dep:mixer"]
 
 [dependencies]
 shuyi-core.workspace = true
 shared = { version = "1", optional = true }
 mixer = { version = "1", optional = true }
 plain = "1"
-
-[target.'cfg(windows)'.dependencies]
-output = { version = "1", optional = true }
-winthing = "1"
-
-[dev-dependencies]
-mixer = { path = "../mixer" }
 "#;
 
 fn parsed(text: &str) -> DocumentMut {
@@ -62,7 +54,7 @@ fn parsed(text: &str) -> DocumentMut {
 
 #[test]
 fn a_crates_copy_is_a_workspace_of_its_own_with_its_paths_from_its_folder() {
-    let own = parsed(&own_root(CRATE, ROOT, "crates/thing", &[]).unwrap());
+    let own = parsed(&own_root(CRATE, ROOT, "crates/thing").unwrap());
     let workspace = own["workspace"].as_table().unwrap();
     assert!(workspace.get("members").is_none(), "{workspace}");
     assert_eq!(workspace["resolver"].as_str(), Some("3"));
@@ -83,53 +75,14 @@ fn a_crates_copy_is_a_workspace_of_its_own_with_its_paths_from_its_folder() {
     // The patch is the root's, never the crate's.
     assert!(own.get("patch").is_none());
     // The rest of the crate's manifest is as it was, its comments too.
-    assert_eq!(
-        own["features"]["other-backend"].as_array().unwrap().len(),
-        4
-    );
-    assert!(own.to_string().contains("# The feature to leave out."));
+    assert_eq!(own["features"]["two"].as_array().unwrap().len(), 1);
+    assert!(own.to_string().contains("# A feature with a comment."));
     // A folder one deeper climbs one more.
-    let deeper = parsed(&own_root(CRATE, ROOT, "crates/embed/fixture", &[]).unwrap());
+    let deeper = parsed(&own_root(CRATE, ROOT, "crates/embed/fixture").unwrap());
     assert_eq!(
         deeper["workspace"]["dependencies"]["shuyi-core"]["path"].as_str(),
         Some("../../../crates/core")
     );
-}
-
-#[test]
-fn a_left_out_feature_is_empty_and_its_own_dependencies_go() {
-    let own = parsed(&own_root(CRATE, ROOT, "crates/thing", &["other-backend"]).unwrap());
-    let features = own["features"].as_table().unwrap();
-    // Still declared, so its `cfg` is no unknown one; it turns nothing on.
-    assert_eq!(features["other-backend"].as_array().unwrap().len(), 0);
-    assert_eq!(features["one"].as_array().unwrap().len(), 1);
-    let dependencies = own["dependencies"].as_table().unwrap();
-    // Named by it alone, and optional: gone, from every table of normal
-    // dependencies.
-    assert!(dependencies.get("mixer").is_none());
-    assert!(
-        own["target"]["cfg(windows)"]["dependencies"]
-            .get("output")
-            .is_none()
-    );
-    // Named by another feature too, or not optional: kept.
-    assert!(dependencies.get("shared").is_some());
-    assert!(dependencies.get("plain").is_some());
-    assert!(
-        own["target"]["cfg(windows)"]["dependencies"]
-            .get("winthing")
-            .is_some()
-    );
-    // A dev-dependency of the same name is no optional one.
-    assert!(own["dev-dependencies"].get("mixer").is_some());
-}
-
-#[test]
-fn leaving_out_a_feature_the_crate_lacks_fails() {
-    let error = own_root(CRATE, ROOT, "crates/thing", &["gone"]).unwrap_err();
-    assert!(error.contains("no feature `gone`"), "{error}");
-    let error = own_root("[package]\nname = \"x\"\n", ROOT, "crates/x", &["gone"]).unwrap_err();
-    assert!(error.contains("no `[features]`"), "{error}");
 }
 
 #[test]
