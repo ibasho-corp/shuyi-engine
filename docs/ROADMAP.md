@@ -1042,7 +1042,7 @@ is done.
 | Ticket | What |
 | ------ | ---- |
 | 2333 (done) | Scale modes: integer or fit, one placement for the window and `check --target`, fit drawn sharp |
-| 3240 | The player's pick of the picture: sharp pixels or fill the screen, and a short-path game chooses its first scale (after 2333) |
+| 3240 (done) | The player's pick of the picture: sharp pixels or fill the screen, and a short-path game chooses its first scale (after 2333) |
 | 3241 | The capture mode compares a filled frame with the raster, in the render jobs (after 2333) |
 | 3242 | `check --target` compares each target's scale with the game's `DEFAULT_SCALE` (after 2333) |
 | 2335 | Rotated sprites: an angle around a pivot and `flip_y`, with an integer `Angle` in `shuyi-core` |
