@@ -4,7 +4,7 @@ title: "A game on the short path bakes its own data kinds into its pack, measure
 type: feature
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -35,6 +35,8 @@ completed:
    game does this through `GameTools::bake`.
 5. **An example from another genre:** a card game's few thousand cards;
    a roguelike's monster and item tables.
+6. **What the game does today:** it parses its RON at start and benches
+   its start-up with all its content (its `docs/architecture.md`, §15).
 
 ## Nick input
 
@@ -55,6 +57,20 @@ None.
   native and the web build. If the table's parse costs under 50 ms on
   the web build, stop: close the ticket with the numbers in its
   completion notes.
+- **In the same run, time the engine's own small kinds** (the English,
+  the palette, the font atlas) as text and baked, native and web. Hello,
+  Grid's loose files load in 0.19 ms and its pack in 0.075 ms
+  (`docs/formats.md`), so the baked form may earn little there, while
+  each change of it moves `pack::VERSION` (33 today). If it saves under
+  5 ms on every target, the Playdate included, write a ticket that ships
+  those kinds as text (it amends ADR-0023) and names 3831, 3836 and 3837
+  as narrowed by it. Change nothing of them here. A large table keeps
+  its baked form: the game Visions of Shuyi took 3.7 s to read its data
+  as text on a Playdate (game#1026).
+- **Either order with 3011:** if 3011 is done, take the Playdate's two
+  times for those kinds from its report (`docs/targets/playdate.md`); if
+  not, leave that rule's Playdate half open in the notes, and 3011 times
+  them.
 - Otherwise: `BasicGame::bakes(fn(Bake) -> Bake)`, a builder method
   that adds a game's own kinds to the bake.
 - `BasicData`'s read of the game's own part (`own`) accepts
@@ -89,7 +105,7 @@ None.
 
 ## Acceptance criteria
 
-- [ ] The completion notes give the fixture's start time before the change, native and web.
+- [ ] The completion notes give the fixture's start time before the change, native and web, and the engine's small kinds' as text and baked.
 - [ ] If it was 50 ms or more: a short-path game's own kind added through `bakes` is read from its baked form in a release export, and `Bake::check` passes on it; the start time after is in the notes.
 - [ ] A game that adds nothing through `bakes` bakes byte-for-byte as before.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.

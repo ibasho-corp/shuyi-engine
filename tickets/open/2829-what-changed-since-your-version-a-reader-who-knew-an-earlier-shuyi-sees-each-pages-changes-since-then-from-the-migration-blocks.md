@@ -3,7 +3,7 @@ id: "2829"
 title: "What changed since your version: a reader who knew an earlier Shuyi sees each page's changes since then, from the tickets' migration blocks and the passages' version marks"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2826", "2005"]

@@ -3,7 +3,7 @@ id: "3239"
 title: The master bus never hard-clips, music can start partway through a track, and the resampler is held to a measured image limit
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

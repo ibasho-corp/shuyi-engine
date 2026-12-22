@@ -3,7 +3,8 @@ id: "2247"
 title: "Loader errors in one call each: a bundle file's text or its not-found error, an error at an entry's id line, and a duplicate id with its code"
 type: feature
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+tier: 0
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []
@@ -72,6 +73,18 @@ None.
   { Err(errors) }`, and one `#[cfg(test)]` `messages()` for the five
   test helpers that only flatten errors. Keep the order in which errors
   are pushed. Not 2233's `all_or_errors`, which maps per-file results.
+- **The rest of the same shape in `shuyi-assets`** (3838, merged here;
+  about 100 lines go). No message changes:
+  - `near` at the 8 sites that end in `Some(l) => e.at(l, None)`:
+    `audio/groups.rs:245`, `audio.rs:1088` and `:1098`,
+    `credits.rs:331`, `names.rs:273` and `:305`, `voice.rs:306` and
+    `:383`;
+  - one `pub(crate) fn line_u32` in `error.rs` for the four `to_u32`
+    copies (`csv.rs`, `import_settings.rs`, `json.rs`, `ron.rs`) and
+    `grid_map`'s two conversions of a line number;
+  - `palette::line_of_key` written over `line_of`;
+  - one `pub(crate) fn third_party_problems` for the credit rules that
+    `audio::credit_problems` and `credits::from_source` each check.
 - No API break (additions only). The game's PR that moves the pin
   follows this one (game#1223).
 
@@ -92,7 +105,8 @@ None.
 4. Move `audio.rs`'s `Check` onto them; its tests'
    messages (`duplicate_ids_are_refused`) stay as they are.
 5. Expected size: about 50 production lines added, about 15 removed from
-   `audio.rs` and `ron.rs`; about 60 lines of tests.
+   `audio.rs` and `ron.rs`, and about 100 more from the sweep; about 90
+   lines of tests.
 
 ## Acceptance criteria
 
@@ -105,11 +119,16 @@ None.
       at the second entry's `id:` line.
 - [ ] `audio.rs`'s duplicate cue and credit ids carry `SH2009`; its
       existing tests pass with the same messages.
+- [ ] **Guard:** a test in `error.rs` reads `crates/assets/src` and fails
+      on `Some(l) => e.at(l, None)` or a second `fn to_u32`.
+- [ ] Every existing loader message test passes unchanged.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
+- Unit: `line_u32` at 0, 1 and past `u32::MAX`; `third_party_problems`
+  on a credit missing each field.
 - Unit: `Bundle::source` (three cases), `near`, `Entries::err`,
   `duplicate`, `insert_unique`; `audio.rs`'s existing tests, plus one
   asserting the code.

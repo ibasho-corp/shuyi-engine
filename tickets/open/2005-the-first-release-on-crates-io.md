@@ -3,10 +3,10 @@ id: "2005"
 title: "The first release: the engine's crates on crates.io, a version, a changelog, and the game on versions instead of a git revision"
 type: infra
 milestone: MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2002", "2919", "1129", "1133", "1134", "2801", "2804", "2010", "2011", "2012", "2013", "2509", "2513", "2808", "2812", "2041", "3085", "2577", "2250", "2251", "2823", "2824", "2825", "2826", "2827", "3069", "2814", "2820", "2828", "2817", "2822", "2777", "2576", "2544", "2391", "2388", "2389", "2082", "2083", "2084", "2085", "2086", "2087", "2088", "2089", "2412", "2906", "2347", "2348", "3218", "2405", "2409", "2133", "2136", "2239", "3041", "3044", "2262", "2090", "2095", "2096", "3503", "3537", "3539", "2098", "3406", "3407", "3504", "3510", "3511", "3512", "3442", "3518", "3520", "2020", "2847", "2842", "2872", "2843", "2893", "3459", "3551", "3467", "3471", "3562", "3582", "3591", "2099", "2161", "3529", "3556", "3901", "3902", "3903", "2139", "2170", "2231", "2359", "3282", "3567", "3568", "3723", "3284", "3813", "3289", "3292", "3905", "3906", "2172", "2173", "2176", "3761", "2877", "3933", "3952", "3955", "4212"]
+blocked_by: ["2002", "2919", "1129", "1133", "1134", "2801", "2804", "2010", "2011", "2012", "2013", "2509", "2513", "2808", "2812", "2041", "3085", "2577", "2250", "2251", "2823", "2824", "2825", "2826", "2827", "3069", "2814", "2820", "2828", "2817", "2822", "2777", "2576", "2544", "2391", "2388", "2389", "2082", "2083", "2084", "2085", "2086", "2087", "2088", "2089", "2412", "2906", "2347", "2348", "3218", "2405", "2409", "2133", "2136", "2239", "3041", "3044", "2262", "2090", "2095", "2096", "3503", "3537", "3539", "2098", "3406", "3407", "3504", "3510", "3511", "3512", "3442", "3518", "3520", "2020", "2847", "2842", "2872", "2843", "2893", "3459", "3551", "3467", "3471", "3562", "3582", "3591", "2099", "2161", "3529", "3556", "3901", "3902", "3903", "2139", "2170", "2231", "2359", "3282", "3567", "3568", "3723", "3284", "3813", "3289", "3292", "3905", "3906", "2172", "2173", "2176", "3761", "2877", "3933", "3952", "3955", "4212", "4247", "4248", "4249", "4250", "3747", "3079"]
 nick_input: sign-off
 completed:
 ---
@@ -141,15 +141,34 @@ decision or a split):
 in `shuyi-app` and in `shuyi` (ADR-0203), and broke no game's code (2084,
 ADR-0068). While quad-snd is in the graph, every build needs the root
 `Cargo.toml`'s `[patch.crates-io]` of `quad-alsa-sys` (ADR-0142), which a
-published crate can't carry and `shuyi new` writes into a game.
+published crate can't carry and `shuyi new` writes into a game. 3079
+removes quad-snd and the patch before the release (`D-2026-12-21.2`).
 
 **The cut of 2026-12-16** ([`decisions.md`](../../docs/decisions.md),
 D-2026-12-16.2 and D-2026-12-16.4): 0.1.0 ships soon, before Shuyi Crew
 and Shuyi Studio are ready. Fifteen open blockers left this list as
-nothing a game needs at 0.1.0: 2035, 3904, 3907, 3934–3938 and 3960
-(sparing or announcing a later break, which a 0.x release may make),
+nothing a game needs at 0.1.0: 2035, 3904, 3907, 3934–3938 (one ticket,
+3934, since 2026-12-21) and 3960 (sparing or announcing a later break,
+which a 0.x release may make),
 3560, 3563, 3580, 3583 and 3916 (this repository's machinery), and the
 cookbook 2786. They stay open, `After MVP`.
+
+**The split of 2026-12-21.** An audit found that this ticket held about
+ten jobs nobody could pick up, because it can't start before its last
+blocker. The work that needs no release is now in tickets of its own,
+which join `blocked_by` as splits (`D-2026-12-14.3`):
+
+- 4247: each published crate builds from its own package;
+- 4248: the version policy, `SECURITY.md` and what 0.1 promises;
+- 4249: a new game, `modules` and `add` on an engine from crates.io;
+- 4250: the release workflow and its dry run, `CHANGELOG.md`, the docs at
+  a version, Hello, Grid's packages and the `shuyi` archives.
+
+3079, quad-snd's removal, joined the same day by Nick's answer
+(`D-2026-12-21.2`).
+
+3747 joined the same day: it holds the small failures the release's smoke
+test (3459) found in a new agent's first hour.
 
 ## Nick input
 
@@ -169,9 +188,9 @@ The sign-off also:
   which the tag is refused;
 - asks how often the engine releases: on a fixed rhythm (Bevy ships
   every three to four months) or when the game needs a release. His
-  answer goes in `docs/decisions.md` (the `ask-nick` skill), and the
-  ADR follows it. It tells him that fixes go to the latest release only
-  (the ADR's rule, below), so he can say otherwise;
+  answer goes in `docs/decisions.md` (the `ask-nick` skill), and
+  4248's version ADR follows it. It tells him that fixes go to the latest
+  release only (that ADR's rule), so he can say otherwise;
 - holds the release's setup, which is Nick's own clicks. The crates
   exist already (the 0.0.0 placeholders, below), so no token is made
   for this release: Nick adds this repository's `release.yml` and the
@@ -179,9 +198,17 @@ The sign-off also:
   of each crate he holds that this release publishes (3510's publish list on the day) on crates.io, and turns on the setting that refuses API
   tokens for the crate if crates.io offers it. The session writes the
   clicks here, checked against crates.io on the day, before it asks.
-  The setup also has one click on GitHub, which Nick may do at any
+  The setup also has these clicks on GitHub, which Nick may do at any
   time before the release (no status check is required on `main`,
-  2026-11-28: a release checks its own commit's CI instead, 3551):
+  2026-11-28: a release checks its own commit's CI instead, 3551).
+  Checked with `gh api` on 2026-12-21, none of the first three exists:
+  - **The `release` environment,** with Nick as its required reviewer, so
+    the publish job waits for their click, and only `v*` tags allowed to
+    use it.
+  - **A tag rule** that lets nobody move or delete a `v*` tag. The one
+    ruleset today, `protect main`, covers a branch.
+  - **Immutable releases,** so a published release's files can't be
+    replaced. The workflow uploads to a draft first, as they need (4250).
   - **Private vulnerability reporting.** At
     `https://github.com/ibasho-corp/shuyi-engine/settings/security_analysis`,
     turn it on.
@@ -193,270 +220,70 @@ The sign-off also:
 ## Scope
 
 **In:**
-- Each crate's metadata for crates.io: `description`, `keywords`,
-  `categories`, `readme`, `documentation`, and the two license files in
-  each crate's package (`cargo package --list` shows them).
-- **A version policy as an ADR:** semver, 0.x while the API moves, and
-  one version for `shuyi` and all `shuyi-*` crates. It says:
-  - **What a breaking change needs:** a `Breaking:` line and a
-    `migration` block under it in the ticket's completion notes (2804),
-    the version raised at release time from the `Breaking:` lines since
-    the last tag (2028), never in the PR (3510 changed `work-ticket`
-    §3), and a pin bump in the game. It cites 3510's publishing ADR,
-    ADR-0152 (exact `=` pins between the crates, the publish list from the
-    workspace) and doesn't restate it. It cites ADR-0038 (2010) for how a break is
-    found (CI's `api` job: cargo-semver-checks against each PR's base) and
-    recorded (a `Breaking:` line in the ticket's completion notes)
-    instead of restating it, and it says how the `Breaking:` lines since
-    the last tag decide the next 0.x version. It cites 2013's ADR on the
-    shape of public types (`#[non_exhaustive]`, constructors) and
-    doesn't restate it.
-  - **Deprecate where a forwarder is cheap.** This covers a rename, a
-    moved path (`pub use`), and a new parameter with a default (the old
-    function kept, calling the new one). The old name stays behind
-    ``#[deprecated(since = "X.Y.Z", note = "use `New`; see ticket NNNN's migration entry")]``
-    for one minor release, then goes. Any other break goes straight in,
-    with its migration entry. No window is required for every change
-    while the engine is 0.x.
-  - **Fixes go to the latest release only:** no backports, no LTS.
-    `SECURITY.md` says so in one line.
-  - **The `since` of a `migration` block** is the workspace version
-    after the PR that breaks. 2523's check and the change feed (3455)
-    rely on this.
-  - **Golden values.** It counts as breaking a changed or removed value
-    in a golden table (2116's `shuyi_assets::golden`, checked by CI's
-    `determinism` job): in an engine crate's table, or in an example's
-    table when that example's own `src/`, `files/`, `tests/records/` or
-    `Cargo.toml` didn't change in the same PR. A replay that plays
-    differently is a break even when no API changed. CI asks for its
-    `Breaking:` line once 2035 (`cargo xtask golden --breaks`) is
-    done.
-  - **Problem codes** (2509) and the exit codes 0 to 3 are public API:
-    a code is never reused or renumbered, a retired code keeps its page,
-    and changing what an exit code means is a breaking change.
-  - **What players keep:** the engine's stored records (settings, key
-    bindings, the profile list) and saved forms are part of the
-    compatibility promise. A change to one raises its version and, once
-    2110 is done (after the MVP), reads the old one through a step
-    instead of resetting it. Until then a version they can't read is
-    refused, as `PlayerKeys` and `Profiles` do today.
-  - **A *Rust version* section.** **From 3511 (done):** the section
-    links [ADR-0238](../../docs/adr/0238-the-published-minimum-rust-trails-the-pin.md)
-    and states the policy it set: the root `rust-version` (1.98) trails
-    the pin, CI's `msrv` job builds on it, check-toolchain accepts
-    at-or-below for the root and equal for the templates, and a raise
-    never goes in a patch and carries a `Behaviour:` line.
-  - **From 3518 (done):** the version-policy ADR cites ADR-0192 on how
-    the extension traits are versioned and follows it: one version for
-    every crate, the extension traits included, and each outside module
-    states the engine versions it supports in its `shuyi` dependency's
-    version requirement and a table in its README.
-- **The policy covers the engine's text formats too.** These are every
-  format `Formats::standard()` registers, plus keymaps, language packs,
-  cinematics, `.map`, `.dlg`, target profiles and `shuyi.ron`. They are
-  public interfaces like the API:
-  1. a field added with `#[serde(default)]` is not breaking;
-  2. a renamed or removed field or value is still read for one more
-     minor release (`#[serde(alias)]`, or a field read and ignored, even
-     where the type has `deny_unknown_fields`), and its format lists the
-     change so `shuyi check` warns on it and `shuyi upgrade` rewrites it
-     (2517, after this release; until then the `Breaking:` line names
-     the old and the new name);
-  3. a change of meaning always comes with a new name, so the old form
-     can be found;
-  4. anything else is breaking, and its `Breaking:` line names the
-     format and the field (2804 lists it first).
-
-  Packs stay refused, never migrated (ADR-0023 §5). The `work-ticket`
-  skill's *Public API* bullet says the formats count too.
-- `CHANGELOG.md`, starting at the first release, written by 2804's
-  `cargo xtask changelog --format keep-a-changelog` in the release
-  workflow (it reads the tags and the whole history, so the checkout is
-  full: `fetch-depth: 0`). **From 2804 (done):** the tool writes the
-  whole file, not one release's notes, so the GitHub release's body is
-  the section of `CHANGELOG.md` under the tag's `## [X.Y.Z]` heading,
-  up to the next `## [`; the release's News post is made by `pages.yml`
-  (`cargo xtask changelog --site site/content`), and 2804 left no step
-  for it here.
-- **Files outside the crates' folders.** `cargo package` leaves out what
-  is outside a crate's folder:
-  - `shuyi new`'s templates (`templates/` at the root, embedded by
-    `crates/cli` with `include_dir`, ADR-0022 §7) are outside
-    `shuyi-cli`'s folder, so its package lacks them: move or copy them
-    into the crate (or a build step that writes them in), and check
-    `cargo package --list` names them, including each template's
-    `.devcontainer/devcontainer.json` and `scripts/setup-linux.sh`
-    (2513). Hidden folders (`.cargo/`, `.github/`, `.devcontainer/`) are
-    easy to drop from a package, so the check names one file from each.
-  - If the templates move into `crates/cli`, what reads them by path
-    moves with them, in this PR: `cargo xtask check-toolchain`'s walk
-    and the `rust-toolchain` update's `directories` in
-    `.github/dependabot.yml` (both from 2012), and the github-actions
-    update's `directories` there and `cargo xtask check-pins`' reading
-    of the templates' `Cargo.toml` files (both from 2011). 2011's
-    `check-pins` fails until the Dependabot entry follows.
-    The `dependency-upkeep` skill's step 3 (`templates/*/Cargo.toml`)
-    and the docs map's pair rows (`docs/README.md`) name the new
-    folders too; no gate checks them.
-  - `targets/` at the root is outside the crates that embed it too:
-    `shuyi-cli` (`TARGETS`, `crates/cli/src/contract/target.rs:33`, with
-    `include_dir`) and `shuyi-app` (`crates/app/src/facts.rs`, with
-    `include_str!`; from 3053, done). Move or copy the
-    profiles into one package (`shuyi-assets`, which owns
-    `TargetProfile`, is the natural one), embed them there, and have
-    each crate read them from it rather than by a path into its folder.
-    Check `cargo package --list` names them.
-  - `crates/cli/errors/` (2509's pages, embedded with `include_str!`)
-    is inside the crate already: check that `cargo package --list` for
-    `shuyi-cli` names it.
-  - `skills/` at the root (1134), which `shuyi new` copies into new
-    games, is outside `shuyi-cli`'s folder too. Copy it into the
-    package rather than move it (the plugin's marketplace entry and
-    the skill installers read it at the root), and check `cargo
-    package --list` names one skill's `SKILL.md`.
-  - **From 2003 (done):** `shuyi modules` and `shuyi add` read the
-    catalog of the engine the game builds with. `catalog::engine_root`
-    takes the folder two above the `shuyi` package the game resolves,
-    and `Catalog::read` reads `docs/modules.ron` and `crates/*` there
-    (ADR-0041 §4). That works for a path or a git checkout, not for a
-    crates.io package, whose folder holds that crate alone. Once new
-    games take the released version, both would fail on every new
-    game, and CI wouldn't see it (its tests use path engines). So in
-    this PR: ship `docs/modules.ron` in a published package (`shuyi`,
-    the front door, fits); find the modules, with their README and
-    skill, from what cargo resolved for the game rather than under
-    `crates/`, including the ones the game hasn't turned on; record it
-    in an ADR that amends ADR-0041 §4; and test both operations on a
-    game whose `shuyi` comes from a registry (a local one in a
-    temporary folder), not a checkout.
-- New games then depend on the released version, not the repository's
-  `main`. `Engine`'s `#[default]` (`crates/cli/src/contract/new.rs:79`,
-  `Main` today) becomes the released version, and `main` stays only
-  when asked for. `{{engine.docs}}` (2812, `fill_for` in
-  `crates/cli/src/contract/new.rs`) names, for a game on a released
-  version, `AGENTS.md` at the tag and
-  `<ENGINE_SITE>/v<x.y>/llms-full.txt`.
-- A release workflow (`.github/workflows/release.yml`): on a tag
-  `vX.Y.Z`, first `cargo xtask game-green "$GITHUB_SHA"` (3551, done:
-  the game's green report and this repository's CI on the tagged
-  commit, `docs/releasing.md`, *Before a release*), stopping the run on
-  a failure before anything is published; then `cargo xtask api-text
-  --check --require-index` (3907: no `#[deprecated]` item in a crate
-  crates.io has never shipped, with crates.io's index reachable, never
-  skipped), stopping the run on a failure; then a check that the tag is
-  `v` and the workspace's `version`,
-  the gates, then `cargo publish --workspace`, which publishes the
-  engine crates of 3510's `cargo xtask check-publish --order` (fifteen on
-  2026-11-28, `shuyi-net` among them, which 2613 added; one more if 3517
-  adds `shuyi-contract` first. The count is the list's on the day, never
-  a number written here. `shuyi-net` publishes with the rest: 2623
-  (done) bounds what a peer can make its rooms send, as
-  `docs/decisions.md` (2026-11-28) asks of it;
-  `shuyi-embed`, `shuyi-embed-macros`, `shuyi-script`, `shuyi-sound`
-  and `shuyi-sound-out` among them) in dependency order; every other
-  member is `publish = false` (3510). A run that stops part way follows
-  3510's runbook, [`docs/releasing.md`](../../docs/releasing.md). No crates.io token is stored anywhere (2011's ADR). The publish job runs
-  in a `release` environment with `permissions: id-token: write`. It
-  gets a short-lived token through crates.io trusted publishing
-  (`rust-lang/crates-io-auth-action`, pinned by SHA). crates.io lets a
-  crate trust a workflow only once the crate exists. The crates
-  exist since the 0.0.0 placeholders (the last five held on 2026-11-24;
-  below), so the first real version goes out through the workflow too,
-  with no publish by hand. Check this against crates.io's docs on the
-  day. No job of the tag's run reads the Actions cache.
-  **Either order with 3517:** if 3517 is done, `shuyi-contract` is one
-  more engine crate: check that `cargo publish --workspace` publishes
-  it before `shuyi-cli`, and give it a 0.0.0 placeholder with the other
-  crates and a trusted-publisher click; if not, nothing to do (3517
-  gives `shuyi-contract` its crates.io metadata and its place in the
-  publish order).
-- **From 3510 (done)** (ADR-0152), what the release workflow meets:
+- **The rehearsal, before the release commit is chosen:**
+  - 4250's dry run is green at a commit of `main`, and its draft holds
+    every file the release will.
+  - The agent eval runs once on `main`, each ready task one time, so that
+    a fault of the harness isn't first met on release day. It has run
+    twice so far, once failing. It uses Nick's Claude subscription and is
+    started by hand (`D-2026-12-14.14`), so the session asks him first.
+    The three runs a task that the sign-off shows come after it, at the
+    release commit.
+- **The tag and the publish,** once Nick says go. A run that stops part
+  way follows [`docs/releasing.md`](../../docs/releasing.md).
+  `shuyi-net` publishes with the rest: 2623 (done) bounds what a peer can
+  make its rooms send.
+  - crates.io lets a crate trust a workflow only once the crate exists.
+    They exist since the 0.0.0 placeholders, so the first real version
+    goes out through the workflow too, with no publish by hand. Check
+    this against crates.io's docs on the day.
+  - **Either order with 3517:** if 3517 is done, `shuyi-contract` is one
+    more engine crate: give it a 0.0.0 placeholder with the other crates
+    and a trusted-publisher click; if not, nothing to do (3517 gives
+    `shuyi-contract` its crates.io metadata and its place in the publish
+    order).
+- **From 3510 (done)** (ADR-0152), how `shuyi-app` is published:
+  - **Settled by 3079, which this release now waits for**
+    (`D-2026-12-21.2`): with quad-snd gone the conflict below goes too.
+    Check that `cargo package` of `shuyi-app` and `shuyi` verifies, and
+    skip the workarounds.
   - **`shuyi-app`'s package can't resolve with its lockfile.** Its
     package carries quad-snd and, behind `in-house-sound`, CPAL, and
     both say `links = "alsa"`. The root's `[patch.crates-io]` of
     `alsa-sys` (ADR-0075) doesn't reach a package's resolve, so
-    `cargo package` of `shuyi-app`, `shuyi` or `shuyi-cli` fails unless
+    `cargo package` of `shuyi-app` or `shuyi` fails unless
     it has `--exclude-lockfile`. `cargo publish` verifies each package
     with a build, which resolves every optional dependency, so it fails
     the same way. Settle it here before the publish: for example, give
     the published `shuyi-app` no `in-house-sound` (since 3084, its
     default and `shuyi`'s) until 3079 removes the conflict, or publish with `--no-verify` once CI's
     `cargo package` (with verification) has built the packages. Record
-    the choice in the version ADR. **From 2872 (done):** docs.rs builds
+    the choice in 4248's version ADR. **From 2872 (done):** docs.rs builds
     each crate as the root of its own build too, so a `shuyi-app`
     published with `in-house-sound`'s dependencies gets no docs.rs page
     either, whatever its `[package.metadata.docs.rs]` turns on. CI's
     `checks` job (its `docs-rs` step, ticket 3593) documents it with that feature emptied and those
     dependencies removed (`LEFT_OUT` in `crates/xtask/src/docs_rs.rs`):
     the package published needs the same.
-  - **The workspace's `publish` turns on here.** Cargo checks a package
-    against the others of the same run only when they may be published,
-    so CI's `checks` job (ticket 3593) turns the workspace's `publish` on in its own checkout
-    (`sed`, then `--allow-dirty`) before `cargo package`. Once this
-    ticket sets `publish = true`, drop the `sed` and `--allow-dirty`
-    from that step.
-  - **`cargo publish --workspace` skips no live version:** it refuses
-    the whole run first. The runbook resumes with `--exclude`.
-- **`SECURITY.md`** at the root, short: *Supported versions* (the latest
-  0.x release only, no backports or LTS); how to report (the Security
-  tab's "Report a vulnerability", never a public issue); and the
-  response time, best effort with no number. It links
-  `docs/formats.md`, *Untrusted files* (3552, done). **From 3529
-  (done):** this ticket writes it, and nothing else of the community
-  files comes before the release (`D-2026-12-19.7`). 1132, parked,
-  grows this file if it lands later.
-  - **From 3512 (done):** `SECURITY.md` gets one line saying how a fix
-    is released (a patch release of every crate, a GHSA, affected
-    versions yanked), linking
-    [ADR-0244](../../docs/adr/0244-security-releases.md), and the
-    version-policy ADR cites it on fixes. The `security-release` skill
-    names `.github/workflows/release.yml` as the publish step.
-  - **Either order with 2846:** if 2846 is done, `SECURITY.md` links
-    its page `docs/cyber-resilience.md` in one line (what the engine
-    gives a game's maker for the EU Cyber Resilience Act); if not,
-    nothing to do here (2846's page names the Security tab's private
-    reporting, and it links `SECURITY.md` once this ticket writes it,
-    so the PR closing 2846 adds the link to `SECURITY.md` if this one
-    landed first).
 - **Owners and the credential:** `Zafnok` stays the crates' one owner,
-  and the release's only credential is the trusted publisher's. The
-  list of accounts (`docs/continuity.md`) is written by 2869. At the release, add its crates.io row: the
-  trusted publisher.
-- **Docs at the release's version** (2808): the release workflow runs
-  `cargo xtask llms --full-only --out <dir>` at the tag and attaches
-  `llms-full.txt` to the GitHub release. `pages.yml` downloads, for each
-  minor version, the newest release's `llms-full.txt` (`gh release
-  download <tag> --pattern llms-full.txt`, with `GH_TOKEN: ${{
-  github.token }}`) into `public/v<x.y>/` before `cargo xtask llms`
-  runs, and `cargo xtask llms` lists it under *Released versions*. A
-  release without the file is skipped with a notice.
+  and the release's only credential is the trusted publisher's.
+  - **Either order with 2869:** if 2869 is done, its list of services,
+    `docs/continuity.md`, already names crates.io, so check that the line
+    is true on the day; if not, nothing to do (2869 writes the line).
+- **After the release, for a reader:** the README's status block no
+  longer says "not yet released", and the News post's introduction says
+  what 0.1 promises in the words 4248 put there. The post is Nick's
+  (`write-post`).
+  - **Either order with 2887:** if 2887 is done, take out the sentence it
+    put beside the install line in the README and
+    `site/llms-header.md` ("until a release exists, build from source");
+    if not, nothing to do (2887 writes it only while there is no
+    release).
 - **The book after the release (2802, done):** the quick start's
   install line (`site/content/learn/book/quick-start.md`) becomes `cargo
   install --locked shuyi-cli` from crates.io (the `--git` form goes),
   and Learn adds each crate's docs.rs link beside its `/api/` link
   (`site/templates/learn.html`, over `site/data/api.toml`).
-  - **What 0.1 promises, for game makers.** The README's status block
-    (above its first `##`) and the release's News post introduction say
-    in plain words, in under 120 words: the engine follows semver at
-    0.x, so a minor release may break a game; each break comes with a
-    migration entry that `shuyi changes` lists (2523 then applies it);
-    the sound and window backends change inside the engine without a
-    game's code changing (D-2026-11-14.2); the oldest Rust a game needs
-    (3511); fixes go to the latest release only. It links the version
-    ADR and does not restate it. Why: an outside review of 2026-12-16
-    found "the API still changes" and an unreleased engine's churn (an
-    exact macroquad pin, sound and platform being replaced), and no
-    page tells a game maker which of that reaches them.
-- **From 3050 (done)** (release a game from a tag): the tag workflow
-  also exports Hello, Grid through the engine's
-  `.github/workflows/export.yml` (a byte-equal copy of the template's;
-  its inputs `target`, `host`, `container`, `dir: examples/hello-grid`)
-  for each `build` entry of `cargo shuyi export --plan --json` in
-  `examples/hello-grid`, made without `--tag` (the workflow has already
-  checked the tag against the crates' version). It attaches the
-  packages, a `SHA256SUMS` and attestations (`actions/attest`, as the
-  templates' `release.yml` does; the repository is public) to the
-  engine's GitHub Release. This ticket adds that job.
 - **2544 is done** (`bots` folded into `playtest`, which removed the
   `bots` operation and `GameTools::bots`): its break landed before the
   first release, so nothing is left here.
@@ -464,7 +291,7 @@ The sign-off also:
   and `DecodeCx`'s reads, and `AppConfig::files`), carries its own
   `Breaking:` lines. Paths stay `&'static`; a change to
   them for the parked DS (2264) would come after this release, a 0.x
-  break as this policy says.
+  break as 4248's policy says.
 - The names are held already: on 2026-10-21 Nick had the six crates
   published as empty 0.0.0 placeholders, `shuyi` on 2026-10-22, and
   `shuyi-alloc-count` and `shuyi-playdate` on 2026-11-01, all owned by
@@ -493,17 +320,9 @@ The sign-off also:
   how the game finds what an engine change breaks (2014, a build of the
   game here, was dropped on 2026-10-26: `docs/decisions.md`).
 
-- **The one-command install (3562, a blocker since 2026-11-28):** the
-  release workflow calls its reusable `.github/workflows/binaries.yml`
-  after the publish step, so each release's GitHub Release carries the
-  `shuyi` archives, and the quick start's install line is 3562's.
-  **From 3562 (done):** `binaries.yml` runs on a pushed `v*` tag
-  itself until then: when `release.yml` calls it (`with: tag: …`,
-  `permissions: contents: write`), take its `push` trigger out, and
-  `cargo xtask check-install`'s check of its triggers with it, so a tag
-  doesn't build the archives twice. Its run also checks the published
-  Release: each install script on three OSes, and `cargo binstall
-  --dry-run`.
+- **The one-command install (3562):** the quick start's install line is
+  3562's. Once the release is public, read its workflow's last jobs: each
+  install script on three OSes, and `cargo binstall --dry-run`.
 - **The MCP session's cost (3467 and 3471, blockers since 2026-11-28):**
   the session answers only what is new, and the tool list is small and
   marks each tool's access, before strangers' agents arrive.
@@ -524,20 +343,21 @@ The sign-off also:
 
 ## Implementation steps
 
-1. Write the ADR and the changelog.
-2. Fill in the metadata; `cargo package` for each crate must pass.
-3. Write the release workflow with trusted publishing; dry-run it with
-   `cargo publish --dry-run --workspace`.
-4. Read the settings with `gh api`, GET only: `rules/branches/main`
-   holds `pull_request`, and `private-vulnerability-reporting` is
-   enabled. `main`'s CI on the release commit is read by 3551's
-   `cargo xtask game-green`, not by a ruleset. Anything else goes to Nick with its click.
+1. Run the rehearsal: 4250's dry run, then the agent eval once Nick
+   says yes to its cost.
+2. Settle how `shuyi-app` is published (Scope), with the dry run.
+3. Read the settings with `gh api`, GET only: `rules/branches/main`
+   holds `pull_request`, `private-vulnerability-reporting` and immutable
+   releases are on, the `release` environment has its reviewer, and a tag
+   rule covers `v*`. `main`'s CI on the release commit is read by 3551's
+   `cargo xtask game-green`, not by a ruleset. Anything else goes to Nick
+   with its click.
+4. The smoke test and the eval at the release commit
+   (`docs/releasing.md`, *Before a release*).
 5. Ask Nick for the sign-off, then tag and publish.
-6. Write the game's ticket for moving to versions.
-
-If the PR grows well past 600 changed lines (the moved templates
-aside), move the release workflow to a follow-up ticket that the
-game's ticket for the move waits for.
+6. Read what came out: crates.io, docs.rs, the GitHub Release, the
+   install scripts, the site.
+7. The book, the README and the game's ticket for moving to versions.
 
 ## Acceptance criteria
 
@@ -545,10 +365,13 @@ game's ticket for the move waits for.
       crates.io at the first version, with their README, licenses and
       docs: 3510's publish list on the day.
 - [ ] A tag publishes a release through CI.
-- [ ] The README's status block says what 0.1 promises a game and what may still change, linking the version ADR.
+- [ ] The rehearsal is linked: a green dry run of `release.yml`, and an
+      eval run with each ready task once.
+- [ ] No page still says that the engine isn't released, or that `shuyi`
+      must be built from the repository.
 - [ ] The game's follow-up ticket exists.
-- [ ] `SECURITY.md` exists, private vulnerability reporting is on, and
-      `cargo xtask game-green` passes on the release commit (the game's
+- [ ] Private vulnerability reporting and immutable releases are on, a
+      tag rule covers `v*`, and `cargo xtask game-green` passes on the release commit (the game's
       report and this repository's CI, 3551).
 - [ ] After the release, `/v<x.y>/llms-full.txt` is live and
       `/llms.txt` links it.
@@ -556,13 +379,9 @@ game's ticket for the move waits for.
 
 ## Tests required
 
-- `cargo package` (with verification) and `cargo publish --dry-run
-  --workspace` of the crates this release publishes together (3510's
-  list), in CI; 3510's step runs
-  `--no-verify` until the templates, targets and skills move into the
-  packages here.
-- Integration (2003's operations): `shuyi modules` and `shuyi add` on
-  a game whose `shuyi` comes from a registry, not a checkout.
+- `release.yml`'s dry run at the release commit, with `cargo publish
+  --dry-run --workspace` over 3510's list.
+- The rest is tested in 4247, 4249 and 4250.
 
 ## Completion notes
 

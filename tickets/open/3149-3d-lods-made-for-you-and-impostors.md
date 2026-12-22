@@ -4,7 +4,7 @@ title: "Levels of detail made for you in 3D: `shuyi bake` simplifies a mesh into
 type: feature
 milestone: "Engine: 3D"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3119", "3111"]

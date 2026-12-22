@@ -4,7 +4,7 @@ title: "Placeholder art a jam game can ship: twenty sprite-recipe presets in one
 type: feature
 milestone: After MVP
 tier: 2
-model: fable-5.2 / gpt-6.3-astra
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: ["2299"]
@@ -43,6 +43,8 @@ palette and one look across twenty pictures.
 - `cargo shuyi sprite --presets [--sheet <png>]` and the MCP op's `presets` field list them. `--sheet` draws all of them in one labelled PNG.
 - **New games:** the minimal template's grid and arcade parts gain a `files/sprites/` with the presets their example screen uses (`hero`, `wall`, `floor`, `coin`) and the `sprite-recipe` feature turned on, within `cargo xtask template-lines --check` (the data files are not code).
 - Each preset is credited as `Origin::Recipe` once 2223 and its amendment are done. **Either order with 2223:** if 2223 is done, the template's credits file lists them so; if not, nothing to do (2223's amendment covers recipe-made files).
+
+- **Either order with 3615:** if 3615 is done, Snake has tiles of its own, so leave it as it is; if not, nothing to do (3615 may start from these presets).
 
 **Out (do not do):**
 - More than twenty presets, animation beyond 2299's two frames, fonts.

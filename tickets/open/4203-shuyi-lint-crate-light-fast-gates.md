@@ -1,25 +1,25 @@
 ---
 id: "4203"
-title: "`gates --fast` builds no engine: the engine lint and rust_lines move to a light shuyi-lint crate run by the light xtask"
+title: "The engine lint and the imports check build no engine: the lint and rust_lines move to a light shuyi-lint crate run by the light xtask"
 type: infra
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["3963"]
+blocked_by: []
 nick_input: none
 completed:
 ---
 
-# 4203 — `gates --fast` builds no engine: the engine lint and rust_lines move to a light shuyi-lint crate run by the light xtask
+# 4203 — The engine lint and the imports check build no engine: a light shuyi-lint crate
 
 ## Context
 
 From Nick's sweep of Lauren Tan's four delusional prompts (100x faster).
 
 The pre-push hook runs `cargo xtask gates --fast`, and its slowest step is
-the engine lint: `crates/xtask/src/gates.rs:381-384` runs
+the engine lint: `crates/xtask/src/gates.rs:385-388` runs
 `cargo run -q -p shuyi-cli --locked -- lint`, and `crates/xtask/Cargo.toml:40`
 depends on `shuyi-cli` anyway. After an edit to core, assets, ui, platform
 or cli, the hook rebuilds the whole engine first (the finder measured the
@@ -34,10 +34,12 @@ The lint itself is small and nearly std-only: `crates/cli/src/check_keys.rs`
 `shuyi_cli::rust_lines` in `crates/xtask/src/imports.rs:31` and
 `crates/xtask/src/template_lines.rs:17`.
 
-3963 (the blocker) builds a light xtask without `shuyi-cli`, and its *Out*
-says: "Making `gates --fast` light: it runs the engine lint and
+3963 (done) built a light xtask without `shuyi-cli` (`cargo
+xtask-process`), and its *Out* says: "Making `gates --fast` light: it runs the engine lint and
 `check-imports`, which build the engine anyway". This ticket closes that
-gap.
+gap for those two steps. 4208 frees `gates` itself, whose trim needs the
+engine. 3984, which wanted the same end by running both steps as
+conditional subprocesses, was folded into the two.
 
 The game imports `shuyi_cli::check_keys` (visions-of-shuyi
 `crates/tools/src/content_layer.rs`), so `shuyi-cli` keeps the modules at
@@ -59,7 +61,7 @@ ticket lint); if not, nothing to do.
 
 **Either order with 4208:** if 4208 is done and put `worktrees` and
 `expect` in a crate of their own, leave them there; if not, 4208 may move
-them into `shuyi-lint`.
+them into `shuyi-lint`. Whichever of the two lands second does the last step of *Scope*.
 
 ## Nick input
 
@@ -80,6 +82,19 @@ None.
 - `cargo xtask engine-lint`: the light xtask runs the lint in-process;
   `gates.rs`'s `engine lint` step becomes it. `check-imports` takes
   `rust_lines` from `shuyi-lint`, so both leave 3963's engine list.
+- **The `imports` gate runs only when its inputs change** (from 3984). It
+  is `Fast::Yes` today (`gates.rs:391`). It becomes `Fast::IfTouches`,
+  with a predicate built from `crates/xtask/src/imports.rs`'s own
+  constants (`IMPORTS`, `ROOTS`, `PAGES`) and each engine crate's
+  `src/lib.rs`, never a second list. A book page alone still plans it
+  (`scripts/ci-changes.sh` counts `site/content/learn/*` as `code`), held
+  by a test of `plan()`.
+- **The last step, if 4208 is done** (else 4208 does it):
+  `scripts/git-hooks/pre-push` runs `cargo xtask-process gates --fast`, a
+  test over `GATES` fails a fast step that would build the engine with no
+  `IfChanged`, `IfTouches` or `Local::When` condition, naming it, and the
+  notes give the pre-push hook's peak private memory and time on a branch
+  that changes only `tickets/`, before and after.
 - `tools/layers.ron` gains `shuyi-lint`'s line (pure tool crate, no
   `shuyi-*` dependency); the crate is published with the workspace
   (`publish.workspace = true`, ADR-0152) and `check-publish` holds it.
@@ -93,7 +108,7 @@ None.
 - `worktrees` and `expect`: 4208.
 - Running the fast gates concurrently: 4209.
 
-**Estimated size:** about 1,100 lines (code 450, tests 420, docs 230),
+**Estimated size:** about 1,200 lines (code 490, tests 480, docs 230),
 renames not counted.
 
 **Split:** past 900 lines, split off steps 5-6 (`cargo xtask engine-lint`
@@ -135,10 +150,14 @@ first.
       dependencies (no `shuyi-*` crate).
 - [ ] The name-table test in `shuyi-cli` passes and fails when a `Key`
       variant is added without its name.
-- [ ] After `touch crates/core/src/lib.rs`, `cargo xtask gates --fast`
-      compiles no engine crate (its `cargo` output lists none), and the
-      engine-lint step's time before and after is in the completion notes
+- [ ] After `touch crates/core/src/lib.rs`, the engine-lint and
+      `check-imports` steps compile no engine crate (their `cargo` output
+      lists none), and the engine-lint step's time before and after is in the completion notes
       (median of 5 runs each).
+- [ ] The imports gate runs for an engine crate's `src/lib.rs`,
+      `tools/imports.ron`, a book page or an example, and is skipped for
+      `crates/core/src/arena.rs` alone (tests of `plan()`).
+- [ ] If 4208 is done, the last step of *Scope* is done here.
 - [ ] The game still builds at its pin with this branch (its
       `shuyi_cli::check_keys` import resolves), or a `Breaking:` line says
       what it changes.

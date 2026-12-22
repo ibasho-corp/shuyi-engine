@@ -4,7 +4,7 @@ title: "Networking, step 6: sessions and lobbies — one API over the relay, the
 type: feature
 milestone: "Engine: networking"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["1141", "2615"]
@@ -58,6 +58,11 @@ None. Our game's lobby look comes later with 0053.
     a backend's own join request (Steam's, 1144) or the one from launch.
   The relay backend implements it now, the LAN's as the LAN line below
   says, and Steam's as the clause on 1144 at the end of this list says.
+- **Either order with 2653:** 2653 is a client type in `shuyi-net` for the
+  player's side of quick play. If 2653 is done, `QuickPlay` wraps it and
+  turns its states into `SessionEvent`s, with no hello, retry or wait of
+  its own; if not, keep those three in one private type that 2653 then
+  replaces.
 - **Quick play:** `QuickPlay`, a backend over 2615's `Director`, through
   2616's server and the client transports (2617 on native, 1142 on the
   web), as the Context says. Its refusals (2615's `Refusal`:

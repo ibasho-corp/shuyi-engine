@@ -92,21 +92,20 @@ const REQUIRED_KEYS: &[&str] = &[
 ];
 
 const VALID_TYPES: &[&str] = &["feature", "infra", "decision", "bug", "research"];
-/// The model pairs a ticket may name (`tickets/README.md`, *Model and
-/// effort guidance*; decision of 2026-12-13, ticket 3949).
-const VALID_MODELS: &[&str] = &[
-    "haiku-5.5 / gpt-6-luna",
-    "sonnet-5.5 / gpt-6.1-terra",
-    "opus-5.5 / gpt-6.2-sol",
-    "fable-5.2 / gpt-6.3-astra",
-];
-/// The pairs before ticket 3949, which a done ticket keeps: its `model`
-/// line records what it was worked on, so it is never rewritten.
+/// The model pairs an open ticket may name (`tickets/README.md`, *Model
+/// and effort guidance*; decision of 2026-12-21, ticket 4246).
+const VALID_MODELS: &[&str] = &["sonnet-5.6 / gpt-6.1-terra", "opus-5.6 / gpt-6.2-sol"];
+/// The pairs before tickets 3949 and 4246, which a done ticket keeps: its
+/// `model` line records what it was worked on, so it is never rewritten.
 const RETIRED_MODELS: &[&str] = &[
     "haiku-4.5 / gpt-6-luna",
     "sonnet-5 / gpt-6.1-terra",
     "opus-5.5 / gpt-6.1-sol",
     "fable-5.1 / gpt-6-astra",
+    "haiku-5.5 / gpt-6-luna",
+    "sonnet-5.5 / gpt-6.1-terra",
+    "opus-5.5 / gpt-6.2-sol",
+    "fable-5.2 / gpt-6.3-astra",
 ];
 const VALID_EFFORTS: &[&str] = &["low", "medium", "high", "xhigh", "max"];
 const VALID_STATUSES: &[&str] = &["todo", "in-progress", "blocked", "done"];
@@ -1979,7 +1978,7 @@ id: \"2106\"
 title: \"Test ticket\"
 type: infra
 milestone: MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: [\"2102\", \"game#1131\"]
@@ -1994,7 +1993,7 @@ completed:
     fn routes_by_exact_provider_pairs_and_rejects_ambiguous_or_mismatched_models() {
         for model in VALID_MODELS {
             let fm = VALID_FRONTMATTER.replace(
-                "model: sonnet-5.5 / gpt-6.1-terra",
+                "model: sonnet-5.6 / gpt-6.1-terra",
                 &format!("model: {model}"),
             );
             let ticket = parse_ticket("p".to_string(), Folder::Open, "2106-x.md", &fm);
@@ -2005,16 +2004,16 @@ completed:
             "implementation",
             "reasoning",
             "creative",
-            "opus-5.5",
+            "opus-5.6",
             "gpt-6.1-sol",
-            "opus-5.5 / gpt-6.3-astra",
-            "sonnet-5.5 / gpt-6.2-sol",
+            "opus-5.6 / gpt-6.3-astra",
+            "sonnet-5.6 / gpt-6.2-sol",
             "fable-5.2 / gpt-6.2-sol",
             "haiku-5.5 / gpt-6.1-terra",
             "unknown",
         ] {
             let fm = VALID_FRONTMATTER.replace(
-                "model: sonnet-5.5 / gpt-6.1-terra",
+                "model: sonnet-5.6 / gpt-6.1-terra",
                 &format!("model: {model}"),
             );
             let ticket = parse_ticket("p".to_string(), Folder::Open, "2106-x.md", &fm);
@@ -2030,7 +2029,7 @@ completed:
     fn retired_pairs_pass_in_done_only() {
         for model in RETIRED_MODELS {
             let fm = VALID_FRONTMATTER.replace(
-                "model: sonnet-5.5 / gpt-6.1-terra",
+                "model: sonnet-5.6 / gpt-6.1-terra",
                 &format!("model: {model}"),
             );
             let open = parse_ticket("p".to_string(), Folder::Open, "2106-x.md", &fm);

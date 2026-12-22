@@ -4,15 +4,17 @@ title: "Animation state machines over clips: states, conditions on parameters, e
 type: feature
 milestone: "Engine: animation"
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
-blocked_by: ["1119", "2231", "2335"]
+blocked_by: ["2231", "2335", "2005"]
 nick_input: none
 completed:
 ---
 
 # 2104 — Animation state machines over clips
+
+> **Unparked** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.3): real-time work starts once 0.1.0 is out. It no longer waits for Shuyi Crew and Shuyi Studio. 2005 in `blocked_by` holds it until then.
 
 > **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): animation moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
@@ -36,14 +38,11 @@ a **direction set**. Mixing poses is for bones (2105).
 
 The rule from [ADR-0004](../../docs/adr/0004-assets-standard-files-in-the-engines-own-data-out-and-a-deterministic-movement-kit.md)
 §3 holds: the frame shown is a pure function of the data and the time.
-A tick simulation (1119) stores a small `AnimState` per thing, so
+A tick simulation (2137, done) stores a small `AnimState` per thing, so
 replays are exact.
 
-No code here uses 1119: `AnimState` and `step` take a plain step
-number, which a game counts from `FrameInput::ticks()`, and the toy
-needs no tick simulation. 1119 stays in `blocked_by` only because the
-Parked note names it: whoever unparks this ticket before 1119 is done
-drops it from both.
+`AnimState` and `step` take a plain step number, which a game counts
+from `FrameInput::ticks()`, and the toy needs no tick simulation.
 
 ## Nick input
 
@@ -126,6 +125,10 @@ None.
 - tweens on sprites (`shuyi_core::ease::Tween`, 2109);
 - editing the graph as boxes and wires: the graph panel part above only
   shows it (a follow-up if a game asks).
+
+**Estimated size:** about 1,500 lines (code 700, tests 550, docs 250).
+
+**Split:** past 1,000 lines, split off the direction sets and the frame events into a new ticket; the states and transitions stay.
 
 ## Implementation steps
 

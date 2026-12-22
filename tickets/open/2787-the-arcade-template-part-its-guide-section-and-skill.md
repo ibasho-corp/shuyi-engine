@@ -4,7 +4,7 @@ title: "The arcade template part: a `time` question, `stage-arcade-grid` on Tick
 type: feature
 milestone: "Engine: real time"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2739", "3245"]
@@ -92,7 +92,11 @@ None.
     pieces and goal, its rules a `TickSim` in a rules crate kept pure as
     the grid part's is. The hero steps a tile every 8 steps while a
     direction is held, the wanderer every 16 steps, timed with `Every`.
-    It is not snake, so the eval's snake task stays a task.
+    It is not snake, so the eval's snake task stays a task. Its rules
+    turn an action into a `Dir` with `UiAction::dir`, not a copy of
+    snake's `turns_of`. **Either order with 3206:** if 3206 is done,
+    `UiAction::dir` exists: use it; if not, add it here as 3206's Scope
+    says, and 3206 uses it.
   - Its stage steps the rules through `TickDriver` once for each of
     `input.ticks()`, records a `TickRecord`, and draws through `MapScene`
     and the glyph skin as the grid part does; its tools give the scene

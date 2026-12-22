@@ -4,7 +4,7 @@ title: "The trivial with_<field> setters of shuyi-assets, core, net, server, app
 type: infra
 milestone: After MVP
 tier: 2
-model: haiku-5.5 / gpt-6-luna
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["4113"]

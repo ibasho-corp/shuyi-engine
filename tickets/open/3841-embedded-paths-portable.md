@@ -4,7 +4,7 @@ title: "Refuse embedded paths that are one file, or no file, on another OS: NFC/
 type: bug
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []
@@ -63,7 +63,7 @@ None.
 
 **Out (do not do):**
 - Making the matcher linear.
-- Checking paths of packs (3843).
+- Checking paths of packs (3831).
 
 ## Implementation steps
 

@@ -3,7 +3,7 @@ id: "2293"
 title: "More picture formats as plugins: BMP, TGA, PNM, TIFF, ICO and a GIF's still, and SVG rasterised to a size at bake, each behind its own feature"
 type: feature
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: []

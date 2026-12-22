@@ -4,7 +4,7 @@ title: "A new game asks for the engine's minimum Rust, not its pin, and CI build
 type: infra
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3511"]
@@ -18,7 +18,7 @@ completed:
 
 An outside reviewer on 2026-12-16 couldn't build the engine: "it needs Rust
 1.100 exactly". The engine's own release smoke test hit the same wall
-(`evals/smoke/91fefa9b.md`, *Setup*, miss 1, filed as 3744). 3511 (done) lowered
+(`evals/smoke/91fefa9b.md`, *Setup*, miss 1, now in 3747). 3511 (done) lowered
 the engine's published minimum, the root `rust-version`, to 1.98 below the
 pin and added CI's `msrv` job (ADR-0238). But its policy point 5 keeps the templates' `rust-version`
 equal to the pin. So every game `shuyi new` makes still says, today:
@@ -78,9 +78,9 @@ None. Which Rust the engine and its games ask for is technical (the
 - For game makers: where 3511 wrote the oldest Rust the engine needs (the
   docs map's place for what a game needs to build), one sentence that a
   game asks for the same Rust, and that its pin is for its checks.
-- **Either order with 3744:** if 3744 is done, `shuyi doctor` inside a
+- **Either order with 3747:** if 3747 is done, `shuyi doctor` inside a
   game compares the toolchain with the game's `rust-version`, and its test
-  fakes follow the new value. If not, nothing to do: 3744 reads whatever the
+  fakes follow the new value. If not, nothing to do: 3747 reads whatever the
   game says.
 - **Either order with 2523:** if 2523 is done, its skill's *the game's
   Rust* step raises a game's `rust-version` only when the new engine's root
@@ -91,7 +91,7 @@ None. Which Rust the engine and its games ask for is technical (the
 - Dropping or loosening the game's `rust-toolchain.toml` pin.
 - The game repository's own Rust (it builds on its own
   `rust-toolchain.toml`).
-- Doctor's check itself (3744).
+- Doctor's check itself (3747).
 
 ## Implementation steps
 

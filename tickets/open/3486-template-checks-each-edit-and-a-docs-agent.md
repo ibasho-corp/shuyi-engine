@@ -4,7 +4,7 @@ title: "A new game's agent settings: a check after every edit, the MCP server's 
 type: feature
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -42,7 +42,7 @@ tool program fails to build, and that build error is the diagnostic.
 
 ## Nick input
 
-None. Auto-trusting the MCP server in project settings is left out here; it is question P3.
+None. Auto-trusting the MCP server in project settings is left out here; it is a question for Nick that no ticket asks yet.
 
 ## Scope
 
@@ -69,7 +69,7 @@ None. Auto-trusting the MCP server in project settings is left out here; it is q
     it, and a test runs the hook command with `PATH` emptied.
 - **`templates/shuyi-default/base/.claude/agents/shuyi-docs.md`**:
   - A subagent that answers "how do I … in Shuyi" by running `cargo shuyi docs`,
-    `cargo shuyi explain` and `cargo shuyi docs --api` (A2, if done), and by reading the
+    `cargo shuyi explain`, and by reading the
     engine's source in cargo's git checkout.
   - It is read-only: no Edit or Write tools, as the harness's subagent docs allow on the day.
   - It runs on the small model of the pair, and answers with the item's path, its signature
@@ -84,7 +84,7 @@ None. Auto-trusting the MCP server in project settings is left out here; it is q
   get a short paragraph each.
 
 **Out (do not do):**
-- `enableAllProjectMcpServers` or any setting that trusts a server for the user (P3).
+- `enableAllProjectMcpServers` or any setting that trusts a server for the user (Nick's question above).
 - 3415's `build` operation and its structured diagnostics: this ticket uses cargo's short
   format. A switch to 3415's list is a follow-up after both land.
 - Hooks for other harnesses' formats (Codex, Cursor, Gemini): they get the `AGENTS.md` section.

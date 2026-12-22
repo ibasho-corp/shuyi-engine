@@ -4,7 +4,7 @@ title: "Particles: emitters as data, each particle a function of the seed and th
 type: feature
 milestone: "Engine: animation"
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: ["2114", "2231", "2335", "2337"]

@@ -3,7 +3,7 @@ id: "3338"
 title: Each target says how far its support goes, and a Supported target has run on its device
 type: feature
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

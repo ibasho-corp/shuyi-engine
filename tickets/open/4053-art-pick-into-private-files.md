@@ -4,7 +4,7 @@ title: "art-pick copies a pick from a person's own bought packs into a game's pr
 type: feature
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: ["3495"]
@@ -33,6 +33,9 @@ completed:
    has a private checkout made for exactly that.
 5. **An example from another genre:** any commercial game that buys an
    asset pack: a platformer's tileset, a card game's frames.
+6. **What the game does today:** a person copies each pick into the
+   private repository by hand and adds its credits row (its
+   `docs/architecture.md`, §15).
 
 ## Nick input
 

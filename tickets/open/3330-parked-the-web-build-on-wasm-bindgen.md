@@ -3,7 +3,7 @@ id: "3330"
 title: "Parked: The web build on wasm-bindgen with the winit backend: cargo shuyi web with a pinned wasm-bindgen-cli, the page and the shell's start, WebGPU then WebGL 2, saves and the console through web-sys, and the web-render job on both backends"
 type: feature
 milestone: "Engine: in-house platform"
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: blocked
 blocked_by: ["3327"]

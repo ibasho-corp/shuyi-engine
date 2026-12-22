@@ -4,7 +4,7 @@ title: "shuyi-app's KeyCode-to-Key map and its test inverse come from one key_ta
 type: infra
 milestone: After MVP
 tier: 2
-model: haiku-5.5 / gpt-6-luna
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []
@@ -43,6 +43,11 @@ None.
   the first) sections, expanding into
   `to_key` (still a `match`) and the `#[cfg(test)]` `code_for`.
 - The two hand matches go.
+- **Either order with 2435** (every key works on the web): if 2435 is
+  done, the web notes above `to_key` are gone and a test walks every
+  keyboard key through the web page's table: keep it, walking this
+  ticket's table. If not, leave the notes, and 2435's test walks the table
+  made here.
 - **Behaviour:** none. `to_key` is `pub(crate)`: no API change.
 
 **Out (do not do):**

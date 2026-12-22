@@ -3,7 +3,7 @@ id: "3356"
 title: "A screen opens a web address in the player's browser: Ctx::open_link, the desktop's system browser, a new tab on the web, and refused where there is none"
 type: feature
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

@@ -3,8 +3,8 @@ id: "3807"
 title: "A Tiled tileset's tiles, corners and loops read in public, and a corner recipe built in code"
 type: feature
 milestone: After MVP
-tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+tier: 0
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -61,13 +61,13 @@ pin.
 **One reader of a Tiled tileset, and it is this one** (decided in the
 retro of PRs #720–#830, 2026-12-04). Three readers of `.tsx` were
 lined up: the engine's private `corners::tsx` (#734, 561 lines), the
-`tiled` crate that 1124 and 2274 plan for maps, and the game's own
+`tiled` crate that 1124 plans for maps, and the game's own
 `parse_tsx` (above). The engine's own reader stays and becomes the
 public one, because:
 
 - `corners` is a feature with no dependency and no `std`
   (`crates/assets/Cargo.toml:74-80`), and the reader keeps to that
-  (`alloc` only). The `tiled` crate needs `std` (2274 plans its feature
+  (`alloc` only). The `tiled` crate needs `std` (1124 plans its feature
   as `tiled = ["std", "dep:tiled"]`).
 - It already reads both of Tiled's corner spellings (older `terrain=`
   and Wang corner sets, tested equal by 2286), and since #734's review

@@ -4,7 +4,7 @@ title: "The homepage plays a game, and a page of our own agent runs gives each r
 type: feature
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["4005", "2525"]
@@ -36,6 +36,9 @@ for users. The public launch's wording still waits on 2859.
 **In:**
 - The index hero plays a web build through the playground runner
   (2814), with the example's `preview.png` as its fallback.
+  - **Either order with 2897:** if 2897 is done, the playing game takes
+    the place of its still picture, which stays as the fallback; if not,
+    nothing to do (2897 leaves a hero that is already there alone).
 - A strip of `examples/*/preview.png`.
 - `site/content/runs/`, written by an xtask from a run's results (2525,
   4005): the frame, the web build, the brief verbatim, the model, the

@@ -4,7 +4,7 @@ title: "2D vehicles on shuyi-physics: a top-down car with grip and drift, and a 
 type: feature
 milestone: "Engine: more styles"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: ["4305"]

@@ -1,10 +1,10 @@
 ---
 id: "3613"
-title: "A turn game's History is bounded by a checkpoint, and TimedTurns drives time as one advance command a frame"
+title: "A turn game's History is bounded by a checkpoint, and TimedTurns drives time as one advance command a frame, a long one spread over frames"
 type: feature
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
@@ -33,6 +33,12 @@ completed:
    the game's advance command, while clicks send other commands
    between. The tick path has `TickDriver` (`crates/ui/src/tick.rs:266`)
    for its frames; the turn path has nothing like it.
+   Hours at once are worse. One command for a night away freezes the
+   frame that applies it. Wurmvor Idle's `crates/game/src/session/mod.rs`
+   sends `CatchUp` commands of `SLICE_STEPS = 36_000` steps (ten
+   minutes) until about 8 ms of the frame are used, one a frame where
+   there is no clock, and its `engine-notes.md` lists "No catch-up runner
+   for hours of simulated time".
 5. **An example from another genre:** a real-time-with-pause management
    game on the turn path; a long strategy campaign with a turn timer.
 
@@ -64,7 +70,14 @@ None.
     command each frame with `FrameInput::ticks() > 0`;
   - consecutive advances merge in its record, through a game-given
     `merge(a, b) -> Option<R::Command>` (`None`: keep both);
-  - commands from clicks pass through between advances, in order.
+  - commands from clicks pass through between advances, in order;
+  - **a long advance is spent over frames.** The game hands it the steps
+    owed (2794's `AwayFor`, say) and a slice size. Each frame it applies
+    slices until a time budget is used, and always at least one. With no
+    clock (the Harness, tools, a replay) it applies one slice a frame, so
+    those runs stay exact. Live ticks wait until the owed steps are
+    spent. It reports the steps done and the total, for a progress bar.
+    The budget is measured by the backend, never by the rules.
 - A merged record replays to the same final hash as the unmerged run.
 - New public types follow ADR-0039.
 
@@ -81,10 +94,11 @@ None.
   `History`.
 - Turn games' replay through `BasicTools` (3762).
 
-**Estimated size:** about 1,200 lines (code 450, tests 550, docs 200).
+**Estimated size:** about 1,500 lines (code 600, tests 650, docs 250).
 
-**Split:** past 1,000 lines, split off `TimedTurns` (steps 4–5) into a
-new ticket.
+**Split:** split off `TimedTurns` with its long advance (steps 4–5, about
+900 lines) into a new ticket before any code, and point 3614's
+`blocked_by` at it.
 
 ## Implementation steps
 
@@ -92,7 +106,8 @@ new ticket.
 2. Write `rebase` and `bounded`, with property tests of equivalence.
 3. Check every user of `History::initial` in the workspace still holds
    after a rebase (`grep -rn "initial()" crates`), and fix each.
-4. Write `TimedTurns` with its merge.
+4. Write `TimedTurns` with its merge and its long advance; read Wurmvor
+   Idle's `session/mod.rs` first.
 5. Add a Harness test of `TimedTurns`, and a docs section "A turn game
    driven by time" in the book.
 
@@ -102,6 +117,8 @@ new ticket.
 - [ ] With `bounded(k)`, the commands held never pass `2k` over 10⁶ pushes, and `state_at` of the newest point equals an unbounded history's.
 - [ ] A `TimedTurns` record with merged advances replays to the same final hash as the unmerged run.
 - [ ] A click's command between two advances is applied between them, in order (Harness test).
+- [ ] On a fixture whose advances add up, 24 hours owed, cut into slices of any size, ends at the same hash as one advance of 24 hours (property test).
+- [ ] While steps are owed, no live tick is applied, and done and total are read each frame (Harness test).
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).

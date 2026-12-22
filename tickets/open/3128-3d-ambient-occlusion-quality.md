@@ -4,7 +4,7 @@ title: "3D ambient occlusion with a named method: horizon-based GTAO, bent norma
 type: feature
 milestone: "Engine: 3D"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3121", "3116"]

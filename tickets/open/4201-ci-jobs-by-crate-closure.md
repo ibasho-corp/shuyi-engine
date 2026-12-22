@@ -4,7 +4,7 @@ title: "CI runs only the code jobs a diff's crates can reach (reverse-dependency
 type: infra
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3905"]
@@ -104,7 +104,7 @@ None.
 - The sound filter: 3908.
 - Changing what any job checks.
 
-**From 4202 (done):** the `test` job's macOS leg is picked inside its matrix by `needs.changes.outputs.macos` (and not `sound`), not by the job's `if:`. When this ticket's selection lands, the `macos` output becomes the `test (macos)` row's rule, and `cargo xtask check-workflows`' rule 6 (ADR-0239) must still count at most one macOS runner on a pull request.
+**From 4202 (done):** the `test` job's macOS leg is picked inside its matrix by `needs.changes.outputs.macos` (and not `sound`), not by the job's `if:`. When this ticket's selection lands, the `macos` output (with the scripts that leg runs before its tests, 4243) becomes the `test (macos)` row's rule, and `cargo xtask check-workflows`' rule 6 (ADR-0239) must still count at most one macOS runner on a pull request.
 
 **Estimated size:** about 1,400 lines (code 800, tests 480, docs 120).
 

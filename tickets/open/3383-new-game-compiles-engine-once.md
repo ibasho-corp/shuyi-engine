@@ -4,7 +4,7 @@ title: "A new game compiles the engine once, not once for `cargo run` and again 
 type: research
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
@@ -35,6 +35,14 @@ features. The finder's "157 CPU-s per variant" came from a heavily loaded
 machine; the ratio (two variants for one) is the evidence, not the
 seconds.
 
+**The first `cargo shuyi` is silent.** The alias passes `-q`, so cargo
+shows nothing while it compiles. The audit of 2026-12-21 saw 345 seconds
+of silence on a new game's first `cargo shuyi`, with `jobs=4` on a loaded
+machine. Step 1 of *Scope* sends every newcomer to that command, so it
+has to speak first. The audit also counted 34 units built again, outside
+crates among them, and found the tools' build about twice the bin's CPU
+time, not an equal second copy.
+
 3943 (done) made the tools reuse the test build; it did not cover the
 bin. 3415 may measure `shuyi-cli` built twice, but not the engine crates'
 feature variants.
@@ -42,6 +50,11 @@ feature variants.
 **Either order with 3415:** if 3415 is done, add the clean tools build to
 its compile-times report; if not, 3415 reads this ticket's numbers when
 it lands.
+
+**Either order with 4255:** if 4255 is done, take out the line in the
+book's *When it's slow* (`fast-compiles.md`) that says the first `cargo
+shuyi` or `cargo test` compiles the engine again; if not, 4255 doesn't
+write it.
 
 ## Nick input
 
@@ -52,14 +65,21 @@ None.
 **In:**
 - `cargo xtask tools-reuse` (`crates/xtask/src/tools_reuse.rs`) also
   builds the game's bin as `cargo run -p <game>` does, and lists the
-  engine units compiled again (by package and features).
+  units compiled again (by package and features): outside crates such as
+  `serde` and `syn` too, not the engine's alone.
+- **First, the alias speaks.** The template's alias shows cargo's progress
+  on stderr when there is something to build. Dropping `-q` is the
+  simplest way: check what it adds to an agent's output when nothing is
+  built. `--json`'s stdout stays clean. This line may land by itself with
+  any ticket that edits the template.
 - Then make the builds equal, cheapest first, measuring each:
   1. the template's `README.md` and `AGENTS.md` say `cargo shuyi run`, so
      a person builds the tools' variant;
   2. `shuyi-cli` stops changing the engine crates' features where it can:
      `harness` and `link` where they cost nothing in a release, `schema`
      derives behind a feature on by default in dev, or generated in
-     `shuyi-cli`, each checked against rule 13's size toggles.
+     `shuyi-cli`, each checked against rule 13's size toggles. Outside
+     crates' features are lined up too.
 - `compile-times` also times the clean tools build.
 - The findings and the choice in an ADR (`write-adr`).
 
@@ -75,9 +95,9 @@ None.
    `units()`), and list the engine units built twice.
 2. Measure the template game's clean build of bin plus tools before any
    change (wall and CPU, `cargo build --timings`).
-3. The README/AGENTS change; measure again.
+3. The alias, then the README/AGENTS change; measure again.
 4. Each feature move of step 2 in *In*, one at a time, measuring the
-   clean build and the release size of the grid template.
+   clean build and the release size of a new game.
 5. The ADR; `tools/compile-budget.ron` gains the ratio below.
 
 ## Acceptance criteria
@@ -87,8 +107,11 @@ None.
       test over a fixture of two unit lists).
 - [ ] **Guard:** `tools/compile-budget.ron` gains a clean tools-build
       ratio, checked by `compile-times` in CI.
+- [ ] In a fresh game, the first `cargo shuyi check` writes compile
+      progress to stderr and nothing but its answer to stdout (a check in
+      CI's `templates` job).
 - [ ] The completion notes give, for each step taken, the clean build's
-      wall and CPU time and the grid template's release size, before and
+      wall and CPU time and a new game's release size, before and
       after.
 - [ ] The ADR records which feature moves were taken and why the others
       weren't.

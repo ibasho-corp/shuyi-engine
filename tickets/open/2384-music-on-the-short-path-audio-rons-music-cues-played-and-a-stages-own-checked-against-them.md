@@ -1,10 +1,10 @@
 ---
 id: "2384"
-title: "Music on the short path: audio.ron's music cues played, the music clock running, and a stage's own part checked against them"
+title: "Music on the short path: audio.ron's music cues played, checked and shipped, the music clock running, and a stage's own part checked against them"
 type: feature
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: ["2225"]
@@ -38,6 +38,15 @@ it, and `run_game`'s sound files read the installed bundle, for its
 sound effects. Its *Out* leaves music aside. This ticket builds on it
 for music.
 
+**It lets a game ship silent** (audit of 2026-12-21). `shuyi verify
+--complete` asks for a music cue, but its `audio` part
+(`crates/cli/src/contract/verify/ship.rs`) only checks that the list
+isn't empty. So a short-path game passes the bar by naming a track that
+never plays, or that isn't there: with no music folder, nothing looks for
+the file. And SH2210's page tells the maker to add a `.wav`, which
+`audio.ron` refuses: a track is `.ogg`, `.flac` or `.mp3`
+(`TRACK_EXTENSIONS`, `crates/assets/src/audio.rs`).
+
 ## Nick input
 
 None.
@@ -46,7 +55,7 @@ None.
 
 **In:**
 - **Music cues play on the short path.** With 2225's `audio.ron` read,
-  its `music` cues (OGG or WAV files under the manifest's music folder,
+  its `music` cues (OGG, FLAC or MP3 files under the manifest's music folder,
   `files/music/`) play through `run_game` as a long-form game's do.
   **From 2225 (done):** `BasicData::load` reads `audio.ron`
   (`basic::AUDIO_RON`) with its sounds and music cues, and `run_game`'s
@@ -55,7 +64,7 @@ None.
   folder (`music: None`): give it one, and the tests and the docs.
 - **The music clock runs** in the Harness for a short-path game whose
   screen asks for a cue (`Harness::music_clock`, `Ctx::music_clock`). A
-  test proves it with a cue of a short WAV in a test bundle.
+  test proves it with a cue of a short OGG in a test bundle.
 - **A stage's own part can read the manifest**: `shuyi_ui::basic::audio_of(bundle:
   &Bundle) -> Result<AudioManifest, Vec<ContentError>>`, the same read
   `BasicData::load` does (2225's), so `own` checks a cinematic's
@@ -67,13 +76,36 @@ None.
     `own` checks it with `audio_of`, and a screen keeps time with
     `ctx.music_clock`. Its worked example adds a short music file and a
     music-timed cinematic only if the file can be made in the example
-    (a few seconds of WAV written by the example from `example/`), and
-    otherwise keeps `Seconds`;
+    (a few seconds of OGG, FLAC or MP3 under a license rule 7 allows),
+    and otherwise keeps `Seconds`;
   - `skills/shuyi-dialogue/SKILL.md`: `@music` lines play on the short
     path, and `own` checks them against `audio.ron`;
   - `skills/shuyi-animate/SKILL.md` names no music today. Check that it
     still says nothing wrong about it;
   - `check-skills` passes, and the examples pass in CI's `skills` job.
+- **The book:** chapter 6 (`games-and-screens.md`, *The context*) teaches
+  `ctx.audio.play_music("garden")`, which plays nothing on the short path
+  until this lands. **Either order with 2898:** if 2898 is done, take out
+  its sentence saying music needs a game with its own `GameData`; if not,
+  nothing to do (2898 then adds no such sentence).
+- **A track that isn't there is an error.** `shuyi check` fails on a
+  music cue whose file isn't in the game's files, naming the cue and the
+  path, as it does for a sound. The ship bar's `audio` part fails when a
+  track `audio.ron` names is missing or can't be decoded.
+- **The track ships.** The web and desktop exports of a short-path game
+  carry each track where the player reads it, with no `web.music` line
+  for the maker to know about.
+- **The docs say where a track goes** and which formats music takes:
+  SH2210's page and the book.
+- **Either order with 3352:** if 3352 is done, the web export carries all
+  three formats, and its test uses each; if not, its test uses an OGG
+  track (3352 widens the copy).
+- **Either order with 4081:** if 4081 is done, its `audio` part already
+  asks for a cue that played: add the check of the track's file beside it;
+  if not, add that check to the part as it is (4081 keeps it).
+- **Either order with 3615:** if 3615 is done, Snake has its new look and
+  sounds but no music: add its track to `audio.ron`; if not, nothing to do
+  (3615 adds the track itself).
 - **Either order with 2383:** if 2383 is done, its talk screen hands a
   scene's `@music` lines to the game's music as the scene reaches them
   (`DialoguePlayer::take_music`). If not, nothing to do (2383 does it
@@ -94,6 +126,8 @@ None.
   README row); if not, nothing to do (2786 writes them from this
   ticket's work).
 
+**Estimated size:** about 700 lines (code 300, tests 280, docs 120).
+
 ## Implementation steps
 
 1. Read 2225's completion notes, `crates/ui/src/basic.rs`,
@@ -113,6 +147,14 @@ None.
 - [ ] A short-path stage's `own` checks a cinematic's `Music(cue)`
       against `audio.ron` with `audio_of` (a test with a cue the
       manifest lacks: its error names the cue).
+- [ ] Chapter 6 says how a short-path game plays music, with no limit
+      that is gone.
+- [ ] `check` on a short-path game whose track is missing fails with the
+      cue and the path, and so does the ship bar's `audio`. It also fails
+      on a track that can't be decoded.
+- [ ] A web export and a desktop export of a short-path game with a music
+      cue hold the track (a test on each built package).
+- [ ] SH2210's page names `.ogg`, `.flac` and `.mp3`, and the folder.
 - [ ] The skills say how a short-path game uses music, and
       `check-skills` passes.
 - [ ] All gates in the `run-gates` skill pass.

@@ -4,7 +4,7 @@ title: "Networking, step 4: LAN play — a UDP transport and finding games on th
 type: feature
 milestone: "Engine: networking"
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: ["1140"]

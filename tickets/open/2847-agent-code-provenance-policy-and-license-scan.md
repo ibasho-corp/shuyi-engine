@@ -3,7 +3,7 @@ id: "2847"
 title: Agent-written code has a provenance policy, and a PR that adds license text outside a notice file fails
 type: infra
 milestone: MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: ["3529"]
@@ -67,7 +67,7 @@ page, written for anyone adopting the engine. The scan is technical.
 
 Related: 1132 (parked) writes `CONTRIBUTING.md`, which "covers how
 AI-assisted work is judged" for outside contributors, and the other
-community files; 2005 writes `SECURITY.md`. 2846 writes the SBOM. Research 2915 sorted
+community files; 4248 writes `SECURITY.md`. 2846 writes the SBOM. Research 2915 sorted
 AI-use *signals* for previews (C2PA and so on). That is about media a
 game shows, not about this repository's code.
 
@@ -133,8 +133,8 @@ game shows, not about this repository's code.
 **Out (do not do):**
 - `CONTRIBUTING.md` and how outside contributors' AI-assisted PRs are
   judged: 1132 (parked) writes it, and links this ADR.
-- `SECURITY.md`: 2005; the code of conduct and the issue forms: 1132
-  (parked); the name's lines in the README: 2849.
+- `SECURITY.md`: 4248; the code of conduct and the issue forms: 1132
+  (parked); the name's lines in the README: 2887.
 - Snippet matching against a database of open-source code (SCANOSS,
   ScanCode's matching): it sends code to an outside service or needs a
   large index. The ADR says why it was left out.

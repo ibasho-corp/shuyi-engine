@@ -3,7 +3,7 @@ id: "3452"
 title: "The web build's JS plugins are tested by one table: a row per plugin, so a new plugin adds a row and not three tests"
 type: infra
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []
@@ -16,7 +16,7 @@ completed:
 ## Context
 
 The redundancy sweep of 2026-11-28 found that `crates/cli/src/web.rs`
-(about 1689–2100) tests each JS plugin with the same three tests,
+(about 1700–2290) tests each JS plugin with the same three tests,
 copied:
 
 - that the plugin provides exactly the functions its Rust side imports;
@@ -24,11 +24,12 @@ copied:
 - that `index.html` loads it in the right place (for example
   `index_html_loads_sound_js_between_the_bundle_and_the_game`).
 
-The plugins are gamepad, languages, sound, player files, page files,
-pack file and storage: about 330 lines. One table over (JS file, Rust
+The plugins are gamepad, mouse (`web.rs:1736-1780`), languages, sound, net
+(`web.rs:1906-1999`), player files, page files, pack file and storage:
+nine, about 450 lines. One table over (JS file, Rust
 source, import prefix, plugin name, version constant, load position) is
-about 100 lines. The per-plugin extra checks stay as small extra tests:
-sound's `fill` export, and the import counts.
+about 120 lines. The per-plugin extra checks stay as small extra tests:
+sound's `fill` export, the import counts, and net's cap on messages.
 
 Four open tickets each add one more such plugin, and would each add
 three more copies (about 40 lines each): 3068 (the clock), 3043 (the
@@ -47,6 +48,9 @@ None.
 - **Either order with 3068, 3043, 2377 and 3229:** if one is done,
   its plugin becomes a row and its three copied tests go. If not,
   nothing to do (it adds a row, as its clause says).
+- **Either order with 2435** (the web page's key codes): if 2435 is done,
+  its script is one more row, and its copied tests go. If not, nothing to
+  do (it adds a row).
 - **Behaviour:** none. Tests only.
 
 **Out (do not do):**

@@ -3,7 +3,7 @@ id: "3409"
 title: The test that a dropped forwarded server ends asks the child, not tasklist, whether it started
 type: bug
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

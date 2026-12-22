@@ -4,7 +4,7 @@ title: "Wind moves 3D foliage: 4313's wind bends grass and trees in the vertex s
 type: feature
 milestone: "Engine: 3D"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3124", "3119", "4313"]

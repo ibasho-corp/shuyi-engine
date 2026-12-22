@@ -3,7 +3,7 @@ id: "2838"
 title: "Exercises that edit Rust: a command that runs one exercise's check on the step as the reader left it, and the first such exercise"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2837"]

@@ -4,7 +4,7 @@ title: "A release smoke run that never reaches llms.txt, the MCP server or docs 
 type: infra
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -91,7 +91,9 @@ None.
 - **Either order with 3745:** if 3745 is done, nothing to change in it,
   and a later run that never reaches the docs is a new break whose
   ticket names 3745 as the fix that didn't hold; if not, nothing to do
-  here (3745 records its run's verdict under this rule).
+  here (3745 records its run's verdict under this rule). Until 3745 is
+  done, expect a run to file this break: its change is what makes an agent
+  ask the docs first.
 
 **Out (do not do):**
 - Running the smoke test itself: the next release, or 3745's step 3,

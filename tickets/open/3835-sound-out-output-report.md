@@ -4,7 +4,7 @@ title: "The sound-out probe counters are one OutputReport snapshot, not three la
 type: infra
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []

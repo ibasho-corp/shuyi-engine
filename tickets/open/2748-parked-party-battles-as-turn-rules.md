@@ -4,7 +4,7 @@ title: "Party battles as turn rules: enemy groups at ranges, a choosing phase pe
 type: feature
 milestone: "Engine: dungeon crawlers"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: ["2745", "2114"]

@@ -4,7 +4,7 @@ title: "Better screen-space reflections in 3D: a hierarchical depth march, rays 
 type: feature
 milestone: "Engine: 3D"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3121", "3133"]

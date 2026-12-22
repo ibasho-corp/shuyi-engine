@@ -3,7 +3,8 @@ id: "3077"
 title: "The Simulator's crash files out of the repository: .sentry-native untracked and ignored"
 type: infra
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+tier: 2
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []
@@ -40,6 +41,10 @@ None.
   `.sentry-native/` to the root `.gitignore`, matching it at any depth,
   for the root, a game's folder and the example's alike.
 - `templates/shuyi-default`'s `.gitignore`, if a game gets one, the same.
+- **Either order with 3959** (no tracked file is binary to git by
+  accident): if 3959 is done, remove its line
+  `**/.sentry-native/settings.dat binary` from `.gitattributes`; if not,
+  nothing to do (3959 leaves the line out when the files are gone).
 
 **Out (do not do):**
 - Starting the Simulator in another folder.

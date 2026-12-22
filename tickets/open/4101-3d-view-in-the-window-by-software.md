@@ -4,7 +4,7 @@ title: "Parked: The 3D slice in the window: 3103's software raster drawn as a pi
 type: feature
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["3103"]
@@ -14,7 +14,7 @@ completed:
 
 # 4101 — The 3D slice in the window
 
-> **Parked** (Nick, 2026-12-16, `docs/decisions.md`, D-2026-12-16.6): genre coverage waits until Shuyi Crew and Shuyi Studio are fully ready, so the sprint of 2026-12-15's free movement, its action kit and its 3D slice pause. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Parked** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.4): 3D is "still a ways out". Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
 
 ## Context
 

@@ -4,7 +4,7 @@ title: "Check core's stated invariants when saved types load: SimRng's odd incre
 type: bug
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -54,6 +54,9 @@ None.
   `SeatInput::decode`.
 - Each refusal's error names the field and the rule.
 - A load proptest per type.
+- **Either order with 4315:** if 4315 is done, its checked-in texts of
+  `SimRng` and `TickRecord` still read and write the same; if not, nothing
+  to do (4315 writes texts these checks accept).
 
 **Out (do not do):**
 - Changing any serialized shape: the text and bytes of a valid value

@@ -4,7 +4,7 @@ title: "Shrink Item from 160 bytes by moving rare fields out of line"
 type: research
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["4118", "4119"]
@@ -41,6 +41,10 @@ scene moves about 3,200 items. The scene and its timing loops are
 `cut_tests::timing_tests::paired_timing` in `crates/ui/src/frame/glyph_buffer/` (the
 fills alone, against the cut before 4118), both run by hand on an
 optimised build.
+
+**Either order with 4158** (a later screen covers an earlier one): if 4158
+is done, the frame knows which screen an item came from: keep that out of
+`Item`'s size. If not, 4158 keeps to the size reached here.
 
 ## Nick input
 

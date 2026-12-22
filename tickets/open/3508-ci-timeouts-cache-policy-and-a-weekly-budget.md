@@ -3,7 +3,7 @@ id: "3508"
 title: CI has a timeout on every job, and a weekly budget check of its runs
 type: infra
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: []

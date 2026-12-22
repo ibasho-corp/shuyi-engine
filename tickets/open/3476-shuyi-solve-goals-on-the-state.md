@@ -4,7 +4,7 @@ title: "`shuyi solve`: the level solver from the contract and MCP, toward any go
 type: feature
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
@@ -83,7 +83,10 @@ None.
 - `skills/shuyi-test`'s "Proving a level winnable" gains the command and
   a goal on the state; `docs/contract.md`.
 
-- **Either order with 3477** (Wins; written 2026-11-28 from the analysis of other engines): 3477 builds beside this ticket and its scope says what it takes from here. If 3477 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3477 does its part when it lands).
+- **Either order with 3477** (a `play.ron` scenario can replay a winning
+  record): if 3477 is done, `solve`'s `record` is one that `verify` can
+  write into such a scenario, tested on Hello, Grid; if not, nothing to do
+  (3477 reads a solver's record when it lands).
 
 **Out (do not do):**
 - Tick games: 2163 (its clause says how it joins this op).

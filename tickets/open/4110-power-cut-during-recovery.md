@@ -4,7 +4,7 @@ title: "The power-cut suite cuts inside recover() and inside the sweep after a r
 type: infra
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []

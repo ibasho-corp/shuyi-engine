@@ -3,7 +3,8 @@ id: "3904"
 title: "The growable types of shuyi-core and the small crates are under ADR-0039, and the `open` kind is gone"
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3556", "3901", "3902", "3903"]
@@ -108,7 +109,7 @@ hand, and 4113 converts them.
 
 **Estimated size:** about 1,100 lines (code 450, tests 350, data 150, docs 150), counted from the steps and doubled.
 
-**Split:** past 1,500 lines, finish the crate in progress and open the PR; split the crates not yet done into a new ticket, `blocked_by` this one, milestone MVP, added to 2005's `blocked_by`, that takes over step 6 and the acceptance criterion on the `open` kind word for word.
+**Split:** past 1,500 lines, finish the crate in progress and open the PR; split the crates not yet done into a new ticket, `blocked_by` this one, milestone After MVP, tier 2, that takes over step 6 and the acceptance criterion on the `open` kind word for word.
 
 ## Implementation steps
 

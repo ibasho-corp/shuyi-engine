@@ -3,7 +3,8 @@ id: "2245"
 title: "The one-bit bake takes convert's styles and scale, a brightness lift and a mask rim, from a convert import-settings section"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+tier: 0
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []

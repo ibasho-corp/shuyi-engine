@@ -4,7 +4,7 @@ title: A red main opens an issue, and the next session fixes main before its own
 type: infra
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -64,6 +64,15 @@ the start, as the Scope says, with a failed Pages run in its fixtures:
 on every push to `main` from 2026-12-05 to 2026-12-14, and nothing
 reported it (3955's Context).
 
+**Seen again, 2026-12-19 to 12-20.** Of the 44 CI runs on `main` from
+2026-12-19 18:51 to 12-20 23:33 UTC, 43 failed `test (macos-latest)` at
+one step, `install-tool.sh cargo-nextest`, before any test ran. The 44th
+got past it and failed in the tests, a second break the first had hidden
+(4245 fixed it). The first fix claim came about 24 hours after the first
+red. Since 4202 a PR that sets `sound` runs no macOS tests, so `main`'s
+run is what finds a macOS break. A comment for each red run would have
+been 43 comments here, so a repeat changes the issue's text instead.
+
 The first release no longer waits for this ticket: Nick dropped the
 process blockers and the cookbook from it on 2026-12-16
 ([`decisions.md`](../../docs/decisions.md), D-2026-12-16.4). It stays
@@ -77,9 +86,17 @@ None.
 
 **In:**
 - `.github/workflows/main-red.yml`, on `workflow_run` of CI and of
-  Pages (`pages.yml`) completed on `main`: on a failure, it opens (or comments on) one issue labelled
-  `main-red`, naming the run, its failed jobs and the commits since the
-  last green run. On a success, it reads the latest completed run on
+  Pages (`pages.yml`) completed on `main`: on a failure, it opens (or updates) one issue labelled
+  `main-red`, naming the run, its failed jobs, the step each failed at
+  and the commits since the last green run.
+  - The same job failing at the same step again raises a count in the
+    issue's text ("43 runs"), with no comment.
+  - A job that failed before its tests has the line "no `<job>` tests
+    have run on `main` since `<commit>`".
+  - A different failing job or step changes the text, and adds one
+    comment.
+
+  On a success, it reads the latest completed run on
   `main` of the other watched workflow (`gh run list --workflow
   <file> --branch main --status completed --limit 1`). It closes the
   issue, with a comment naming both runs, only when that run is green
@@ -103,9 +120,16 @@ None.
 - Any ruleset or setting (Nick's decision of 2026-11-28).
 - Reverting a merge automatically.
 
+**Estimated size:** about 450 lines (workflow and script 200, fixtures and
+tests 200, skills 50).
+
+**Split:** two PRs' worth. If `main-red.yml` and its script with the
+fixtures pass 300 lines, land them here and split off the `work-ticket`
+and `run-gates` edits into a new ticket.
+
 ## Implementation steps
 
-1. Write the workflow; test its script's choice of open, comment or
+1. Write the workflow; test its script's choice of open, update or
    close on fixtures of the `workflow_run` payload and the other
    workflow's latest run (red or green), if the logic lives
    in a script (`scripts/` or `cargo xtask`).
@@ -114,7 +138,8 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A failed CI run on `main` opens one `main-red` issue, a second adds a comment, and a green run closes it.
+- [ ] A failed CI run on `main` opens one `main-red` issue, and a green run closes it.
+- [ ] Three runs that fail a job at its install step, then one that fails it in the tests, make one issue: a count of 3 with the "no tests have run" line, then the new step and one comment (a test on fixtures).
 - [ ] A failed Pages run on `main` does the same, its issue naming the Pages run and its failed step (3955).
 - [ ] A green run of one workflow doesn't close the issue while the other's latest run on `main` failed: with CI red and Pages green (or the reverse), the issue stays open.
 - [ ] `work-ticket` §1 checks the issue before choosing a ticket.
@@ -126,8 +151,9 @@ None.
 
 ## Tests required
 
-- Unit: the choice of open, comment or close, on payloads of a failed
-  run with no issue, a failed run with one, and a green run with one.
+- Unit: the choice of open, update or close, on payloads of a failed
+  run with no issue, a failed run with one (the same step, another step),
+  and a green run with one.
 
 ## Completion notes
 

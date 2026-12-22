@@ -4,10 +4,10 @@ title: "The shuyi-action module: hits and hurts in real time, hitboxes and hurtb
 type: feature
 milestone: "Engine: action RPGs"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: todo
-blocked_by: ["1119", "1122", "2124", "2185", "2745", "2003"]
+blocked_by: ["1122", "2124", "2185", "2745", "2003"]
 nick_input: none
 completed:
 ---
@@ -29,7 +29,8 @@ bookkeeping is the engine's.
 beat-'em-ups, platformers with enemies, twin-stick shooters, action
 roguelites, top-down Zelda-likes.
 
-It builds on 1119 (the tick simulation, `Fx`, the arena), 1122 (bodies
+It builds on 2137 (the tick simulation), 2139 (`Fx`) and 2170 (the
+arena), all done, 1122 (bodies
 and movers), 2185 (the pure hits and hurts kit: boxes by team, health,
 knockback and invulnerable steps; `shuyi_action::hit` wraps 2185's
 `Hitbox`, `Hurtbox` and `resolve` with harm kinds and pools, and runs

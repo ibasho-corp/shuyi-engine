@@ -3,7 +3,7 @@ id: "3558"
 title: "check-docs fails a Markdown table cell of more than 60 words of prose, and the 17 cells over it outside contract.md are cut"
 type: infra
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2873"]

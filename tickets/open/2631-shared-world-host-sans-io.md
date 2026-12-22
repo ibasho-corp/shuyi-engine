@@ -3,15 +3,17 @@ id: "2631"
 title: "A shared world in shuyi-net: many players' commands applied in order on a world's steps, a journal of what was applied, and an ADR for the sync model"
 type: feature
 milestone: "Engine: networking"
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2790", "2791"]
+blocked_by: ["2790", "2791", "2618"]
 nick_input: none
 completed:
 ---
 
 # 2631 — A shared world in shuyi-net, sans-IO
+
+> **Waits for trails online** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.7): delve pauses until trails, the small online game, runs on a real server (2618) and is played from its title screen (2790).
 
 ## Context
 

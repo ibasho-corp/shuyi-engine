@@ -4,7 +4,7 @@ title: "verify --complete boots the native export: the built program runs a few 
 type: feature
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
@@ -62,7 +62,13 @@ None.
 
 ## Implementation steps
 
-1. Find where the exported program starts (`crates/app`, the
+1. Weigh the capture mode first (`crates/app/src/capture.rs`): it already
+   runs a plan of exact frames, writes the pictures and exits 0 or not.
+   It is behind the `capture` feature and never in a shipped build
+   (ADR-0052 §3), so it needs an export made with that feature, as 3336
+   plans one. Use it if it can serve, and drop `SHUYI_SMOKE` below. Add
+   `SHUYI_SMOKE` only if it can't, and say why in the completion notes.
+   Then find where the exported program starts (`crates/app`, the
    macroquad backend) and whether its window can start hidden through
    miniquad's config; record the answer in the completion notes.
 2. The smoke mode, behind the env variable, compiled into export

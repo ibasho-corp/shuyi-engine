@@ -4,7 +4,7 @@ title: "One workflow leak checker: the template test calls check_leaks, and shuy
 type: bug
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -22,13 +22,14 @@ There are two checkers of a game's workflows for leaks of the private
 files, and they disagree:
 
 - **The shipped one**, `crates/cli/src/check_leaks.rs` (3499, #712):
-  `has_the_private_files` (:400), `check_workflow` (:466) and
-  `workflows` (:532). It knows `save-if` (:33, :431).
-- **A test-only copy** in `crates/cli/src/contract/new/tests.rs:1383-1876`,
-  about 490 lines: a `Workflow` parser (:1402), `has_the_private_files`
-  (:1467), `bare` (:1474), `passes_the_key` (:1484),
-  `private_files_leaks` (:1509), `uploads_sealed` (:1561) and
-  `step_leak` (:1579), with fixtures and a rule self-test from :1709.
+  `has_the_private_files` (:597), `leak` (:609), `check_workflow` (:663)
+  and `workflows` (:729). It knows `save-if` (:43, :628).
+- **A test-only copy** in `crates/cli/src/contract/new/tests.rs`, about lines
+  1390–1882: a `Workflow` parser (:1411), `has_the_private_files`
+  (:1476), `bare` (:1483), `passes_the_key` (:1493),
+  `private_files_leaks` (:1518), `uploads_sealed` (:1570) and
+  `step_leak` (:1588), with fixtures from :1716 and a rule self-test from
+  :1772. The template test itself is at :1642.
   It has rules the shipped one lacks: a `pull_request_target` or
   `workflow_run` trigger, the key passed to a reusable workflow that
   can't read it, and an upload of sealed files after the seal step.
@@ -47,10 +48,11 @@ None.
 
 **In:**
 - The test copy's extra rules move into `check_leaks.rs`, each with a
-  unit test moved from the self-test at `new/tests.rs:1763`.
+  unit test moved from the self-test in `new/tests.rs`.
 - The template test lays out each generated game's workflows and calls
   `check_leaks::workflows`.
-- `new/tests.rs:1383-1631` and `:1700-1876` are deleted.
+- In `new/tests.rs`, `Workflow` and the six functions above, their
+  fixtures and the self-test are deleted, found by name.
 - `skills/shuyi-private-files/` and the book say the new rules.
 - **Behaviour:** `shuyi-cli`: `shuyi check-leaks` now refuses a workflow
   with the private files on a `pull_request_target` or `workflow_run`
@@ -58,7 +60,9 @@ None.
   read it, and one that uploads sealed files after the seal step (a
   `Behaviour:` line in the completion notes).
 
-- **Either order with 4052:** if 4052 is done, carry its rules (language packs, `private_assets.leaks.text`, the byte-equal check) into the one checker and its template test; if not, nothing to do (4052 adds them to the one checker when it lands).
+- **From 4052 (done):** both sides have its rules (language packs,
+  `private_assets.leaks.text`, the byte-equal check). Carry each into the
+  one checker and its template test.
 
 **Out (do not do):**
 - The log text of check-leaks: 3784.
@@ -78,7 +82,7 @@ lines). About 350 test lines go net, after the rules move.
 1. Move each extra rule into `check_leaks.rs` with its unit test, one
    rule per commit.
 2. Point the template test at `check_leaks::workflows`.
-3. Delete the copy (`new/tests.rs:1383-1631`, `:1700-1876`).
+3. Delete the copy, by the names above.
 4. Update `skills/shuyi-private-files/SKILL.md` and the book's page on
    private files.
 

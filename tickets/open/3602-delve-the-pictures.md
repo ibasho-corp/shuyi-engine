@@ -3,7 +3,7 @@ id: "3602"
 title: "delve's pictures: corridor pieces per slot for each floor's look, monsters from the front and the town's places, drawn for it from text sources and checked complete"
 type: feature
 milestone: "Engine: examples"
-model: fable-5.2 / gpt-6.3-astra
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3601", "3603", "2743"]

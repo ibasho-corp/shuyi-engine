@@ -4,7 +4,7 @@ title: "Shaders ready before they are needed: the wgpu renderer keeps a pipeline
 type: feature
 milestone: "Engine: in-house platform"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3325", "2327"]

@@ -4,10 +4,10 @@ title: "worktrees and expect move to a std-only crate so seed-target, trim-targe
 type: infra
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
-blocked_by: ["3963"]
+blocked_by: []
 nick_input: none
 completed:
 ---
@@ -25,9 +25,9 @@ xtask still needs `shuyi-cli` for three std-only modules:
 - `shuyi_cli::expect` (`crates/xtask/src/script.rs:40`);
   `crates/cli/src/expect.rs` imports only std, `serde` and `serde_json`.
 
-3963 (the blocker) puts `seed-target`, `trim-targets` and `gates` (which
+3963 (done) put `seed-target`, `trim-targets` and `gates` (which
 starts `trim-targets` after a passing run) on its engine list for that
-reason. `refs` already moves into xtask under 3963, and `mend-merges` is
+reason. `refs` already moved into xtask under 3963, and `mend-merges` is
 already light there. What is left is `worktrees` (without `command.rs`,
 the dispatcher) and `expect`. The commands that need the contract
 (`template-lines`, `tools-reuse`, `cli-notices`, eval's `MCP_TIMEOUT`)
@@ -36,7 +36,7 @@ stay engine commands.
 **Either order with 4203:** if 4203 is done, move `worktrees` and `expect`
 into `shuyi-lint` only if its ADR allows tool modules beyond the lint;
 otherwise a crate of their own (`shuyi-worktrees`); if not, write
-`shuyi-worktrees` here and 4203 leaves it alone.
+`shuyi-worktrees` here and 4203 leaves it alone. Whichever of the two lands second does the last step of *Scope*.
 
 **Either order with 4214:** if 4214 is done, its change to the seed and
 the trim (the light xtask's `target/process`) moves with the modules; if
@@ -59,6 +59,13 @@ None.
   `shuyi_cli::worktrees` and `shuyi_cli::expect`.
 - The light xtask (3963's `--no-default-features`) uses the new crate, so
   `seed-target`, `trim-targets` and `gates` leave 3963's engine list.
+- **The trim after `gates --fast`**, once a day (ADR-0167), runs in the
+  light build, as `trim-targets` needs no engine any more.
+- **The last step, if 4203 is done** (else 4203 does it; from 3984):
+  `scripts/git-hooks/pre-push` runs `cargo xtask-process gates --fast`,
+  and a test over `GATES` fails a fast step that would build the engine
+  with no `IfChanged`, `IfTouches` or `Local::When` condition, naming it.
+  Until 4203 lands, the `imports` gate builds the engine on every push.
 - `tools/layers.ron` line; published with the workspace; an ADR if this
   is a new crate (or a line in 4203's ADR if it joins `shuyi-lint`).
 
@@ -68,6 +75,9 @@ None.
 - The engine lint: 4203.
 - Claiming the crate's name on crates.io: Nick's (a 0.0.0 placeholder,
   asked with the `ask-nick` skill before the PR merges).
+
+**Estimated size:** about 450 lines (code 150, tests 200, docs 100),
+renames not counted.
 
 ## Implementation steps
 
@@ -90,6 +100,9 @@ None.
       `--help`, or the refusal list's test).
 - [ ] `cargo shuyi worktrees seed` and `trim` behave as before (their
       existing tests pass from the new crate).
+- [ ] If 4203 is done: on a branch that changes only `tickets/`, the
+      pre-push hook compiles no engine crate, and the notes give its peak
+      private memory and time, before and after.
 - [ ] The game still builds at its pin (it doesn't name these modules:
       `gh search code --repo ibasho-corp/visions-of-shuyi
       'shuyi_cli::worktrees'` and `'shuyi_cli::expect'` checked and quoted

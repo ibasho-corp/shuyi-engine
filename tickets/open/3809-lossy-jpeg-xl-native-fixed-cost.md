@@ -4,7 +4,7 @@ title: "A lossy JPEG XL picture costs about 50 ms more to decode natively than i
 type: bug
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
@@ -39,6 +39,9 @@ small one decodes slower natively than in wasm32. A lossless (modular)
 JPEG XL has no such cost (the research's `pictures.tsv` medians: about 0
 natively, 9 ms in wasm32), nor do the other formats. A lossy decode's
 peak heap is about 36 bytes a pixel natively. The cause is not known.
+
+Nobody pays this today. `jpeg-xl` is off by default, and neither game on
+the engine turns it on (their `Cargo.toml` files, 2026-12-21).
 
 No earlier ticket fixed this: `tickets/done` has no other mention of
 jxl-oxide's speed.
@@ -84,7 +87,11 @@ None.
    the table above does.
 2. Find where the fixed time goes (a profiler, or timing jxl-oxide's
    stages: header, the frame's table of contents, the render's setup,
-   the render).
+   the render). **Stop after half a day with no cause:** write the cost in
+   `docs/formats.md`, *Formats behind a feature* (a lossy JPEG XL picture
+   costs about 50 ms more to decode on a desktop, before its pixels; a
+   lossless one, PNG and WebP don't; link research 2901), and close this
+   ticket there.
 3. Fix it here (Scope), then measure again with step 1's method; write
    both tables in the completion notes.
 4. Add the guard, and update `docs/formats.md` if what a game pays
@@ -93,7 +100,8 @@ None.
 ## Acceptance criteria
 
 - [ ] The cause is named in the completion notes, with the measurement
-  that shows it.
+  that shows it. Or step 2 stopped after half a day, the cost is in
+  `docs/formats.md`, and the other criteria are dropped with that reason.
 - [ ] Natively, a lossy decode's fixed cost is within 2 times wasm32's
   on the same machine (step 1's fit), or the notes say why it can't be
   and `docs/formats.md` says what a game pays.

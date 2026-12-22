@@ -4,7 +4,7 @@ title: "Make the fuzz drivers check ADR-0007's 'derived equals source' on every 
 type: infra
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3836"]
@@ -49,7 +49,7 @@ None.
   `crates/assets/tests/it/fuzz.rs`.
 
 **Out (do not do):**
-- Pinning shapes to the pack `VERSION` (3839).
+- Pinning shapes to the pack `VERSION` (3836).
 - New fuzz targets.
 
 ## Implementation steps

@@ -3,7 +3,7 @@ id: "2606"
 title: "Parked: Online features share one consent record per purpose with an age gate, and services keep game versions apart during a rollout"
 type: feature
 milestone: "Engine: networking"
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["3527", "2601", "1140"]

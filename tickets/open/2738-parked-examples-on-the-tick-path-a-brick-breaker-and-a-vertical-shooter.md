@@ -1,20 +1,18 @@
 ---
 id: "2738"
-title: "Examples on the tick path: a brick-breaker and a vertical shooter"
+title: "An example on the tick path: a brick-breaker, and the ticket for a vertical shooter after it"
 type: feature
 milestone: "Engine: examples"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["1119", "1122", "2186", "2739", "2511"]
+blocked_by: ["1122", "2739", "2511"]
 nick_input: none
 completed:
 ---
 
-# 2738 — Examples on the tick path: a brick-breaker and a vertical shooter
-
-> **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): the vertical shooter's bullets and patterns are 2186's shots and emitters, not its own.
+# 2738 — An example on the tick path: a brick-breaker
 
 > **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): genre packs moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
@@ -32,13 +30,10 @@ Small real-time games are how they show their engines:
 
 What Shuyi has today:
 
-- no simulation that steps in time. `FrameInput::ticks()`
-  (`crates/ui/src/input/frame.rs:114`) counts the fixed steps due, from
-  `TickClock` (`crates/platform/src/tick.rs`), but outside tests nothing
-  reads it;
-- no fixed-point numbers, entity arena or collision. `shuyi-core` has
-  the grid, turn rules, grid paths, `SimRng` and state hashes
-  (`crates/core/src/lib.rs`);
+- a simulation that steps in time (`TickSim` and `TickDriver`, 2137),
+  fixed-point numbers (`Fx`, `FxVec2`, 2139) and an entity arena
+  (`Arena<T>`, 2170), and one example on them, `examples/snake` (2739);
+- no collision for things that move freely: 1122 brings it;
 - the frame already draws what these games need, in
   `crates/ui/src/frame/glyph_buffer.rs`: `Overlay`, a solid rectangle in
   console pixels, and `Sprite`, part of an image in console pixels,
@@ -51,8 +46,8 @@ What Shuyi has today:
 
 What it builds on:
 
-- 1119 (parked): `Fx`, `FxVec2`, `Arena<T>`, `TickSim`, `TickInput`,
-  `TickRecord`, `replay` and the driver;
+- 2139 (`Fx`, `FxVec2`), 2170 (`Arena<T>`) and 2137 (`TickSim`,
+  `TickInput`, `TickRecord`, `replay` and the driver), all done;
 - 1122 (parked): `TileCollision`, `Aabb`, the broad phase,
   `Mover::move_x` and `move_y` (one pixel at a time, returning what
   they hit), `Trigger`, and the top-down controller with its numbers as
@@ -71,7 +66,7 @@ Why it matters:
 - **Other 2D games:** Nick added a gallery of small games on
   2026-10-20. A brick-breaker is the smallest test of 1122's movers
   against tiles and boxes: a ball that must never pass through a brick.
-  A vertical shooter is the smallest test of 1119's arenas with many
+  A vertical shooter is the smallest test of 2170's arenas with many
   things at once: shots, foes and their shots made and removed every
   step, and replayed exactly.
 - **The end goal** (2026-10-19): "make me a snake game" comes first
@@ -132,7 +127,7 @@ None. When it unparks is his call (above).
   - **the screens:** a title, the stage, a pause menu on `Cancel`, and
     an end screen with the score that starts again on `Confirm`. The
     stage steps the rules once for each of `input.ticks()` through
-    1119's driver, and keeps the run's `TickRecord`. A suspended game
+    2137's driver, and keeps the run's `TickRecord`. A suspended game
     gets 0 ticks, so the ball waits. Losing focus opens the pause menu
     (its system hook on `FocusLost`, which `shuyi-app` sends since
     3042), with a Harness test in its `tests/it/`.
@@ -146,7 +141,8 @@ None. When it unparks is his call (above).
   - **the actions:** `UiAction`'s six, with the default layouts and a
     `steam-deck` and a `playdate` table in `files/keymap.ron`. Nothing
     names a key (the `input-actions` skill). `shuyi.ron` has a
-    `check_keys` section, as `templates/blank/shuyi.ron` has.
+    `check_keys` section, as
+    `templates/shuyi-default/base/shuyi.ron` has.
   - **a frame the Playdate fits:** `ConsoleSpec::text(50, 15)`, 400 ×
     240 at scale 1, holding the field and a score line. `shuyi.ron`
     lists `desktop`, `web`, `steam-deck` and `playdate`. The palette's
@@ -188,7 +184,7 @@ None. When it unparks is his call (above).
     30 frames a second as at 60 (`Harness::frame` with a `dt` of 1/30
     and of 1/60, holding what the keymap binds to `Right`);
   - replay: the playthrough's `TickRecord` gives the same hash list
-    twice. 2116 is done before this ticket (1119 needs it first), so
+    twice. 2116 is done, so
     the record is also checked in with a golden table of the example's
     own, in the form 2116 gives Hello, Grid's: the record in
     `examples/bricks/tests/records/playthrough.ron`, the table
@@ -229,14 +225,16 @@ None. When it unparks is his call (above).
 - **The shooter's ticket** (the `write-ticket` skill, the next free
   `27xx` id): `examples/shooter`, a vertical shoot-'em-up in the
   bricks' form, with the scope below and what the bricks taught. It has
-  this ticket's milestone and `blocked_by: ["2738"]`, and is parked only
+  this ticket's milestone and `blocked_by: ["2738", "2186"]` (its
+  bullets and patterns are 2186's shots and emitters, not its own; the
+  sprint of 2026-12-15), and is parked only
   if Nick unparked the bricks alone. In the same PR, the mentions of
   2738's shooter in 2122, 2124 and 2335, and the line on the gallery in
   `docs/ROADMAP.md`, name the new ticket. Its scope:
   - the ship moves with 1122's top-down controller, its numbers in
     `files/ship.ron`, clamped to the field. `Confirm` held fires a shot
     each time an `Every` (2115) fires;
-  - shots, foes and foes' shots live in 1119's `Arena`s. A thing past
+  - shots, foes and foes' shots live in 2170's `Arena`s. A thing past
     the field's edge is removed;
   - **waves as data,** `files/waves.ron`: each wave's start step, its
     foe kind, how many foes and how many steps apart, and its path as
@@ -297,8 +295,8 @@ None. When it unparks is his call (above).
 ## Implementation steps
 
 1. Read 2739's `examples/snake` (its tools, its stage and `tests/it/`)
-   and `contract::replay::ticks`; 1119's `fx`, `arena` and `tick`
-   modules and its driver; 1122's `collide` module and top-down
+   and `contract::replay::ticks`; `shuyi_core`'s `fx`, `arena` and
+   `tick` modules and 2137's driver; 1122's `collide` module and top-down
    controller; 2511's `BasicGame`, `BasicTools` and `run_game`; and
    `Overlay` and `Sprite` in `crates/ui/src/frame/glyph_buffer.rs`.
    Check which either-order tickets are done.

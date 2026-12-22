@@ -3,7 +3,7 @@ id: "3285"
 title: "A game on the short path with a Debug action opens the debug menu, where its modules' entries show"
 type: feature
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

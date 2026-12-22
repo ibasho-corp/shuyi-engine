@@ -4,7 +4,7 @@ title: "A guard is seen failing: cargo xtask tickets bites runs a PR's guard and
 type: infra
 milestone: "Engine: studio"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

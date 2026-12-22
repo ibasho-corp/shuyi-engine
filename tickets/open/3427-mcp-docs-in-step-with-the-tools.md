@@ -3,7 +3,7 @@ id: "3427"
 title: "The MCP server's docs and descriptions say what its tools take, and tests keep the docs' lists of operations in step"
 type: infra
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -45,8 +45,8 @@ test reads.
   (`templates/shuyi-default/base/AGENTS.md`, about line 96) says of
   `mcp install`: "each command is a tool".
 - **The book's chapter 10** (`site/content/learn/book/tools-for-agents.md`,
-  about lines 54–56) lists the operations without `export` and `crash`
-  (`Op::Crash`, #625; in `Op::ALL`, `crates/cli/src/contract.rs`, about
+  about lines 54–56) lists the operations without `export`, `crash` and
+  `blender` (`Op::Crash`, #625; in `Op::ALL`, `crates/cli/src/contract.rs`, about
   line 163). Its session
   table (about lines 125–137) is right, but its `frame_png` row doesn't
   name `every` and `count`.
@@ -87,7 +87,8 @@ None.
   `project`, in the same words.
 - `EXPORT` and `doctor`'s descriptions.
 - The template's `AGENTS.md` line: "each operation is a tool".
-- Chapter 10: `export` and `crash` in the list; `every` and `count` in
+- Chapter 10: `export`, `crash` and `blender` in the list, and any other
+  that `Op::ALL` holds on the day; `every` and `count` in
   `frame_png`'s row.
 - **A `contract-mcp` docs rule** in `tools/docs-rules.ron`: changes "An
   operation or a field of the contract", triggers
@@ -115,6 +116,11 @@ None.
 while rewriting its `project` sentence; if not, nothing to do (2882 adds
 them).
 
+**Either order with 3490** (`shuyi tools --json`): if 3490 is done, its
+table in the code has every command that is no tool, with why: write
+contract.md's list from it; if not, write the list by hand, and 3490
+checks it against its table.
+
 **Out (do not do):**
 
 - the `new` tool's description and its `questions` (3426);
@@ -141,7 +147,8 @@ them).
       `schema` is.
 - [ ] `export`'s description names `playdate`, `edition` and `with`;
       `doctor`'s names its optional checks.
-- [ ] Chapter 10 lists `export` and `crash`.
+- [ ] Chapter 10 lists every operation of `Op::ALL`, `export`, `crash`
+      and `blender` among them.
 - [ ] A PR that changes a schema and not `crates/cli/src/mcp.rs` fails
       `cargo xtask docs-rules` under `contract-mcp` without its mark's
       line (a test).

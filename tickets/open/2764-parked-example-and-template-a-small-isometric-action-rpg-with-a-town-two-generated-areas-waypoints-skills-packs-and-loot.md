@@ -4,7 +4,7 @@ title: "Example and template: a small isometric action RPG with a town, two gene
 type: feature
 milestone: "Engine: action RPGs"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: ["2747", "2752", "2759", "2760", "2761", "2762", "2763", "1126", "2119", "2501", "2511", "2004"]

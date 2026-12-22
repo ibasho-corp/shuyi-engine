@@ -1,17 +1,19 @@
 ---
 id: "2108"
-title: "An ECS stage in a game: a schedule run per command or per step, a parallel schedule on native with the same hashes, and an ECS example"
+title: "An ECS stage in a game: a schedule run per command or per step, and an ECS example"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2107", "2179", "2181"]
+blocked_by: ["2107", "2179", "2181", "2005"]
 nick_input: none
 completed:
 ---
 
 # 2108 — An ECS stage in a game
+
+> **For 0.2.0** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.8): work on the ECS starts once 0.1.0 is out.
 
 ## Context
 
@@ -39,20 +41,12 @@ every run, so the whole-state search rarely meets one world twice.
 2107 builds `shuyi-ecs`. This ticket puts it in a game: the state
 changes only through commands (turn games) or inputs per step (tick
 games), as `AGENTS.md` rule 5 says, so a schedule runs as the effect of
-one of those. Bevy's homepage promises "a lock-free parallel
-scheduler"; here it must give the same hash as running the systems one
-by one, or it isn't allowed.
+one of those. The schedule runs its systems one by one: the parallel
+schedule is 4256's, blocked on this ticket.
 
 **From 2904 (done):**
 [ADR-0189](../../docs/adr/0189-an-opt-in-ecs-of-our-own-beside-the-arena.md)
-§3 gives the parallel schedule's rules and §8 `EcsTickSim`'s steps.
-`bevy_ecs`'s multi-threaded executor kept the hashes on 24 threads, but
-on 2904's workload it was slower than its single-threaded one at 1 000
-and 10 000 units (59–72 µs a step against 24.3, and 368–381 against
-257–266), its only parallel part being `par_iter_mut` in one system
-([`docs/research/ecs.md`](../../docs/research/ecs.md), rule 7). So the
-parallel schedule here is measured on this ticket's example before the
-book recommends it.
+§8 gives `EcsTickSim`'s steps.
 
 ## Nick input
 
@@ -96,41 +90,10 @@ None.
   unchanged; a test runs a pilot on a small tick world.
 - **Views:** a system can build the frame's plain-data view from
   queries; the skin paints it as any other (`AGENTS.md` rule 9).
-- **A parallel schedule:** a `parallel` feature, native only, on
-  `std::thread::scope` with no `rayon`. Without `unsafe`, 2107's
-  `RefCell` per column becomes a lock per column under the feature. The
-  web build and the Playdate run the serial schedule. ADR-0189 §3's
-  rules:
-  1. each system's access (the columns and resources it reads and
-     writes) is known when the schedule is built. **A system with
-     `Commands` conflicts with every system that reads or writes a
-     component or a resource**, since its spawns, despawns, inserts and
-     removes change what they see and a closure command gets the whole
-     world, resources included, **and with every other system with
-     `Commands`**,
-     since each reserves ids from the one allocator. Two systems that
-     conflict and aren't ordered (`.before`, `.after` or the order
-     added) are a build error naming both;
-  2. only systems with no conflict run at the same time. Commands are
-     applied at the same points and in the same order as in the serial
-     schedule, never in the order threads finish. A deferred spawn
-     reserves its id when its system runs (2107); two systems with
-     `Commands` never run at once, so ids are reserved in schedule
-     order and are the same;
-  3. luck as below;
-  4. no resource or component holds interior mutability (atomics, a
-     `Mutex`, a `Cell`) two systems can share: the module's docs say
-     so;
-  5. no parallel iteration inside a system.
-
-  A property test runs random schedules both ways and compares hashes.
-  The example's command is timed serial and parallel, and the book says
-  when parallel helps (and that on 2904's workload it didn't).
-  Systems that draw luck: **from 2114 (done):** each such system gets
-  its own stream, made with `SimRng::fork(<system name>)` on the world's
-  `SimRng` in schedule order before the systems run, in both the serial
-  and the parallel schedule. They then share no `SimRng` and may run
-  together, and the property test includes two such systems.
+- **Luck. From 2114 (done):** each system that draws luck gets its own
+  stream, made with `SimRng::fork(<system name>)` on the world's
+  `SimRng` in schedule order before the systems run, so two such systems
+  share no `SimRng`. 4256's parallel schedule relies on it.
 - **An example, `examples/ecs-garden/`:** a turn game on a grid where
   each turn plants grow, spread and are eaten, with a few hundred
   entities and five systems. It has a harness test, a replay test,
@@ -142,7 +105,7 @@ None.
   (`site/content/learn/book/`, `extra.part = "chapters"`,
   `extra.chapter = 11`, `weight = 110`, between chapter 10's and the
   appendices') after its last chapter, *Tools for agents*
-  (`shuyi-ecs`, `EcsRules`, the parallel schedule and `ecs-garden`),
+  (`shuyi-ecs`, `EcsRules` and `ecs-garden`),
   its code from `site/snippets/` through the `snippet` shortcode, and
   add an entity of `shuyi-ecs` to the row of appendix A's table
   (`from-another-engine.md`, *Coming from another engine*) that maps a
@@ -175,15 +138,21 @@ None.
   command's or the step's `Vec<Event>`, with a test; if not, nothing to
   do (2154 adds that option to `EcsRules` and `EcsTickSim`).
 - moving the kit or any existing example to the ECS;
-- the parallel schedule on the web (no threads there today).
+- running systems on several threads: 4256.
+
+**Estimated size:** about 1,400 lines (code 500, tests 400, example 350,
+docs and skill 150).
+
+**Split:** past 1,100 lines, split off the book's chapter and the
+module's skill into a new ticket.
 
 ## Implementation steps
 
 1. Write `EcsRules`, with history.
 2. Write the tick adapter.
-3. Write the parallel schedule (ADR-0189 §3) and its property test, with
-   a forked stream for each system that draws.
-4. Write the example, with its tests and web build.
+3. Fork a stream for each system that draws luck, with its test.
+4. Write the example, with its tests and web build, then the chapter,
+   the skill and the catalog's rows.
 5. Run the gates.
 
 ## Acceptance criteria
@@ -192,22 +161,17 @@ None.
       test passes.
 - [ ] Undo restores the world exactly (hash before equals hash after
       undo).
-- [ ] The parallel and serial schedules give the same hash over 1 000
-      random schedules (property test).
-- [ ] Two conflicting systems left unordered, one of them with
-      `Commands`, fail the schedule's build with both names, and so do
-      two systems with `Commands` that touch no component, and a
-      system with `Commands` beside one that only reads a resource.
+- [ ] Two systems that draw luck give the same draws when a third system
+      that draws none is added between them.
 - [ ] `EcsTickSim::hash` leaves the `TickInput` out, and a pilot plays
       a small tick world through `S: TickSim + Clone`.
-- [ ] The example's command is timed serial and parallel, and the book
-      gives both numbers.
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
 - Unit: a command through `EcsRules`; undo.
-- Property: parallel equals serial, with two systems that draw luck.
+- Property: the same commands over random schedules give the same hash
+  twice, with two systems that draw luck.
 - Integration: the example's harness and replay tests.
 
 ## Completion notes

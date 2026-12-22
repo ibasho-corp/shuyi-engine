@@ -4,7 +4,7 @@ title: "Pause on focus loss names its screens by type, so a renamed or misspelt 
 type: feature
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -107,6 +107,9 @@ None.
   fails until you do); the template's `flow.rs` then needs no change
   for it. If not, the template's `Flow` forwards it as step 3 says, and
   3294 carries the forwarding over to its holder when it lands.
+- **Either order with 4159:** if 4159 is done, a game says its pause menu's
+  own rows in one place, and the pause that opens on focus loss has them:
+  keep that when it opens by type. If not, nothing to do (4159 adds it).
 - **The pause menu itself** is never paused over, as today
   (`app.rs:1248`).
 - **Callers moved:** snake (`examples/snake/src/lib.rs:116`), trails

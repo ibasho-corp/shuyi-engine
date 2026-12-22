@@ -3,7 +3,7 @@ id: "2862"
 title: "No shuyi crate left at 0.0.0 after the release, and each crate's page says what it does today, thin ones included"
 type: infra
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2859", "2861", "2005"]

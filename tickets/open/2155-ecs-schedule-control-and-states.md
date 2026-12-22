@@ -3,7 +3,7 @@ id: "2155"
 title: "Schedule control and states in shuyi-ecs: run conditions, named sets, one-shot systems by id, systems that fail, and phase states with enter and exit systems"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2107", "2108", "2167"]
@@ -47,8 +47,9 @@ world, and it must keep the world's hash the same on every run.
 §7 gives both stores one rule for a state change: one transition point
 a step (first in the step, or at the end of a command), exit before
 enter, hooks in registration order, then things in id order. 2167
-builds it store-free in `shuyi_core` (`Phase<S>`, `Hooks<W, S>`,
-`Watched<S>`); this ticket's states wrap it, with schedules as the
+builds it store-free in `shuyi_core` (`Phase<S>`, `Hooks<W, S>`), and a
+thing's own state is 2143's `Machine<S>`; this ticket's states wrap
+`Phase` and `Hooks`, with schedules as the
 hooks. ADR-0189 wins where it differs from this ticket's shape.
 
 ## Nick input
@@ -82,8 +83,11 @@ None.
   step (in a tick game, the step's fixed start, 2108), running
   `OnExit(old)` then `OnEnter(new)` schedules, each in the order added;
   a transition asked for inside them applies at the next point. An
-  entity's own state uses 2167's `Watched<S>` with one system, in id
-  order. Sub-states exist only while their parent
+  entity's own state is 2143's `Machine<S>` in a component, with one
+  system over it in id order. This ticket adds no third state type.
+  **Either order with 2143:** if 2143 is done, the module docs show that
+  system with a test; if not, nothing to do (2143's docs show the pass).
+  Sub-states exist only while their parent
   state has a given value; computed states are pure functions of their
   sources. `DespawnOnExit(S)` removes tagged entities in `Commands`
   order. All of it is saved and hashed.

@@ -3,7 +3,7 @@ id: "2871"
 title: "The book's chapter on a shared online world: a world of players' commands and views, sign-in and chat, walked through on delve"
 type: feature
 milestone: "Engine: networking"
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3607", "2854"]

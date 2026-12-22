@@ -4,7 +4,7 @@ title: "Research: real displacement in 3D: tessellation, displaced meshes and mi
 type: research
 milestone: "Engine: 3D"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3124", "3143"]

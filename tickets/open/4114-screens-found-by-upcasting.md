@@ -1,10 +1,10 @@
 ---
 id: "4114"
-title: "Every screen is found on the stack through trait upcasting, and all 52 as_any and as_any_mut copies go"
+title: "Every screen is found on the stack through trait upcasting, and every as_any and as_any_mut copy goes"
 type: infra
 milestone: After MVP
 tier: 0
-model: haiku-5.5 / gpt-6-luna
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []
@@ -22,15 +22,20 @@ From Nick's sweep of Lauren Tan's four delusional prompts (delete half the codeb
 through a new pub `AsAny` blanket supertrait. Two things changed:
 
 - **The count.** `grep -rnE "fn as_any\(&self\)|fn as_any_mut\(&mut self\)"
-  crates examples templates` (`crates/ecs` excluded) finds 52 copies, not
+  crates examples templates` (`crates/ecs` excluded) finds 54 copies,
+  plus the trait's 2 defaults (`crates/ui/src/screen.rs:191`, `:196`), not
   the 22 that 3255 counts (`tickets/open/3255-every-screen-is-found-on-the-stack.md`,
   Context item 3).
 - **The mechanism.** `rust-toolchain.toml` pins Rust 1.100.0. Trait
   upcasting (`&dyn Screen<G>` to `&dyn Any`) is stable since 1.86, so
   `Screen<G>: Any` is enough, and no `AsAny` trait is needed.
 
-The game has about 26 files with `fn as_any`, and game#1416 waits on
-this to delete them.
+The request is the game's: game#1416 waits for engine#3255 to delete its
+31 copies of `as_any` and 7 of `as_any_mut` (sweep game#1397), about 150
+lines. A screen that forgets them is silently not found: `find` returns
+`None`. Two examples from other genres: a platformer's test finds its
+pause menu on the stack to read its focused row, and a farming game's
+file-dropped hook finds its import screen.
 
 ## Nick input
 
@@ -43,7 +48,7 @@ None.
   `ScreenStack::find`/`find_mut` (and `Game::screen`/`screen_mut` if
   they exist) upcast to `&dyn Any` and downcast.
 - `Screen::as_any` and `as_any_mut` are removed, and so is every copy
-  in `crates`, `examples` and `templates` (52).
+  in `crates`, `examples` and `templates` (54).
 - No `AsAny` trait.
 - `skills/shuyi-screen/SKILL.md` and the book stop telling a screen to
   write `as_any` (`grep -rn as_any skills site`).
@@ -52,10 +57,8 @@ None.
   pin move. A screen holding a non-`'static` borrow can't implement
   `Screen` any more: search the engine, its examples and the game first
   and name the result in the notes.
-- **Either order with 3255:** if 3255 is done, replace its `AsAny`
-  supertrait with `Any` and upcasting, delete `AsAny`, and delete the
-  copies it missed; if not, this ticket does 3255's work with upcasting,
-  and 3255's PR moves it to `done/` naming this one.
+- This PR also moves 3255 to `done/`, its notes naming this ticket: it is
+  the same work, kept open because game#1416 waits for its number.
 
 **Out (do not do):**
 - Any other change to the `Screen` trait.
@@ -63,7 +66,7 @@ None.
 
 ### Before and after
 
-Before (52 times, about 4 lines each with blank lines):
+Before (54 times, about 4 lines each with blank lines):
 
 ```rust
 fn as_any(&self) -> Option<&dyn Any> { Some(self) }
@@ -93,6 +96,7 @@ About 200 lines go from the engine, and about 150 from the game later.
       `find::<ThatScreen>()` and `find_mut`.
 - [ ] The existing find tests pass (`options/tests.rs:595`,
       `profiles/tests.rs:416`, `key_bindings/tests.rs:1553` and others).
+- [ ] 3255 is in `done/`, its criteria marked done by this ticket.
 - [ ] CI's `api` job reports the break, and the completion notes have
       its `Breaking:` line and migration block.
 - [ ] The completion notes count the lines removed (about 200 expected).

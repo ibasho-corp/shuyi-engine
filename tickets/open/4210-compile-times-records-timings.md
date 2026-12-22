@@ -4,7 +4,7 @@ title: "compile-times records cargo's --timings and budgets a clean build's crit
 type: infra
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -29,7 +29,9 @@ Windows in CI, 80-86% of it codegen and link; on Windows the `windows`
 crate is the pole, about 45 s at the end of the path.
 
 This makes no build faster by itself. It is the map and the guard the
-compile-time tickets need (3384 waits for it).
+compile-time tickets need.
+
+**Either order with 3384:** if 3384 is done, calibrate the ratios on the build it left; if not, nothing to do (3384 lowers the ratio when it lands).
 
 **Either order with 3415:** if 3415 is done, its compile-times report
 gains the top-10 units and the critical path here; if not, 3415 adds its

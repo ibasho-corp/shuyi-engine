@@ -4,7 +4,7 @@ title: "shuyi monkey also reports dead actions and silent cues: an action that c
 type: feature
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3479"]
@@ -54,6 +54,11 @@ None.
   `quiet_actions` in `play.ron`'s monkey section, or 3479's options
   file if it adds one): those aren't reported.
 - Both are warnings: they don't fail the run unless `--strict`.
+- **Either order with 4082** (an unknown cue is an error line, not a
+  panic): if 4082 is done, `silent_cue` reads a cue that `audio.ron` lacks
+  from the log line 4082 writes; if not, a debug build panics on such a
+  cue first (`crates/ui/src/game.rs`, `collect_audio`), so test the
+  all-zero sound alone, and 4082 adds the unknown cue here.
 
 **Out (do not do):**
 - Judging whether a sound is too quiet, or whether music fits: only

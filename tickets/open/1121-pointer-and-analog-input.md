@@ -4,15 +4,17 @@ title: "Analog sticks as axes and the pointer in a tick game: a dead zone, mouse
 type: feature
 milestone: "Engine: real time"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["1119", "1120", "2405", "2415"]
+blocked_by: ["1120", "2405", "2415"]
 nick_input: none
 completed:
 ---
 
 # 1121 — Pointer and analog input
+
+> **Unparked** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.3): real-time work starts once 0.1.0 is out. It no longer waits for Shuyi Crew and Shuyi Studio. It waits for the release through the tickets in `blocked_by`.
 
 > **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): twin-stick aim is in scope: the right stick as an aim axis, and the pointer mapped through 1120's camera to world pixels, with a test that both turn a mover. **Either order with 3610:** if 3610 is done, wire both into its `stage-top-down` part; if not, 3610 does.
 
@@ -84,9 +86,9 @@ None. Our game doesn't use these unless a later ticket says so.
   is the frame's (`Frame::cursor`).
 - `TickInput` carries axes as `i16`, and the pointer in world pixels
   with the index of the layer it was mapped through (or none), so
-  records replay exactly (1119). Each step takes the latest values:
+  records replay exactly (2137). Each step takes the latest values:
   every step a frame runs sees that frame's axes and pointer. Mouse
-  buttons reach a step as actions, so 1119's latch gives each press and
+  buttons reach a step as actions, so 2137's latch gives each press and
   release to exactly one step. **From 2137 (done):** the latch is
   2137's `TickDriver` (`shuyi_ui::tick`), and a step's input is a
   `SeatInput` per seat (`shuyi_core::tick`), `#[non_exhaustive]`: the
@@ -124,7 +126,7 @@ None. Our game doesn't use these unless a later ticket says so.
 
 - **Either order with 3472** (The script holds and lets go of keys, buttons and actions, and moves, clicks and scrolls the pointer, in run, scene, frame-png, MCP and the live link; written 2026-11-28 from the analysis of other engines): 3472 builds beside this ticket and its scope says what it takes from here. If 3472 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3472 does its part when it lands).
 
-- **From 2430 (done):** `keep_shown` is already set while the top screen recorded hits (`Pointed::played`, `crates/app/src/window.rs`): join this ticket's rule (an action bound to a mouse button) to it with an `or`, with a test for each.
+- **From 2430 (done):** `keep_shown` is already set while the top screen recorded hits (`Pointed::played`, `crates/app/src/window.rs`): join this ticket's rule (an action bound to a mouse button) to it with an `or`, with a test for each. **Either order with 2435:** if 2435 is done, a key or controller press hides the arrow on such a screen until the mouse is used again: the joined rule keeps that; if not, nothing to do (2435 changes the rule for both).
 
 **Out (do not do):** pinch and other two-finger gestures (2416); swipes and
 on-screen touch controls (2407, parked); the pointer in menus and on
@@ -133,6 +135,10 @@ player a viewport belongs to, are 2406's. The parked 3023 (ADR-0012 §5)
 adds a surface id to 2405's pointer events, in that surface's
 coordinates. Pointer mapping is one chain: window to console pixels
 (2405) on a surface (3023), to a world layer's viewport (here).
+
+**Estimated size:** about 1,300 lines (code 650, tests 450, docs 200).
+
+**Split:** past 1,000 lines, split off the pointer in world pixels and the cursor's rule into a new ticket; the stick axes stay.
 
 ## Implementation steps
 

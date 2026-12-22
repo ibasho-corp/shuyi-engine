@@ -4,7 +4,7 @@ title: "Light through 3D surfaces: subsurface scattering in screen space, two-si
 type: feature
 milestone: "Engine: 3D"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3116", "3117", "3121"]

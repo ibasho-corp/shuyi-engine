@@ -3,7 +3,7 @@ id: "2608"
 title: "Parked: A game fetches signed remote data at start, and, if the player agrees, sends its own analytics events to an address it sets"
 type: feature
 milestone: "Engine: networking"
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["2601", "2606", "3527"]

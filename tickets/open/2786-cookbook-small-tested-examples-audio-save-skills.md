@@ -3,7 +3,8 @@ id: "2786"
 title: A cookbook of about 25 small tested examples, one task each, and shuyi-audio and shuyi-save skills in the pack
 type: feature
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+tier: 2
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: []
@@ -22,9 +23,10 @@ or a book chapter.
 
 What there is (read on 2026-11-23):
 
-- `examples/` holds one crate, `examples/hello-grid`: 9,759 lines of
-  `.rs` (`find examples -name '*.rs' | xargs wc -l`). It is a whole game,
-  not a page per task.
+- `examples/` holds three crates (`hello-grid`, `snake` and `trails`),
+  each a whole game. `examples/hello-grid` alone was 9,759 lines of
+  `.rs` (`find examples -name '*.rs' | xargs wc -l`, 2026-11-23): not a page
+  per task.
 - The book (`site/content/learn/book/`, ticket 2802) teaches a concept
   per chapter, with tested code in `site/snippets/src/` (12 files, 2,481
   lines, crate `book-snippets`). Its code is one game, Moon Garden, cut
@@ -39,7 +41,7 @@ What there is (read on 2026-11-23):
   `crates/cli/examples/toy.rs`.
 - The planned examples are whole genre games, and most are parked
   (1125, 1126, 1127, 2704 and 2735 to 2738, among others).
-- The skill pack (`skills/`, ticket 1134) has 18 skills. None is about
+- The skill pack (`skills/`, ticket 1134) has 19 skills. None is about
   sound or saves: `ls skills/` has no `shuyi-audio` or `shuyi-save`,
   and a grep of `tickets/open` for `shuyi-audio` and `shuyi-save`
   finds nothing.
@@ -55,8 +57,6 @@ A cookbook is a different shape from the book: one file per task, under
 about 120 lines, which a reader or an agent copies whole. 3412 indexes
 `examples/` for search, and the website shows them to people as how-to
 pages (below, from 2843).
-
-**Milestone:** MVP. Nick put it in the MVP on 2026-11-28 (`docs/decisions.md`, 2026-11-28, *the first release's guards*), and 2005 waits for it.
 
 The first release no longer waits for this ticket: Nick dropped the
 process blockers and the cookbook from it on 2026-12-16
@@ -93,6 +93,11 @@ None.
   `[[example]] name = "<task>"` with `test = true`, so
   `cargo test --workspace` runs its tests (Cargo builds an example by
   default but runs its tests only with `test = true`).
+- **Pictures come first** (the audit of 2026-12-21): `draw_a_picture`,
+  `move_a_picture` and `animate_a_picture`, each over a small PNG of our
+  own and with a headless test. **Either order with 4157:** if 4157 is
+  done, they use its one call and `shuyi::prelude::draw`; if not, they use
+  `Sprite::new`, and 4157 shortens them.
 - Shared files in `examples/cookbook/files/` (English, keymap, palette,
   font), and a recipe's own files in `files/<task>/`, embedded with
   `shuyi::files!`.
@@ -141,6 +146,11 @@ None.
 
 - **Either order with 3276** (Save slots for every game; written 2026-11-28): 3276 builds beside this ticket and its scope says what it takes from here. If 3276 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3276 does its part when it lands).
 
+- **Step 10's *Where next*** (`box-pusher/10-ship.md`) links a recipe, or
+  a chapter's section, for each idea it gives. **Either order with
+  2898:** if 2898 is done, its links to chapters 5, 6 and 7 are there:
+  add the recipes' beside them; if not, write both, and 2898 leaves them.
+
 **Out (do not do):**
 - Whole genre games: the example tickets (1125, 1126, 1127, 2704, 2739,
   2776, and the parked 27xx ones) build those.
@@ -171,6 +181,10 @@ None.
   own `GameData` with its manifest (as Hello, Grid does) and says that
   music on the short path waits for 2384 (2384 adds that section and
   the recipe).
+- **Either order with 4316:** if 4316 is done, `shuyi-save` and the save
+  recipe keep a typed save with its calls and check it with
+  `check_saved_forms`; if not, they use `SaveFormat` and `SaveHeader` as
+  the book does, and 4316 moves them.
 - **Either order with 2110:** if 2110 is done, `shuyi-save` teaches its
   migration chain and golden fixtures, and a `save_migrate` recipe
   shows one step; if not, `shuyi-save` says a save of another version is
@@ -182,9 +196,11 @@ None.
 **Estimated size:** about 4,400 lines (code 2,600, tests 900, docs 900).
 The 120-line cap bounds the recipes at 3,000; the rest is doubled.
 
-**Split:** past 900 lines, ship steps 1–4 (the crate, the index test and
-the first ten recipes) and split steps 5–6 (the other recipes) into one
-new ticket and step 7 (the two skills) into another.
+**Split:** past 900 lines. The first PR is a starter: the crate, the index test and about
+seven recipes (`draw_a_picture`, `move_a_picture`, `animate_a_picture`,
+`hello_screen`, `move_with_actions`, `play_sound` and `save_and_load`),
+about 900 lines. Past 900 lines, split the other recipes into one new
+ticket and step 7 (the two skills) into another.
 
 ## Implementation steps
 
@@ -199,7 +215,8 @@ new ticket and step 7 (the two skills) into another.
    `examples/`, `Cargo.toml` and `README.md` from
    `env!("CARGO_MANIFEST_DIR")`. Write it first, so each recipe is
    checked as it lands.
-3. **Screens and text** (each in `examples/<task>.rs`, with its row):
+3. **Pictures:** `draw_a_picture`, `move_a_picture` and
+   `animate_a_picture`. Then **screens and text** (each in `examples/<task>.rs`, with its row):
    `hello_screen` (a screen that prints a line, `print_centered`),
    `text_from_files` (player text by key from `en.ron`),
    `menu` (a list picked with `UiAction`), `pause_overlay` (a screen
@@ -229,6 +246,13 @@ new ticket and step 7 (the two skills) into another.
    `play_to`). Read each type's docs first: a recipe uses the API as it
    is and adds none. If one doesn't fit in 120 lines, it is two recipes
    or it is left out with a "Not yet" row.
+   And four more that change the finished box pusher (`site/tutorial/10-ship`),
+   for the wishes its last page has no worked answer to:
+   `second_kind_of_piece` (a new map feature, its rule and its look),
+   `foe_takes_a_turn` (a piece the rules move after the player),
+   `reset_the_level` (a new action that starts a new `History`) and
+   `move_limit` (a level lost after a number of moves). Each stands alone
+   in its file, with the same names the box pusher uses.
 7. **The skills.** `skills/shuyi-audio/` and `skills/shuyi-save/`, each
    modelled on `skills/shuyi-dialogue/` (frontmatter `name`,
    `description` with when to use and when not, `license`,
@@ -257,6 +281,7 @@ new ticket and step 7 (the two skills) into another.
       names a missing file, when a file is 121 lines, and when an
       `[[example]]` has no `test = true` (a unit test of its check over
       a fixture of each case).
+- [ ] Each idea of step 10's *Where next* links a recipe or a section.
 - [ ] No recipe's game code names a key, and the engine lint (`cargo xtask gates --fast`) passes.
 - [ ] No recipe's test reads cells or colours.
 - [ ] `cargo run -p cookbook --example play_sound` opens a window and

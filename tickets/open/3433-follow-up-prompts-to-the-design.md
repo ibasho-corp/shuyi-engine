@@ -3,7 +3,7 @@ id: "3433"
 title: "Follow-up prompts in the blind benchmark: a blind player plays each arm's game and asks for what's missing, and the benchmark counts the prompts and minutes to the full design"
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3432"]

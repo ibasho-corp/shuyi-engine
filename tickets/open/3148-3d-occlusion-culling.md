@@ -4,7 +4,7 @@ title: "Occlusion culling in 3D: draws hidden behind others are skipped by a hie
 type: feature
 milestone: "Engine: 3D"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3119"]

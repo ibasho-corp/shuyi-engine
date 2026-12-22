@@ -3,7 +3,7 @@ id: "2182"
 title: "Grid A* runs on dense arrays with a limit, the text menu lays each label out once a frame, QuestLog::update over quests in id order allocates only for a new quest, and the dead-end store keeps nothing for a refused state"
 type: feature
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: ["3375"]

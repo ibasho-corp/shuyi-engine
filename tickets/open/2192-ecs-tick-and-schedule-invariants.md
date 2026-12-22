@@ -4,15 +4,17 @@ title: "State and check the ECS's tick and schedule invariants: a load refuses f
 type: bug
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
-blocked_by: []
+blocked_by: ["2005"]
 nick_input: none
 completed:
 ---
 
 # 2192 — State and check the ECS's tick and schedule invariants
+
+> **For 0.2.0** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.8): work on the ECS starts once 0.1.0 is out.
 
 ## Context
 
@@ -56,7 +58,7 @@ None.
 **Out (do not do):**
 - A Kani harness (the model proptest covers it).
 - Changing `MAX_AGE` or `CHECK_EVERY`.
-- 2108's parallel schedule.
+- 4256's parallel schedule.
 
 ## Implementation steps
 

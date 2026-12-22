@@ -4,10 +4,10 @@ title: "The agent-evolve skill: agent runs mined for what the engine or its docs
 type: infra
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
-blocked_by: []
+blocked_by: ["4071"]
 nick_input: none
 completed:
 ---
@@ -25,14 +25,14 @@ VibeGame's `self-evolve` skill distils accepted projects.
 Shuyi files tickets from single runs: 3459's step 6 at each release, and 3432's step 7 per
 round. Nothing reads across runs, so a miss seen once in each of four runs is four separate
 judgments. Nothing tests that the docs search finds what agents actually ask for:
-- `crates/cli/src/contract/docs/tests.rs` holds a handful of queries (`play a sound`, a name, a
-  problem code), none taken from a run;
+- 4071 (a blocker) starts the table `evals/discovery.ron` with about 60 plain phrases and its
+  test, none of them taken from a run;
 - `site/data/how-do-i.toml` is hand-written.
 
 ## Nick input
 
 None. It reads only runs that exist in the repository or in CI artifacts of this repository.
-Telemetry from users' agents is question P2.
+Telemetry from users' agents is not planned: 3497's report is local.
 
 ## Scope
 
@@ -63,14 +63,14 @@ Telemetry from users' agents is question P2.
      - nothing, with why.
   6. **Report** in `evals/evolve/<date>.md`: the clusters, their counts, the ranks, and the
      tickets filed.
-- **`evals/discovery.ron`**: each case is `(words, expect, seen)`.
+- **`evals/discovery.ron`, extended.** 4071 made it, with its test in `shuyi-cli`: use that test,
+  and add no second check. Each case is `(words, expect, seen)`.
   - `words` are an agent's words, copied from a run.
   - `expect` is the page or chunk that answers it (its file and heading).
   - `seen` is the run it came from.
-  - The skill adds a case for each cluster's words. `cargo xtask check-discovery` (in CI's
-    tests, with `shuyi docs`) fails a case whose expected chunk isn't in the top 3, so a docs
-    change that hides a concept again fails.
-  - Seeded with at least 10 cases. 3459's first log, `evals/smoke/91fefa9b.md`, says what the
+  - The skill adds a case for each cluster's words. 4071's test fails a case whose expected
+    chunk isn't in the top 3, so a docs change that hides a concept again fails.
+  - At least 10 cases from runs are added. 3459's first log, `evals/smoke/91fefa9b.md`, says what the
     agent looked for in the engine's source (its *Read the engine's source* table, 23 calls),
     but not in the agent's own words, and the transcript isn't in the repository: cases from
     it are fallback data, marked `seen: "smoke-91fefa9b-summary"`, as
@@ -84,24 +84,22 @@ Telemetry from users' agents is question P2.
 - The release checklist: `docs/releasing.md` gets one line saying that the skill runs before a
   release, after the smoke test: beside *Before a release*'s step 3, the smoke test (3459,
   done).
-- The docs map gets rows for `evals/evolve/` and `evals/discovery.ron`, and the skill is added
+- The docs map gets a row for `evals/evolve/`, and the skill is added
   to the skills table.
 
 **Out (do not do):**
 - Running paid agents: 2525.
-- Changing the docs search's ranking (ADR-0154): a case that fails is fixed by the docs or by
+- Changing the docs search's ranking (ADR-0154, amended by 4071): a case that fails is fixed by the docs or by
   an alias, and a ranking change is its own ticket.
 - Publishing transcripts.
 
-**Estimated size:** about 700 lines (code 250, tests 200, docs and data 250).
+**Estimated size:** about 350 lines (tests 50, docs and data 300).
 
 ## Implementation steps
 
 1. Write the skill and sync it; `-Check` the loaders.
-2. Write `crates/xtask/src/discovery.rs`. It reads `evals/discovery.ron` and runs the docs
-   search through `shuyi-cli`'s library (the `docs` operation's function, not a subprocess).
-   It fails a case out of the top 3, naming its rank. Add it to `gates.rs`.
-3. Seed the cases, run the skill once on what exists, and commit `evals/evolve/<date>.md` and
+2. Read 4071's test over `evals/discovery.ron`, and add the cases from runs.
+3. Run the skill once on what exists, and commit `evals/evolve/<date>.md` and
    its tickets.
 4. Update the docs map and `docs/releasing.md`, then `run-gates`.
 
@@ -109,15 +107,15 @@ Telemetry from users' agents is question P2.
 
 - [ ] `.claude/skills/agent-evolve/SKILL.md` exists, and `sync-agent-skills.ps1 -Check`
       passes.
-- [ ] `cargo xtask check-discovery` fails a made-up case whose expected chunk ranks fourth,
-      and passes the seeded cases.
+- [ ] At least 10 cases with a run as `seen` are in `evals/discovery.ron`, and 4071's test
+      passes over them.
 - [ ] The first report is committed, with each cluster's owner and the tickets it filed.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
-- Unit: the reader; the top-3 rule on a small index.
+- 4071's test over the new cases.
 - The skill's first run.
 
 ## Completion notes

@@ -3,7 +3,7 @@ id: "2634"
 title: "shuyi-server signs players in through GitHub and Discord: OAuth with PKCE, the HTTPS routes, the code exchange, and a fake provider for tests"
 type: feature
 milestone: "Engine: networking"
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2633", "2616", "2640"]

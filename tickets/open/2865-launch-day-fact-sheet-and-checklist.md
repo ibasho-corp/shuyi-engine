@@ -3,7 +3,7 @@ id: "2865"
 title: "The launch-day kit: a fact sheet, a technical FAQ and a checklist with one row per channel, for Nick to post in his own words"
 type: feature
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2859", "2861", "2862", "2863"]

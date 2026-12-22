@@ -3,7 +3,7 @@ id: "3331"
 title: "Parked: The web plugins moved to wasm-bindgen: controllers through web-sys, sound output's worklet imported by shuyi-sound-out, the pack's chunks, the page's files, the player's files and the lifecycle"
 type: feature
 milestone: "Engine: in-house platform"
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["3330"]
@@ -40,6 +40,8 @@ None.
   through `web-sys` (the `Navigator` and `Gamepad` features). The same
   pads, buttons and standard mapping reach `shuyi_ui::input::pad`.
 - **Sound output** (`sound.js`, `shuyi-sound-out`'s `sys.rs`):
+  - **Either order with 3389:** if 3389 is done, carry over the shape it
+    chose for sound through a slow frame; if not, nothing to do.
   - The AudioWorklet stays JS, as it must. `shuyi-sound-out` gains a
     feature, `wasm-bindgen`, under which `sys.rs` declares the same
     `shuyi_sound_*` functions with `#[wasm_bindgen(module =

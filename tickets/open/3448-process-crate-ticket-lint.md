@@ -3,7 +3,8 @@ id: "3448"
 title: "A light shuyi-process crate: the ticket lint, set up per repository, run by the engine's xtask and by a game's"
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+tier: 0
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
@@ -16,8 +17,8 @@ completed:
 ## Context
 
 Found by the redundancy sweep of 2026-11-28. The game keeps its own
-forks of the engine's repository-process tools and has six open tickets
-that port more of them, one at a time. The game's pin is `230080db`
+forks of the engine's repository-process tools, and has been porting more
+of them one ticket at a time. The game's pin is `230080db`
 (`gh api repos/ibasho-corp/visions-of-shuyi/contents/shuyi-engine.rev`).
 
 **What the game has today**, in its light process crate (game#0188,
@@ -36,16 +37,19 @@ They have drifted apart since.
 
 **What the game plans to port.** Each ticket says it ports a done
 engine twin rather than designing one:
-- game#0131: ticket numbers and blockers across parallel PRs.
-- game#0143: the ticket a PR is for, read from its title (engine 2051).
-- game#0144: next-id across open PRs (engine 2052).
-- game#0147: done boxes, stale blockers and follow-ups left in prose
+- game#0131 (done): ticket numbers and blockers across parallel PRs.
+- game#0144 (done): next-id across open PRs (engine 2052).
+- game#0143 (open): the ticket a PR is for, read from its title (engine
+  2051).
+- game#0147 (open): done boxes, stale blockers and follow-ups left in prose
   (engine 2023 and 2059).
-- game#0181: stub and parked tickets and estimates (engine
+- game#0181 (open): stub and parked tickets and estimates (engine
   `tickets/size.rs`).
 
-That is about 2,000 planned lines, on top of the 2,161 the game keeps
-now. Game#0145 (the gates runner) is 3449's.
+Those were about 2,000 planned lines, on top of the 2,161 the game kept
+on 2026-11-28; the done ones are in it now (checked 2026-12-21).
+game#0145 (the gates runner, done) is 3449's, and game#1423 (open) takes
+the shared crate in place of the copies.
 
 **What stopped this before.** game#0145, 0147 and 0181 put "an engine
 command for every game" **Out**, as an engine step that needs Nick's OK.
@@ -93,8 +97,20 @@ whose only dependencies are `serde`, `serde_norway` and `serde_json`.
 game? These are the ticket lint here, and pr-size and the gates runner
 in 3449 (ids come from Shuyi Crew's `id`, above). A game made with `shuyi new` would get them as
 `cargo shuyi tickets …`, and the game would drop its copies. Ask with
-the `ask-nick` skill before step 2. If he says no, the crate is still
-the engine's own, and the game keeps porting.
+the `ask-nick` skill before step 2. The options:
+
+1. **Yes, in the engine:** a light crate here, and a command for every
+   game, as this ticket is written.
+2. **Shuyi Crew has them, beside its `ticket_lint.rs`.** Since
+   2026-12-12 developing the engine and the game requires Shuyi Crew, and
+   it lints tickets already. The engine ships nothing more, and a game that
+   doesn't use Shuyi Crew gets nothing. This ticket and 3449 are then
+   deleted, once game#1423 waits on the Shuyi Crew ticket instead.
+3. **No:** the crate is still the engine's own, and the game keeps its
+   copies.
+
+*Recommended:* 2. Both repositories run Shuyi Crew already, so one lint
+replaces three, and the engine ships nothing its games don't play with.
 
 ## Scope
 

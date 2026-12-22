@@ -107,7 +107,7 @@ pub struct Item {
     /// file's name after the id.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub branch: Option<String>,
-    /// Its frontmatter's `model` pair, as written (`sonnet-5.5 /
+    /// Its frontmatter's `model` pair, as written (`sonnet-5.6 /
     /// gpt-6.1-terra`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
@@ -221,7 +221,7 @@ mod tests {
             ("title:", format!("title: \"Ticket {id}\"")),
             ("type:", "type: infra".to_owned()),
             ("milestone:", "milestone: \"Engine: 3D\"".to_owned()),
-            ("model:", "model: sonnet-5.5 / gpt-6.1-terra".to_owned()),
+            ("model:", "model: sonnet-5.6 / gpt-6.1-terra".to_owned()),
             ("effort:", "effort: medium".to_owned()),
             (
                 "status:",
@@ -345,12 +345,12 @@ mod tests {
             "4063",
             "tickets-graph-for-crew",
             Folder::Open,
-            "model: opus-5.5 / gpt-6.2-sol\neffort: high\n",
+            "model: opus-5.6 / gpt-6.2-sol\neffort: high\n",
         )];
         let report = graph(&tickets, || unreachable!());
         let item = &report.items[0];
         assert_eq!(item.branch.as_deref(), Some("t4063-tickets-graph-for-crew"));
-        assert_eq!(item.model.as_deref(), Some("opus-5.5 / gpt-6.2-sol"));
+        assert_eq!(item.model.as_deref(), Some("opus-5.6 / gpt-6.2-sol"));
         assert_eq!(item.effort.as_deref(), Some("high"));
         assert_eq!(
             branch("tickets\\open\\2100-a-b.md").as_deref(),
@@ -404,7 +404,7 @@ mod tests {
         ];
         let text = crate::ticket_commands::to_json(graph(&tickets, || unreachable!())).unwrap();
         let answer: serde_json::Value = serde_json::from_str(&text).unwrap();
-        let model = "sonnet-5.5 / gpt-6.1-terra";
+        let model = "sonnet-5.6 / gpt-6.1-terra";
         assert_eq!(
             answer,
             json!({

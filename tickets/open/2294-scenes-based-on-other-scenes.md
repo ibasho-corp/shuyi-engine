@@ -3,7 +3,7 @@ id: "2294"
 title: "Scenes based on other scenes: a scene file that inherits a base and overrides fields by JSON Pointer, and instances that patch their prefab, resolved at load and at bake"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2221"]

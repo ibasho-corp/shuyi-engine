@@ -4,7 +4,7 @@ title: "3D camera shake: 2340's trauma shakes a 3D camera in position and rotati
 type: feature
 milestone: "Engine: 3D"
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3106", "2340"]

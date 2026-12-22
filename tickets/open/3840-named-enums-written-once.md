@@ -4,7 +4,7 @@ title: "shuyi-assets writes each named enum's variant list once: one named_enum!
 type: infra
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []

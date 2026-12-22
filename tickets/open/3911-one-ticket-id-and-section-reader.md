@@ -4,7 +4,7 @@ title: "One reader of ticket ids, PR titles, branches and ticket sections in xta
 type: infra
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -131,6 +131,10 @@ None.
   tests pass unchanged.
 - **The guard:** see *Tests required*, the title-form table and the
   source scan.
+- **Either order with 4084:** if 4084 is done, `notes_lines` reads a
+  marked line that wraps to its end: move that reading as it is, with its
+  tests; if not, nothing to do (4084 writes it in `section_lines`'s
+  callers).
 - **Either order with 3546:** if 3546 is done, its `ticket_ids` and
   `ticket_file` call `is_ticket_id` in place of the old name. If not,
   nothing to do (3546 calls it).

@@ -3,7 +3,7 @@ id: "3043"
 title: "The web lifecycle: a hidden tab suspends and saves inside the browser's event, a closing page saves, and in the background frames slow down and the player may mute"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3042", "3093", "2321", "2511"]
@@ -231,6 +231,12 @@ Visions of Shuyi.
 - **Either order with 2351:** if it is done, the row's English goes in
   the engine's built-in text; if not, in the toy's `en.ron` (and 2351
   moves it).
+- **Either order with 4160:** if 4160 is done, the `Suspend` sent for a
+  hidden tab calls every screen's stop method like any other, and a test
+  shows its write is kept inside the browser's event. If not, 4160 needs
+  nothing here.
+- **Either order with 4161:** if 4161 is done, the new setting is one field
+  in the engine's own form. If not, add it to each form, and 4161 moves it.
 - **Either order with 2110:** if it is done, the `()` settings' form
   raises its `VERSION` for the new field and adds a fixture, as its
   guard asks; if not, the field is in 2110's version 1.

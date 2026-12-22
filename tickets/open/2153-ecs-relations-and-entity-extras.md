@@ -3,15 +3,17 @@ id: "2153"
 title: "Relations in shuyi-ecs: parent and child entities, a game's own relations, despawn down the tree, and disabled, required and immutable components"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2107"]
+blocked_by: ["2107", "2005"]
 nick_input: none
 completed:
 ---
 
 # 2153 — Relations and entity extras in shuyi-ecs
+
+> **For 0.2.0** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.8): work on the ECS starts once 0.1.0 is out.
 
 ## Context
 
@@ -47,6 +49,10 @@ declared in a derive is declared at registration. An `Entity` inside a
 component serializes as one `u64` (§3). Parent and child transforms
 are 2157's kit, run by 2168's system over this ticket's `ChildOf`
 (§7). ADR-0189 wins where it differs from this ticket's shape.
+
+**Either order with 4256:** if 4256 is done, step 4's check of the despawn order runs in
+the parallel schedule too; if not, check it in the serial schedule alone
+(4256's property test then despawns trees).
 
 ## Nick input
 
@@ -118,7 +124,7 @@ required, immutable, combinations) into a new ticket.
    world when the forward component is inserted, replaced or removed.
 3. Add relation registration and `ChildOf`/`Children`.
 4. Add `despawn_tree` and the `on_despawn` policy; check that the order
-   of despawns is the same in serial and parallel runs (2108).
+   of despawns is the same in serial and parallel runs (4256).
 5. Add traversal helpers and the error for a missing target.
 6. Add `Disabled` and the default query filter, then required and
    immutable components, then `iter_combinations`.

@@ -4,7 +4,7 @@ title: "shuyi-gpu, the 2D renderer over wgpu: textures, batched quads in one sha
 type: feature
 milestone: "Engine: in-house platform"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3079"]

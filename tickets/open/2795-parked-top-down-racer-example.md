@@ -4,10 +4,10 @@ title: "A top-down racer example: cars that steer and drift in fixed point, a tr
 type: feature
 milestone: "Engine: examples"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["1119", "1122", "2335", "2122", "2124", "2158"]
+blocked_by: ["1122", "2335", "2122", "2124", "2158"]
 nick_input: none
 completed:
 ---
@@ -24,9 +24,10 @@ can't, with no example ticket to show it. Bevy has no racer in its
 examples, but its pieces make one: rotation and movement in
 `examples/2d/rotation.rs` and `examples/movement/`, and curves in
 `crates/bevy_math/src/curve/`. Here the kits that a racer needs are
-all planned and parked:
+done or planned:
 
-- fixed-point numbers and a tick sim's entities (1119, 1122);
+- fixed-point numbers, a tick sim and its arena (2139, 2137 and 2170,
+  done), and movers against walls (1122);
 - rotated sprites (2335);
 - a curve baked by length and a follower (2122);
 - casts and overlaps against walls (2124) and round bodies with contact
@@ -72,7 +73,7 @@ ticket.
 
 ## Implementation steps
 
-1. Read 1119's sim, 1122's numbers, 2122's curves, 2124's queries and
+1. Read 2137's sim, 2139's `Fx`, 2170's arena, 1122's movers, 2122's curves, 2124's queries and
    2158's bodies.
 2. Write the car step and its tests.
 3. Write the track format, its checks in `shuyi check`, and the walls

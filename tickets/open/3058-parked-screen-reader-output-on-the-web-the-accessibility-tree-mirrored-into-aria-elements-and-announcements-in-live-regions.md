@@ -4,7 +4,7 @@ title: "Screen reader output on the web: the accessibility tree mirrored into AR
 type: feature
 milestone: "Engine: accessibility"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2322", "3035"]

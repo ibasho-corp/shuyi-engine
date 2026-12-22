@@ -1,12 +1,13 @@
 ---
 id: "2110"
-title: "Save migrations: an opt-in chain of typed steps from older versions, golden fixtures of every version as the shape guard, and the engine's own records on it"
+title: "Save migrations: an opt-in chain of typed steps from older versions, and the engine's own records on it, with golden fixtures of every version"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2511"]
+blocked_by: ["4316"]
 nick_input: none
 completed:
 ---
@@ -52,10 +53,15 @@ What Shuyi has (read on 2026-10-20):
 - Plans: 1121 (parked) gives the saved key bindings a new version:
   a step on the chain here, or by hand in `PlayerKeys::from_ron` if
   this isn't done (and this ticket moves it). 3017 (parked) keeps a
-  profile's old `display.color` read by 2005's rule, with no version
+  profile's old `display.color` read by 4248's rule, with no version
   or `Migrate` (its Out). 3006 (done) found no palette form to
   migrate. 2724 (parked) makes visual novel saves survive patches, for
   its own format only. Nothing gives the engine one way to do it.
+- `LevelProgress` (`crates/ui/src/screens/levels.rs`, version 1) reads
+  another version, or a damaged text, as no progress at all.
+- **From 4316, which comes first:** `SaveError`, `read_save` for the
+  current version, `check_saved_forms`, and a kept save over `Storage`.
+  They were in this ticket until the audit of 2026-12-21 split them out.
 
 Why it matters:
 
@@ -64,6 +70,11 @@ Why it matters:
   version". The game wrote its own golden-file guard (game#0821). Whether
   the game's saves read their older versions is the game's call; this
   ticket gives it the means.
+- **Wurmvor Idle waits for this** (`github.com/ibasho-corp/wurmvor-idle`).
+  An idle game is one save kept for months. Its
+  `crates/rules/src/save/migrate.rs` is a chain of its own, and its doc
+  says that this ticket's `Migrate` replaces it. Its ADR-0007 has steps
+  over `ron::Value`, and calls a frozen struct for each version heavy.
 - The engine's own records have the flaw for every game on it: a change
   to the saved key bindings or profile list resets them, and settings a
   build can't read are lost at the player's next change. A player who
@@ -82,6 +93,11 @@ step that reads the old version into its own frozen Rust type and
 converts it works with any serde format, keeps `shuyi-core` `no_std` with
 serde only, and the compiler checks it. serde's `default` and `alias`
 already cover an added or renamed field.
+
+A save that holds no enum loses nothing in a value tree, and Wurmvor
+Idle's is one. `upgrade` below takes any deserializer, so a game could
+read a value from it and step from value to value. The ADR settles
+whether that is a supported way.
 
 ## Nick input
 
@@ -108,9 +124,8 @@ players keep after a patch.
       and converts it, step by step, to this one. The value it returns
       is of this version: a `version` field in it says `VERSION`. The
       default is never called.
-  - `enum SaveError { Newer { found, newest }, TooOld { found, oldest },
-    Unreadable(String) }`, whose `Display` names both versions ("version
-    3 is newer than 2, the newest this build reads").
+  - `SaveError` is 4316's. Its older version now means older than
+    `OLDEST`.
   - `fn read_version<'de, F: Migrate, D: Deserializer<'de>>(version:
     u32, from: D) -> Result<F, SaveError>`: this version as it is, an
     older one through `upgrade`, any other refused.
@@ -120,36 +135,18 @@ players keep after a patch.
     new version, read by `Self::deserialize`; `UNVERSIONED` is for a
     form that had no version. A doc test shows a chain of two steps. The
     "refused, never migrated" sentence goes.
-- **`shuyi_assets::ron`** (beside `parse_ron`):
-  - `fn read_save<F: Migrate>(text: &str) -> Result<F, SaveError>`:
-    `SaveHeader<F>` first, then `read_version` over
-    `ron::Deserializer::from_str`. Another text format adds its own
-    `read_save`; the chain doesn't change.
-  - **The guard:** `fn check_saved_forms<F: Migrate + PartialEq + Debug>(
-    fixtures: &[(&str, &str)], write: impl Fn(&F) -> String) ->
-    Result<(), String>`, over (file name, text) pairs named
-    `v<N>_<what>.ron`:
-    1. each name has that form, and the text's version (`SaveHeader`)
-       is its `N`;
-    2. there is a fixture of `F::VERSION`;
-    3. each fixture of `VERSION` reads, and `write` gives its text back
-       byte for byte, CRLF compared as LF (`ron`'s pretty writer ends
-       lines as the platform does, as
-       `a_file_saved_before_input_was_generic_round_trips_byte_for_byte`
-       in `crates/ui/src/input/bindings/tests.rs` handles);
-    4. each fixture from `OLDEST` to `VERSION - 1` reads; when a
-       fixture of `VERSION` has the same `<what>`, the upgraded save
-       equals it;
-    5. each fixture below `OLDEST` is refused as `TooOld`, so dropping a
-       version is a choice a test shows.
-    A failure lists every problem, one per line, and ends with what to
-    do: "a saved form changed: raise `VERSION`, keep the old fixtures
-    (they must still read, through `Migrate::upgrade`), and add
-    `v<N+1>_*.ron` written by this build", followed by the text this
-    build writes, ready to copy. This is the shape guard: a change to the
-    saved form without a new version fails rule 3. A fixture should hold
-    every variant of the save's enums, since the guard can't see a shape
-    no fixture holds; the docs say so.
+- **4316's calls read the chain** (`shuyi_assets::ron`). `read_save`,
+  the kept save and `check_saved_forms` read an older version of a format
+  that has `Migrate`, through `read_version`. A format without it reads
+  only its own version, and its code doesn't change. The check gains two
+  rules:
+  1. each fixture from `OLDEST` to `VERSION - 1` reads, and when a
+     fixture of `VERSION` has the same `<what>`, the upgraded save equals
+     it;
+  2. each fixture below `OLDEST` is refused as too old, so dropping a
+     version is a choice a test shows.
+  A failure's last lines then also say that the old fixtures must still
+  read, through `Migrate::upgrade`.
 - **The engine's own records on it** (`shuyi-ui`):
   - `PlayerKeysFile` implements `SaveFormat` (`"PlayerKeys"`, 2) and
     `Migrate` (`OLDEST` 1: version 1 reads as the current type, whose
@@ -177,6 +174,14 @@ players keep after a patch.
     added before this one, since a field `v0` lacks is dropped on
     upgrade). So a record a game wrote before this ticket still reads,
     and 2511's test of the blank template's record still passes.
+  - **`LevelProgress`** (`"LevelProgress"`, 1) implements `Migrate` and
+    reads through `read_save`, with a fixture folder of its own. A text it
+    can't read is kept aside as below, not read as no progress.
+    **Either order with 2878:** if 2878 is done, the form is version 2
+    (the levels won), it reads version 1 by hand and it keeps a refused
+    text with code of its own: move both onto `Migrate` and the copy
+    below, with fixtures of both versions; if not, 2878 builds its
+    version 2 on these.
   - **A record refused whole is kept aside.** When the settings, the key
     bindings or the profile list can't be read (unreadable, newer, or
     older than the oldest), `Ctx::load_settings`, `Ctx::load_player_keys`
@@ -200,31 +205,25 @@ players keep after a patch.
     `cfg(feature = "std")` as `cargo xtask check-no-std` asks. The file
     types derive `PartialEq` and `Debug` for the guard. A fixture stays
     while its version is read.
-- **The grid template** (`templates/grid/crates/game/src/settings.rs`;
-  after 2511 the blank template has no settings file):
-  - the settings' `File` gets `version: u32`, derives `PartialEq` and
-    `Debug`, and implements `SaveFormat` (`"Settings"`, 1) and
-    `Migrate`; `Prefs::from_ron` reads through `read_save`. A new game
-    has no older saves, so it sets no `UNVERSIONED`;
-  - a unit test in `settings.rs` runs `check_saved_forms` over
-    `crates/game/tests/saves/settings/` (`v1_default.ron`,
-    `v1_changed.ron`);
-  - each template's `AGENTS.md` gets a short "Saves" section. The grid
-    template's says what the test checks and what to do when it fails.
-    The blank template's says the engine checks its settings, and that a
-    saved form of the game's own gets a `VERSION`, fixtures and a test
-    like the grid template's.
-  - **From 2501 (done):** the templates are parts of
-    `templates/shuyi-default`, and the grid stage
-    (`stage-top-down-grid`) takes the `()` settings, so no part has a
-    settings file: the grid template bullet above has nothing to
-    change, and the engine's settings above cover it. Only the base
-    part's `AGENTS.md` (`templates/shuyi-default/base/AGENTS.md`) gets a
-    "Saves" section, the blank template's, which names
-    `check_saved_forms` instead of the grid template's test.
+- **The template's `AGENTS.md`** (`templates/shuyi-default/base/AGENTS.md`)
+  gets a short "Saves" section: the engine checks its own settings, and a
+  saved form of the game's own gets a `VERSION`, fixtures and a test that
+  runs `check_saved_forms`. No part of the template has a settings file,
+  so nothing else there changes.
+- **Either order with 4161:** if 4161 is done, the engine writes its own
+  settings for every game: the version, the fixtures and `Migrate` are on
+  that one form, and a game's own part keeps its own version. If not, 4161
+  moves the version there with the fields.
+- **A limit to write in the docs:** a story sequence saved in the middle
+  (`SequenceRunner`'s frame) holds indexes, so a cutscene that changed
+  under a save goes on at the wrong place. Nothing here can see that. A
+  game that changes one raises its save's `VERSION`.
 - **An ADR** (the next free number in `docs/adr/`): saved forms read
   their older versions through typed steps, opt-in per format; the
-  fixture guard; records refused whole are kept aside. It replaces game
+  fixture guard; records refused whole are kept aside. It also settles
+  whether a step may go from value to value for a save that holds no
+  enum, as Wurmvor Idle's ADR-0007 does, and a doc test shows the answer:
+  such a chain, or the same save moved up by typed steps. It replaces game
   ADR-0039's "refused, never migrated" as the engine's rule for saves.
   Packs stay refused (ADR-0023 §5).
 - **From 2802 (done):** the book's chapter 7, "Saves and settings"
@@ -295,12 +294,23 @@ players keep after a patch.
 
 - **Either order with 3276** (Save slots for every game; written 2026-11-28): 3276 builds beside this ticket and its scope says what it takes from here. If 3276 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3276 does its part when it lands).
 
+- **Either order with 2786:** if 2786 is done, add a section on the
+  migration chain and golden fixtures to `skills/shuyi-save/SKILL.md`
+  and its worked example, and a `save_migrate` recipe
+  (`examples/cookbook/examples/save_migrate.rs`, declared in its
+  `Cargo.toml`, with its row in `examples/cookbook/README.md`) that
+  shows one step; if not, nothing to do (2786 writes them from this
+  ticket's work).
+
 **Out (do not do):**
+- `SaveError`, `read_save` for the current version, `check_saved_forms`'s
+  first rules and the kept save: 4316.
+- Wurmvor Idle's own move onto this: its ticket, at its pin bump.
 - Packs: ADR-0023 §5 keeps them refused; bake again.
 - Visions of Shuyi's own saves: the game adopts this in its own ticket,
   after Nick's answer.
 - Asset files in older forms: 3017 keeps reading a profile's old
-  `display.color` by 2005's rule, with no `Migrate` (its Out), and 3006
+  `display.color` by 4248's rule, with no `Migrate` (its Out), and 3006
   changed no palette form; rewriting a game's files to the current form
   is 2517.
 - A serde-traced shape hash (`serde-reflection`, `schemars`): the
@@ -318,37 +328,32 @@ players keep after a patch.
   `SaveHeader` doesn't read it).
 - Keeping the last good copy on every write, and flushed writes (3045).
 - Binary saves; cloud sync (3037).
-- **Either order with 2786:** if 2786 is done, add a section on the
-  migration chain and golden fixtures to `skills/shuyi-save/SKILL.md`
-  and its worked example, and a `save_migrate` recipe
-  (`examples/cookbook/examples/save_migrate.rs`, declared in its
-  `Cargo.toml`, with its row in `examples/cookbook/README.md`) that
-  shows one step; if not, nothing to do (2786 writes them from this
-  ticket's work).
+
+**Estimated size:** about 800 lines (code 300, tests 350, docs 150), the
+fixtures aside.
+
+**Split:** past 1,000 lines, the engine's own records (the key bindings, the profile list, the settings, their copies and fixtures) go in a second ticket. The chain lands first, since a game can use it alone.
 
 ## Implementation steps
 
 1. Read `crates/core/src/save.rs`, `crates/assets/src/ron.rs`,
    `PlayerKeys::from_ron` and its tests, `Profiles::from_ron` and
    `profiles::load`, `Ctx::load_settings` and `Ctx::load_player_keys`,
-   `impl GameSettings for ()` in `crates/ui/src/settings.rs` (2511), the
-   grid template's `settings.rs`, and game#0821 (the game's guard, whose
-   rules this generalizes).
-2. Write `UNVERSIONED`, `Migrate`, `SaveError` and `read_version` in
+   `impl GameSettings for ()` in `crates/ui/src/settings.rs`, 4316's
+   calls, game#0821 (the game's guard), and Wurmvor Idle's `migrate.rs`
+   and ADR-0007.
+2. Write `UNVERSIONED`, `Migrate` and `read_version` in
    `shuyi-core`, with a toy format of three versions (a renamed field, a
    field split in two, a renamed enum variant) and a second toy whose
    first form had no version.
-3. Write `read_save` and `check_saved_forms` in `shuyi-assets`, tested on
-   the same toys.
-4. Move `PlayerKeysFile`, `ProfilesFile` and the `()` settings onto it;
-   add the keep-aside; add the fixtures.
+3. Teach `read_save`, the kept save and `check_saved_forms` the chain,
+   tested on the same toys.
+4. Move `PlayerKeysFile`, `ProfilesFile`, `LevelProgress` and the `()`
+   settings onto it; add the keep-aside; add the fixtures.
 5. Write the "Saves" section in the base part's `AGENTS.md`.
    Templates are outside `cargo fmt --all`: format them as CI's
    templates job checks them.
 6. Write the ADR, settle the *Either order* clauses, and run the gates.
-   If the diff passes about 600 lines without the fixtures, move the
-   grid template's part into a follow-up ticket (the `write-ticket`
-   skill) and say so in the PR.
 
 ## Acceptance criteria
 
@@ -363,30 +368,31 @@ players keep after a patch.
 - [ ] Adding a `#[serde(default)]` field to the toy's current type
       without raising `VERSION` makes `check_saved_forms` fail with the
       message above (a test does it with a second type).
-- [ ] The saved key bindings, profile list and `()` settings load from
-      every fixture with no warning, and `v2_before_1106.ron` still
-      round-trips byte for byte.
+- [ ] The ADR says whether a step may go from value to value, and its doc
+      test passes.
+- [ ] The saved key bindings, profile list, level progress and `()`
+      settings load from every fixture with no warning, and
+      `v2_before_1106.ron` still round-trips byte for byte.
 - [ ] 2511's test of a settings record written by the blank template
       before 2511 still passes: the record reads as version 0.
 - [ ] Settings, key bindings and a profile list of a newer version are
       copied to their `-refused` key before anything writes over them (a
       test with `MemoryStorage`: load, change a setting, both texts
       kept).
-- [ ] A new game from the grid template passes its saves test, and one
-      from the blank template passes its tests (CI's templates job).
+- [ ] The template's `AGENTS.md` has the "Saves" section, and a new game
+      passes its tests (CI's templates job).
 - [ ] The ADR is written and listed in `docs/adr/README.md`.
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
 - Unit: `read_version` for a current, older, newer, too old and
-  unreadable save; `SaveHeader` on a save with no `version`, with and
-  without `UNVERSIONED`; each rule of the guard, passing and failing;
-  the keep-aside for each of the three records.
+  unreadable save; a format with no `Migrate` through 4316's calls;
+  `SaveHeader` on a save with no `version`, with and without `UNVERSIONED`; the guard's two new rules, passing and failing;
+  the keep-aside for each of the four records.
 - Property: a toy save of random values written at v1 reads at v3 as
   the v1-to-v3 conversion of those values.
-- Fixtures: the engine's three folders; the grid template's folder, in
-  CI's templates job.
+- Fixtures: the engine's four folders.
 
 ## Completion notes
 

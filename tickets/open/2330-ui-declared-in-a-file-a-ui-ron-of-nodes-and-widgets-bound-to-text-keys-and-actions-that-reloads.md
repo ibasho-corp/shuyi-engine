@@ -3,7 +3,7 @@ id: "2330"
 title: "UI declared in a file: a .ui.ron of nodes and widgets bound to text keys and actions, built into a screen, and reloaded while the game runs"
 type: feature
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: ["2329", "2220", "2355", "3230"]
@@ -123,6 +123,7 @@ None.
 - One engine screen with a menu (2310's profiles screen, or another)
   moves to a `.ui.ron`, with its snapshot unchanged.
 
+- **Either order with 3234:** if 3234 is done, add its widgets as nodes here (`Toggle`, `Choice`, `Slider`, `ScrollPanel`, `TabBar`, `Image`, and the `tip` field), with `DocScreen::set_value`, as its *`.ui.ron` nodes* bullet says; if not, nothing to do (3234 adds them when it lands).
 - **Either order with 4130:** if 4130 is done, add `Button` and `Card` nodes to the `.ui.ron` widget list; if not, nothing to do (4130 adds them when it lands).
 
 **Out (do not do):**

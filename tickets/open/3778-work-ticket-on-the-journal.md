@@ -4,10 +4,10 @@ title: "The work-ticket skill's messages between sessions go through Shuyi Crew'
 type: infra
 milestone: "Engine: studio"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
-blocked_by: ["3772", "crew#3730"]
+blocked_by: ["3772", "3914", "crew#0073", "crew#3730"]
 nick_input: none
 completed:
 ---
@@ -32,8 +32,11 @@ Since 2026-12-12 developing the engine requires Shuyi Crew (ADR-0214
 §1), so the skill moves onto the journal here, at the pinned Shuyi Crew
 (3772).
 
-**Either order with 3769:** if 3769 is done, its `waits` reply moves
-onto the journal with §3's other answers; if not, nothing to do (3769
+3914 comes first: it measures whether the messages between sessions pay
+for themselves, and may cut some of them.
+
+**Either order with 3760:** if 3760 is done, its `waits` reply moves
+onto the journal with §3's other answers; if not, nothing to do (3760
 sends `waits` through whatever §3 uses when it lands).
 
 ## Nick input
@@ -43,6 +46,9 @@ None.
 ## Scope
 
 **In:**
+- **The pin.** This needs the pinned Shuyi Crew at 0.3.0 or later: `say`,
+  `reply` and `inbox` aren't in 0.2.0, today's pin (checked 2026-12-21).
+  crew#0073 is the release that brings them.
 - The `work-ticket` skill's §2 and §3: the intent, the reply and the
   two more moments go through the pinned Shuyi Crew's `say`, `reply`
   and `inbox` (the commands crew#3730 names), the same in every
@@ -57,7 +63,7 @@ None.
 
 **Out (do not do):**
 - The hooks that deliver the lines without a step: 3779.
-- The `waits` reply and the landed event: 3769, 3780.
+- The `waits` reply and the landed event: 3760, 3780.
 - The skill pack (`skills/`): ADR-0214 §2.
 
 **Estimated size:** about 250 lines (docs 200, xtask 50 if `tickets

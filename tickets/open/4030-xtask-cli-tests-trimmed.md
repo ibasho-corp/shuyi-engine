@@ -4,7 +4,7 @@ title: "xtask's CLI tests: one table for 'takes no arguments', and no whole-repo
 type: infra
 milestone: After MVP
 tier: 2
-model: haiku-5.5 / gpt-6-luna
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []

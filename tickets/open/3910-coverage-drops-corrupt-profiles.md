@@ -3,7 +3,7 @@ id: "3910"
 title: "A corrupt `.profraw` or a SonarCloud outage no longer fails `coverage`: the profile is dropped with a warning, the scan warns"
 type: bug
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -55,6 +55,14 @@ Along with it, `coverage`'s `SonarCloud scan` step failed on an outage
 of SonarCloud's API in CI run 46180238562 (2026-11-28: `sonar-scanner …
 failed with exit code 3`), and `ci-result` failed with it.
 
+**The scan again, 2026-12:** CI run 50723944283 on `main` failed on
+`Error during SonarScanner Engine execution`, exit code 3, and `coverage`
+and `ci-result` were its only failed jobs. Run 50548109461's `coverage`
+job ended on `Action failed: Unexpected HTTP response: 403`, the
+scanner's own download (a macOS test failed there too). A step's
+`continue-on-error` covers that download as well, so it needs nothing
+more.
+
 **It was found before and not fixed.** The retro of 2026-11-28 wrote
 both as part (b) of 3553, whose milestone is `After MVP`. 3553 bundles
 five unrelated parts, so (b) waited behind the weekly mutation run's
@@ -80,6 +88,8 @@ and keep the `Log` cell kind, which other entries use.
 **Either order with 3909:** if 3909 is done, the scan is in the `sonar`
 job. Put its `continue-on-error` and its warning step there. If not, put
 them on `coverage`'s scan step, and 3909 moves them unchanged.
+
+**Either order with 4252:** if 4252 is done, a scan that fails on the network is also re-run once, and nothing changes here; if not, nothing to do.
 
 **Either order with 3553:** if 3553 is done, nothing to do: its (b) was
 moved here before it started. If not, nothing to do either: 3553 no
@@ -115,7 +125,15 @@ None.
   `crash --symbols`: 3553.
 - A `tools/flaky.ron` cell for log lines: 3958 (done) added it.
 
+**Estimated size:** about 200 lines, 20 of them the scan's.
+
+**Split:** the scan's half may land first in a PR of its own if the
+corrupt-profile command proves long. Then split off that command into a
+new ticket, with its flaky entry.
+
 ## Implementation steps
+
+Do the scan's part of step 2 first: it is about 20 lines.
 
 1. `crates/xtask/src/coverage.rs`:
    - `corrupt_profiles(stderr: &str) -> Vec<PathBuf>`, which parses the
@@ -145,7 +163,7 @@ None.
       one retry, or if any other failure passes.
 - [ ] A coverage run with a truncated `.profraw` passes with a warning
       naming the file (run id in the notes).
-- [ ] A failed SonarCloud scan leaves the job green with a warning and a
+- [ ] A scan with a bad host URL leaves the job green with a warning and a
       summary line (run id in the notes).
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).

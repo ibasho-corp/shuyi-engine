@@ -4,7 +4,7 @@ title: "2D lights: ambient light, point lights from the scene, and normal maps b
 type: feature
 milestone: "Engine: 2D effects"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["1120", "2229", "2326"]

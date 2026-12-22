@@ -3,7 +3,7 @@ id: "2517"
 title: "Format upgrades: each engine format lists its old names, shuyi check warns on them, and shuyi upgrade rewrites a game's files keeping their comments"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2005", "2511"]
@@ -67,7 +67,7 @@ What Shuyi has (read on 2026-10-21):
   drops comments, and 2218 leaves `.dlg`, `.map`, keymaps, cinematics and
   language packs out for that reason. A writer can't be how a
   hand-written, commented file is brought up to date.
-- Plans: 2005's version-policy ADR covers the crates' API and the
+- Plans: 4248's version-policy ADR covers the crates' API and the
   engine's text formats (the rule below), and leaves finding and
   rewriting old names to this ticket. 2804 lists `Breaking:` lines first in the changelog. 3017 (parked)
   moves `display.color` to `capabilities.colour` and reads older files
@@ -90,7 +90,7 @@ Why it matters:
   should run one command that rewrites the files and says what is left
   to do by hand.
 
-The rule for the engine's formats, as 2005's version-policy ADR states
+The rule for the engine's formats, as 4248's version-policy ADR states
 it (this ticket's ADR points to it):
 
 1. a field added with `#[serde(default)]` is not breaking;
@@ -270,7 +270,7 @@ None.
     the label file as it was; `check` then has no warning.
 - **An ADR** (the next free number in `docs/adr/`):
   - the four points of the rule in *Context*, for the engine's formats
-    (if 2005's ADR already states them, point to it instead);
+    (if 4248's ADR already states them, point to it instead);
   - a format lists its changes as data (`Format::changes`);
   - the tools find and rewrite old names in the text at token spans,
     never by writing the asset again;
@@ -367,7 +367,7 @@ None.
 
 ## Implementation steps
 
-1. Read ADR-0019, ADR-0022, 2005's version-policy ADR,
+1. Read ADR-0019, ADR-0022, 4248's version-policy ADR,
    `crates/assets/src/format.rs`, `crates/cli/src/contract/import.rs`,
    `crates/cli/src/contract/check.rs`, `crates/cli/src/contract/cli.rs`
    and 2511's `BasicTools`, and `crates/cli/src/template/ron_merge.rs`.

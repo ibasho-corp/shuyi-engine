@@ -3,7 +3,7 @@ id: "1132"
 title: "Parked: The engine's community files and contribution policy"
 type: infra
 milestone: "Parked: community"
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: blocked
 blocked_by: ["game#1131"]
@@ -40,7 +40,7 @@ website a Community page, `site/content/community.md`, which links the
 repository, its issues and `CONTRIBUTING.md`; this ticket adds the rest
 there.
 
-2005 writes a short `SECURITY.md` and has Nick turn on private
+4248 writes a short `SECURITY.md`, and 2005 has Nick turn on private
 vulnerability reporting, the channel it names.
 
 ## Nick input
@@ -75,16 +75,16 @@ take it out of *Still open*.
 - `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), and issue and PR
   templates.
 - **From 3529 (done):** the code of conduct, the issue forms and the PR
-  template stay here (`D-2026-12-19.7`); 2849 no longer writes them. Who
+  template stay here (`D-2026-12-19.7`). Who
   may send code (a DCO, a CLA, a relicensing promise) was left to be
   decided when outside pull requests are wanted (`D-2026-12-19.10`), so
   this ticket asks it, as the Nick input says. Nick expects no outside
   contributors.
-- `SECURITY.md`, which 2005 writes (this ticket writes it if it lands
+- `SECURITY.md`, which 4248 writes (this ticket writes it if it lands
   first), with:
   - a *Supported versions* line: before the first release, `main` only;
     after it, the latest 0.x release only, with no backports or LTS
-    (2005's version policy; Bevy too supports only its latest minor
+    (4248's version policy; Bevy too supports only its latest minor
     version);
   - how to report: GitHub's private vulnerability reporting (the
     Security tab's "Report a vulnerability", which 2005's setup turns

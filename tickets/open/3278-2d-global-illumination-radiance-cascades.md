@@ -4,7 +4,7 @@ title: "2D global illumination by radiance cascades on the wgpu renderer: emissi
 type: research
 milestone: "Engine: 2D effects"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2328", "3325"]
@@ -13,9 +13,6 @@ completed:
 ---
 
 # 3278 — 2D global illumination by radiance cascades
-
-**Parked** with the 2D effects (2326–2328): it starts when 3325 and 2328 are
-unparked and done.
 
 ## Context
 
@@ -28,7 +25,7 @@ rule 9), and floats on the GPU never reach the rules (rule 5).
 
 ## Nick input
 
-None once unparked.
+None.
 
 ## Scope
 

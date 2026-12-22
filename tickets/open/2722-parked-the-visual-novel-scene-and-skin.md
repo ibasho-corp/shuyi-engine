@@ -4,7 +4,7 @@ title: "The visual novel scene and skin: backgrounds, layered characters, the te
 type: feature
 milestone: "Engine: visual novels"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2721", "2109", "2338", "2340", "4153"]

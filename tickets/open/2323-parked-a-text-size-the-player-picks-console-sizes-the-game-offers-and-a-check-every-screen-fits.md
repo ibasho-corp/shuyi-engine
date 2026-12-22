@@ -4,7 +4,7 @@ title: "A text size the player picks: the game offers console sizes, the options
 type: feature
 milestone: "Engine: accessibility"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2209", "2018", "2392"]

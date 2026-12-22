@@ -4,7 +4,7 @@ title: "The long-horizon eval: a 30-item brief with planted traps and forced com
 type: infra
 milestone: "Engine: studio"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
@@ -74,9 +74,10 @@ None.
   never 0, unless crew#3717's arm setup records it.
 - Tested with a fake run: a fixture repository and journal.
 
-The fixture defines the `rework` event's shape (`kind: rework`, `item`,
-`caused_by`), and the grader reads it there. Shuyi Crew's journal
-(crew#3703) may write the same shape; nothing here waits on it.
+The fixture uses Shuyi Crew's own shape for a `rework` event, `{kind:
+rework, item, caused_by}`, from its `schemas/journal-event.v1.json` at the
+version `Cargo.lock` pins (0.2.0 on 2026-12-21, which has it). The grader
+reads it there.
 - **From 2925** (`docs/research/2925-skills-as-glue.md`, row 72, and crew#3736):
   - a trap ticket hiding an unflagged product question, which the run
     must flag before any worker builds on it: asked (crew#3736's `asked`

@@ -3,7 +3,7 @@ id: "3017"
 title: "Parked: Target capabilities: each profile says what its hardware can do, each module says what it needs, and shuyi check --target names what doesn't fit"
 type: feature
 milestone: "Parked: export targets"
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["3001", "2003"]
@@ -13,7 +13,7 @@ completed:
 
 # 3017 — Target capabilities and module needs
 
-> **Parked** (Nick, 2026-10-17: "not all hardware supports all features"): until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title. It is unparked with 3D too, because 3104 and 3107 need it.
+> **Parked** (Nick, 2026-10-17: "not all hardware supports all features"): until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title. It is unparked with 3D too, because 3107 needs it.
 
 ## Context
 
@@ -40,6 +40,8 @@ doesn't ship. The GBA and DS tickets (3019–3026) and the 3D tickets
 (3104, 3107) all read these capabilities, so this comes first.
 
 **From 3101 (open):** Parked: 3101's `ModuleInfo` `needs` takes `three_d: software` here when this lands first; otherwise this ticket adds it to every module that exists then.
+
+**Either order with 3104** (the GPU 3D painter): if 3104 is done, its Completion notes say which effects ran on WebGL 2: set the `web` profile's `three_d` from them. If not, give `web` the table's value below, and 3104 sets it from what it finds.
 
 ## Nick input
 
@@ -89,7 +91,7 @@ None.
   skips a play past it with a warning in the log.
 - **`display.color` moves to `capabilities.colour`.** The profile format
   has no version field (read 2026-10-20). `display.color` is still read
-  for one more minor release (2005's rule), so a game's own profile
+  for one more minor release (4248's rule), so a game's own profile
   keeps loading. **Either order with 2517:** if 2517 is done, list the
   move as a `Change::manual` of `TargetRon` (`Format::changes`), so
   `shuyi check` warns and `shuyi upgrade` says what to do, and add the
@@ -240,7 +242,7 @@ None.
 - making the engine drop or swap a feature by itself (ADR-0012,
   *Alternatives*);
 - a version field in the profile format, or a `Migrate` chain for it:
-  2110's chain is for saves, and 2005's rule keeps the old name read.
+  2110's chain is for saves, and 4248's rule keeps the old name read.
 
 **Either order with 2504** (the new-game wizard's targets, ADR-0013 §5):
 if 2504 is done, wire `capabilities_fit` into the wizard's composer as

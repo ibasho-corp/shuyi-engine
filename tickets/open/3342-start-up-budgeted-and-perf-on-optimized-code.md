@@ -3,7 +3,7 @@ id: "3342"
 title: The bench budgets the start-up's instructions, and shuyi run --perf can measure optimized code
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []

@@ -3,7 +3,7 @@ id: "2783"
 title: "DOOM on the Playdate: the port built for the device, its WAD read from the device's files a lump at a time, and its picture dithered to one bit"
 type: feature
 milestone: "Engine: demos"
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2780"]

@@ -1,9 +1,10 @@
 ---
 id: "3957"
-title: "`crew-status` is seen setting the pinned Shuyi Crew commit's status on `main` once 3905 lands, and a PR never ticks a criterion only a run on `main` can check"
+title: "A PR never ticks a criterion that only a run on `main` can check"
 type: bug
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+tier: 2
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3905"]
@@ -11,7 +12,7 @@ nick_input: none
 completed:
 ---
 
-# 3957 — `crew-status` is seen working on `main`, and a PR never ticks a check only `main` can make
+# 3957 — A PR never ticks a check only `main` can make
 
 ## Context
 
@@ -49,6 +50,12 @@ and its `crew-status` can run. 4212 (done) read the first burst of such
 runs: 3905's merge and the two pushes after it each have a finished run
 (49857922732, 49858077662, 49858958882), and no push run of `main` since
 was cancelled.
+
+**Seen working (checked on 2026-12-21):** the push run 50916380063
+(`a8bd43f07`, green) has `crew-status` succeeded, and Shuyi Crew's 0.2.0
+commit, the version `Cargo.lock` pins, carries `shuyi-engine: success`,
+set on 2026-12-21, whose `target_url` is that run. So the job needs
+nothing more, and what is left is the lint that stops the class.
 
 **The class: a check only a run on `main` can make, claimed in the PR.**
 Neither PR could see the job work, and each said it would be checked
@@ -94,30 +101,6 @@ checked them read-only.
 ## Scope
 
 **In:**
-- **Seeing the job work**, read-only, when the work starts. Take the
-  first push run of `ci.yml` on `main` that started after 3905's merge
-  and wasn't cancelled. Find it with `gh run list --workflow ci.yml
-  --branch main --event push --json
-  databaseId,conclusion,headSha,createdAt`, then read its jobs with
-  `gh run view <id> --json jobs`. If it shows `crew-status` succeeded,
-  and `gh api
-  repos/ibasho-corp/shuyi-crew/commits/v<the version Cargo.lock holds>/statuses`
-  lists `context: shuyi-engine` with `state: success`, write the run id
-  and the status in the completion notes, and nothing else changes in
-  `ci.yml`.
-- **If it didn't work**, find the cause in that run's log and fix it in
-  this PR. The job stays: 3772 decided it, Shuyi Crew's crew#0006 relies
-  on it as a record, and 3775 moved it to a version. Neither this ticket
-  nor its PR removes it. A fix in `ci.yml` can't be seen working before
-  this PR merges (only a run on `main` sets the status), so the
-  criterion then stays unticked as `(not done: moved to NNNN)`, where
-  NNNN is a ticket you write that checks the status on the first `main`
-  run after the fix: the rule this ticket adds, kept by its own PR.
-  There is one exception to fixing it here: a token that `gh api`
-  refuses (401, 403 or 404) is Nick's setup. In that case the completion
-  notes and the PR body give him #917's setup steps again. The
-  criterion stays unticked the same way, NNNN checking the status once
-  he has done them.
 - **The guard** goes in the ticket lint. For the ticket a PR moves to
   `done/`, it fails a **ticked** criterion that meets both of these:
   - its words outside code spans (`Criterion::plain`) hold one of
@@ -166,12 +149,7 @@ checked them read-only.
 
 ## Implementation steps
 
-1. Do the read-only check of *Scope*. Write what it found in the
-   ticket's `## Progress` section.
-2. If the job failed, fix the cause in `.github/workflows/ci.yml`'s
-   `crew-status`. Run `cargo xtask check-workflows`, which holds
-   3953's rule 4.
-3. `crates/xtask/src/tickets/criteria.rs`: add
+1. `crates/xtask/src/tickets/criteria.rs`: add
    `pub(super) const POST_MERGE_PHRASES: &[&str]` and
    `pub(super) fn check_post_merge_ticks(done: &Ticket, open:
    &HashSet<&str>) -> Vec<String>`, where `open` holds the ids of
@@ -179,21 +157,19 @@ checked them read-only.
    `check_not_done_targets`, over `criteria(…)`, keeping the ticked ones;
    `names_a_ticket` over `open` (it already accepts `game#` and `crew#`).
    The error starts `<path>:<line>:` and ends `(work-ticket §5)`.
-4. `crates/xtask/src/tickets.rs`: call it from `check_prs_done_ticket`
+2. `crates/xtask/src/tickets.rs`: call it from `check_prs_done_ticket`
    (line 1486) into `report.errors`. In `check_prose_follow_ups`, warn
    on a notes line with one of `POST_MERGE_PHRASES` (lower-cased, outside
    code spans) that names no ticket. That is the same shape as
    `FOLLOW_UP_PHRASES`, with its own message: "checked after the merge:
    name the ticket that checks it".
-5. The docs of *Scope*.
+3. The docs of *Scope*.
 
 ## Acceptance criteria
 
-- [ ] The completion notes name a run of `ci.yml` on `main` where
-      `crew-status` succeeded, and the `shuyi-engine` status on the
-      pinned Shuyi Crew commit with its `target_url`. Or, after a fix of
-      the job or on a refused token, this criterion is moved as *Scope*
-      says.
+- [x] A run of `ci.yml` on `main` has `crew-status` succeeded, and the
+      pinned Shuyi Crew commit carries the `shuyi-engine` status (run
+      50916380063).
 - [ ] `cargo xtask ticket-lint` fails a PR that moves to `done/` a ticket
       whose ticked criterion is 3772's wording, `… carries a
       shuyi-engine status (checked read-only after the merge)`. The

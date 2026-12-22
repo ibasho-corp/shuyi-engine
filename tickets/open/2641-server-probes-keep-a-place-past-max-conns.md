@@ -3,7 +3,7 @@ id: "2641"
 title: "shuyi-server keeps a few sockets for /healthz and /stats when players fill max_conns"
 type: feature
 milestone: "Engine: networking"
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2616"]

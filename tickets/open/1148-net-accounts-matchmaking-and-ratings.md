@@ -3,7 +3,7 @@ id: "1148"
 title: "Parked: Networking, step 9: accounts, a matchmaking queue, Glicko-2 ratings and verified results"
 type: feature
 milestone: "Engine: networking"
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: blocked
 blocked_by: ["1146", "3054"]

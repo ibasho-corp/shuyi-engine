@@ -3,7 +3,7 @@ id: "2881"
 title: "The book's project keeps the play guide a new game has: step 1's page names `play.ron`, step 9 writes the box pusher's scenarios and runs `verify`, and CI runs it on every step"
 type: bug
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2850"]
@@ -100,6 +100,10 @@ None.
   `play.ron` (`include_str!("../../../play.ron")`, as the grid test
   does) and fails, printing the line to write, when its winning
   scenario's steps aren't level 1's solved line.
+- **Either order with 3428:** if 3428 is done, chapter 10
+  (`10-ship.md`) gets a line naming `cargo shuyi verify --complete`, the
+  check of the ship bar that the play guide feeds; if not, nothing to do
+  (3428 adds it when it lands after this one).
 - **Step 9's page** (`09-test.md`): a section *The play guide*, after
   *A frame* and before *See them catch something*: the file (by the
   `snippet` shortcode, `step="09-test"`), what each scenario checks, how

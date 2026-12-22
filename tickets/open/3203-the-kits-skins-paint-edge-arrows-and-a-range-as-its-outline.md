@@ -3,7 +3,8 @@ id: "3203"
 title: "The grid kit's skins paint the scene's edge arrows, and a range as its outline"
 type: feature
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+tier: 0
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

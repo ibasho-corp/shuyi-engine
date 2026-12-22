@@ -3,7 +3,7 @@ id: "2854"
 title: "The book's chapter on online play: a tick game served from rooms, with bots in empty seats, walked through on trails"
 type: feature
 milestone: "Engine: networking"
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2790"]

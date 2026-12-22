@@ -4,7 +4,7 @@ title: "Field of view and line of sight on the grid: symmetric shadowcasting, li
 type: feature
 milestone: "Engine: roguelikes"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []
@@ -45,7 +45,7 @@ Planned work comes near it but doesn't cover it:
 - 2713 (parked) stamps sight circles for real-time strategy fog, and
   leaves out line of sight blocked by terrain;
 - 2124 (parked) casts rays in free movement, and 3105 (parked) in 3D;
-- 1146 (parked) lets a referee keep each player's view, but computes
+- 1146 (open) lets a referee keep each player's view, but computes
   none.
 
 Why it matters:
@@ -129,7 +129,10 @@ None.
     `line(a, b).into_iter().find(|&p| blocks(p))`;
   - **remembered tiles** need no new type. The module docs show a game
     keeping a `TileSet` of the tiles seen so far, and merging each
-    turn's view into it with `TileSet::union_with`;
+    turn's view into it with `TileSet::union_with`. They belong in a
+    save. **Either order with 4318:** if 4318 is done, `TileSet` has
+    serde: the example saves the set and reads it back; if not, 4318 adds
+    that to the example;
   - the module docs also say that `sees` does not walk `line`: a seen
     tile can have a blocking tile on its `line`, so a game picks which
     one its rules use for a shot.

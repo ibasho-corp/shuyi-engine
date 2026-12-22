@@ -3,7 +3,8 @@ id: "3206"
 title: "A grid Viewport (cursor, camera, view and map size kept together), reading-order cycling over tiles, and walk progress beside walk::steps"
 type: feature
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+tier: 0
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -77,7 +78,15 @@ None.
   `steps` has them.
 - `UiAction::dir(self) -> Option<Dir>`
   (`crates/assets/src/keymap/action_set.rs`) if no other ticket added
-  it (below).
+  it (below), and beside it `UiAction::of_dir(dir: Dir) -> UiAction`.
+  Snake and Trails use the two: Snake's `turns_of`
+  (`examples/snake/src/rules.rs:73`) and Trails' `turns_of`, `dir_of`
+  and `action_of` (`examples/trails/src/rules.rs:125`, 135, 143) go.
+- `Camera::follow` takes a view of 0 or fewer tiles on either axis
+  without a panic, as `centered_on` does. Today `follow_axis`
+  (`crates/ui/src/grid/camera.rs:46`) gives `clamp` a lowest above its
+  highest for a view of 0 and panics, and `SpriteSkin::view_tiles`
+  (`crates/ui/src/grid/sprite.rs:144`) can answer 0.
 - The toy's `Field` holds a `Viewport` and uses `tile_at`, `arrived`
   and `UiAction::dir` (**from 2096 (done)** it is `#[non_exhaustive]`,
   built with `Field::new` or `Field::glyphs`). Hello, Grid uses `tile_at`, `arrived` and
@@ -95,6 +104,9 @@ use it and add nothing; if not, add it here as 2354's Scope describes
 **Either order with 2355:** if 2355 is done, `UiAction::dir` exists:
 use it and add nothing; if not, add it here, and 2355 uses it.
 
+**Either order with 2787:** if 2787 is done, `UiAction::dir` exists:
+use it and add nothing; if not, add it here, and 2787 uses it.
+
 **Out (do not do):**
 - Camera feel: smoothing, look-ahead, rooms, blends (2362, parked).
 - A walk value type that keeps time: each caller keeps its own clock.
@@ -110,11 +122,12 @@ use it and add nothing; if not, add it here, and 2355 uses it.
    or 2355 is done.
 2. Write `viewport.rs` and its tests in `grid/viewport/tests.rs`.
 3. Add the three walk helpers and their tests.
-4. Add `UiAction::dir` with a unit test, unless 2354 or 2355 did.
+4. Add `UiAction::dir` with a unit test, unless 2354 or 2355 did, and
+   `UiAction::of_dir`. Move Snake and Trails onto them.
 5. Move the toy and Hello, Grid; their Harness tests and snapshots pass
    unchanged.
 6. The skill's line; run the gates, `thumbv7em-none-eabihf` included.
-   Expect about 120 production lines added and 15 removed, about 300
+   Expect about 150 production lines added and 50 removed, about 410
    changed in all.
 
 ## Acceptance criteria
@@ -130,6 +143,13 @@ use it and add nothing; if not, add it here, and 2355 uses it.
       `path.get(steps(..))`, `arrived` is `steps + 1 >= len`, and
       `entered(len, a, b)` is `steps(b) - steps(a)` for `a <= b`, and 0
       for `a > b`.
+- [ ] `Viewport::step`, `jump`, `follow` and `refit` with a view of
+      (0, 0), (0, 5) and (5, 0) never panic, and a later `refit` to a
+      real size shows the cursor.
+- [ ] `camera.rs`'s property test draws views from 0, asserting that the
+      target is visible only where the view has tiles (the `Guard:`).
+- [ ] No example has its own map between the direction actions and
+      `Dir`: `turns_of`, `dir_of` and `action_of` are gone.
 - [ ] The toy's `Field` holds a `Viewport`; neither the toy nor Hello,
       Grid calls `walk::steps` or matches `UiAction` onto `Dir` itself.
 - [ ] Every existing test and snapshot passes unchanged.
@@ -139,7 +159,7 @@ use it and add nothing; if not, add it here, and 2355 uses it.
 ## Tests required
 
 - Unit: `Viewport` moves, `refit`, `followed` (nothing moves), `cycle`;
-  `UiAction::dir` if added here.
+  `UiAction::dir` if added here, and `of_dir` as its inverse.
 - Property: the walk helpers against `steps`.
 - Snapshot / integration: the toy's and Hello, Grid's existing ones.
 

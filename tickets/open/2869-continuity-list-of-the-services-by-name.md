@@ -3,7 +3,7 @@ id: "2869"
 title: "docs/continuity.md lists the services the project runs on, by name only, and the tickets that would add rows add one line each"
 type: infra
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []
@@ -26,12 +26,12 @@ short list of the project's accounts should be written now, he said:
 Before that answer, three tickets planned a richer `docs/continuity.md`:
 
 - 2016 (parked): a table with holders, second holders and recovery;
-- 2849: a first version of that table;
+- 2849 (since merged into 2887): a first version of that table;
 - and several tickets that add a row to it: 2525 (the eval's provider),
   2806 (Sponsors and Ko-fi), 2807 (parked, the domain), 3051 (parked,
   signing) and 2005 (the crates.io trusted publisher).
 
-3528 took the file out of 2849, and narrowed 2016 to Nick's limit. This
+3528 took the file out of it, and narrowed 2016 to Nick's limit. This
 ticket writes it first, and brings the other tickets' clauses to the same
 limit.
 
@@ -62,9 +62,12 @@ says whether even the few words of what each service is for are too much
 - **The other tickets' clauses**, rewritten to that one-line rule (each a
   short edit, keeping the rest of the ticket): 2806's rows for Sponsors and Ko-fi;
   2807's domain row (parked: only the clause changes); 3051's rows
-  (parked: only the clause); and 2005's line about its crates.io row.
+  (parked: only the clause).
   Each now says "a line in `docs/continuity.md` (2869) naming the
   service", with no holder, settings page or recovery.
+- **Either order with 2005:** if 2005 is done, the crates.io line says
+  what the release uses it for; if not, write the line as it stands
+  (2005 checks it on the day).
 - **From 2525 (done):** the file didn't exist when 2525 landed, so this
   ticket adds its line: the agent eval runs Claude Code on
   Nick's Claude subscription, its token the secret
@@ -78,13 +81,13 @@ says whether even the few words of what each service is for are too much
 - `GOVERNANCE.md`, the repository's settings and `cargo xtask
   repo-settings`: 2016 (parked).
 - A successor or a second owner: Nick named none.
-- `SECURITY.md`: 2005; the community files: 1132 (parked).
+- `SECURITY.md`: 4248; the community files: 1132 (parked).
 
 ## Implementation steps
 
 1. List the services that exist today (Scope).
 2. Write `docs/continuity.md`, and the docs map row.
-3. Rewrite the five tickets' clauses.
+3. Rewrite the other tickets' clauses.
 4. Ask Nick for the sign-off (`ask-nick`).
 5. `cargo xtask ticket-lint`, then the `run-gates` skill.
 

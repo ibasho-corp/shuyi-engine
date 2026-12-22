@@ -4,7 +4,7 @@ title: "Secondary motion on 2D bones: spring chains that trail, swing and settle
 type: feature
 milestone: "Engine: animation"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: ["2105", "2701"]

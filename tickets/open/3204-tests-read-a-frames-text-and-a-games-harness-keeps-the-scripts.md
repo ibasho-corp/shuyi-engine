@@ -3,7 +3,8 @@ id: "3204"
 title: "Tests read a frame's text, find glyphs the font lacks, and a game's own Harness keeps the scripts"
 type: feature
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+tier: 0
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

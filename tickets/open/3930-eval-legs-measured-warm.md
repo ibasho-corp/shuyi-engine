@@ -3,7 +3,7 @@ id: "3930"
 title: "The eval's legs are measured on main's warm caches, its longest at 16 minutes or less, and tools/ci-jobs.ron's eval row from them"
 type: infra
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: ["3923"]
@@ -37,6 +37,8 @@ minutes or less for the longest leg, expected only with `main`'s caches.
 This ticket measures the legs with those caches, and 3924's last
 acceptance criterion moves here.
 
+**Either order with 3965:** if 3965 is done, measure the legs on the keys it left them (their names may have changed); if not, on the `eval-<i>` keys (3965 may share or drop them later, from its own table).
+
 ## Nick input
 
 None.
@@ -44,7 +46,7 @@ None.
 ## Scope
 
 **In:**
-- Once 3923 is done and a push run of `main` has saved `eval-1`,
+- Once a push run of `main` has saved `eval-1`,
   `eval-2` and `eval-3` caches (`gh api
   "repos/ibasho-corp/shuyi-engine/actions/caches?ref=refs/heads/main"`),
   measure each leg over at least three runs that restored them.

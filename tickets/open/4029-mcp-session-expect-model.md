@@ -4,7 +4,7 @@ title: "Model-check the MCP session's expect, frames and unframed refusal over g
 type: infra
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []
@@ -43,8 +43,13 @@ None.
 - A state-machine proptest over the session's operations against a
   version-counter model.
 - 3794's two sequences kept as fixed cases.
-- **Either order with 3469:** if 3469 is done, generate its `until`,
-  `checks` and `watch` steps too; if not, nothing to do (3469 adds its
+- 3790's `until` with `max_frames` (done), which moves the game a number
+  of frames the model reads from the answer.
+- **Either order with 3788:** if 3788 is done, `expect` is the answer's
+  `at`, and the model hands that back; if not, it is the three fields, and
+  3788 changes the model when it lands.
+- **Either order with 3469:** if 3469 is done, generate its other
+  conditions, `checks` and `watch` too; if not, nothing to do (3469 adds its
   step kinds to this generator).
 - **Either order with 3472:** if 3472 is done, generate its hold,
   release, pointer and wheel steps too; if not, nothing to do (3472 adds

@@ -4,7 +4,7 @@ title: "Bound every recursion a script can drive: refuse deep returned values an
 type: bug
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []

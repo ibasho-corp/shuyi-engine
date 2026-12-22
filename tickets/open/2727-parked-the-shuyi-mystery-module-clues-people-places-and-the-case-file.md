@@ -4,7 +4,7 @@ title: "The shuyi-mystery module: clues, people and places as data, the case fil
 type: feature
 milestone: "Engine: detective games"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: ["2722", "2116"]

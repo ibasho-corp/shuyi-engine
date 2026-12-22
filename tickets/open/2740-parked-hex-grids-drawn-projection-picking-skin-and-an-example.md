@@ -4,7 +4,7 @@ title: "Hex grids drawn: a hex projection with picking, the glyph skin in offset
 type: feature
 milestone: "Engine: hex grids"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2121", "2511", "3039"]

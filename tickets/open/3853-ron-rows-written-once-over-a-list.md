@@ -4,7 +4,7 @@ title: "A RON data file writes a row once over a list: its strings filled per en
 type: feature
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: []
@@ -20,9 +20,10 @@ completed:
    (https://github.com/ibasho-corp/wurmvor-idle), an idle game built on
    thousands of rows of data, many of them the same row in several
    materials. Until this lands it expands template rows in its own
-   loader, on the file's text before the typed read (its
-   `engine-notes.md`, "No row templates in data files", on its branch
-   `t0209-content-items-actions`). The request is this engine ticket.
+   loader, on the file's text before the typed read:
+   `crates/rules/src/content/expand.rs`, 332 lines, on its `main` (its
+   `engine-notes.md`, "No row templates in data files"). The request is
+   this engine ticket.
 2. **The job:** a designer writes "a lump of `{m}`" and "smelt `{m}`"
    once, over the list of metals, instead of one row per metal, and a
    typo in the template is reported at the template's line, naming the
@@ -138,6 +139,7 @@ the format) into a new ticket; inline lists stay here.
 - [ ] A file with no `Over` reads exactly as with `Ron` (a test over the engine's own RON fixtures).
 - [ ] A row holding an enum variant (`kind: Ore`) survives the expansion.
 - [ ] The expander never panics on any text (a fuzz-style test).
+- [ ] The completion notes say which lines of Wurmvor Idle's `content/expand.rs` this lets it delete, and which it can't.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).

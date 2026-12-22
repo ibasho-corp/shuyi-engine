@@ -3,7 +3,7 @@ id: "2632"
 title: "World views: each player's view built by the game, sent as a patch against the last one, and a WorldClient that mirrors it and resyncs"
 type: feature
 milestone: "Engine: networking"
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2631"]

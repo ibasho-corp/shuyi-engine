@@ -3,7 +3,7 @@ id: "2144"
 title: Scripts report traces and errors a modder can read, shuyi check compiles every script, and games register helpers and imports
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

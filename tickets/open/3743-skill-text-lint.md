@@ -4,7 +4,7 @@ title: "Shipped skill text is linted: a gate fails a skill in skills/ or .claude
 type: infra
 milestone: "Engine: studio"
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

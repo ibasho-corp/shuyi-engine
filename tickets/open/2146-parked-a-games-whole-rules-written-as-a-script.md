@@ -4,7 +4,7 @@ title: "A game's whole rules can be a script: ScriptedTurnRules and ScriptedTick
 type: feature
 milestone: "Engine: scripting"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
@@ -102,7 +102,7 @@ None. Nick answered the product question on 2026-12-01.
   bots need `Clone`, so the adapters share the runtime by `Rc`.
 - The new edge `shuyi-script` → `shuyi-core` in `tools/layers.ron`
   (today its `engine` list is empty).
-- An example, `examples/scripted-rules/`: a small turn game whose rules
+- An example, `examples/scripted-game/`: a small turn game whose rules
   are one `.rhai` file and a 30-line Rust crate of types, with a replay
   test through `History`, a bot game through `bots::play`, and a
   `frame-png` picture.
@@ -156,7 +156,7 @@ README section (steps 4 and part of 7) into a new parked ticket.
 4. `ScriptedTickSim`: `new` (checks `step`), `state()`, the `TickSim`
    impl with `TickEvent`.
 5. Re-export both under `shuyi::script` (the `script` feature).
-6. `examples/scripted-rules/`: the game, its `.rhai` file, its tests
+6. `examples/scripted-game/`: the game, its `.rhai` file, its tests
    (replay, a bot game, a refused command, a failing script that changes
    nothing), and its `frame-png` picture.
 7. Measure the cost of one `apply` and one `step` on the example's state

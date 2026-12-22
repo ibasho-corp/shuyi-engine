@@ -4,7 +4,7 @@ title: "A game reads one sheet of a spreadsheet workbook (XLSX or ODS) as its ta
 type: feature
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -19,7 +19,12 @@ completed:
 1. **The request:** a request from the game Wurmvor Idle
    (https://github.com/ibasho-corp/wurmvor-idle), an idle game whose
    design data starts in spreadsheets, many of them workbooks players
-   and designers already keep. The request is this engine ticket.
+   and designers already keep. Its use today is an import made before
+   the game runs: someone exports each player sheet to CSV by hand, for an
+   import tool it plans (`examples/import.rs`, its
+   `docs/architecture.md`, §15).
+   The game loads no workbook as it runs. The request is this engine
+   ticket.
 2. **The job:** a designer edits a sheet of a workbook and saves it; the
    game reads that sheet's rows as it reads a CSV's, with errors naming
    the sheet, row and column.

@@ -3,7 +3,8 @@ id: "2579"
 title: "A lint that a screen's draw only paints its view, and its logic names no cell or color"
 type: feature
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+tier: 0
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

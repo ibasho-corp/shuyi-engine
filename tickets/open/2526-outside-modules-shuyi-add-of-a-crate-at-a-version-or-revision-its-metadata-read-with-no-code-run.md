@@ -3,7 +3,7 @@ id: "2526"
 title: "Outside modules: shuyi add of a crate from crates.io at a version, git at a revision or a folder, its metadata read with no code run, and an ADR extending ADR-0009"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2003", "2005"]
@@ -329,10 +329,10 @@ crate" paragraph to the README's *The name* section.
     writes the section in `docs/writing-a-module.md` itself).
   - The `add` row of `docs/contract.md`.
   - The README's "Naming your crate" paragraph (Nick input, above).
-  - **Either order with 2849:** if 2849 is done, the README's *The
+  - **Either order with 2887:** if 2887 is done, the README's *The
     name* has its lines on outside `shuyi-*` modules (no `TRADEMARKS.md`,
     `D-2026-12-19.9`); add Nick's naming rule there and link the
-    "Naming your crate" paragraph; if not, nothing to do (2849 writes
+    "Naming your crate" paragraph; if not, nothing to do (2887 writes
     the rule from `docs/decisions.md`).
   - 2809, which waits for this ticket, adds the line `shuyi add
     <crate>@<version>` and a link to `docs/writing-a-module.md` to its

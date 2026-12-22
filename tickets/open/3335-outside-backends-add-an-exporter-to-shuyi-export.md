@@ -3,7 +3,7 @@ id: "3335"
 title: "A backend outside this repository adds an exporter to shuyi export: a shuyi-export-<id> program on PATH, with the CLI's own checks run around it"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

@@ -1,9 +1,9 @@
 ---
 id: "2543"
-title: "The rules crate's fence proved once in CI, the grid template's gates run lint without check-keys, and lint takes check-keys' and check-text's findings as data"
+title: "The rules crate's fence proved once in CI, the grid template's gates run lint without check-keys, lint takes check-keys' and check-text's findings as data, and it never calls a missing fence clean"
 type: infra
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -60,6 +60,12 @@ A retro of PRs #38–#68 (2026-10-22) found what the layering left behind:
   "under the N allowed: lower `check_text.max_literals` in shuyi.ron to
   M" when a game has fewer literals than its cap. `lint` compares
   `hits.len() > rules.max_literals` itself and never says it.
+- **`lint` calls a missing fence clean** (audit of 2026-12-21). `fence()`
+  (`lint.rs:279`) runs clippy on the crate `shuyi.ron`'s `rules:` names
+  and reports what clippy finds. A rules crate made by hand, with no
+  `clippy.toml` of its own, has no bans, so clippy finds nothing and
+  `lint` passes. The limit "no fence" is said only when `rules:` is empty
+  (lines 209-212).
 
 ## Nick input
 
@@ -114,13 +120,27 @@ None.
 - **`lint` uses `check_text::verdict`**: an over-the-cap count gives the
   findings as today, and the under-the-cap note becomes one of the
   answer's `limits`.
+- **`lint` never reports a clean fence it couldn't check.** When the
+  crate `rules:` names has no `clippy.toml` with the bans, or its
+  `lib.rs` doesn't deny float arithmetic, that is a finding. It names the
+  missing file or line, and 3746's way to get it. A `Behaviour:` line
+  says so: a game with such a crate fails `lint` from then on.
+- **Either order with 3746:** if 3746 is done, that finding names its
+  command, `shuyi add rules`, and the grid part's files for a crate that
+  is already there; if not, it names the files alone (3746 adds its
+  command to the message when it lands).
 - `docs/contract.md`'s `lint` row if what it says changes.
+- **Either order with 4085:** if 4085 is done, the template's `lint` step
+  has a new name and every new game has a `check_text` part: keep both and
+  take out only the `check-keys` step; if not, 4085 renames the step this
+  ticket leaves.
 - **Either order with 4028:** if 4028 is done, the fence this ticket proves reads 4028's shared list of disallowed types and methods; if not, prove the template's own file (4028 then points the template and this proof at its shared list).
 
 **Out (do not do):**
 - a rules crate or a fence in a `blank` game, which has none (`lint`
   records a limit there);
-- changing what the checks look for, or `lint`'s answer's shape;
+- changing what the checks look for (but for the missing fence, above),
+  or `lint`'s answer's shape;
 - `lint` failing (exit 3) when `shuyi.ron` lacks a part: it records a
   limit and runs what the project has, by design;
 - `check-keys` and `check-text` on the engine's own code (2006, done).
@@ -152,6 +172,9 @@ None.
       `check-text`'s findings.
 - [ ] `lint` on a game with fewer literals than its cap has the
       `max_literals` note in `limits`.
+- [ ] A game with a hand-made rules crate holding an `f64` product fails
+      `lint`, with a finding for the missing fence. The grid template's
+      own crate gives none.
 - [ ] All gates in the `run-gates` skill pass, the `templates` job too.
 
 ## Tests required

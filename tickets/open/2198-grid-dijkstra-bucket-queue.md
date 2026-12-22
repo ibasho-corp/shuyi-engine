@@ -4,7 +4,7 @@ title: "The grid Dijkstra runs on a bucket queue, and flow fields keep no predec
 type: feature
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []

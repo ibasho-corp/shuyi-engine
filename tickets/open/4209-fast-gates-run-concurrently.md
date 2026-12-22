@@ -4,7 +4,7 @@ title: "`gates --fast` runs its read-only gates concurrently and the sibling tic
 type: infra
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["4203"]
@@ -32,6 +32,9 @@ seconds, not a minute, which is why it waits.
 Narrowing `fmt` to the changed `.rs` files was considered and left out:
 `rustfmt --check <files>` also formats each file's out-of-line child
 modules (`skip_children` is unstable), so it saves less than it seems.
+
+**Either order with 3594:** if 3594 is done, its quick document checks are
+read-only gates of the pool like the rest; if not, 3594 puts them there.
 
 **Either order with 3449:** if 3449 is done, the pool goes into the gates
 runner where 3449 moved it (`shuyi-process`); if not, into `gates.rs`, and

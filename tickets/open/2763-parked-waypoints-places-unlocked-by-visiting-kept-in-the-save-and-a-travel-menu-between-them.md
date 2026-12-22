@@ -4,7 +4,7 @@ title: "Waypoints: places unlocked by visiting, kept in the save, and a travel m
 type: feature
 milestone: "Engine: action RPGs"
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

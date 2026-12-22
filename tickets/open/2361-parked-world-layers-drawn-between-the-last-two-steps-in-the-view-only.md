@@ -4,10 +4,10 @@ title: "World layers drawn between the last two steps, in the view only, so tick
 type: feature
 milestone: "Engine: real time"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["1119", "1120"]
+blocked_by: ["1120"]
 nick_input: none
 completed:
 ---
@@ -60,8 +60,8 @@ What Shuyi has today:
   `run` reads the same steps (`parse_args` in
   `crates/cli/src/contract/run.rs`).
 
-What is planned: 1119 (`TickSim`, `TickDriver`, `Fx`, `Arena`, and the
-module `shuyi_ui::tick`), 1120 (`WorldLayer`, `Camera`, sprite items in
+What is done: 2137 (`TickSim`, `TickDriver` and the module
+`shuyi_ui::tick`), 2139 (`Fx`) and 2170 (`Arena`). What is planned: 1120 (`WorldLayer`, `Camera`, sprite items in
 world pixels), 2321 (frame caps of 30, 60, 120, 144, 165, 240 and Off)
 and 2123 (game speed, which changes the units of `owed`). 1147's
 snapshot interpolation is a network technique, not this. Nothing plans
@@ -122,9 +122,15 @@ None. The sentence this supersedes is the agent's own technical choice
     `TickSim` can read it.
   - `TickClock::overstep(&self) -> Overstep`: `owed * 1000 / SECOND`. A
     frame that drops time (more than `MAX_STEPS` due) now also forgets
-    the part step (`owed = 0`), so the overstep is 0 after it. The doc
+    the part step (`owed = 0`), so the overstep is 0 after it (or 4317's
+    quarter, below). The doc
     comments of `advance` and the module say so; the existing tests in
     `tick.rs` still pass.
+  - **Where the clock starts. Either order with 4317:** if 4317 is done,
+    `TickClock` starts and starts again a quarter of a step in, not at 0:
+    a new clock's overstep is 250, a dropped frame and `reset` go back to
+    250, and the criterion's 10 ms gives 850; if not, 4317 changes those
+    values.
   - **Game speed. Either order with 2123:** 2123 scales the time
     `TickClock` owes by the speed, so once 2123 is done a step is
     `STEP` (`SECOND * 256`) units of `owed`. `overstep` divides `owed`
@@ -166,7 +172,7 @@ None. The sentence this supersedes is the agent's own technical choice
     floored to whole world pixels with `Fx::floor_px`, for pixel art that
     must stay on its grid).
   - Sprite items gain `key: Option<ItemKey>` (`ItemKey(u64)`, with
-    `From<Id<T>>` for 1119's arena ids, packing the index and the
+    `From<Id<T>>` for 2170's arena ids, packing the index and the
     generation) and `snap: bool` (it teleported this step: draw it where
     it is now). The camera gains `snap: bool` (a cut).
   - `blend(prev: &WorldLayer<P>, now: &WorldLayer<P>, at: Option<Overstep>)
@@ -298,7 +304,7 @@ None. The sentence this supersedes is the agent's own technical choice
 
 ## Implementation steps
 
-1. Read ADR-0003 §2 to §5, ADR-0015 §2, ADR-0024 §4, 1119's `Fx` and
+1. Read ADR-0003 §2 to §5, ADR-0015 §2, ADR-0024 §4, 2139's `Fx`, 2137's
    `shuyi_ui::tick`, 1120's `WorldLayer`, `Camera`, painters and
    snapshot lines, `Backdrop::scene_offset`, `Script` and `Step` in
    `crates/platform/src/script.rs`, and `frame_png::parse_step`.

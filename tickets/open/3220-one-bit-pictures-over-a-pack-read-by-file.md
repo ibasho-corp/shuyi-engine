@@ -3,7 +3,7 @@ id: "3220"
 title: "A one-bit game over a pack read file by file draws its pictures, and the frame never reads a file only to throw it away"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []

@@ -3,7 +3,8 @@ id: "3283"
 title: "The panel look hook sees the player's settings"
 type: feature
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+tier: 0
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []

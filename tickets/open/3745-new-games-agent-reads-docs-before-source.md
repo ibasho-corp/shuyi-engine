@@ -4,7 +4,7 @@ title: "A new game's agent asks the docs before it reads the engine's source in 
 type: feature
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []
@@ -67,12 +67,12 @@ reads in a new game.
   and that the engine's source in cargo's checkout is the last place to
   look, after a `docs` query that found nothing (and that miss is worth
   telling the engine: 3489).
-- **`shuyi docs` answers a type's signature.** Check what
-  `cargo shuyi docs PlaytestPlan` and `docs MapUnit` print: if they give
-  pages and examples but not the item's signature, add the item's line
-  from the API's text (`/api/<crate>.txt`, `cargo xtask api-text`) when
-  the query is a public item's name, so the one answer the agent went to
-  the source for is in the first result.
+- **A type's signature.** `cargo shuyi docs PlaytestPlan` gives a skill's
+  page and not the signature, which is what the agent went to the source
+  for. **Either order with 3439** (API items as `docs` hits): if 3439 is
+  done, `docs` answers it, and *Before you write code* says so; if not, it
+  names the API's text files on the site (`/api/<crate>.txt`), and 3439
+  changes that line when it lands.
 - **The template's line cap** (`tools/line-budget.ron`): the new section
   is prose in `AGENTS.md`, not game code; check it doesn't count.
 - Re-run the release smoke test's box pusher (the `release-smoke-test`
@@ -90,15 +90,13 @@ reads in a new game.
 - Changing the eval's task words.
 - Blocking reads of cargo's checkout: the source stays readable.
 
-**Estimated size:** about 250 lines (code 120, tests 60, docs 70).
+**Estimated size:** about 100 lines (tests 30, docs 70).
 
 ## Implementation steps
 
 1. Write *Before you write code* in the template's `AGENTS.md`, and
    `docs/templates.md`'s note if it lists the sections.
-2. Look at `docs`'s answer for a public item's name; add the item's
-   signature line when it is missing (`crates/cli/src/docs*`), with a
-   test.
+2. Check whether 3439 is done, and write where signatures are found.
 3. Run the smoke test (no tickets needed from it but new misses), and
    write the numbers in the notes. Run it once if 3763 isn't done; if it
    is, run it as 3763's rule says: two fresh sessions, or one with a
@@ -108,8 +106,8 @@ reads in a new game.
 
 - [ ] A new game's `AGENTS.md` sends an agent to `docs` and the book's
       projects before the engine's source, above its first table.
-- [ ] `cargo shuyi docs <public item>` shows the item's signature in its
-      first result.
+- [ ] The section says where an item's signature is found, and a session
+      that follows it for `PlaytestPlan` reads the signature.
 - [ ] A smoke-test run after the change is recorded, with its count of
       source reads and `docs` calls against this run's 23 and 0.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
@@ -118,7 +116,6 @@ reads in a new game.
 
 ## Tests required
 
-- Unit: `docs` on a public item's name returns its signature.
 - Integration: the template's `AGENTS.md` has the section (the template
   tests that read it).
 

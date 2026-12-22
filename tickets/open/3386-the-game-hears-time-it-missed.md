@@ -4,7 +4,7 @@ title: "A running game is told the wall time it did not step: a suspend, and a f
 type: feature
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

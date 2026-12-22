@@ -1,12 +1,12 @@
 ---
 id: "3610"
-title: "Parked: The top-down controller and the `stage-top-down` template part: a following camera, twin-stick aim, and the stage-field skill's worked example"
+title: "The top-down controller and the `stage-top-down` template part: a following camera, twin-stick aim, and the stage-field skill's worked example"
 type: feature
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["1122", "2184", "2787"]
 nick_input: none
 completed:
@@ -14,7 +14,7 @@ completed:
 
 # 3610 — The top-down controller and stage part
 
-> **Parked** (Nick, 2026-12-16, `docs/decisions.md`, D-2026-12-16.6): genre coverage waits until Shuyi Crew and Shuyi Studio are fully ready, so the sprint of 2026-12-15's free movement, its action kit and its 3D slice pause. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.3): real-time work starts once 0.1.0 is out. It no longer waits for Shuyi Crew and Shuyi Studio. It waits for the release through the tickets in `blocked_by`.
 
 ## Context
 
@@ -46,7 +46,7 @@ so the part ships before 1121 if 1121 is late.
   (ADR-0191 §2), for `TopDown`
   only (2184), with a `compile_fail` doc test for another perspective.
 - `templates/shuyi-default/stages/top-down/`: a TickSim stage on 2787's
-  `time: real` answer, a mover in a tile room,
+  `time: ticks` answer, a mover in a tile room,
   a `play.ron` scenario and a pilot. Marked hooks where 2185, 2186 and
   4102 plug in.
 - **Either order with 1120:** if 1120 is done, the stage's camera
@@ -61,6 +61,8 @@ so the part ships before 1121 if 1121 is late.
   actions only, and 1121 adds the rest.
 - The `top-down` answer in `docs/modules.ron` set to ready, and
   `skills/shuyi-stage-field/example.ron` with its `waits_for` removed.
+  **Either order with 2899:** if 2899 is done, the example is there with
+  a room moved by hand: move it onto the controller; if not, write it.
 
 **Out (do not do):**
 - Combat, shots and the HUD (2185, 2186, 4102). The platformer

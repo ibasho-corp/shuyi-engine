@@ -4,7 +4,7 @@ title: The MCP tool list's budget counts what a model reads, and rare options le
 type: infra
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -20,7 +20,7 @@ The harness audit of 2026-12-13 (see 3945's Context). Every client that
 lists the `shuyi` server's tools puts their names, descriptions and
 input schemas in the model's context on every request.
 
-- `TOOLS_LIST_BUDGET` (`crates/cli/src/mcp.rs`, 159,744 bytes) is a
+- `TOOLS_LIST_BUDGET` (`crates/cli/src/mcp.rs`, 155,648 bytes) is a
   ratchet over the whole listing, compacted output schemas included,
   about half of it. Whether Claude Code and Codex pass `outputSchema` to
   the model is not recorded. The input schemas, which the model does

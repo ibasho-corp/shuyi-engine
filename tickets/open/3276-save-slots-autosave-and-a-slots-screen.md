@@ -4,7 +4,7 @@ title: "Save slots for every game: numbered and named slots under a profile, an 
 type: feature
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: []
@@ -76,10 +76,15 @@ None.
 - Scene data (2581): the slots screen's view is plain data the `scene`
   operation reads (slot rows, cursor), so a test reads the scene, not cells
   (AGENTS.md rule 9).
+- **Either order with 4316:** if 4316 is done, a slot's save reads through
+  its `read_save` and `SaveError`; if not, 4316 moves the slots onto them.
 - **Either order with 2110:** if 2110 is done, `list()` reports a slot its
   chain can migrate as `Migratable(v)`, and loading it runs the chain; if
   not, nothing to do (2110 adds that when it lands, its Scope names this
   ticket).
+- **Either order with 4160:** if 4160 is done, an autosave as the game stops
+  goes in the screen's stop method it adds, for all four ways a game
+  stops. If not, 4160 moves it there.
 - **Either order with 4110:** if 4110 is done, add a slot write and an
   autosave as operations in its `power_cut_sequences`; if not, nothing
   to do (4110 adds them when it lands).

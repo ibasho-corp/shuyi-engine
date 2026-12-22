@@ -3,7 +3,7 @@ id: "3432"
 title: "The blind benchmark: fresh agents in empty folders get one line and an engine's link, Shuyi against Bevy, Godot and no engine named, scored on minutes, a blind judge's marks of the design, friction and lines"
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2562"]
@@ -182,6 +182,9 @@ His answers go in `docs/decisions.md` and `evals/bench/bench.ron`.
   builds a Bevy project, `godot --version`, or for `none` the first build of what was picked.
   It is read from the stream by a rule in `bench.rs`, tested on a made-up stream, so install
   friction is a number of its own, beside the total.
+
+- **Either order with 2935:** if 2935 is done, start from its rubric and from what its nine runs
+  taught about the method; if not, nothing to do (2935 then closes with this ticket's numbers).
 
 - **Either order with 3498** (shuyi new --template script; written 2026-11-28): 3498 builds beside this ticket and its scope says what it takes from here. If 3498 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3498 does its part when it lands).
 

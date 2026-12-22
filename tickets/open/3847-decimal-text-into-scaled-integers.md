@@ -1,10 +1,10 @@
 ---
 id: "3847"
-title: "Decimal text in a game's data reads exactly into a scaled integer, Dec, with no float on the way"
+title: "Decimal text in a game's data reads exactly into a scaled integer, Dec or the game's own unit type, with no float on the way"
 type: feature
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -30,8 +30,11 @@ completed:
    and `#[serde(transparent)]`, so it reads and writes its raw `i32`:
    `0.45` has no exact value in it, and a designer can't write a
    decimal at all. ADR-0180's CSV cells (`Csv<T, R>`,
-   `crates/assets/src/csv.rs:63`) are flat values. Today a game writes
-   `2345` and remembers the scale, or parses strings by hand.
+   `crates/assets/src/csv.rs:63`) are flat values. So Wurmvor Idle wrote
+   its own reader: `crates/rules/src/units/dec.rs`, 687 lines. Its
+   `Scaled` trait (`DIGITS`, `MAX_RAW`, `from_raw`, `raw`, `parse_text`)
+   lets a percent (`"62%"`), a duration (`"6s"`) or a weight read its own
+   text through one path. A `Dec` with digits alone couldn't replace it.
 5. **An example from another genre:** a tycoon game's prices in cents;
    an RPG's drop rates in tenths of a percent.
 
@@ -54,6 +57,13 @@ None.
   integer; `raw()` and `from_raw()`. A `const` assertion bounds
   `DIGITS` (at most 18). It follows ADR-0039 (`Dec` is a closed
   newtype: listed in `tools/exhaustive.ron` as `closed`, with why).
+- **A trait for a scaled unit** (`shuyi_core::Scaled`; name to taste):
+  how many digits, the largest raw value, `from_raw`, `raw`, and
+  `parse_text`, whose default reads a plain decimal. A game implements
+  it for its own percent, duration or weight and gets `Dec`'s reading,
+  writing and errors with file and line. `Dec` is its first
+  implementor. The units themselves are the game's: the engine ships no
+  percent or duration type here.
 - Serde: it reads the string `"23.45"` or the number token `23.45` in
   RON, JSON and CSV cells without passing through `f64`. Step 1 decides
   how (a visitor that takes the raw token where the format gives one,
@@ -77,7 +87,7 @@ None.
 - Changing `Fixed`'s default serialization (a break).
 - Formatting `Dec` for players (the text layer's: 4129).
 
-**Estimated size:** about 800 lines (code 300, tests 350, docs 150).
+**Estimated size:** about 950 lines (code 370, tests 420, docs 160).
 
 ## Implementation steps
 
@@ -85,7 +95,8 @@ None.
    without a float, and whether a feature such as `arbitrary_precision`
    changes other crates' behaviour in the workspace (`cargo tree -e
    features`). Record the finding in the ADR.
-2. Write `Dec` and its arithmetic.
+2. Read Wurmvor Idle's `units/dec.rs`, then write the trait, and `Dec`
+   and its arithmetic.
 3. Write its serde and the `fx::decimal` module.
 4. Add golden round trips in the three formats, and a row in
    `shuyi_assets::golden` if a format's decode changes.
@@ -95,6 +106,8 @@ None.
 
 - [ ] `"23.45"` and `23.45` read to `Dec::<2>::from_raw(2345)` in RON, JSON and a CSV cell.
 - [ ] `23.456` into `Dec<2>` is an error naming the file and line.
+- [ ] A test's own unit type that reads `"62%"` through the trait works in RON and a CSV cell, and `"62"` or `"620%"` into it is an error naming the file and line.
+- [ ] The completion notes say which lines of Wurmvor Idle's `units/dec.rs` this lets it delete, and which it can't.
 - [ ] A value read and written back is byte-equal to its input for every golden case.
 - [ ] `0.45` into `Fixed<8>` through `fx::decimal` is an error; `0.5` reads to 128.
 - [ ] No `f32` or `f64` appears in the path (`cargo xtask check-layers`' float ban passes on `shuyi-core`).

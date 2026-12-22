@@ -3,7 +3,7 @@ id: "3726"
 title: "MCP `start` with `replay: true` rebuilds the game and plays the session's steps again on the new build, saying where it first differs"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2357", "3414", "3724"]

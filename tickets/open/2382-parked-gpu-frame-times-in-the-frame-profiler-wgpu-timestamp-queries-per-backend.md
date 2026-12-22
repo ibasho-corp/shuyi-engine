@@ -4,7 +4,7 @@ title: "GPU frame times in the frame profiler: wgpu timestamp queries per backen
 type: feature
 milestone: "Engine: debug view"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2325", "3034", "2018", "3325", "3326"]

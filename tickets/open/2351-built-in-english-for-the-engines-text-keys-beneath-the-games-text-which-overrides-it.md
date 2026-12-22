@@ -3,7 +3,7 @@ id: "2351"
 title: "Built-in English for the engine's text keys, beneath the game's text, which overrides it"
 type: feature
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -45,10 +45,10 @@ Shuyi today (checked 2026-10-21):
   when the game's English lacks it, and `Ctx::text`
   (`crates/ui/src/ctx.rs:369`) panics in debug builds.
 - So every game copies them by hand. `examples/hello-grid/files/en.ron`
-  holds 84 of the 87. Both templates
-  (`templates/blank/crates/game/files/en.ron`,
-  `templates/grid/crates/game/files/en.ron`) copy the three `keys.*`
-  and leave out `profile.numbered`, so a new game's first profile is
+  holds 84 of the 87. The template's base
+  (`templates/shuyi-default/base/crates/game/files/en.ron`, which every
+  game made with `shuyi new` starts from) copies the three `keys.*`
+  and leaves out `profile.numbered`, so a new game's first profile is
   called "profile.numbered" (`numbered_profile`,
   `crates/ui/src/ctx.rs:859`).
 - The words exist, for the engine's tests only:
@@ -151,12 +151,12 @@ None.
     (82 today). Its comments say which engine keys it keeps and why. It
     keeps its own words for `profile.title` ("Profiles") and
     `profile.question.delete`, which shows that a game's key wins;
-  - both templates. The grid template's `Data::load`
-    (`templates/grid/crates/game/src/lib.rs:95`, its `Lang::new` at
-    line 119) makes the call. The blank template gets it through
-    `BasicData::load` (`crates/ui/src/basic.rs`, 2511, its `Lang::new`),
-    which it uses. Both `en.ron` drop the three `keys.*`
-    lines. `layout.arrows` stays: it names their keymap's layout
+  - the template (`templates/shuyi-default`). Every game it makes loads
+    its text through `BasicData::load` (`crates/ui/src/basic.rs`, 2511,
+    its `Lang::new`), stage or not, so the call goes there. The base's
+    `en.ron` drops the three `keys.*` lines, and any `pause.*` or
+    `over.*` line equal to the engine's. The stages' `en.ron` hold no
+    `keys.*`. `layout.arrows` stays: it names their keymap's layout
     (`files/keymap.ron`). This also gives a new game's first profile
     its name, "Player 1".
 - **An ADR** (the next free number, `write-adr` skill): the engine's
@@ -167,6 +167,12 @@ None.
 - `docs/formats.md`, its **A language pack** bullet: one sentence on
   `LangPackRon::with_engine_english`.
 - **Either order:**
+  - **4163:** if 4163 is done, one function in `shuyi_assets::lang` reads
+    a game's English and its packs: lay the engine's English beneath the
+    game's there, not at each `Lang::new`. If not, 4163 does.
+  - **4083:** if 4083 is done, move the English of its title menu and
+    credits here too. If not, nothing to
+    do: 4083 then finds the engine's English and copies no text.
   - **2511** (done): `BasicData::load` builds its `Lang` with
     `with_engine_english`, as the bullet above says.
   - **From 2226 (done)** (language tags and a source language the game
@@ -238,17 +244,27 @@ None.
     (`keys.not_mapped`, …) must be in the game's file: change that line,
     and the book's `site/snippets/files/en.ron` if it no longer needs
     them.
+  - **Either order with 4073** (`check` draws every screen and names each
+    missing text key): if 4073 is done, its test also shows that an
+    engine key the game's file lacks is no error; if not, nothing to do
+    (4073 reads the merged English when it lands).
   - **2227** (parked, PO files): if it is done, `write_po` writes a
     key whose English is the engine's (`Lang::is_engine`) with
     `#: engine` in place of the game's `ui.ron`; if not, nothing to do
     (2227's clause does it).
 
 - **Either order with 3276** (Save slots for every game; written 2026-11-28): 3276 builds beside this ticket and its scope says what it takes from here. If 3276 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3276 does its part when it lands).
+- **Either order with 4080** (the six default moves can be rebound): if
+  4080 is done, `UiAction` names six keys of its own,
+  `key_bindings.action.up`, `.down`, `.left`, `.right`, `.confirm` and
+  `.cancel`. They are the engine's: move their English here from the
+  template's `en.ron` and the examples'. If not, nothing to do (4080 puts
+  them in the engine's file).
 
 **Out (do not do):**
 - The engine's words in other languages (2352, parked).
 - Keys a game names, which stay the game's: `key_bindings.action.*` (a
-  `KeyRow`'s label), `key_bindings.dialogue_log` (a `RowGroup::Shared`
+  `KeyRow`'s label; but for 4080's six of `UiAction`, above), `key_bindings.dialogue_log` (a `RowGroup::Shared`
   heading), `layout_picker.legend.*`, layout names from the keymap file
   (`layout.arrows`, `layout_picker.right_handed`), and the labels of
   rows the game adds (`options.row.key_bindings`, `options.row.theme`,
@@ -284,8 +300,9 @@ None.
 5. Change `Ctx::text`'s debug message.
 6. Add `Part::Engine` to `lang-status`, its `--only engine`, the parse
    error and the two usage lines.
-7. Move hello-grid and both templates to the call, and trim their
-   `en.ron`. Add the templates' profile test.
+7. Move hello-grid and `BasicData::load` to the call, and trim
+   hello-grid's and the template base's `en.ron`. Add the template's
+   profile test.
 8. Write the ADR and the line in `docs/formats.md`; do the either-order
    items that apply.
 9. Run the gates, the templates job's commands included.
@@ -314,7 +331,7 @@ None.
       and `--only ui` split the two, and its usage lines name `engine`.
 - [ ] hello-grid's `en.ron` has no line equal to the engine's, and its
       snapshots don't change.
-- [ ] A game made from each template names its first profile
+- [ ] A blank game and a grid game made by `shuyi new` name their first profile
       "Player 1", and the CI templates job passes.
 - [ ] `shuyi-ui` still builds for `thumbv7em-none-eabihf`.
 - [ ] The ADR is merged. The PR says what changes for the game:
@@ -348,7 +365,8 @@ None.
   `cargo xtask check-no-std` (which reads `src/`) doesn't see its
   `std::fs`.
 - Snapshot: the toy's and hello-grid's frame snapshots, unchanged.
-- Template: in each template's `crates/game/tests/it/main.rs`, a fresh
+- Template: in the base's `crates/game/tests/it/main.rs`
+  (`templates/shuyi-default/base`), which every kind of game gets, a fresh
   harness's first profile (`h.ctx().profiles().all()[0].name`) is
   "Player 1".
 

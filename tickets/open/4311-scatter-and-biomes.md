@@ -4,10 +4,10 @@ title: "Things scattered by rules: props placed over a map by density, noise, sl
 type: feature
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2119"]
+blocked_by: ["2119", "2221"]
 nick_input: none
 completed:
 ---
@@ -45,6 +45,9 @@ None.
   3155's terrain when 3D is there.
 - `shuyi bake --scatter` writes the list into the map, or a game runs it
   at load.
+- **Either order with 4320:** if 4320 is done, noise has no tile that is
+  the same for every seed, and nothing more is needed; if not, 4320 writes
+  this ticket's golden placements again.
 
 **Out (do not do):**
 - layouts of rooms and caves (2119);

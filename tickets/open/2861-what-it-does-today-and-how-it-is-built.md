@@ -3,7 +3,7 @@ id: "2861"
 title: "One honest page: what Shuyi does today, what it doesn't yet, how it is built, where it came from, and how to contribute"
 type: feature
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2859"]
@@ -57,9 +57,9 @@ the sentence that is wrong. No technical questions.
     not yet finished (3553); and the legal stance on agent-written code:
     a one-page policy and a check against pasted license text
     (`D-2026-12-19.4`, 2847).
-  - **Either order with 2889:** if 2889 is done, *How it is built*
+  - **Either order with 2887:** if 2887 is done, *How it is built*
     links the README's section and says the same about the gates and
-    the limits; if not, nothing to do (2889 links this page once it
+    the limits; if not, nothing to do (2887 links this page once it
     exists).
   - **Where it came from:** carved out of a commercial, closed tactics
     game that is its first user; the engine is MIT OR Apache-2.0, no paid

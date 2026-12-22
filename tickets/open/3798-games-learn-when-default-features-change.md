@@ -4,7 +4,7 @@ title: "A game that names the engine's default features by hand learns when they
 type: feature
 milestone: After MVP
 tier: 0
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -107,7 +107,7 @@ None.
   answer's fields.
 
 **Out (do not do):**
-- `shuyi doctor` (it checks the machine; 3744 changes its `rust`
+- `shuyi doctor` (it checks the machine; 3747 changes its `rust`
   check).
 - Reading the old free-prose lines (3084's): only the fixed form is
   read.

@@ -4,7 +4,7 @@ title: "Skins skip world items outside the camera, and a map's levels load and d
 type: feature
 milestone: "Engine: real time"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["1120", "1124"]

@@ -3,7 +3,7 @@ id: "2607"
 title: "Parked: Saves sync through a store-neutral cloud layer with a conflict screen, and the web build asks to keep its storage"
 type: feature
 milestone: "Parked: networking"
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["3527"]

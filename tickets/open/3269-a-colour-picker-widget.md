@@ -3,7 +3,7 @@ id: "3269"
 title: "A colour picker widget: a swatch grid of the palette's colours, and a stepped hue, saturation and value picker with a hex field, in integers"
 type: feature
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3230", "3232"]

@@ -4,7 +4,7 @@ title: "A storage read that fails never lets the next write shrink the save: a m
 type: bug
 milestone: After MVP
 tier: 0
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []
@@ -64,10 +64,15 @@ None.
 - `fatal` added to the crash report's round-trip generator.
 - A source scan listing every `storage.read(` in `shuyi-ui` and
   `shuyi-platform`, so a new store must join the model.
+- **Either order with 4316:** if 4316 is done, a game's kept save is one
+  more store that never writes after a failed read: list its read in the
+  scan and run the model over it; if not, 4316 adds both.
 
 **Out (do not do):**
-- The tutorial's save (2878 keeps it, in `site/tutorial/`, not an
-  engine crate; its own Out leaves the engine's stores to the engine).
+- The level select's progress (`crates/ui/src/screens/levels.rs`), which
+  2878 fixes. The scan below still lists its `storage.read(`. **Either
+  order with 2878:** if 2878 is done, the scan's entry says it copies a
+  text it can't use; if not, 2878 keeps the entry true.
 - Save migrations (2110).
 - Resetting a store whose text reads but doesn't parse.
 - Any change to the `Storage` trait.

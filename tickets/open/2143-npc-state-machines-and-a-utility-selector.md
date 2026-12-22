@@ -4,7 +4,7 @@ title: A game writes NPC and enemy behaviour as a deterministic state machine, a
 type: feature
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
@@ -56,6 +56,10 @@ This works today in turn games and in tick games (`TickSim`,
 `crates/core/src/tick.rs`; the `fixed-ticks` answer of
 `docs/modules.ron` is ready). It needs none of the parked real-time
 chain (1119, 1120, 1122).
+
+Two open tickets are about states too. 2167 adds `Phase<S>` with enter
+and exit hooks, for a game's phases. 2155 puts phases in the opt-in ECS,
+and an entity's own state there is this ticket's `Machine`.
 
 ## Nick input
 
@@ -125,6 +129,15 @@ None.
   which of a few states an NPC wants, and `Machine::go` takes it there;
   the rules handle what must happen whatever the scores say (stunned
   on a hit, back to patrol after a time).
+- **Many things at once:** the pass over them stays the game's, walking
+  its things in id order (an `Arena`'s order) and matching each `Switch`.
+  The module's docs show it in a few lines.
+- **Which to use,** a small table in the module's docs: `Machine` for one
+  thing's state (a guard, a shopkeeper), `Phase` for a game's phases, the
+  screen stack for menus and pause.
+- **Either order with 2167:** if 2167 is done, the table links its
+  `Phase`, and its phase's docs link here; if not, the table says that
+  phases come with 2167, and 2167 adds the links.
 - **New public types follow ADR-0039:** `Machine`, `Transitions`,
   `Selector` and `SelectorFile` are `#[non_exhaustive]` with the
   constructors above. `Rule`, `In`, `When`, `Switch` and `Pick` are
@@ -153,6 +166,8 @@ None.
   response curves in `Fx`; it may use `Selector` when it is unparked.
 - Search bots for turn games (2113). They play a whole game; this
   ticket is for things inside one.
+- A game's phases with enter and exit hooks (2167), and states over an ECS
+  (2155).
 - Story variables, event sequences and quests (2140, 2141, 2178, 2177), and stats
   and effects (2142). A game can drive a machine from them; none of them
   is needed here.
@@ -229,6 +244,8 @@ and its tests) into a new ticket that names this one as done.
       the heap's calls with `shuyi-alloc-count` (a new dev-dependency of
       `shuyi-core`), as `crates/assets/tests/walk_alloc.rs` does, one
       test to its file.
+- [ ] A pass over an arena of things, each with a `Machine`, meets their
+      switches in id order, and two runs give one list of hashes.
 - [ ] The golden table `fsm` passes natively and on wasm32 in CI's
       `determinism` job.
 - [ ] `cargo xtask check-layers` passes with no new outside crate for

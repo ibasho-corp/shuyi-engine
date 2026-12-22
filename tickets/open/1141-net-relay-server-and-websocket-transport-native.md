@@ -4,7 +4,7 @@ title: "Networking, step 2: friend rooms by invite code, a relay room kind in sh
 type: feature
 milestone: "Engine: networking"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["1140", "2613", "2616", "2617"]
@@ -28,8 +28,8 @@ or shrunk in 2026, so we don't depend on one.
 
 Nick's decision of 2026-11-25 (`docs/decisions.md`) unparked an online
 example, trails, played in rooms of a server with quick play (ADR-0155).
-That work builds what this ticket needed underneath it, so this ticket
-stays parked and builds on it:
+That work builds what this ticket needed underneath it, and this ticket
+builds on it:
 
 - `shuyi-server` (2616): a tokio listener with WebSocket, optional TLS
   (rustls on ring, 2640), limits on connections, addresses and messages,

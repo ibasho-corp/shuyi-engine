@@ -3,10 +3,10 @@ id: "3068"
 title: "A monotonic clock for the web build: the pacer reads performance.now() through a JS plugin of our own"
 type: bug
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
-blocked_by: ["3067"]
+blocked_by: ["3067", "3086"]
 nick_input: none
 completed:
 ---
@@ -44,6 +44,11 @@ smaller one the same way.
 
 `performance.now()` counts milliseconds from the page's time origin and
 never goes back. Every browser the web build runs in has it.
+
+**3086 comes first.** Today the web's launch seed is made from the frame's
+time, which is `Date.now()`. After this ticket that time starts near 0 on
+every page load, so launches would share a few seeds, as they do on
+desktop. 3086 takes the seed from the system's time instead, on both.
 
 ## Nick input
 

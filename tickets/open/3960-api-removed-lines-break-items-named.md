@@ -4,7 +4,7 @@ title: "`cargo xtask api` fails a removed listing line no ticket names, and a `B
 type: infra
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

@@ -4,7 +4,7 @@ title: "Example: a match-3 on the turn path, with swaps, chains, refills from a 
 type: feature
 milestone: "Engine: examples"
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: ["2114"]
@@ -32,7 +32,8 @@ small working games it keeps up to date:
 
 What Shuyi has today:
 
-- one example, `examples/hello-grid`: a turn game on a grid map, with a
+- three examples: `examples/snake`, `examples/trails` (played online) and
+  `examples/hello-grid`, a turn game on a grid map, with a
   Harness playthrough, bots, replay determinism and `frame-png`
   snapshots (`tests/it/`). Its code is about 1 900 lines and its tests
   about 1 800 (2512's count);
@@ -54,9 +55,6 @@ What Shuyi has today:
 - the one-bit renderer (`crates/ui/src/frame/onebit.rs`) draws the
   Playdate's 50 × 15 cells. It draws a colour that is not an ink white
   or black by its brightness, so a tint alone may not show;
-- the `wasm` job of `.github/workflows/ci.yml` and
-  `.github/workflows/pages.yml` name `examples/hello-grid` by hand, so
-  each new example needs steps there;
 - the short path a small game is written on (2511, ADR-0036):
   `BasicGame::with_own`, whose `Own<T>` reader is
   `fn(&Bundle) -> Result<T, Vec<ContentError>>`, with `.console` and
@@ -101,10 +99,17 @@ None.
 
 ## Scope
 
-The whole example is about three PRs of about 600 lines each (hello-grid
-is far larger). This ticket's PR is part 1: the rules, pure and tested.
-The same PR writes parts 2 and 3 as tickets, from the scope below, so
-each part is one PR.
+The whole example is about 1,800 lines (hello-grid is far larger), and
+one PR may have 1,500 (`tickets/README.md`). So it is two PRs. This
+ticket's PR is parts 1 and 2: the rules, pure and tested, and the game
+that plays them. The same PR writes part 3 as a ticket, from the scope
+below.
+
+**Estimated size:** about 1,200 lines for parts 1 and 2 (code 650, tests
+450, docs 100).
+
+**Split:** if part 1 alone passes 900 lines, stop there, and write part 2
+as a ticket too.
 
 **In (part 1, this PR):**
 - **`examples/match-three`** (package `match-three`), a library crate
@@ -168,13 +173,12 @@ each part is one PR.
     goal, `Lost { score }` when the moves run out first;
   - **`Greedy`**, a `Bot`: the swap whose first step clears the most
     gems, ties to the first in `legal_commands`.
-- **The two follow-up tickets** below, written with the `write-ticket`
-  skill. Each keeps the milestone this ticket has once unparked and
-  `status: todo`. Part 2 is blocked by this ticket; part 3 by part 2.
-  Each says what changed since this ticket was written (which
-  either-order tickets are done).
+- **The follow-up ticket** for part 3, written with the `write-ticket`
+  skill. It keeps this ticket's milestone, with `status: todo`, and is
+  blocked by this ticket. It says what changed since this ticket was
+  written (which either-order tickets are done).
 
-**Part 2 (a follow-up ticket): the match-3 played.**
+**In (part 2, this PR): the match-3 played.**
 - **The game on 2511's short path:** `pub fn game() -> BasicGame<UiAction,
   Levels>` made with `BasicGame::with_own(.., levels, ..)` and
   `.console(ConsoleSpec::text(50, 15))`; `src/main.rs` calls
@@ -256,17 +260,9 @@ each part is one PR.
   wasm32-wasip1 -p <example> --no-default-features --test golden` step
   in the `determinism` job). If 2527 is done, `shuyi soak` over 20
   seeds.
-- **CI and Pages,** either order with the other examples (2735, 2737,
-  2738, 2739 and 2740): if the `wasm` job of `.github/workflows/ci.yml`
-  and `.github/workflows/pages.yml` still name each example by hand
-  (today `examples/hello-grid` alone), change both to a loop over every
-  `examples/*/shuyi.ron` that has a `web` section:
-  `cargo shuyi check --target all` and `cargo shuyi web --release` in
-  each folder, an uploaded artifact per example, and in `pages.yml`
-  each `dist/web` copied to a folder named after the example, with a
-  line on the index page from its `web.title`. The `run-gates` skill's
-  web-build step loops the same way. If an earlier example made the
-  loop, nothing changes. The example gets its card,
+- **CI and Pages** loop over every `examples/*/shuyi.ron` already, so this
+  example, like the others planned (2735, 2737, 2738 and 2740), changes
+  no workflow for them. The example gets its card,
   `site/content/examples/<name>.md` (2801, done); 2019's `web-render` job (done) boots it too: it loops over the examples as `pages.yml` does.
 - **A README** in hello-grid's form: how to run it, its files, its
   targets, what each part of the engine does in it, and its own lines
@@ -294,8 +290,7 @@ each part is one PR.
   passes on it. `cargo xtask eval-reference match-three` passes and CI's `eval` job grades it (3421's `--all` grades every task with a reference).
 
 **Out (do not do):**
-- in this PR, anything of parts 2 and 3 beyond writing their tickets: no
-  screen, binary, tools, `shuyi.ron`, CI or README;
+- in this PR, anything of part 3 beyond writing its ticket;
 - special gems (line clears, bombs), blockers, goals other than points,
   and timed modes: follow-ups if a game asks;
 - smooth falls on a sprite skin (2109's tweens), and shake or flash on a
@@ -325,9 +320,11 @@ each part is one PR.
    clears, falls, fills, the redraw, `check`, `apply`,
    `legal_commands`, `outcome`, `Sides`, then `Greedy`.
 4. Write `src/rules/tests.rs` and the property tests.
-5. Write the part 2 and part 3 tickets (the `write-ticket` skill),
-   checking which either-order tickets are done by then.
-6. Run the gates. Say the PR's changed lines in its body.
+5. Write part 2: the game, its screen and its look, then its tools, its
+   targets and its tests, then the card and the README.
+6. Write the part 3 ticket (the `write-ticket` skill), checking which
+   either-order tickets are done by then.
+7. Run the gates. Say the PR's changed lines in its body.
 
 ## Acceptance criteria
 
@@ -342,8 +339,12 @@ each part is one PR.
       with no rules error, each game ending within its moves.
 - [ ] A game's commands, applied twice to `Board::new` with the same
       level and seed, give the same events and the same `state_hash`.
-- [ ] The part 2 and part 3 tickets are in `tickets/open/`, with the
-      scope above and their `blocked_by`.
+- [ ] A Harness playthrough from seed 0, through actions only, plays a
+      level to its end, and the panel shows the rules' score.
+- [ ] `cargo shuyi check --target all` passes, `shuyi export playdate`
+      builds the game, and the web build plays.
+- [ ] The part 3 ticket is in `tickets/open/`, with the scope above and
+      its `blocked_by`.
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required

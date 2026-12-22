@@ -4,7 +4,7 @@ title: "Tune presets: title, level, boss, victory and game-over tunes and jingle
 type: feature
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3802", "2384"]

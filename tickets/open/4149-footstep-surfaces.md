@@ -4,7 +4,7 @@ title: "Footsteps by surface: the ground under a character names a surface, and 
 type: feature
 milestone: "Engine: real time"
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2104", "1124"]

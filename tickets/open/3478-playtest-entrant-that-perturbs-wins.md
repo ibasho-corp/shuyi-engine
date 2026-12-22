@@ -4,7 +4,7 @@ title: "Wins seed the playtest: an entrant that plays a known win with one step 
 type: feature
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3477"]
@@ -22,7 +22,7 @@ it. A win that no small change survives is a knife-edge level. A
 perturbation that panics or makes a refused command change the state is
 a bug.
 
-3477 keeps a game's wins (`wins.ron`). Shuyi's playtest entrants
+3477 keeps a game's wins (a `play.ron` scenario with a `record:`). Shuyi's playtest entrants
 (`shuyi_core::bots::playtest::Entrant`) are bots; none starts from a
 known line.
 
@@ -46,7 +46,7 @@ None.
 - `playtest::perturbed_entrant(name, start, commands, measure)`: an
   `Entrant` over one stage.
 - The grid stage's playtest plan gains an entrant `win-perturbed` from
-  the first win in `wins.ron` (3477), with a `Rate` check of band 0–100
+  the first `play.ron` scenario that has a `record:` (3477), with a `Rate` check of band 0–100
   that never fails. The report shows the share of tries that still win.
 - `skills/shuyi-balance-bots`: reading a low survival share.
 

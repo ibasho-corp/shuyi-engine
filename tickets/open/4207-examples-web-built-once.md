@@ -1,10 +1,10 @@
 ---
 id: "4207"
-title: "The examples' web releases are built once: drop the wasm job's duplicate build loop and its unread artifact"
+title: "CI builds the examples' web releases once, and the site's demos are optimized as an exported game is"
 type: infra
 milestone: After MVP
 tier: 2
-model: haiku-5.5 / gpt-6-luna
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []
@@ -12,7 +12,7 @@ nick_input: none
 completed:
 ---
 
-# 4207 — The examples' web releases are built once: drop the wasm job's duplicate build loop and its unread artifact
+# 4207 — The examples' web releases are built once, and the site's demos are optimized
 
 ## Context
 
@@ -36,6 +36,16 @@ reader of `examples-web` (2739's completion notes said so too: "nothing
 reads" it). So every code run pays three release wasm links twice, about
 4.7 job-minutes.
 
+**The site's demos aren't optimized.** `.github/workflows/pages.yml` runs
+`cargo shuyi web --release` for the examples (line 174) and the
+tutorial's steps (line 193), and never installs Binaryen, as `export.yml`
+(lines 98-103) does. Pages run 50916379764's log says `wasm-opt isn't
+installed` 13 times: 3 examples and 10 steps. Nobody read it, as a
+missing `wasm-opt` fails a build only when the export asks for it
+(`require_wasm_opt`, `crates/cli/src/web.rs:492`). So players on the
+website download a bigger game than an export gives: Hello, Grid's
+published program was 4,931,064 bytes.
+
 **Either order with 3909:** if 3909 is done, `web-render` still feeds the
 coverage job as 3909 left it, with the needle checks added here; if not,
 3909 keeps the needle checks in `web-render`'s loop when it moves
@@ -53,6 +63,12 @@ None.
 - Move the three `NOTICES.txt` needle checks into `web-render`'s loop,
   right after its `cargo shuyi web --release`.
 - Keep `wasm`'s check, verify and wasm clippy steps.
+- `pages.yml` installs Binaryen as `export.yml` does, before it builds
+  the examples, and prints `wasm-opt --version`, which fails the job when
+  it is missing.
+- The two build steps of `pages.yml` keep the builds' output, and fail
+  when it holds `wasm-opt isn't installed` or `wasm-opt failed`. No new
+  flag on `shuyi web`.
 
 Before (`wasm`, 23 lines):
 
@@ -88,7 +104,7 @@ About 25 lines removed, 3 added, and the comment above the step (ticket
 **Out (do not do):**
 - A faster `ci-web` profile (no LTO, more codegen units) for boot-only
   checks: a separate, measured change if wanted; not here.
-- `pages.yml`'s own build.
+- What `pages.yml` builds, or when.
 
 ## Implementation steps
 
@@ -98,8 +114,13 @@ About 25 lines removed, 3 added, and the comment above the step (ticket
    the ledger's tolerance, `cargo xtask ci-jobs --measure` after merge
    updates it (note it in the completion notes).
 
+4. `pages.yml`: Binaryen, then the check of the output.
+
 ## Acceptance criteria
 
+- [ ] A Pages run's log holds no `wasm-opt` warning (the first run on
+      `main` after the merge, or a dispatched one), and the notes give
+      Hello, Grid's published size before and after.
 - [ ] `grep -n "examples-web\|web-builds" .github/workflows/ci.yml` finds
       nothing.
 - [ ] `web-render` still fails when a build's `NOTICES.txt` lacks a

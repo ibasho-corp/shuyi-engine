@@ -4,7 +4,7 @@ title: "Example: a side-view cave with creatures that climb and reach, and the p
 type: feature
 milestone: "Engine: procedural animation"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2703", "1121", "1127", "1134", "2004"]

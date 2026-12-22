@@ -4,10 +4,10 @@ title: "3D output quality: anti-aliasing, HDR colour with tonemapping and exposu
 type: feature
 milestone: "Engine: 3D"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["3103", "3104", "3227"]
+blocked_by: ["3103", "3104", "3124", "3227"]
 nick_input: none
 completed:
 ---

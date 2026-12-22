@@ -4,10 +4,10 @@ title: "2D skeletal animation: bones, slots and clips in fixed point, mixing two
 type: feature
 milestone: "Engine: animation"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["1119", "1120", "1123", "2109", "2335", "2337"]
+blocked_by: ["1120", "1123", "2109", "2335", "2337"]
 nick_input: none
 completed:
 ---
@@ -128,7 +128,7 @@ None.
 ## Implementation steps
 
 1. Read ADR-0010 §7, 2335's rotated sprites and `shuyi_core::angle`,
-   2222's `Atlas` and 1123's importers, 2109's `shuyi_core::ease`, and 1119's `Fx`. Check
+   2222's `Atlas` and 1123's importers, 2109's `shuyi_core::ease`, and 2139's `Fx`. Check
    whether 2364 or 2104 is done (`crossed`).
 2. Write the ADR.
 3. Write the rig types, `RigRon`, its checks and its `Encode`, with

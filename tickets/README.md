@@ -81,12 +81,10 @@ and OpenAI second. Choose the model for your current harness; do not run both.
 
 | Recommendation (`model` value) | Use for |
 | ------------------------------ | ------- |
-| `haiku-5.5 / gpt-6-luna` | Mechanical renames, file moves, small data edits |
-| `sonnet-5.5 / gpt-6.1-terra` | Specified changes, existing patterns, clear bug fixes |
-| `opus-5.5 / gpt-6.2-sol` | Architecture, tricky invariants, work across crates, design facilitation |
-| `fable-5.2 / gpt-6.3-astra` | Story, dialogue, character voice, art direction |
+| `sonnet-5.6 / gpt-6.1-terra` | Specified changes, existing patterns, clear bug fixes, mechanical renames, file moves, small data edits |
+| `opus-5.6 / gpt-6.2-sol` | Architecture, tricky invariants, work across crates, design facilitation, story, dialogue, character voice, art direction |
 
-These are Nick's paired routing preferences (decision of 2026-12-13), not
+These are Nick's paired routing preferences (decision of 2026-12-21), not
 benchmark equivalence or guaranteed availability. They are recommendations,
 not a requirement to switch providers. Use the available member of the pair,
 or an explicitly chosen override. The `model` field is a human-readable pair,
@@ -95,9 +93,8 @@ and the ticket lint accepts the older pairs in `done/` only.
 
 `effort` is the session's effort setting, chosen by whoever starts the
 session; skills and tickets add no "be careful" wording on top of it. It is
-separate from the model: high effort on an Opus/Sol ticket still recommends
-Opus/Sol, and complexity alone never changes that recommendation to
-Fable/Astra. Use the closest supported effort setting in the current harness.
+separate from the model: high effort alone never moves a ticket from
+Sonnet/Terra to Opus/Sol. Use the closest supported effort setting in the current harness.
 
 ## Frontmatter
 
@@ -108,7 +105,7 @@ title: Short imperative title
 type: feature        # feature | infra | decision | bug | research
 milestone: MVP       # MVP | After MVP | Parked: styles | Parked: networking | Parked: 3D | …
 tier: 1              # 0 | 1 | 2 | 3: the tiers below
-model: opus-5.5 / gpt-6.2-sol # choose one complete pair above
+model: opus-5.6 / gpt-6.2-sol # choose one complete pair above
 effort: high         # low | medium | high | xhigh | max
 status: todo         # todo | in-progress | blocked | done
 blocked_by: ["2002", "game#1131"]  # this repo's ids, game#NNNN for the game's, crew#NNNN for Shuyi Crew's

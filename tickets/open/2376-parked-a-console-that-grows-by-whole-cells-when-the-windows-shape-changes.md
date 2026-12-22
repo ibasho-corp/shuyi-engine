@@ -4,7 +4,7 @@ title: "A console that grows by whole cells when the window's shape changes: an 
 type: feature
 milestone: "Engine: accessibility"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: ["2323", "2333"]

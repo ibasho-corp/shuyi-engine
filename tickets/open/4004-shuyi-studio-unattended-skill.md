@@ -1,10 +1,10 @@
 ---
 id: "4004"
-title: "The shuyi-studio skill: one brief to a finished game with no one to ask, over hours, with state files re-read after each reset"
+title: "The shuyi-unattended skill: one brief to a finished game with no one to ask, over hours, with state files re-read after each reset"
 type: feature
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: ["4002", "4003", "3745", "3481", "3487"]
@@ -12,7 +12,7 @@ nick_input: none
 completed:
 ---
 
-# 4004 — The shuyi-studio skill
+# 4004 — The shuyi-unattended skill
 
 ## Context
 
@@ -35,9 +35,10 @@ repositories*).
 ## Scope
 
 **In:**
-- `skills/shuyi-studio/SKILL.md`, in the skill pack and named in one
+- `skills/shuyi-unattended/SKILL.md`, in the skill pack and named in one
   line of `templates/shuyi-default/base/AGENTS.md` (beside 3745's
-  pointer). It covers:
+  pointer). The name and the text never say shuyi-studio or shuyi-crew
+  (`cargo xtask check-siblings`, ADR-0248). It covers:
   1. `DESIGN.md` from the brief, with the bar in `play.ron`'s `ship:`
      section (4002);
   2. `PROGRESS.md`, `BUGS.md` and `DECISIONS.md`, re-read at the start
@@ -59,14 +60,15 @@ repositories*).
 
 ## Implementation steps
 
-1. Write the skill and its state-file templates under `skills/shuyi-studio/`.
+1. Write the skill and its state-file templates under `skills/shuyi-unattended/`.
 2. Add the `AGENTS.md` line in the template.
 3. Write `example.ron` exercising `verify --complete` and `tour` on a fresh game.
 
 ## Acceptance criteria
 
 - [ ] `check-skills` passes with the worked example.
-- [ ] `cargo xtask check-siblings` passes: no Shuyi Crew in shipped files.
+- [ ] `cargo xtask check-siblings` passes: no Shuyi Crew and no Shuyi
+      Studio in shipped files.
 - [ ] The sprint's dry run's agent writes and re-reads the state files (seen in its log).
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).

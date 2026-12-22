@@ -3,7 +3,7 @@ id: "2353"
 title: "A generated pseudo-language and a Harness walk over every screen for cut text and text not from a key"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2511"]
@@ -12,7 +12,6 @@ completed:
 ---
 
 # 2353 — A generated pseudo-language and a walk over every screen
-> **Sprint of 2026-12-15:** **Either order with 4003:** if 4003 is done, `shuyi tour` reports this ticket's cut-text check; if not, 4003 uses its own check, and this ticket replaces it.
 
 
 ## Context
@@ -125,6 +124,9 @@ None.
     `with_pseudo` after `with_engine_english`, so the engine's own keys
     get pseudo text too, and the users below do so; if not, 2351 puts
     its `with_engine_english` calls before `with_pseudo`.
+  - **Either order with 4163:** if 4163 is done, a short-path game's packs
+    are read by its one function in `shuyi_assets::lang`: `BasicData` adds
+    the pseudo pack to what that function gives. If not, 4163 does.
   - `LangPack::texts(&self) -> impl Iterator<Item = (&str, &str)>`: key
     and text of every screen and data entry and every one-text line, for
     the walk to name a key.
@@ -257,6 +259,11 @@ None.
   and the templates (steps 5 and 6) go to a follow-up ticket written
   with the `write-ticket` skill (After MVP, blocked by 2353), with
   their acceptance criteria. The PR says so.
+
+- **Either order with 4073** (`check` draws every screen a game lists): if
+  4073 is done, the walk turns on its collector in `Ctx::text`, so a
+  missing key is one more problem it lists and doesn't end the walk; if
+  not, nothing to do (4073 turns it on here when it lands).
 
 - **Either order with 3483** (Frame lint; written 2026-11-28 from the analysis of other engines): 3483 builds beside this ticket and its scope says what it takes from here. If 3483 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3483 does its part when it lands).
 

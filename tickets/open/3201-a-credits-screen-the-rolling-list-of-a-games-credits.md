@@ -4,7 +4,7 @@ title: "A credits screen: the rolling list of a game's credits, grouped, with ti
 type: feature
 milestone: After MVP
 tier: 0
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -85,6 +85,10 @@ None.
   this screen instead of writing one), and the book's
   `site/content/learn/book/games-and-screens.md`, *The engine's own
   screens and widgets*.
+
+**Either order with 4083:** if 4083 is done, a new game's title opens a
+plain credits screen of its own: open this one there and delete the plain
+one. If not, 4083 opens this one from the start.
 
 **Either order with 2351:** if 2351 is done, the credits keys' English
 goes in its engine English file; if not, put it in

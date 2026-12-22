@@ -3,7 +3,7 @@ id: "2527"
 title: "shuyi soak: a seeded bot plays random legal commands, the state is saved and reloaded at every step, the TurnRules contract and the game's invariants are checked, and a failure shrinks to a short record"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
@@ -320,6 +320,12 @@ least 1), and `HelloTools::soak` is wired the same way
 (`docs/contract.md` says its tools write every op). `tests/it/contract.rs`
 soaks 20 seeds through `soak::soak`, as its other tests call `playtest`
 and `replay`.
+
+- **Either order with 4078:** if 4078 is done, `play` also stops at its
+  limit of commands within one turn, and reports it as `playtest` does
+  (`play` stops only on the outcome or the turn, so a free command chosen
+  again and again never ends); if not, nothing to do (4078 moves the soak
+  onto its limit when it lands).
 
 **From 1134 (done):** `skills/shuyi-test/SKILL.md` gets a short section
 (soak in CI; a shrunk record turned into a regression test with

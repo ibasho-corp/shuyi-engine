@@ -366,7 +366,7 @@ mod tests {
     fn parse(id: &str, folder: Folder, extra: &str) -> Ticket {
         let mut fields = format!(
             "id: \"{id}\"\ntype: infra\nmilestone: MVP\n\
-             model: sonnet-5.5 / gpt-6.1-terra\neffort: medium\nnick_input: none\ncompleted:\n"
+             model: sonnet-5.6 / gpt-6.1-terra\neffort: medium\nnick_input: none\ncompleted:\n"
         );
         if !extra.contains("title:") {
             let _ = writeln!(fields, "title: \"Ticket {id}\"");
@@ -724,7 +724,7 @@ mod tests {
                 "2100-x.md",
                 &format!(
                     "---\nid: \"2100\"\ntitle: T\ntype: infra\nmilestone: MVP\n\
-                     model: sonnet-5.5 / gpt-6.1-terra\neffort: medium\nstatus: todo\n\
+                     model: sonnet-5.6 / gpt-6.1-terra\neffort: medium\nstatus: todo\n\
                      blocked_by: []\nnick_input: none\nrank: {bad}\n---\n"
                 ),
             );

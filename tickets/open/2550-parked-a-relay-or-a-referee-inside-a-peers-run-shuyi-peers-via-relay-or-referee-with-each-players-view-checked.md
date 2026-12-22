@@ -4,7 +4,7 @@ title: "A relay or a referee inside a peers run: shuyi peers --via relay or refe
 type: feature
 milestone: "Engine: networking"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2529", "1141", "1146", "2616"]

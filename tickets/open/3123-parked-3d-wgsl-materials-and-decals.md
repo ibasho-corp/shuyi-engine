@@ -4,10 +4,10 @@ title: "A game's own 3D materials and decals: WGSL material functions over the s
 type: feature
 milestone: "Engine: 3D"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["3116", "2327"]
+blocked_by: ["3116", "2327", "3124"]
 nick_input: none
 completed:
 ---
@@ -59,7 +59,8 @@ None.
 
 ## Implementation steps
 
-1. Read 3116, 2327, 3104 and 3017.
+1. Read 3116, 2327, 3104, 3017 and 3124's ADR, which says which painter
+   runs a game's 3D shader.
 2. Add the custom material kind and its fallback path.
 3. Add decals in both painters.
 4. Write the docs page: water and footprints.

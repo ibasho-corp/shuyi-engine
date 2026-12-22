@@ -4,7 +4,7 @@ title: "Research: the 3D painter on wgpu: float colour targets, a vertex stage a
 type: research
 milestone: "Engine: 3D"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: ["3104", "3325", "2331"]

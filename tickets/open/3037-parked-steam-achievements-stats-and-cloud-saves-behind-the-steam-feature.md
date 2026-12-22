@@ -3,7 +3,7 @@ id: "3037"
 title: "Parked: Steam achievements, stats and cloud saves behind the steam feature: Steamworks under the achievements service, and saves synced by Steam Cloud"
 type: feature
 milestone: "Engine: store services"
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["3036", "2349", "3527"]

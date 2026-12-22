@@ -3,7 +3,7 @@ id: "2779"
 title: "A flipbook player example, the Bad Apple test: an original clip in time with its music on the desktop, the web, the Playdate and the text console, and the player's own clip"
 type: feature
 milestone: "Engine: demos"
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: ["2399", "2248"]

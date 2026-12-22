@@ -4,7 +4,7 @@ title: "Positional sound that moves: Doppler pitch from a source's speed toward 
 type: feature
 milestone: "Engine: real time"
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2363", "3238"]

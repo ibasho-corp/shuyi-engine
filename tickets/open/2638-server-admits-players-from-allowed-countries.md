@@ -3,15 +3,17 @@ id: "2638"
 title: "shuyi-server admits players from the countries a game allows: a country table from a free file, checked when a connection opens, a refusal the game can show, and nothing kept"
 type: feature
 milestone: "Engine: networking"
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
-blocked_by: ["2616", "2640"]
+blocked_by: ["2616", "2640", "2618", "2790"]
 nick_input: none
 completed:
 ---
 
 # 2638 — Admit players from the countries a game allows
+
+> **Waits for trails online** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.7): delve pauses until trails, the small online game, runs on a real server (2618) and is played from its title screen (2790).
 
 ## Context
 

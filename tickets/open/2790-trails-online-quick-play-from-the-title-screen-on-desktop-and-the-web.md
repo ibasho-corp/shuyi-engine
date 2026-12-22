@@ -3,10 +3,10 @@ id: "2790"
 title: "trails online: quick play from the title screen, riding in a server's room, on desktop and the web"
 type: feature
 milestone: "Engine: examples"
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2789", "2617", "1142", "2621"]
+blocked_by: ["2789", "2617", "1142", "2621", "2653"]
 nick_input: none
 completed:
 ---
@@ -68,6 +68,12 @@ What it builds on:
     welcomed client out of a room (waiting after `Busy`, or after
     `Leave`) is let go after five silent seconds, as a room lets go of
     its players: it sends `RoomClient::alive()`'s `Alive` meanwhile.
+- **2653's client** (`shuyi-net`), which must be done first: one type over
+  `RoomGame` that says hello, asks to play, waits and asks again when
+  busy, keeps the link alive, resyncs, and holds the `RoomClient`. It
+  gives a screen its state, the sim, the events and the last round's
+  winner. The two bullets above say what it does inside, so this ticket
+  reads none of those messages itself.
 - **Transports:** native, 2617's WebSocket client in `shuyi-app` behind
   its `net` feature; web, 1142's binary messages over our own miniquad
   JS plugin (`net.js`, from 2522), since the web build has no
@@ -115,18 +121,11 @@ None.
   in the README and the completion notes.
 - **`src/online.rs`** (a folder `src/online/` if it grows), behind
   `online`:
-  - **`Online`**, the client's state machine as a plain struct over a
-    `Transport` (2613), tested with no sockets over `MemoryNetwork`:
-    `Connecting` → `Hello` sent → `Finding` (`Play` sent) → `Riding {
-    seat }` or `Watching` (the round's seats were all taken by living
-    riders: the player waits for the next round) → `Lost`; `Busy {
-    retry_in }` sends `Play` again after `retry_after_s`; `OtherBuild`
-    and `Protocol` end it.
-  - **Input:** each step, the arena's actions become seat 0's
-    `SeatInput` as offline, sent as `Input` only when it changes, and
-    `Alive` once a second otherwise (2614's messages).
-  - It holds the `RoomClient<Trails>`, so the screen draws the room's
-    `Round` with 2788's scene and skin.
+  - it opens the transport to the address below and hands it to 2653's
+    client for `Trails`, once a step, with the arena's actions as seat
+    0's `SeatInput`, as offline;
+  - the screens draw that client's state, and the room's `Round` with
+    2788's scene and skin. No state machine of its own.
 - **Screens**:
   - The title gains "Play online" beside "Ride" when the game is built
     with `online` (a function of the feature, never a target `cfg!`).
@@ -173,15 +172,15 @@ None.
 - The server, its deploy and its address file (2789, 2618).
 - Online play on the Playdate (no network there).
 
-**Estimated size:** about 900 lines (code 500, tests 330, text and
+**Estimated size:** about 650 lines (code 330, tests 250, text and
 docs 70).
 
 ## Implementation steps
 
-1. Read 2621's `RoomClient`, 2614's wire, 2615's handshake, 2617's native
-   client and 1142's web transport, and 2788's screens and skin.
-2. `Online`, the state machine, and its tests over `MemoryNetwork`
-   with seeded loss and delay.
+1. Read 2653's client, 2617's native client and 1142's web transport, and
+   2788's screens and skin.
+2. The client for `Trails`, and a test of it over `MemoryNetwork` with
+   seeded loss and delay.
 3. The screens and their text.
 4. `online::address` and its tests; the run-time `server.ron` read on
    both targets.
@@ -191,10 +190,12 @@ docs 70).
 
 ## Acceptance criteria
 
-- [ ] In one process, a `Director<Trails>` (2615) and three `Online`
+- [ ] In one process, a `Director<Trails>` (2615) and three of 2653's
       clients over a `MemoryNetwork` with seeded loss and delay ride
       the same room, and every client's `Round` hash equals the
       server's at every checked step.
+- [ ] `examples/trails/src` names no `ClientMsg` and no `Frame` outside its
+      tests.
 - [ ] A client that leaves (or goes silent past 2614's timeout) is
       replaced by a bot at the next step; a client that joins takes the
       lowest bot seat with a living rider, or watches until the next
@@ -225,7 +226,7 @@ docs 70).
 ## Tests required
 
 - Unit: `online::address` (each source, the order, a malformed one,
-  `ws://` from `https://`); `Online`'s transitions.
+  `ws://` from `https://`).
 - Integration: `tests/online.rs` (director and clients over
   `MemoryNetwork`); `tests/it/online_screens.rs` (the screens through
   the scene).

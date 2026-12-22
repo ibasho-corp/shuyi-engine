@@ -1,10 +1,10 @@
 ---
 id: "3788"
-title: "At the next contract break, a session's answers carry only what is new by default, and events and attach leave the MCP tool list"
+title: "At the next contract break, a session's answers carry only what is new by default, each has one `at` to hand back, perf reads the newest frames, and events and attach leave the MCP tool list"
 type: feature
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
@@ -17,8 +17,8 @@ completed:
 ## Context
 
 The harness audit of 2026-12-13 (see 3945's Context), on the `shuyi`
-MCP server's tools. Three findings change what the contract answers, so
-they go together, in one break (ADR-0150 gathers breaks).
+MCP server's tools, and the audit of 2026-12-21 (findings 4 to 6). They
+change what the contract answers, so they go together, in one break (ADR-0150 gathers breaks).
 
 1. **The expensive default.** `step`, `scene` and `events` answer
    `all` by default: the whole scene, the frame's text, every event and
@@ -40,6 +40,20 @@ they go together, in one break (ADR-0150 gathers breaks).
    (`crates/cli/src/mcp/attached.rs`). `attach.output.json` is about
    26 KB. Only `perf_follow` has no session route.
 
+4. **`expect` takes other words than the answers give.** `Expect` is
+   `{run, frame, unframed}` and refuses unknown fields
+   (`crates/cli/src/mcp.rs`, about line 121). An answer says `run`,
+   `frames` and `unframed`. So an agent that hands the answer's own words
+   back is refused, and `frames` means "frames run so far" in an answer
+   and "frames to play" in an input.
+5. **`perf` answers the oldest frames.** `PerfInput::since` is 0 by
+   default and `PerfRead::first` (`contract/perf.rs`, about line 131)
+   keeps the first `max` (120). After 300 frames, the default answer has
+   frames 1 to 120, not the slow ones just played, and nothing says so.
+6. **`answer: "new"` still sends the whole frame.** `take_frame`
+   (`mcp/news.rs`, about line 185) drops the frame's text only when it is
+   identical. One moved hero sends every row again.
+
 The post's tool guidance: avoid overlapping, single-purpose tools;
 merge near-duplicates. `expect` (refusing a step on a game that moved)
 is a correctness boundary and stays.
@@ -57,6 +71,24 @@ part for the session.
 - `answer` defaults to `"new"` for `step`, `scene` (session) and the
   attached session; `"all"` is the opt-in. A session's first answer is
   whole, as today.
+- **One `at`.** Every session answer carries `at`, one value that `expect`
+  takes back as it is. Inside it are the run, the frame and the count of
+  changes with no frame, which an agent needn't read. `frame` always names
+  the frame the game is on, and `frames` is always a number of frames to
+  play. The docs, `INSTRUCTIONS` and the skills show one same example.
+- **`perf` reads the newest frames.** With no `since` it answers a
+  summary and the few slowest of the kept frames, and with `max` the
+  newest `max` of them. A limit says how many were left out. `since` reads
+  on from a number, as today.
+- **Changed rows.** With `"new"`, a frame of the same size as the last one
+  carried answers only the rows that changed, each with its number, and
+  the whole frame when most did. A step may leave the frame out.
+- **Either order with 3707:** if 3707 is done, `perf`'s new default is the
+  body that its `budget` cuts and its `ref` stores; if not, nothing to do
+  (3707 builds on the new default when it lands).
+- **Either order with 4029:** if 4029 is done, its model hands back `at`
+  in place of the three fields; if not, nothing to do (4029 models what is
+  there when it lands).
 - `events` leaves the session tools; `STEP`'s description says a `step`
   with no script and `frames: 0` reads the session. Today `events`
   keeps its own events cursor apart from the log's
@@ -91,24 +123,36 @@ part for the session.
 - The one-off `run` and `scene` (no last answer).
 - Removing `shuyi attach` or the live link (ADR-0047).
 
-**Estimated size:** about 900 lines (code 300, tests 350, docs 250).
+**Estimated size:** about 1,400 lines (code 500, tests 550, docs 350).
+
+**Split:** past 1,000 lines, split off the changed rows into a new ticket.
+They add a form to an answer and can land after the break.
 
 ## Implementation steps
 
 1. Read `mcp/news.rs` (the cursors), `mcp/server.rs`, `mcp/attached.rs`
    and `mcp.rs`'s tool table and groups.
 2. Flip the default; update the tests that assumed `all`.
-3. Remove `events` and `attach` from the tool table and groups; route
+3. Add `at` to every session answer and to `expect`; `perf`'s default; the
+   changed rows.
+4. Remove `events` and `attach` from the tool table and groups; route
    their tests to `step` and `start` with `link`.
-4. Schemas, `versions.json`, `TOOLS_LIST_BUDGET` lowered to the new
+5. Schemas, `versions.json`, `TOOLS_LIST_BUDGET` lowered to the new
    measured size.
-5. The docs and skills; the `Breaking:` lines.
+6. The docs and skills; the `Breaking:` lines.
 
 ## Acceptance criteria
 
 - [ ] A second `step` with no `answer` carries only what is new.
 - [ ] The tool list has no `events` and no `attach`, and everything
       they answered is reachable through `step` and `start` with `link`.
+- [ ] A test takes each session tool's answer and hands its `at` to the
+      next call's `expect`, unread and unchanged, and it plays. After
+      another step the same `at` is refused with `SH0009`.
+- [ ] After 300 frames, `perf` with no input answers about frame 300, and a
+      limit says how many frames were left out.
+- [ ] A step that moves one glyph answers the rows it changed and not the
+      others; a change of screen answers the whole frame.
 - [ ] The contract version rose once, with the breaks' lines.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).

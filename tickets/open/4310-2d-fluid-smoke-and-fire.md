@@ -4,7 +4,7 @@ title: "2D fluids on a grid: smoke, fire and liquid as integer cell simulations 
 type: feature
 milestone: "Engine: 2D effects"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: ["2337"]

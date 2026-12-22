@@ -4,7 +4,7 @@ title: "2D destruction: a sprite or a tile breaks into shards that fly as rigid 
 type: feature
 milestone: "Engine: more styles"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["1128", "2103", "2160"]

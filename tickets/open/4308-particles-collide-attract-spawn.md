@@ -4,10 +4,10 @@ title: "Particles with state: collision with tiles and shapes, attractors and fi
 type: feature
 milestone: "Engine: animation"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2103"]
+blocked_by: ["2103", "1122", "2124"]
 nick_input: none
 completed:
 ---
@@ -38,7 +38,7 @@ None.
   position and velocity in `Fx`, capped per emitter; 2103's pure kind
   stays the default.
 - `collide: Tiles | Shapes` with bounce, friction and die-on-hit,
-  through 1122's queries.
+  through 2124's queries over 1122's `TileCollision`.
 - `fields: [Attractor, Vortex, Drag, Turbulence(seed)]` and 4313's wind.
 - `on_death` and `on_hit`: a named emitter spawned at the particle's
   place.
@@ -53,7 +53,7 @@ None.
 
 ## Implementation steps
 
-1. Read 2103 and 1122 and what they shipped (types, files, ADRs) before
+1. Read 2103, 1122 and 2124 and what they shipped (types, files, ADRs) before
    writing anything; where a name below differs from the shipped one,
    the shipped one wins.
 2. Add the stateful kind and its step.

@@ -4,15 +4,17 @@ title: "The shuyi-crawl module: a labyrinth of cells and walls, specials as data
 type: feature
 milestone: "Engine: dungeon crawlers"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: todo
-blocked_by: ["2003", "2116"]
+blocked_by: ["2003", "2116", "2618", "2790"]
 nick_input: none
 completed:
 ---
 
 # 2741 — The shuyi-crawl module: a labyrinth of cells and walls
+
+> **Waits for trails online** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.7): delve pauses until trails, the small online game, runs on a real server (2618) and is played from its title screen (2790).
 
 > **Unparked** (Nick, 2026-11-28, `docs/decisions.md`: "our next example game I want is a MUD type game, but first person and with graphics"): delve (3601–3609) needs it, after trails. It is tier 2 (`docs/decisions.md`, 2026-11-28, *the tiers*).
 

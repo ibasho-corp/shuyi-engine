@@ -4,7 +4,7 @@ title: "A light per tile in the grid scene, and tile marks the kit's skins leave
 type: feature
 milestone: After MVP
 tier: 0
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []

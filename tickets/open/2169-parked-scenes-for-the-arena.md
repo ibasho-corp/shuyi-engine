@@ -4,7 +4,7 @@ title: "Parked: Scenes for the arena: a small SceneStore trait over Arena<T> and
 type: feature
 milestone: "Engine: real time"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: blocked
 blocked_by: ["2170", "2221"]

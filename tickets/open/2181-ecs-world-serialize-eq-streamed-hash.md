@@ -3,15 +3,17 @@ id: "2181"
 title: "An ECS world works with lockstep, the dead-end solver and history, and its hash streams"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: []
+blocked_by: ["2005"]
 nick_input: none
 completed:
 ---
 
 # 2181 — An ECS world works with lockstep, the dead-end solver and history, and its hash streams
+
+> **For 0.2.0** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.8): work on the ECS starts once 0.1.0 is out.
 
 ## Context
 
@@ -164,7 +166,7 @@ None.
 - `World: Deserialize`: a world reads back only into one with its
   registrations (`World::load`). How a saved `History` of an ECS game
   reads back is 2108's (`EcsRules`, its *History* line);
-- `EcsRules`, `EcsTickSim` and the parallel schedule: 2108;
+- `EcsRules` and `EcsTickSim`: 2108; the parallel schedule: 4256;
 - a ready-made search key over a world: a game's key says what its
   rules read, and the docs show one;
 - a schema for `World` or `Entity` (`schemars`): the retro's 3.5, a

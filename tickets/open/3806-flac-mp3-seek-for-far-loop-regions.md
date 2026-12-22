@@ -3,7 +3,7 @@ id: "3806"
 title: "FLAC and MP3 tracks go round a loop region far into the file by a seek, not by decoding the way in"
 type: feature
 milestone: "Engine: in-house platform"
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2275"]

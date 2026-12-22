@@ -3,7 +3,7 @@ id: "3970"
 title: "`check-siblings` reads everything the `shuyi` binary and the shipped crates embed, from `build.rs`'s own list, and reads `shuyi_crew` as a name too"
 type: bug
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3560"]
@@ -71,9 +71,9 @@ folders drifts from it whenever a table or an include is added. The
 `examples` and `tutorial` tables came with the `docs` corpus (ADR-0154),
 after the guard's list was written.
 
-**3560 is needed first.** 3560 (MVP, todo) adds
+**3560 is needed first.** 3560 (open) adds
 `crates/xtask/src/embeds.rs` with `embedded(root)`, which lists every
-file a crate compiles in, for `changes.yml`'s `code` arm. It gets that
+file a crate compiles in, for the `code` arm of `scripts/ci-changes.sh`. It gets that
 list two ways:
 - each literal `include_str!` and `include_bytes!`;
 - each `shuyi_embed::Table::new(…).dir("…")` it parses out of a
@@ -155,7 +155,7 @@ None.
 - Changing what `shuyi` embeds, or any table's skips.
 - `SHIPPED`'s `templates` entry: it stays the whole folder, wider than
   the embedded `templates/shuyi-default`.
-- 3560's `changes.yml` arms and its gates' steps test (3560's own
+- 3560's arm of `scripts/ci-changes.sh` and its gates' steps test (3560's own
   work).
 - **From 3775 (done):** `crates/xtask/Cargo.toml` alone may name Shuyi
   Crew's packages, as one release required exactly

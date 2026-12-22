@@ -3,7 +3,7 @@ id: "2154"
 title: "Events in shuyi-ecs: typed messages between systems, component hooks, and observers of triggered events that travel up a relation, in a fixed order"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2107", "2153", "2166"]
@@ -40,9 +40,13 @@ Bevy has three pieces:
   `observer_propagation.rs`).
 
 Here all three must keep the world deterministic: the same commands
-give the same hash, in the serial and the parallel schedule (2108). So
+give the same hash, in the serial and the parallel schedule (4256). So
 nothing runs re-entrantly: triggers are queued and drained in a fixed
 order. ADR-0189 wins where it differs from this ticket's shape.
+
+**Either order with 4256:** if 4256 is done, the criteria that name the parallel
+schedule run in it; if not, they hold in the serial schedule alone, and
+4256's property test adds two systems that write messages.
 
 ## Nick input
 
@@ -123,7 +127,7 @@ new ticket, leaving messages and hooks here.
 - [ ] A world saved between steps and loaded keeps each reader's
       cursor: no message is read twice or missed.
 - [ ] Messages written by two parallel systems arrive in schedule
-  order, and the hash equals the serial schedule's (2108's test).
+  order, and the hash equals the serial schedule's (4256's test).
 - [ ] A hook that inserts a component runs once; its insert is visible
   to the next system, not inside the hook.
 - [ ] An event triggered on a grandchild reaches the child's and the

@@ -4,7 +4,7 @@ title: "Parked: Adaptive music in layers: stems of one song played in sync, each
 type: feature
 milestone: "Engine: audio"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["2365", "3239"]

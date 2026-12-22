@@ -3,7 +3,7 @@ id: "3961"
 title: "The `crew` CI job runs on a PR only when the ticket commands, the Crew profile or pin, or the job change, and `tickets ready`'s text answer, which Shuyi Crew's `items` reads, is a promised one"
 type: infra
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -104,7 +104,9 @@ None.
 ## Scope
 
 **In:**
-- **A `crew` output in `.github/workflows/changes.yml`.** It is `'true'`
+- **A `crew` output of the `changes` job**, classified by `ci_classify` in
+  `scripts/ci-changes.sh` and declared in
+  `.github/workflows/changes.yml`. It is `'true'`
   on every event that is not a pull request. On a pull request, it is
   `'true'` when the PR changes one of these paths:
   - `crates/xtask/src/tickets.rs`, `crates/xtask/src/tickets/*`,
@@ -119,9 +121,10 @@ None.
   - `crates/xtask/Cargo.toml` (the pin, with `Cargo.lock`),
     `shuyi-crew.ron`;
   - `Cargo.lock`, `rust-toolchain.toml`;
-  - `.github/workflows/ci.yml`, `.github/workflows/changes.yml`.
+  - `.github/workflows/ci.yml`, `.github/workflows/changes.yml`,
+    `scripts/ci-changes.sh`.
 
-  The header comment gets a paragraph saying what the output holds and
+  The script's header comment gets a paragraph saying what the output holds and
   why `tickets/**` isn't in it. Three reasons go in that paragraph:
   - 98 of 100 PRs change `tickets/`;
   - a ticket the engine's commands can't read fails the ticket lint;
@@ -177,25 +180,15 @@ None.
 
 ## Implementation steps
 
-1. Edit `.github/workflows/changes.yml`. Most of the new lines go after
-   the `trails_server` ones, never between the sound lines and the
-   `code` arm. The sound give-up's `tools/sound-parity/footprint.ron`
-   cuts and replaces exact text of this file: its `Cut` from the
-   `crates/app/src/audio*` arm to the `crates/*|templates/*` arm would
-   take a new arm placed between them. The edits are these:
-   - add a `crew` output (with its `description`) after
-     `trails_server`'s, and `crew: ${{ steps.classify.outputs.crew }}`
-     in `detect`'s outputs;
-   - add `crew=true` in the early `exit 0` branch, and `crew=false`
-     after `trails_server=false`;
-   - add a `case` arm for the paths of *Scope* after the
-     `trails_server` arm;
-   - add `crew=true` in the `if [ "$EVENT_NAME" != "pull_request" ]`
-     block;
-   - write `crew=$crew` on the second debug `echo` line (the one with
-     `assets=`), not the first one, which the footprint replaces;
-   - add the `GITHUB_OUTPUT` line;
-   - add the header paragraph after `trails_server`'s.
+1. The classifier is `ci_classify` in `scripts/ci-changes.sh`: set
+   `crew=false` after `macos=false`, add a `case` arm for the paths of
+   *Scope* beside `macos`'s, and name `crew` in the header comment and in
+   `ci_touches_code`. Put nothing between the sound arm and the `code`
+   arm: the sound give-up's `tools/sound-parity/footprint.ron` cuts exact
+   text there. Then `.github/workflows/changes.yml` declares the output
+   (its `description`, `detect`'s outputs), sets it true where it sets
+   `macos` true, false where it sets `macos` false, prints it on the debug
+   `echo` line that has `macos=`, and writes it to `GITHUB_OUTPUT`.
 2. Edit `.github/workflows/ci.yml`'s `crew` job: add `needs: changes`
    and the `if:`, and update its comment (lines 2179-2185).
 3. In `crates/xtask/src/gates.rs:577`, the `crew` gate gets

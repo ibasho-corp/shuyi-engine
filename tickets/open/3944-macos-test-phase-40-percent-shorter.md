@@ -3,7 +3,7 @@ id: "3944"
 title: "The slowest test modules do less work, so macOS' test phase is 40% shorter"
 type: infra
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -41,6 +41,8 @@ by binary and module:
 - `xtask` `sound_parity`, 35 s;
 - `shuyi-server::it` `play`, 34 s;
 - `xtask` `ids`, 14 s (135 s on Windows: git).
+
+**Either order with 4251:** if 4251 is done, measure the phases again first: it takes 5 to 7 minutes out of each system's; if not, leave the time of `builds.rs`' test out of the shares above.
 
 ## Nick input
 

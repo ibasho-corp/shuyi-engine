@@ -3,7 +3,7 @@ id: "3451"
 title: "One flag cursor for the CLI's hand-rolled parsers, one wording for their errors, and contract ops that validate once"
 type: infra
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

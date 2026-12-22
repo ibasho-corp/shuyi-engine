@@ -3,7 +3,7 @@ id: "3336"
 title: CI launches exported packages on Windows and macOS and compares their windows with the raster
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
@@ -28,8 +28,8 @@ The packages are only checked statically. CI's `export` job runs
 game's release runs, ticket 3050) for `windows`, `linux`, `web` and,
 on pushes to `main`, `macos`. Its check script,
 `tools/export-check/ci.sh`, runs `check.sh` (file lists, symbols,
-MinGW DLL imports, the GLIBC floor, `codesign --verify`, the two Mac
-slices), the exposure report twice, and `recipient.sh`. Nothing starts
+MinGW DLL imports, the GLIBC floor, `codesign --verify`, the Mac's
+one arm64 slice, 3359), the exposure report twice, and `recipient.sh`. Nothing starts
 the `.exe` or the `.app`.
 
 So these failures reach players with every job green:
@@ -170,7 +170,7 @@ runs the plan is a smoke run and a picture check at once.
   (`crates/cli/src/contract/new/tests.rs` checks it), and a game's
   release has no plan to run.
 - Making the new cells required checks on `main`: branch protection is
-  Nick's (decision ticket 2060).
+  Nick's, and they chose none (D-2026-11-28.47).
 - A lint that every CI job has a timeout, and CI's cost ledger: 3508.
   This ticket sets its own jobs' timeouts only.
 - What a target's support tier promises: 3338.

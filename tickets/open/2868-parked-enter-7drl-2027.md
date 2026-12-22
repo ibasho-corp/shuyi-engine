@@ -3,7 +3,7 @@ id: "2868"
 title: "Parked: Enter 7DRL 2027 with a small original roguelike made with Shuyi, and note what the engine lacked"
 type: feature
 milestone: "Parked: community"
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: blocked
 blocked_by: ["2859", "2867", "2119", "2120"]

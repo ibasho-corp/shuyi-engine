@@ -3,7 +3,7 @@ id: "2640"
 title: "shuyi-server serves TLS with its certificate reloaded on SIGHUP, and a monthly cost guard refuses new players past an egress budget"
 type: feature
 milestone: "Engine: networking"
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2616"]

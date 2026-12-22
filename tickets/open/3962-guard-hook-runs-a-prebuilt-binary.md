@@ -4,7 +4,7 @@ title: "The command guard's hook answers from a prebuilt binary, with no `cargo 
 type: infra
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -74,9 +74,11 @@ None.
 ## Scope
 
 **In:**
-- **`guard-hook.sh --engine`**, a mode for this repository: the guard
-  built from `<root>` (the folder above the script, as today) and run
-  as a binary. With any other arguments the script runs them as the
+- **A mode for this repository**, chosen when the script's first two
+  arguments are `cargo run`, as the three harness entries pass today: the
+  guard built from `<root>` (the folder above the script, as today) and run
+  as a binary. The rest of those arguments are ignored. With any other
+  arguments the script runs them as the
   guard's command, as today (a game's `shuyi-guard`, the tests' fakes).
 - **Where the good binary lives:** `<root>/target/guard/good/`. Each
   install is a copy under a new name, `shuyi-guard-<pid>[.exe]`, and the
@@ -86,14 +88,15 @@ None.
   builds into `target/guard/debug/`, which no hook runs. An install
   writes `current` through a temporary file and `mv`. It then deletes
   old copies as *Cleaning up* says, ignoring a copy it can't delete.
-- **When it rebuilds:** when `good/current` or `good/stamp` is missing
-  or names no file (tested with `[ -e ]`, not left to `-nt`), or when
-  any of the guard's sources is newer than `good/stamp`. The sources
+- **When it rebuilds:** when `good/current` is missing or names no file
+  (tested with `[ -e ]`, not left to `-nt`), or when any of the guard's
+  sources is newer than the copy `current` names. That copy's own time is
+  the one stamp: *Installing* sets it to when its build began. The sources
   are the globs `crates/guard/src/*.rs`, `crates/guard/src/*/*.rs` and
   `crates/guard/Cargo.toml`, and the root's `Cargo.toml`, `Cargo.lock`,
   `rust-toolchain.toml` and `.cargo/config.toml` (all four exist on
   2026-12-14). The comparison is a `for` loop of `[ "$f" -nt
-  "$stamp" ]` over them, with no other program; a glob that matches
+  "$good" ]` over them, with no other program; a glob that matches
   nothing stays literal, and `-nt` on a missing file is false. The
   list lives once, in the script, and `sh guard-hook.sh --sources`
   prints the globs, one a line, for the test below.
@@ -103,11 +106,10 @@ None.
   binary alone) and its output in `target/guard/build.$$.log`, never a
   fixed name under `$TEMP`, which parallel sessions share. On success
   the install above, then the new binary answers. Just before cargo
-  starts, the script touches `good/stamp.$$`, so it holds the build's
-  start time; it becomes `good/stamp` only once `current` names the new
-  copy (*Installing*), and every other ending deletes it. A source
-  edited while cargo builds is then newer than the stamp, and the next
-  call builds again. The build and the run share the watchdog's one limit (240 s
+  starts, the script touches `good/started.$$`, and every ending deletes
+  it. The new copy gets that file's time (`touch -r`), so a source edited
+  while cargo builds is newer than the copy, and the next call builds
+  again. The build and the run share the watchdog's one limit (240 s
   in all), so the harness's 300 s is never reached; a first build that
   runs out gets today's 124 message.
 - **A build that fails:** the script prints the log's last 20 lines,
@@ -115,46 +117,36 @@ None.
   last good build, from <its time>" on stderr (`date -r` of the binary,
   any readable form). The last good binary answers, and the script
   exits with its answer (0 or 2). With no good binary yet, it refuses
-  with today's 101 message: the guard still fails closed. The stamp is
-  not touched, so each call tries the build again until it passes.
+  with today's 101 message: the guard still fails closed. No copy
+  is installed, so each call tries the build again until it passes.
 - **Installing:** the suffix is `.exe` when the build left
-  `target/guard/debug/shuyi-guard.exe`, none otherwise. `current` is
-  written as `current.$$`, then `mv`. Only when the `mv` succeeds is
-  `good/stamp.$$` moved to `good/stamp` (`mv` keeps its time; never a
-  `touch` after the install). A failed `mv` (another hook holding `current`
-  open on Windows) leaves the stamp alone: this call answers with the
-  new copy it built, the old `current` still names a good binary, and
-  the next call sees a source newer than the stamp, so it builds (cargo
-  finds nothing to do) and tries the install again. A stamp touched
-  over a failed install would let later calls run the old guard's rules
-  with no rebuild. Two installs at once must not pair an older copy
-  with a newer stamp: hook A (an old build) and hook B (a new one)
-  could move `current` B then A, and their stamps A then B, leaving A's
-  copy under B's later time, so a source edited between their builds
-  is never seen. So a copy and its stamp are published in one step:
-  each copy has its own stamp, `shuyi-guard-<pid>.stamp` (the build's
-  `good/stamp.$$`, moved beside its copy), and a reader takes the stamp
-  through the name in `current`, so the one `mv` of `current` publishes
-  both and no reader sees an old copy with a newer stamp. That per-copy
-  stamp is what `good/stamp` means everywhere above. Serializing only
-  the writers is not enough: a reader between their two `mv`s would see
-  a mismatched pair.
-- **Cleaning up:** an install deletes a copy and its stamp only when
-  `current` doesn't name it and it is older than 10 minutes, past the
-  watchdog's 240 s, by which time the hook that made it has published
-  it or ended. So a copy another hook has made but not yet published,
-  or is running, is never deleted under it. `rm -f` errors are ignored
-  (Windows refuses to delete a running program), and the old copies are
-  found with `find good -name 'shuyi-guard-*' -mmin +10` on the slow
-  path only.
+  `target/guard/debug/shuyi-guard.exe`, none otherwise. The copy is made,
+  then given its build's start time, and only then named: `current` is
+  written as `current.$$`, then `mv`. So one `mv` publishes the copy and its
+  time together, and no reader can pair an old copy with a newer time. A
+  failed `mv` (another hook holding `current` open on Windows) loses
+  nothing: this call answers with the copy it built, the old `current` still
+  names a good binary with its own older time, and the next call builds and
+  installs again.
+- **Cleaning up:** an install deletes a copy only when `current` doesn't
+  name it and it is older than 10 minutes, past the watchdog's 240 s. So a
+  copy another hook has made but not named yet, or is running, is never
+  deleted under it. `rm -f` errors are ignored (Windows refuses to delete a
+  running program), and the old copies are found with `find good -name
+  'shuyi-guard-*' -mmin +10` on the slow path only.
 - **The fast path runs no cargo:** a fresh install answers with only
   `sh`'s own tests, `read` of `good/current`, and the binary.
-- **Worktrees:** `<root>` is the script's own checkout, so each
-  worktree builds its own guard once, on its first shell call, as
-  today's `cargo run` does.
-- The three harness entries (`.claude/settings.json`,
-  `.codex/config.toml`, `.cursor/hooks.json`) call `guard-hook.sh
-  --engine`.
+- **Worktrees:** `<root>` is the script's own checkout. Claude Code runs
+  the main checkout's script for a session in any worktree
+  (`$CLAUDE_PROJECT_DIR`; seen on 2026-12-21, a worktree with no
+  `target/guard`), so one binary answers for them all there. Codex and
+  Cursor run each worktree's own, which it builds once.
+- **The three harness entries stay as they are** (`.claude/settings.json`,
+  `.codex/config.toml`, `.cursor/hooks.json`). A worktree's settings can be
+  newer than the main checkout's script, which only a pull moves: an entry
+  with a new flag would reach an old script, which would run the flag as a
+  program and refuse every shell command. With today's words, an old script
+  runs them with cargo, and a new one answers from the binary.
 - The `run-gates` skill's `reference/hooks.md` sentence "which refuses the command too
   when the guard can't build or run" becomes that a guard that doesn't
   build answers with the last good build, and that with none the command
@@ -178,10 +170,10 @@ None.
 
 ## Implementation steps
 
-1. `scripts/guard-hook.sh`: parse `--engine` and `--sources`; the
+1. `scripts/guard-hook.sh`: read the `cargo run` words and `--sources`; the
    source list; the freshness test; the build, install and fallback;
    keep the watchdog around both the build and the run.
-2. The three harness entries.
+2. Nothing in the three harness entries.
 3. `crates/guard/tests/hook.rs`: the tests below, each in a temporary
    root (`common::scratch`) holding a copy of `scripts/guard-hook.sh`,
    so no test writes the real `target/guard`. The fast-path and
@@ -198,7 +190,7 @@ None.
    once on a stale source, so both build and install while the other
    may be running a copy, and asserts both answer and `current` names
    an existing copy.
-4. `AGENTS.md` and the script's header.
+4. `run-gates`' `reference/hooks.md` and the script's header.
 5. Measure the four rows of the Context's table again, on Nick's
    machine or the one the session runs on, and write them in the
    completion notes with the machine.
@@ -206,16 +198,19 @@ None.
 ## Acceptance criteria
 
 - [ ] With a fresh install and `CARGO` a script that records each call,
-      `guard-hook.sh --engine` answers 2 for `git stash drop` and 0 for
-      `echo hi`, and cargo is never called.
+      the hook, called with `.claude/settings.json`'s words, answers 2 for
+      `git stash drop` and 0 for `echo hi`, and cargo is never called.
 - [ ] After a source file is touched, the next call rebuilds and
       installs a new copy, and `good/current` names it.
-- [ ] When the install can't replace `good/current`, `good/stamp` is not
-      touched, and the next call builds and installs again.
+- [ ] When the install can't replace `good/current`, the next call builds
+      and installs again.
+- [ ] The harness entries are unchanged, and a test passes their words to
+      the script as it was before this ticket (a kept copy) and as it is
+      now: both answer 2 for `git stash drop` and 0 for `echo hi`.
 - [ ] A source touched while cargo builds (a `CARGO` script that
       touches it, then copies the test's guard into
       `target/guard/debug/` and exits 0) is newer than the installed
-      `good/stamp`, and the next call builds again.
+      copy, and the next call builds again.
 - [ ] With a source that doesn't compile and a good binary installed,
       the call is answered by the good binary (2 for `git stash drop`),
       and stderr says it is the last good build.
@@ -225,12 +220,12 @@ None.
       Windows too.
 - [ ] Two installs interleaved as in *Installing* (hook A's build
       older than a source edit, hook B's newer, `current` written B
-      then A): the next call sees the source newer than the stamp
-      paired with `current`'s copy and builds again.
+      then A): the next call sees the source newer than the copy
+      `current` names and builds again.
 - [ ] A copy younger than 10 minutes that `current` doesn't name (one
       another hook made and hasn't published) survives an install's
       cleanup, and so does the copy `current` names; an older,
-      unnamed copy and its stamp are deleted.
+      unnamed copy is deleted.
 - [ ] Every workspace file in cargo's dep-info for the guard
       (`target/…/shuyi-guard.d`) is matched by a line of `guard-hook.sh
       --sources`: a new folder of sources fails the test until the list
@@ -244,8 +239,7 @@ None.
 ## Tests required
 
 - Integration (`crates/guard/tests/hook.rs`): the fast path without
-  cargo; a rebuild after a touch; a failed install that leaves the
-  stamp alone; a source edited during the build; the fallback to the
+  cargo; a rebuild after a touch; a failed install, tried again; a source edited during the build; the fallback to the
   last good build;
   the refusal with none; two hooks at once; two installs interleaved
   (B's `current` then A's); the

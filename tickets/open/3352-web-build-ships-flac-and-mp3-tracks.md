@@ -3,7 +3,7 @@ id: "3352"
 title: "The web build ships a game's FLAC and MP3 music tracks and voice clips, not only its OGG ones"
 type: bug
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -62,6 +62,10 @@ None.
   anything it says changes; `skills/shuyi-ship/SKILL.md` (about line
   128, "folders of `.ogg` tracks"); `crates/cli/web/README.md` if it names
   the extension.
+
+- **Either order with 2384** (music on the short path): if 2384 is done,
+  its export test, which used an OGG track, gets a FLAC and an MP3 one
+  too; if not, nothing to do (2384 tests all three when it lands).
 
 **Out (do not do):**
 

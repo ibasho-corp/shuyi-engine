@@ -3,7 +3,7 @@ id: "3915"
 title: "The ECS research harness builds with `--locked` in CI's `determinism` job, and only when what it builds changed"
 type: infra
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []
@@ -21,7 +21,7 @@ resolves dependencies no lock file pins. Ticket 2904 (#776, merged
 workspace of its own with its own `Cargo.lock`, kept out of the root
 workspace (`Cargo.toml:5`, `exclude = ["research/ecs"]`). The
 `determinism` job runs it on every code change
-(`.github/workflows/ci.yml:1421-1422`):
+(`.github/workflows/ci.yml:1814-1815`):
 
 ```yaml
 - name: The ECS research harness on wasm32 (ticket 2904; 2705 deletes it)
@@ -29,7 +29,7 @@ workspace (`Cargo.toml:5`, `exclude = ["research/ecs"]`). The
 ```
 
 Its `cargo test` has no `--locked`, though the harness's lock is checked
-into the repository. The comment above it (`ci.yml:1416-1420`) says why: the
+into the repository. The comment above it (`ci.yml:1809-1813`) says why: the
 harness builds `shuyi-core` and `shuyi-assets` by path
 (`research/ecs/Cargo.toml:46,51`), so a PR that changes their
 dependencies would make the harness's lock stale.
@@ -51,7 +51,7 @@ nothing it builds changed. Today the lock is current: `cargo metadata
 **Either order with 2705:** if 2705 is done, its last commit deleted
 `research/ecs/` and this step. Nothing is left to do: close this ticket
 with a note naming 2705's PR. If not, do this ticket. 2705's last commit
-then also removes the `changes.yml` output this ticket adds, along with
+then also removes the `ecs_research` output this ticket adds, along with
 the step.
 
 ## Nick input
@@ -62,7 +62,8 @@ None.
 
 **In:**
 - The step runs with `--locked`.
-- A new `changes.yml` output `ecs_research`, `'true'` unless the event is
+- A new output of the `changes` job, `ecs_research`, classified by
+  `ci_classify` in `scripts/ci-changes.sh`, `'true'` unless the event is
   a pull request that changes none of:
   - `research/ecs/**`;
   - `crates/core/**`, `crates/assets/**` and `crates/embed-macros/**`.
@@ -71,7 +72,7 @@ None.
   - the root `Cargo.toml` and `Cargo.lock`, `rust-toolchain.toml`, and
     `.cargo/config.toml` (Cargo reads it for the step, which runs from
     the root);
-  - `ci.yml` and `changes.yml`.
+  - `ci.yml`, `changes.yml` and `scripts/ci-changes.sh`.
 
   The step gets `if: needs.changes.outputs.ecs_research == 'true'`. The
   `determinism` job keeps its job-level `if:` on `code`.
@@ -87,18 +88,20 @@ None.
 
 ## Implementation steps
 
-1. `changes.yml`: the `ecs_research` output. Write its description, put
-   it in the `detect` job's and the `workflow_call` outputs, set it
-   false first and true on other events, and give it its arms in the
-   `case`. Check `crates/assets/Cargo.toml`'s `[dependencies]` again for
+1. `scripts/ci-changes.sh`, `ci_classify`: set `ecs_research=false`
+   first, give it a `case` arm, and name it in the header comment and in
+   `ci_touches_code`. `changes.yml` only declares the output (its
+   description, the `detect` job's and the `workflow_call` outputs),
+   passes it on, sets it true on other events, and treats a reused run as
+   it does `trails_server`. Check `crates/assets/Cargo.toml`'s `[dependencies]` again for
    any engine crate added since this ticket was written.
-2. `ci.yml:1421-1422`: `--locked`, the step's `if:`, and a `run:` that
+2. `ci.yml:1814-1815`: `--locked`, the step's `if:`, and a `run:` that
    prints the fix line before failing when cargo reports the lock needs
    updating. Rewrite the comment.
 3. `research/ecs/README.md`: one paragraph on the lock and when CI builds
    the harness.
-4. `gates.rs`'s tests run `changes.yml`'s classifier
-   (`outputs_for`, `crates/xtask/src/gates.rs:1160`). Add a test there
+4. `gates.rs`'s tests run the classifier
+   (`outputs_for`, `crates/xtask/src/gates.rs`). Add a test there
    for the paths of the first Acceptance box.
 
 ## Acceptance criteria

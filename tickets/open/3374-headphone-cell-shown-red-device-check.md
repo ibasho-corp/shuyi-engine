@@ -4,7 +4,7 @@ title: "The headphone-unplug cell is shown red on the output from before 3365's 
 type: bug
 milestone: "Engine: in-house platform"
 tier: 0
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
@@ -173,7 +173,7 @@ command, and 3373 removes the mark.
 
 - The game's step that runs the check when its pin moves: a game ticket
   (the game's `engine-pin` skill), filed with this one.
-- Changing when the sound jobs run, or the Linux leg: 3908.
+- Changing when the sound jobs run (3908), or the Linux leg (4222).
 - The in-house backend's own limits, and the reference workload: 3942.
 - macOS and Linux real devices: the check refuses to run there with a
   line saying so, until a ticket measures them.

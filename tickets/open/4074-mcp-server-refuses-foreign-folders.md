@@ -1,0 +1,113 @@
+---
+id: "4074"
+title: "The MCP server starts another folder's program only where the person already works, and its docs say which tools run a game's code"
+type: bug
+milestone: After MVP
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
+effort: medium
+status: todo
+blocked_by: []
+nick_input: none
+completed:
+touches: ["crates/cli/src/mcp", "docs/contract.md"]
+---
+
+# 4074 — The MCP server refuses a foreign folder's program
+
+## Context
+
+Found by the audit of 2026-12-21, by reading the code. No exploit was
+run.
+
+A tool call names a `project`, and the server runs what that folder's
+settings say:
+
+- `Server::absolute` joins any `project` onto the session's folder
+  (`crates/cli/src/mcp/server.rs:1666`, the join at line 1677). An
+  absolute path or `..` passes.
+- `forward_to` (`server.rs:1422`) then starts that workspace's own
+  server. Its words come from the folder's `shuyi.ron` (`command`), or
+  from the `shuyi` entry of its `.mcp.json`
+  (`crates/cli/src/mcp/forward.rs:153`). `Process::start` runs them.
+- Nothing on the way compares the folder with the session's folder or
+  the client's roots.
+- `check`, `lint`, `docs` and `verify` are `Access::reads`
+  (`crates/cli/src/mcp.rs`, `access`), so their `readOnlyHint` is true.
+  A client may then run them without asking the person.
+
+So a page or a file that an agent reads can lead it to call `check` on a
+downloaded project, and that project's command runs. It needs a cargo
+project already on the disk and an agent that was misled.
+
+**The last time:** 3761 (done) closed the same case, a call from an
+injected prompt, for the paths a tool writes. It didn't look at what a
+tool starts.
+
+## Nick input
+
+None.
+
+## Scope
+
+**In:**
+- **One rule for which folder's program may start.** A folder is trusted
+  when it is inside the session's folder, a client root or the folder
+  the server was started in, in a git worktree of the same repository
+  as one of those (ADR-0035's case), or inside a folder named with
+  `shuyi mcp --allow <dir>`, which may be given more than once.
+- Any other folder is refused with a problem code (the first free
+  `SH1nnn`) that names the folder and the flag. Nothing is started in it:
+  no server, no build, and no `cargo locate-project`, since a folder's
+  `rust-toolchain.toml` can name the toolchain that runs. The rule reads
+  paths and `.git` files alone.
+- The rule is checked once, before `forward_to` looks up the workspace,
+  so every tool that takes a `project` passes through it. Links are
+  resolved first, so a link inside the session's folder can't lead out.
+- `docs/contract.md` says which tools build or run a game's code. Their
+  annotations say so too, or the docs say why `readOnlyHint` stays true
+  (they change no file).
+- ADR-0035 gains a paragraph on trust (the `write-adr` skill), and a
+  `Behaviour:` line says a foreign `project` is now refused.
+
+**Out (do not do):**
+- A sandbox around a game's own code.
+- The command line: a person's shell is theirs, as 3761 settled.
+- Asking the person: that is the client's job.
+
+**Estimated size:** about 350 lines (code 130, tests 150, docs 70).
+
+## Implementation steps
+
+1. Read ADR-0035, ADR-0223 and `mcp/forward.rs`, with how the roots are
+   kept (`roots/list`, and none for some clients).
+2. Write the rule as a pure function over paths, with its tests.
+3. Call it in the server; add the flag, the code and its page.
+4. The docs, the ADR and the skills that name another `project`.
+
+## Acceptance criteria
+
+- [ ] Guard: a test goes over every tool that takes a `project`, on a
+  foreign folder whose `command` writes a marker file. Each answers the
+  new code, and there is no marker.
+- [ ] The same folder named with `--allow` answers as today.
+- [ ] A worktree of the session's repository beside its main checkout
+  works with no flag, and so does a project inside a client root.
+- [ ] A link inside the session's folder to a foreign one is refused.
+- [ ] With a client that sends no roots, the session's folder is trusted
+  and the rest is refused.
+- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+
+## Tests required
+
+- Unit: the rule over paths: inside, outside, `..`, a link, a worktree,
+  an allowed folder, Windows' two ways to write a drive.
+- Integration: the test over every tool, with the fake forwarding that
+  `mcp/server/tests.rs` uses.
+
+## Completion notes
+
+*(Filled in by the session that completes the ticket.)*

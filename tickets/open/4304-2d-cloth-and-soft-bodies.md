@@ -4,7 +4,7 @@ title: "2D cloth and soft bodies: sheets and blobs of 2701's points drawn as a t
 type: feature
 milestone: "Engine: procedural animation"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2701", "2703", "2160"]

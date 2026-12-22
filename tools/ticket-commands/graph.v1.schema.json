@@ -60,7 +60,7 @@
           ]
         },
         "model": {
-          "description": "Its frontmatter's `model` pair, as written (`sonnet-5.5 /\ngpt-6.1-terra`).",
+          "description": "Its frontmatter's `model` pair, as written (`sonnet-5.6 /\ngpt-6.1-terra`).",
           "type": [
             "string",
             "null"

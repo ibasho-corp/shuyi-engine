@@ -4,11 +4,11 @@ title: "A new game's first push carries its Cargo.lock, so its first CI run on m
 type: bug
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
-nick_input: none
+nick_input: decision
 completed:
 ---
 
@@ -46,13 +46,27 @@ fix lived in a sentence, not a guard (`AGENTS.md` rule 14).
 
 ## Nick input
 
-None.
+**Decision:** does the first release wait for this fix? No ticket that
+the first release waits for needs it, so it joins that list only on
+Nick's word (D-2026-12-14.3). The work can start without the answer. The
+answer changes only the milestone.
+
+- **Yes:** the first release ships it. Everyone who makes a game and its
+  repositories with the released tools gets a green first check. The
+  release waits for one more small fix.
+- **No:** the release may ship without it. Until the fix lands, a new
+  game's very first check on GitHub is red, and the person has to add one
+  file by hand to turn it green.
+
+**Recommendation:** yes. It is small, and a red mark on a game's first
+minute is the first thing a new maker would see.
 
 ## Open questions
 
 - Q1 [technical] How does `Host` run cargo so the fake records it? | default: the host's command runner | settled by agent: Scope, *Settled by the cold read*
 - Q2 [technical] How does the guard find the files `ci.yml` requires? | default: its `[ ! -f … ]` steps | settled by agent: Scope, *Settled by the cold read*
 - Q3 [fact] Does a `.gitignore` drop `Cargo.lock`? | default: no | settled by agent: Scope, *Settled by the cold read*
+- Q4 [product] Does the first release wait for this fix? | default: yes, it joins 2005's `blocked_by` with `milestone: MVP` and `tier: 1` | open
 
 ## Scope
 

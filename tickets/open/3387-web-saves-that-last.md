@@ -4,7 +4,7 @@ title: "Web saves that last: the page asks to keep its storage, reports its use,
 type: feature
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

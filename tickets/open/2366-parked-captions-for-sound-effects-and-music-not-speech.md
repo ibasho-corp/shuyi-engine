@@ -4,7 +4,7 @@ title: "Captions for sound effects and music, not speech: a caption key on each 
 type: feature
 milestone: "Engine: accessibility"
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: []
@@ -64,7 +64,7 @@ What Shuyi has today (checked 2026-10-21):
   `crates/cli/src/contract/session.rs:84`) list each one by cue id.
 - `Settings` (`crates/ui/src/settings.rs`) has text speed, fullscreen,
   the theme, two volumes and the layout. Each game saves them in its own
-  form (`GameSettings::to_ron`): the toy, hello-grid and both templates.
+  form (`GameSettings::to_ron`): the toy and hello-grid.
   `layout` is `pub(crate)`, so no game builds `Settings` as a struct
   literal.
 - `GlyphBuffer::print` writes cells but leaves sprites and overlays over
@@ -182,11 +182,10 @@ None.
 - **Saved forms:** every `GameSettings` in the repository saves the
   field, and a saved form without it reads off (`#[serde(default)]`, as
   today): the toy's (`crates/ui/src/toy.rs`), hello-grid's
-  (`examples/hello-grid/src/settings.rs`), the grid template's
-  (`templates/grid/crates/game/src/settings.rs`), and the engine's
+  (`examples/hello-grid/src/settings.rs`), and the engine's
   `impl GameSettings for ()` (`crates/ui/src/settings.rs`, from 2511),
-  which the blank template uses. `cargo fmt --all`
-  doesn't format `templates/`; CI's templates job does.
+  which the template (`templates/shuyi-default`) uses: it has no
+  settings file of its own.
 - **Text:** `options.row.sound_captions` ("Sound captions") and
   `sound_captions.repeat` go in `crates/ui/src/toy/en.ron` and
   `examples/hello-grid/files/en.ron`. **Either order with 2351:** if it

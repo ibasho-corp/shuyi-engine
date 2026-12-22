@@ -3,7 +3,7 @@ id: "2848"
 title: "shuyi new asks for the game's license, the engine notice and the made-with card, and the scaffold is licensed so a game owes nothing for it"
 type: feature
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3529"]
@@ -169,7 +169,7 @@ Source: the engine blind-spot audit of 2026-11-23 (proposed ticket 96).
   warning at `new` is enough for now;
 - templates from outside the engine and their license warning (2505);
 - the engine repository's own licensing, contributor policy and
-  community files (2847, 2849);
+  community files (2847, 1132);
 - changing the root `README.md`'s `## License` section beyond one line
   naming the templates' and skills' license (`MIT-0 OR MIT OR
   Apache-2.0`).

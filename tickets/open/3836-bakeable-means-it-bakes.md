@@ -1,10 +1,10 @@
 ---
 id: "3836"
-title: "Make Bakeable mean it bakes: SfxDef and TerrainTilesDef have no binary form, 7 kinds are unpinned, and same_in misreports NaN"
+title: "Make Bakeable mean it bakes: SfxDef and TerrainTilesDef have no binary form, 7 kinds are unpinned, a sparse fixture hides a change, and same_in misreports NaN"
 type: bug
 milestone: After MVP
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -38,6 +38,13 @@ promises more than it keeps:
 - **Unpinned.** The binary-form snapshot (`crates/assets/src/pack/tests.rs:755-785`)
   and the fuzz `baked!` list (`crates/assets/src/fuzz.rs:179-200`)
   cover 20 kinds; 27 engine kinds are `Bakeable`.
+- **Pinned by a sparse value** (3839, merged here). `pack::VERSION`
+  covers the binary form of the engine's kinds and is bumped by hand. The
+  snapshot is its one guard, and it holds one value a kind: five of
+  `FontAtlasDef`'s nine fields are empty or `None` in it. A new field
+  inside one of those moves no byte of the snapshot, so `VERSION` stays
+  and an old pack reads wrong. And nothing stops a session from accepting
+  a changed snapshot without a new `VERSION`.
 
 `same_in` runs at bake time, so a game that bakes `SfxDef` gets a failed
 bake, not a broken shipped pack: the bug is a promise that can't hold.
@@ -58,6 +65,14 @@ None.
 - The snapshot and `baked!` cover all 27 `Bakeable` engine kinds, with a
   pack `VERSION` bump if pinning them needs one.
 - A completeness test.
+- **Full fixtures.** Each kind's pinned value fills every field, every
+  `Option` with `Some` and every collection, and covers each enum variant
+  (several values where one can't). A test walks each value with serde
+  and fails on a `None` or an empty sequence the kind could fill.
+- **A table of `VERSION` and the snapshot's hash** in the test: a changed
+  snapshot under an unchanged `VERSION` fails.
+- One bump of `VERSION` for all of this, and the rule in
+  `docs/formats.md`'s pack section.
 - **Either order with 3802:** if 3802 is done, add its tune kind to the
   completeness list and the snapshot; if not, nothing to do (3802 adds
   its kind to the list when it lands).
@@ -65,6 +80,12 @@ None.
 **Out (do not do):**
 - Checking a baked value's rules on decode (3831).
 - Fuzzing the round trip of every input (3837).
+- Save migrations and save fixtures (2110).
+- Tracing shapes with serde-reflection: ADR-0023 keeps it as an idea if
+  full fixtures prove too easy to get around.
+
+**Estimated size:** about 900 lines (code 250, tests 600, docs 50),
+snapshots apart.
 
 ## Implementation steps
 
@@ -81,6 +102,10 @@ None.
    and a test that reads `crates/assets/src` for `impl AssetKind for`
    and fails on a kind the list misses. For each listed kind, a postcard
    round-trip proptest.
+5. Fill each kind's fixture, and add the walk that fails on an empty
+   field.
+6. Add `const SHAPES: &[(u32, u64)]`, each `VERSION` with the FNV hash of
+   its snapshot's text, and its test. Bump `VERSION` once.
 
 ## Acceptance criteria
 
@@ -91,6 +116,11 @@ None.
 - [ ] A `CinematicFile` with a `NaN` `seconds` bakes with no
       `PACK_DIFFERS` (fixed test).
 - [ ] The snapshot and `baked!` list all 27 kinds.
+- [ ] No pinned value has a `None` or an empty collection its kind could
+      fill, and each enum variant is covered (the walk's test).
+- [ ] Accepting a changed snapshot without a new `VERSION` row fails the
+      table's test (tried once by hand, said in the completion notes).
+- [ ] `docs/formats.md` states the rule.
 - [ ] The completeness test fails when an `impl AssetKind for` is added
       without a list entry, and the per-kind round-trip proptests pass
       (the guard, `AGENTS.md` rule 14).
@@ -106,6 +136,7 @@ None.
 - Unit: the three fixed cases above.
 - Property: per kind, a generated value postcard-encodes and decodes to
   an equal value (bytewise equal re-encode for kinds with floats).
+- Unit: the walk over each pinned value; the `VERSION`-to-hash table.
 - Snapshot: the extended binary-form snapshot.
 
 ## Completion notes

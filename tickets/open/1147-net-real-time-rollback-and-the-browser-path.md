@@ -4,7 +4,7 @@ title: "Networking, step 8: real-time play — rollback for tick games, snapshot
 type: research
 milestone: "Engine: networking"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: ["1125", "1140", "2604", "2614", "2621"]
@@ -38,8 +38,7 @@ from the round's start on join (2614 the rooms, 2615 quick play, 2616
 the server, 2617 and 1142 the clients over WebSocket). So real time in
 the browser no longer waits for this ticket: it works over WebSocket,
 with clients that show confirmed steps behind a 1–2 step jitter buffer
-and don't predict. This ticket stays parked and keeps what that model
-doesn't cover:
+and don't predict. This ticket keeps what that model doesn't cover:
 
 - rollback for 2–4 peers (GGRS against our own, with 2604's costs);
 - **client-side prediction of the player's own rider**, with

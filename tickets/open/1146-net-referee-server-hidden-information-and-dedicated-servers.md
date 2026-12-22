@@ -4,7 +4,7 @@ title: "Networking, step 7: a referee server for turn-based games — hidden see
 type: feature
 milestone: "Engine: networking"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: ["1145", "2616"]
@@ -33,7 +33,7 @@ this ticket had planned: 2616's `shuyi-server` is a headless library
 WebSocket, with optional TLS (rustls on ring), limits on connections,
 addresses and messages, `/healthz`, `/stats`, a cost guard and a
 graceful shutdown. A game owns its binary and calls
-`shuyi_server::run`. This ticket stays parked, and adds the referee as
+`shuyi_server::run`. This ticket adds the referee as
 a second room kind of that crate instead of creating a binary.
 Hosting is 2618's ADR's, and the book's hosting page is 2856's.
 

@@ -4,7 +4,7 @@ title: "A level in layers and pieces: named data layers a game turns on and off,
 type: feature
 milestone: "Engine: real time"
 tier: 2
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: ["1124", "2221"]

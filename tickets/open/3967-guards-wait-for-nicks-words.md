@@ -3,7 +3,7 @@ id: "3967"
 title: "A guard that enforces a product rule waits for Nick's answer when the rule goes past his words: an ADR quotes his words on a `Product rule:` line, and check-docs holds the quote"
 type: infra
 milestone: After MVP
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -38,7 +38,7 @@ That rule was then built as code:
   `crew#` blocker; +1,458 lines.
 - #892 (3758): the studio's tickets moved to Shuyi Crew with their
   engine halves cut, "because no engine hook could run Shuyi Crew then
-  (ADR-0210 §2)" (3776's Context).
+  (ADR-0210 §2)" (the Context of 3776, since merged into 3779).
 - The same day Nick said "ok I think u misunderstood me or smth cuz
   doesnt the engine need crew to be more efficient" (`docs/decisions.md`,
   *2026-12-12: Shuyi Crew is required to develop the engine and the game,

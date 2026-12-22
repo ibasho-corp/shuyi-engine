@@ -3,7 +3,7 @@ id: "3375"
 title: "The bench gate plays an ECS step, a partial A* path, a text-run menu and a quest update under heap and instruction budgets"
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

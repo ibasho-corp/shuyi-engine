@@ -4,7 +4,7 @@ title: "Reverb zones: areas of a map that set a bus's reverb and filter as the l
 type: feature
 milestone: "Engine: real time"
 tier: 2
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3238", "2363"]

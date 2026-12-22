@@ -3,7 +3,7 @@ id: "3358"
 title: "A game paused and muted without focus holds its music in place, where the backend can pause"
 type: bug
 milestone: "Engine: in-house platform"
-model: sonnet-5.5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

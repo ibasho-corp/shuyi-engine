@@ -3,7 +3,7 @@ id: "2780"
 title: "DOOM on the engine: the shuyi-doom repository (GPL), doomgeneric driven by the engine's steps and actions, painted as a picture, heard through run-time sounds, and played on the desktop with Freedoom"
 type: feature
 milestone: "Engine: demos"
-model: opus-5.5 / gpt-6.2-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: ["2399", "2249", "2137"]
