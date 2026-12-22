@@ -70,10 +70,10 @@ Measured on 2026-12-21:
 ## Consequences
 
 - The whole path but the upload to crates.io runs before the first tag.
-- `cargo publish`, run by hand with a crates.io token, is no longer
-  stopped by the manifests. What stops it is that no token is stored for
-  it, and, once 2005 turns it on, crates.io's setting that refuses tokens
-  for these crates.
+- `cargo publish`, run by hand on a machine signed in to crates.io, is no
+  longer stopped by the manifests. No workflow holds a token, and
+  crates.io's setting that refuses tokens for these crates stops the rest,
+  once 2005 has it turned on.
 - A rehearsal's attestations stay in GitHub's list and Sigstore's public
   log after its draft is deleted.
 - The call of `binaries.yml` grants `contents: write`, which only a job

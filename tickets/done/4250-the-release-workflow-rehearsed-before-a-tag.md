@@ -6,10 +6,10 @@ milestone: MVP
 tier: 1
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-21
 ---
 
 # 4250 — The release workflow, rehearsed before a tag
@@ -141,23 +141,23 @@ are Nick's own clicks, and 2005 lists them.
 
 ## Acceptance criteria
 
-- [ ] A dry run on this PR's branch is green, linked in the notes, and
+- [x] A dry run on this PR's branch is green, linked in the notes, and
       its draft held every file of step 2 with checksums and
       attestations (`gh attestation verify` passes on one archive).
-- [ ] The notes link the trial of `binaries.yml` and say what its
+- [x] The notes link the trial of `binaries.yml` and say what its
       archives held.
-- [ ] Every step that can fail runs before `cargo publish`, and only a
+- [x] Every step that can fail runs before `cargo publish`, and only a
       tag's run can reach that job.
-- [ ] No workflow uploads to a release with `--clobber`, and
+- [x] No workflow uploads to a release with `--clobber`, and
       `binaries.yml` has no `push` trigger.
-- [ ] `cargo xtask check-workflows`, `check-pins` and `check-install`
+- [x] `cargo xtask check-workflows`, `check-pins` and `check-install`
       pass, and zizmor reports nothing new.
-- [ ] `pages.yml` skips a release that has no `llms-full.txt` with a
+- [x] `pages.yml` skips a release that has no `llms-full.txt` with a
       notice, held by a test or a run linked in the notes.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -166,18 +166,55 @@ are Nick's own clicks, and 2005 lists them.
 - Property: none.
 - Snapshot / integration: the dry run.
 
-## Progress
-
-- Steps 2 and 3 written: `release.yml`, `binaries.yml` called only,
-  `check-install`, `changelog --release`, `fetch-released-docs.sh`,
-  `pages.yml`, `publish` on, CI's package step, ADR-0251,
-  `docs/releasing.md`.
-- Waiting: step 1's trial and step 4's draft and attestations need the
-  user's yes (a draft is a release on GitHub, and an attestation stays
-  public). Neither has been made.
-- Next: rehearse on the branch, then archive.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+Done on 2026-12-21. `release.yml` runs a release from its tag, and the
+same file rehearses one. [ADR-0251](../../docs/adr/0251-the-release-workflow.md)
+has the choices, `docs/releasing.md` the use.
+
+- **The trial of `binaries.yml`, as it was on `main`**
+  ([run 50968402408](https://github.com/ibasho-corp/shuyi-engine/actions/runs/50968402408),
+  at `3c2522671`): green, nothing to fix. Its draft held the four archives
+  and `SHA256SUMS`, and the sums matched. Each archive held `shuyi`,
+  `LICENSE-MIT`, `LICENSE-APACHE` and `NOTICES.txt`. The draft is deleted.
+- **The dry run on this branch**
+  ([run 50968931882](https://github.com/ibasho-corp/shuyi-engine/actions/runs/50968931882),
+  at `27cb8cc2e`, `main`'s tip `3c2522671` below it): green the first
+  time. Its draft held eleven files: the four archives, Hello, Grid for
+  Linux, macOS, the web and Windows, `llms-full.txt`, `CHANGELOG.md` and
+  `SHA256SUMS`. Every sum matched, and `gh attestation verify` passed on
+  all ten files it lists. The draft is deleted; the attestations stay
+  public. Since that run, the temporary `push` trigger went and the
+  `hello` jobs' names got shorter.
+- **Not run by any rehearsal:** `publish`, `public` and `installs`, which
+  only a pushed tag starts, so 2005 runs them first. The steps of
+  `installs` are `binaries.yml`'s own from before, moved.
+- **What the dry run doesn't check:** `shuyi-app` and `shuyi`, left out
+  (2005 takes them in), and whether each package compiles (4247).
+- `fetch-released-docs.sh` was also run on a public repository whose
+  releases have no `llms-full.txt`: a notice each, and no failure. Its
+  test, with a stub `gh`, runs on CI's Linux.
+
+Deviations:
+- "The gates" of step 1 are `main`'s CI on the commit, which `game-green`
+  requires, plus the advisories and the names on crates.io (Q1).
+- `CHANGELOG.md` is one more file of the Release. The first release's
+  section is about 900 KB and GitHub takes 125,000 characters, so the
+  Release's text is cut and names the file (Q2). `cargo xtask changelog`
+  gained `--release <X.Y.Z>` for it.
+- A publish job that is run again leaves out the crates already live (Q3).
+  The runbook asked for that by hand, which a tag's workflow can't do.
+- It is about twice the size estimated: the ADR, the tests and the
+  runbook. The workflow and what it calls couldn't be rehearsed apart.
+
+For Nick: the manifests no longer stop a `cargo publish` typed by hand on
+a machine signed in to crates.io, as this ticket asks. 2005 lists the
+click on crates.io that refuses such a publish.
+
+Coordinated: told 2847 and 3079 before the first edit (3079 owns the root
+`Cargo.toml`'s `[patch]` section and 4250 its `publish` line; 2847 owns its
+new step in `ci.yml`'s `tickets` job and 4250 the package step)
+
+Book: none, a release of the engine is the maintainers' work, and no public item changes
+Skills: none, no schema, template, format or problem code changes
+Follow-ups: none
