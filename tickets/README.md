@@ -231,7 +231,7 @@ there, in the PR that breaks:
 
    | Field | What |
    | ----- | ---- |
-   | `since` | The engine version that first has the change, `X.Y.Z`: the workspace `version` of the root `Cargo.toml` on the PR's branch. `cargo xtask changelog` fails a ticket the PR moves to `done/` whose `since` is any other value, and names the placeholder `<workspace version>` |
+   | `since` | `X.Y.Z`, the workspace `version` of the root `Cargo.toml` on the PR's branch ([ADR-0254](../docs/adr/0254-version-policy.md) §3). `cargo xtask changelog` fails a ticket the PR moves to `done/` whose `since` is any other value, and names the placeholder `<workspace version>` |
    | `what` | One sentence |
    | `old`, `new` | The old and new path or signature |
    | `before`, `after` | A game's code before and after |

@@ -51,8 +51,8 @@ that has never been released. A UK spelling is one way in; a rename of
 any other kind (2226's `english` was one) is another.
 
 **Last fixed:** 3556 (#817), which removed the aliases and left no
-guard. 4248's policy, *Deprecate where a forwarder is cheap*
-(`tickets/open/4248-version-policy-security-md-and-the-0-1-promise.md`),
+guard. The version policy, *Deprecate where a forwarder is cheap*
+([ADR-0254](../../docs/adr/0254-version-policy.md) §4),
 starts with the first release, and this ticket keeps it working
 after then.
 

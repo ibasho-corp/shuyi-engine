@@ -40,7 +40,7 @@ What Shuyi has today:
   owner and the repository's settings" among the decisions left for the
   tickets that need them. This is that ticket.
 - `CONTRIBUTING.md`: outside pull requests aren't accepted yet.
-- No `GOVERNANCE.md`, no `SECURITY.md` (4248 writes it), and no list of
+- No `GOVERNANCE.md`, and no list of
   the accounts and secrets the engine runs on.
 - The repository's settings, read with `gh api` on 2026-10-20:
   - one ruleset on the default branch, "protect main", made that day. It
@@ -319,7 +319,7 @@ Then tell the session "done". It checks the result, read-only, with
 **Out (do not do):**
 - changing any setting, ruleset, secret, collaborator or account, from
   code or with a `gh api` call that writes (that is Nick's setup);
-- `SECURITY.md`: 4248 writes it, and the response time Nick chooses here
+- `SECURITY.md`: it exists (4248, done), and the response time Nick chooses here
   replaces its "best effort" in this ticket's PR if it differs;
 - `.github/dependabot.yml`, the weekly security workflow, CodeQL and
   Scorecard (2011), and crates.io trusted publishing (2011's ADR sets

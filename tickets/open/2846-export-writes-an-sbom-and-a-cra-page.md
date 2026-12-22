@@ -74,7 +74,7 @@ What exists, checked on 2026-11-23:
   built, not what is in it. It moves into `release/` every file but
   `*.json`. Its `export.yml` uploads the packages, `*.debug` and the two
   reports.
-- `SECURITY.md` doesn't exist yet: 4248 writes it.
+- **From 4248 (done):** `SECURITY.md` is at the root.
 
 The game, checked on 2026-11-23 at its pin
 `50472bbcd3084555a61728a5d07518f720bd6514`:
@@ -122,11 +122,9 @@ None. The engine's own CRA position is Nick's answer to 3529
 - A page, `docs/cyber-resilience.md`: what the engine gives a game's
   maker for the CRA, and what stays theirs. Plainly not legal advice. A
   row for it in the docs map.
-- **Either order with 4248:** if 4248 is done, the page links
-  `SECURITY.md` for the supported versions and how to report a
-  vulnerability; if not, the page names the Security tab's private
-  reporting and says `SECURITY.md` comes with the first release, and
-  4248 links the page from `SECURITY.md` when it writes it.
+- **From 4248 (done):** the page links `SECURITY.md` for the supported
+  versions and how to report a vulnerability, and `SECURITY.md` gets one
+  line linking the page. Both links are this ticket's.
 - **From 3512 (done):** the page's statement on how the engine handles
   vulnerabilities links
   [ADR-0244](../../docs/adr/0244-security-releases.md) on security

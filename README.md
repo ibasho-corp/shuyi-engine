@@ -3,8 +3,12 @@
 An open-source 2D game engine in Rust, built so that you **and your coding agent** can
 make, run, see, test and replay a game without a window and without guessing.
 
-> **Status: early, not yet released.** The API still moves, and the crates on crates.io
-> hold the names until the first release ([roadmap](docs/ROADMAP.md)).
+> **Status: early, not yet released.** The crates on crates.io hold the names until the first
+> release ([roadmap](docs/ROADMAP.md)). What 0.1 promises a game: a minor release (0.1 to 0.2) may
+> break it, and `shuyi changes` lists a migration entry for each break. The sound and window
+> backends change inside the engine, without a change to your game's code. The engine builds on
+> Rust 1.98 or later. Fixes go to the latest release only. The rules are in the
+> [version policy](docs/adr/0254-version-policy.md).
 
 ![Hello, Grid, the first example: a piece walks a 12 by 10 grid to its goal while a foe steps toward it](examples/hello-grid/preview.png)
 

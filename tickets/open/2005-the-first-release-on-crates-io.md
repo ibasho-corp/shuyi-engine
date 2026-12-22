@@ -254,6 +254,9 @@ The sign-off also:
   - **Either order with 2869:** if 2869 is done, its list of services,
     `docs/continuity.md`, already names crates.io, so check that the line
     is true on the day; if not, nothing to do (2869 writes the line).
+- **From 4248 (done):** the version policy is ADR-0254. Check that the
+  repository's Security tab shows `SECURITY.md` as its policy, which
+  4248 couldn't see before its merge.
 - **After the release, for a reader:** the README's status block no
   longer says "not yet released", and the News post's introduction says
   what 0.1 promises in the words 4248 put there. The post is Nick's

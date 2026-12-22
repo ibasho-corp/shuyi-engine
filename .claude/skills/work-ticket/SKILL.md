@@ -419,7 +419,10 @@ overlap shows while both can still change course, not at the merge
   --count <n>`, when they are written together.
 - **Public API:** CI's `api` job finds the breaks on every PR, before
   and after the first crates.io release (ADR-0038): a break needs a
-  `Breaking:` line (§5). A PR never raises the version or edits
+  `Breaking:` line (§5). The text formats count too, with golden values,
+  exit codes and players' saved forms, which that job doesn't see:
+  ADR-0254 §§4–7 says what breaks and how long an old name stays. A PR
+  never raises the version or edits
   `CHANGELOG.md`, before or after a release: the version is raised at
   release time from the `Breaking:` lines since the last tag (2028), and
   `cargo xtask changelog` writes `CHANGELOG.md` (2804, ADR-0152 §5).
