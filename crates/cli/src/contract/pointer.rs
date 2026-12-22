@@ -7,6 +7,8 @@
 //! them, and fails a usage with a `<pointer>` it doesn't. A pointer inside JSON (`patch --ops`, the MCP
 //! server's inputs) reaches the program as it was written.
 
+use std::ffi::OsString;
+
 /// What the shell that ran the command may have done to its arguments.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Shell {
@@ -17,10 +19,10 @@ pub(crate) struct Shell {
 }
 
 impl Shell {
-    /// The shell of this process's environment.
-    pub(crate) fn this() -> Self {
-        let exe_path = std::env::var("EXEPATH").ok();
-        Self::of(std::env::var_os("MSYSTEM").is_some(), exe_path.as_deref())
+    /// The shell of the environment `var` reads.
+    pub(crate) fn of_env(var: impl Fn(&str) -> Option<OsString>) -> Self {
+        let exe_path = var("EXEPATH").and_then(|path| path.into_string().ok());
+        Self::of(var("MSYSTEM").is_some(), exe_path.as_deref())
     }
 
     /// The shell with `MSYSTEM` set if `msys`, and `EXEPATH` as given:
@@ -131,12 +133,27 @@ mod tests {
     #[test]
     fn any_other_pointer_and_any_other_shell_leave_it_as_it_is() {
         let shell = git_bash(r"C:\Program Files\Git\bin");
-        for arg in ["", "/won", "/a/0", "won", "é:/x"] {
+        for arg in ["", "/won", "/a/0", "won", "é:/x", "1:/x", "C"] {
             assert_eq!(read(arg, &shell).unwrap(), (arg.to_owned(), None));
         }
         let other = Shell::of(false, Some(r"C:\Program Files\Git\bin"));
         let arg = "C:/Program Files/Git/won";
         assert_eq!(read(arg, &other).unwrap(), (arg.to_owned(), None));
+    }
+
+    #[test]
+    fn the_shell_is_read_from_msystem_and_exepath() {
+        let var = |msys: bool| {
+            move |name: &str| match name {
+                "MSYSTEM" => msys.then(|| OsString::from("MINGW64")),
+                "EXEPATH" => Some(OsString::from("C:/Git/bin")),
+                _ => None,
+            }
+        };
+        let (typed, _) = read("C:/Git/won", &Shell::of_env(var(true))).unwrap();
+        assert_eq!(typed, "/won");
+        let (same, _) = read("C:/Git/won", &Shell::of_env(var(false))).unwrap();
+        assert_eq!(same, "C:/Git/won");
     }
 
     #[test]

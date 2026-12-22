@@ -884,6 +884,7 @@ mod tests {
         // In a game: its pinned toolchain.
         let check = rust_of(&older, Some(&equal));
         assert!(check.help.as_deref().unwrap().contains(&equal), "{check:?}");
+        assert!(!check.help.as_deref().unwrap().contains("set its channel"));
         assert_eq!(
             check.install,
             Some(format!("rustup toolchain install {equal}"))
@@ -894,6 +895,22 @@ mod tests {
         let check = rust_of(&older, Some(&older));
         assert!(check.help.as_deref().unwrap().contains("set its channel"));
         assert_eq!(check.install, None);
+    }
+
+    #[test]
+    fn only_an_old_rustc_beside_rustup_is_updated_rather_than_installed() {
+        let install = |machine: &Fake| {
+            let rust = checks(machine).checks.remove(0);
+            rust.install.unwrap()
+        };
+        let old = Fake::default().with(
+            "rustc -vV",
+            "rustc 1.0.0 (abc)\nhost: x86_64-unknown-linux-gnu\n",
+        );
+        assert!(install(&old).contains("sh.rustup.rs"), "no rustup yet");
+        let no_rustc =
+            Fake::default().with("rustup target list --installed", "wasm32-unknown-unknown\n");
+        assert!(install(&no_rustc).contains("sh.rustup.rs"), "no rustc yet");
     }
 
     #[test]

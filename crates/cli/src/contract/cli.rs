@@ -364,10 +364,24 @@ pub(crate) fn answer(op: Op, json: bool, args: &[String], at: At<'_>) -> Result<
         Op::Verify => {
             parsed(verify::parse_args(args), usage()).map(|i| said(op, &i, at, verify::text))
         }
-        Op::Run => parsed(run::parse_args(args, options), usage())
-            .map(|i| pointed(op, i, at, &pointer::Shell::this(), run::text)),
-        Op::Scene => parsed(run::parse_args(args, options), usage())
-            .map(|i| pointed(op, i, at, &pointer::Shell::this(), run::scene_output_text)),
+        Op::Run => parsed(run::parse_args(args, options), usage()).map(|i| {
+            pointed(
+                op,
+                i,
+                at,
+                &pointer::Shell::of_env(|name| std::env::var_os(name)),
+                run::text,
+            )
+        }),
+        Op::Scene => parsed(run::parse_args(args, options), usage()).map(|i| {
+            pointed(
+                op,
+                i,
+                at,
+                &pointer::Shell::of_env(|name| std::env::var_os(name)),
+                run::scene_output_text,
+            )
+        }),
         Op::Clip => {
             parsed(clip::parse_args(args, options), usage()).map(|i| said(op, &i, at, clip::text))
         }

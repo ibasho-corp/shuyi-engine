@@ -91,6 +91,35 @@ fn a_value_is_no_request_for_help_and_an_unknown_command_is_none() {
 }
 
 #[test]
+fn help_that_lists_the_games_options_comes_from_the_games_tool_program() {
+    let dir = folder("delegated", false);
+    let project = Project {
+        root: dir.clone(),
+        config: crate::project::Config::parse(r#"(game: (package: "no-such-package"))"#).unwrap(),
+    };
+    let ask = |name: &str, game: Option<&dyn GameTools>| {
+        answer(name, &words(&["-h"]), Some(&project), game)
+    };
+    // No cargo workspace is there, so the tool program fails to build.
+    for name in [
+        "run",
+        "scene",
+        "clip",
+        "compare",
+        "playtest",
+        "autobalance",
+        "frame-png",
+        "preview",
+    ] {
+        assert_ne!(ask(name, None), Some(0), "{name}");
+    }
+    // Any other command's help, and each one with the game at hand.
+    assert_eq!(ask("check", None), Some(0));
+    assert_eq!(ask("scene", Some(&Fake::default())), Some(0));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn attach_serve_has_its_own_usage() {
     let said = |name: &str, args: &[&str]| text(name, &words(args), None, None);
     assert!(said("attach", &["--serve", "-h"]).contains("attach --serve"));

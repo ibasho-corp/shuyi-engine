@@ -218,6 +218,21 @@ fn trim_targets_outside_git_passes_and_inside_it_is_as_before() {
     for args in [&[][..], &["--dry-run", "--json"]] {
         assert_eq!(main(&game, "trim-targets", &self::args(args)), Some(0));
     }
+    let text = nothing_to_trim(&alone, false);
+    assert!(text.starts_with("trim-targets: nothing to trim"), "{text}");
+    assert!(text.contains("limit: git wasn't found"), "{text}");
+    let json: serde_json::Value = serde_json::from_str(&nothing_to_trim(&alone, true)).unwrap();
+    assert_eq!(json["ok"], true);
+    assert!(
+        json["limits"][0]
+            .as_str()
+            .unwrap()
+            .contains("no git repository")
+    );
+    // Another failure of git is no "outside git".
+    let broken = dir.join("broken");
+    write(&broken.join(".git"), "no gitdir line");
+    assert!(!outside_git(&broken));
     // A wrong argument is one all the same, and `seed-target` still needs git.
     assert_eq!(main(&game, "trim-targets", &self::args(&["--x"])), Some(2));
     let into = dir.to_string_lossy().into_owned();

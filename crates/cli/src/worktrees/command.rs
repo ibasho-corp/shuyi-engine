@@ -239,7 +239,7 @@ fn outside_git(root: &Path) -> bool {
 
 /// `trim-targets` in a folder outside git, where there are no other
 /// worktrees: it passes, and says why it trimmed nothing.
-fn nothing_to_trim(root: &Path, json: bool) -> u8 {
+fn nothing_to_trim(root: &Path, json: bool) -> String {
     let limit = format!(
         "git wasn't found: {} is in no git repository, so it has no other worktrees",
         root.display()
@@ -253,14 +253,11 @@ fn nothing_to_trim(root: &Path, json: bool) -> u8 {
             help: None,
             limits: vec![limit],
         };
-        match serde_json::to_string_pretty(&answer) {
-            Ok(text) => println!("{text}"),
-            Err(e) => eprintln!("trim-targets: {e}"),
-        }
+        // Strings and booleans: serializing can't fail.
+        serde_json::to_string_pretty(&answer).unwrap_or_default()
     } else {
-        println!("trim-targets: nothing to trim\nlimit: {limit}");
+        format!("trim-targets: nothing to trim\nlimit: {limit}")
     }
-    0
 }
 
 /// What `trim-targets` answers.
@@ -421,7 +418,8 @@ fn trim_main(project: &Project, args: &[String]) -> u8 {
             0
         }
         Ok(Parsed::Run { json, .. }) if outside_git(&project.root) => {
-            nothing_to_trim(&project.root, json)
+            println!("{}", nothing_to_trim(&project.root, json));
+            0
         }
         Ok(Parsed::Run { what, json }) => answer(
             "trim-targets",
