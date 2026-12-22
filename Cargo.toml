@@ -65,6 +65,7 @@ schemars = { version = "1", default-features = false, features = ["derive"] }
 [patch.crates-io]
 quad-alsa-sys = { path = "tools/sound-parity/quad-alsa-sys-held" }
 
+# Ticket 3079's rehearsal: a comment, for CI's classifier.
 [workspace.lints.rust]
 unsafe_code = "forbid"
 missing_docs = "warn"

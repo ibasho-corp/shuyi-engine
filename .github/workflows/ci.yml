@@ -1,5 +1,8 @@
 name: CI
 
+# Ticket 3079's rehearsal: this comment makes CI's classifier run every job on a
+# tree that is otherwise `main`'s.
+
 # The code gates (the game's ticket 1131; they are the game's, game
 # ADR-0007: tests are the review), and the repository's own checks (ticket
 # 2002): the ticket lint, the link check, the docs map and typos.

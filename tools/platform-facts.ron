@@ -195,8 +195,8 @@
         "objc2-core-audio-types": Through("cpal"),
         // The sound the in-house backend replaces, and the window and graphics wgpu and
         // winit will.
-        "quad-snd": Retiring("3079"),
-        "quad-alsa-sys": Retiring("3079"),
+        "quad-snd": Retiring("4222"),
+        "quad-alsa-sys": Retiring("4222"),
         "macroquad": Retiring("3333"),
         "miniquad": Retiring("3333"),
         // `shuyi-app` reads every connected pad's state each frame from gilrs'
