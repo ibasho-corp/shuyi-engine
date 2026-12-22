@@ -258,6 +258,15 @@ cargo xtask mend-merges
     the same files at the end, so a plain push follows. The
     post-commit hook runs it after every merge.
 
+== check-license-text | you
+cargo xtask check-license-text [--base <rev>]
+    Check that no line the branch adds since it left <rev> (origin/main),
+    untracked files included, holds license text (ADR-0250): a license's
+    name or opening words, an SPDX header or a copyright notice. It goes in
+    a notice file: LICENSE-* at the root, *LICENSE*.txt, *NOTICE*. tickets/,
+    docs/ and snapshots aren't read, and tools/license-text-allow.txt lists
+    the other paths that may hold some, each with why.
+
 == check-book | you
 cargo xtask check-book
     Check the marks saying who a passage of Learn is for (ADR-0090 §5): an

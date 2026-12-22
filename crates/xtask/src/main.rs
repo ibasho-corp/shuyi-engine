@@ -22,6 +22,7 @@
 //! - `cargo xtask check-doc-examples`
 //! - `cargo xtask check-merges [--base <rev>] [--head <rev>]`
 //! - `cargo xtask mend-merges`
+//! - `cargo xtask check-license-text [--base <rev>]`
 //! - `cargo xtask check-book`
 //! - `cargo xtask next-id (ticket <block> | adr) [--count <n>] [--dry-run]` | `cargo xtask next-id reserve (ticket | adr) <n> [--for <owner>/<repo>:<branch>]`
 //! - `cargo xtask fix (key <gate> [--from <file>] | claim <key>... --why <text> | who <key>... | wontfix <key>... --why <text> | release <key> (--landed <sha> | --gave-up) | wait <key>... | renew [<key>...])`
@@ -131,6 +132,7 @@ mod ids;
 mod imports;
 mod install_lines;
 mod layers;
+mod license_text;
 mod links;
 mod lint_copy;
 mod lld;
@@ -360,6 +362,7 @@ fn light_command(name: &str) -> Option<Command> {
         "charter" => charter,
         "outline" => outline,
         "check-merges" => check_merges,
+        "check-license-text" => check_license_text,
         "mend-merges" => |root, rest| bare(rest, || mend_merges(root)),
         "next-id" => next_id,
         "fix" => fix_command,
@@ -810,6 +813,20 @@ fn check_merges(root: &Path, args: &[String]) -> ExitCode {
         }
     }
     report("check-merges", &merges::run(root, base, head), &[])
+}
+
+fn check_license_text(root: &Path, args: &[String]) -> ExitCode {
+    let base = match args {
+        [] => None,
+        [flag, value] if flag == "--base" => Some(value.as_str()),
+        _ => return usage_error(DONT_FIT),
+    };
+    let errors = license_text::run(root, base);
+    let code = report("check-license-text", &errors, &[]);
+    if !errors.is_empty() {
+        eprintln!("{}", license_text::ADVICE);
+    }
+    code
 }
 
 fn mend_merges(root: &Path) -> ExitCode {

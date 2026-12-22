@@ -2337,6 +2337,12 @@ jobs:
       - name: Check the branch's merge commits
         if: env.EVENT_NAME == 'pull_request'
         run: cargo xtask-process check-merges --base HEAD^1 --head HEAD^2
+      # License text in a line the PR adds, outside a notice file (ticket
+      # 2847, ADR-0250): code copied under another license, or a notice in
+      # the wrong place. HEAD^1 is the base tip, so the lines are the PR's.
+      - name: Check the PR adds no license text to code
+        if: github.event_name == 'pull_request'
+        run: cargo xtask-process check-license-text --base HEAD^1
       # The PR's counted lines (ticket 2053): past 1,000 a warning, past
       # 1,500 a failure unless its done ticket's notes have a `Size:` line.
       # HEAD^1 is the base tip, so the diff is the PR's own.

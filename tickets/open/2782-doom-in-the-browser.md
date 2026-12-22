@@ -77,6 +77,9 @@ None.
 - **wasm32 demo test**: **Either order with 2781:** if 2781 is done,
   add a wasm32 run of its demo test to the port's CI, with the same
   hashes; if not, nothing to do (2781 adds it).
+- **From 2847 (done):** GPL source is never pasted into, or opened in,
+  a session that edits this repository (ADR-0250 §5): the port is worked
+  in sessions of its own repository, and the PR here in another.
 
 **Out (do not do):**
 - Embedding the WAD in the `.wasm`.

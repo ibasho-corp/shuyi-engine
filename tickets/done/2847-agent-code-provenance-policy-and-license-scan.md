@@ -5,10 +5,10 @@ type: infra
 milestone: MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: todo
+status: done
 blocked_by: ["3529"]
 nick_input: none
-completed:
+completed: 2026-12-21
 ---
 
 # 2847 — Agent-written code has a provenance policy, and PR diffs are scanned for license text
@@ -80,7 +80,7 @@ game shows, not about this repository's code.
 ## Scope
 
 **In:**
-- An ADR, `docs/adr/NNNN-agent-written-code-provenance-and-the-human-record.md`
+- An ADR, `docs/adr/0250-agent-written-code-provenance.md`
   (the `write-adr` skill), that says:
   - what the human authorship is and where it is recorded: Nick's
     decisions, and the selection and arrangement in tickets, ADRs and
@@ -176,31 +176,33 @@ game shows, not about this repository's code.
 
 ## Acceptance criteria
 
-- [ ] The ADR exists, is listed in `docs/adr/README.md`, quotes Nick's
-      3529 answer, and states the GPL-in-a-session rule.
-- [ ] The ADR says `LICENSE-MIT`'s copyright line stays, and why.
-- [ ] `AGENTS.md` rule 7 links the ADR.
-- [ ] A branch adding `// GNU General Public License` to a file under
+- [x] The ADR exists, quotes Nick's 3529 answer, and states the
+      GPL-in-a-session rule.
+- [ ] ~~It is listed in `docs/adr/README.md`.~~ (not done: dropped, the
+      adr-index bot writes the row on `main` after the merge, ADR-0182)
+- [x] The ADR says `LICENSE-MIT`'s copyright line stays, and why.
+- [x] `AGENTS.md` rule 7 links the ADR.
+- [x] A branch adding `// GNU General Public License` to a file under
       `crates/` fails `cargo xtask check-license-text` with its path and
       line.
-- [ ] A branch adding `SPDX-License-Identifier: MIT` to a `.rs` file
+- [x] A branch adding `SPDX-License-Identifier: MIT` to a `.rs` file
       fails too (a notice goes in a notice file, not a header).
-- [ ] The same lines added under `tickets/` or `docs/`, or in a new
+- [x] The same lines added under `tickets/` or `docs/`, or in a new
       `foo-LICENSE.txt`, pass.
-- [ ] A path listed in `tools/license-text-allow.txt` passes; one not
+- [x] A path listed in `tools/license-text-allow.txt` passes; one not
       listed fails.
-- [ ] A branch that only removes such a line passes.
-- [ ] `Copyright (c) 2031 Someone` at the start of a comment fails;
+- [x] A branch that only removes such a line passes.
+- [x] `Copyright (c) 2031 Someone` at the start of a comment fails;
       the word `copyright` in running prose in a `.rs` doc comment
       ("the copyright line") passes.
-- [ ] Run over the whole tree from the root commit, the check reports
+- [x] Run over the whole tree from the root commit, the check reports
       nothing.
-- [ ] CI's `tickets` job runs it on pull requests, and the `tickets'
+- [x] CI's `tickets` job runs it on pull requests, and the `tickets'
       checks` gate runs it locally.
-- [ ] The book's chapter is updated (2802), or the completion notes have
+- [x] The book's chapter is updated (2802), or the completion notes have
       a `Book:` line saying why not (repository tooling, not something a
       game uses).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -215,5 +217,34 @@ game shows, not about this repository's code.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+ADR-0250 is the page. `cargo xtask check-license-text` is the check, in
+CI's `tickets` job on pull requests and in the `tickets' checks` gate. Run
+from the root commit over the whole tree, it reports nothing.
+
+Deviations:
+
+- **The ADR's file name** is `0250-agent-written-code-provenance.md`,
+  shorter than the ticket's: `AGENTS.md` links it, and is at its byte cap.
+  Rule 7 was shortened to fit the link and keeps every rule; "once one
+  exists" went, as `THIRD_PARTY_ASSETS.md` exists.
+- **`docs/adr/README.md` is not edited** (step 1): the adr-index bot
+  writes the ADR's row on `main` after the merge (ADR-0182).
+- **An entry of the allow file can name one phrase** (`deny.toml |
+  MPL-2.0`). The ticket counted no license names in the tree, but seven
+  files name one in prose or a test (why a crate is left out, the
+  `smartstring` exception). Each may hold that phrase alone, so a pasted
+  notice in it still fails. An entry with no reason, or an unknown
+  phrase, fails the check.
+- **No edit to the skill loaders**: only `run-gates`'
+  `reference/tickets.md` changed, which no loader copies.
+- The clauses of 1132 and 2887 that waited for this ticket now say what
+  holds.
+
+Coordinated: told 3079 and 4250 before the first edit (both also edit
+`ci.yml`, 3079 `gates.rs` too, in other jobs and lines; no shared piece)
+
+Book: none, repository tooling, not something a game uses
+
+No break: `xtask` is not published, and nothing a game sees changes.
+
+Follow-ups: none

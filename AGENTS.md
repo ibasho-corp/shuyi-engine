@@ -84,12 +84,12 @@ shared instruction work.
    ([ADR-0174](docs/adr/0174-coderabbit-reviews-every-pr-as-advice.md)),
    and it reviews only a PR that adds an ADR and changes code, once, on request
    ([ADR-0233](docs/adr/0233-coderabbit-reviews-on-request-for-big-changes.md)).
-7. **Licenses.** The engine is MIT OR Apache-2.0. Ship only
-   dependencies and assets under the permissive licenses in ADR-0002 §8:
-   no GPL, LGPL, MPL or copyleft, nothing non-commercial, nothing that
-   costs money. Watch default features that pull in denied code
-   (ADR-0004 §7). Every non-crate asset goes in `THIRD_PARTY_ASSETS.md`
-   once one exists.
+7. **Licenses.** Ship only dependencies and assets under ADR-0002 §8's
+   permissive licenses: no copyleft (GPL, LGPL, MPL), nothing
+   non-commercial or paid. Check default features for denied code
+   (ADR-0004 §7). Other assets go in `THIRD_PARTY_ASSETS.md`. No copyleft
+   source in a session here
+   ([ADR-0250](docs/adr/0250-agent-written-code-provenance.md)).
 8. **Never hard-code a key.** Engine code and games react to actions, and
    text names keys through the player's keymap (`input-actions` skill).
 9. **Graphics are a skin.** Logic builds plain-data views and scenes, and a
