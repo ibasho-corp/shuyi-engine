@@ -280,6 +280,7 @@ newer ADR's forward line.
 | [0250](0250-agent-written-code-provenance.md) | Agent-written code: the human part is the recorded decisions, the gates accept the code, and copied code is refused | Accepted |
 | [0251](0251-the-release-workflow.md) | The release workflow: every file in a draft first, the crates by trusted publishing, and a rehearsal that can't publish | Accepted |
 | [0252](0252-quad-snd-is-removed.md) | quad-snd is removed: one sound, a feature that keeps its name, and gates that hold the in-house sound alone | Accepted |
+| [0253](0253-a-folder-is-emptied-for-output-by-one-helper-with-proof.md) | A folder is emptied for a run's output by one helper, with the run's proof that it made it | Accepted |
 | [0254](0254-version-policy.md) | The version policy: one 0.x version, a break is a minor release with a migration entry, and only the latest release gets fixes | Accepted |
 
 <!-- /adr-index -->

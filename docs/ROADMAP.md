@@ -1318,7 +1318,7 @@ Of these, the release waits for 4247 to 4250, split out of 2005, and
 | 4074 | An agent's tool call can't start a program from a downloaded folder the person never opened |
 | 4075 | A failed tool call names the wrong field, or the broken file and its line, instead of blaming another format or the folder's permissions |
 | 4076 | A web export that fails says why (`wasm-opt` crashing is retried on one core, and `doctor` checks it), and a debug package is named `-debug`, so nobody ships one by mistake |
-| 4077 | `shuyi bake --audio` can no longer delete a maker's own files: it empties only a folder an earlier bake made, and only once its arguments are right |
+| 4077 (done) | `shuyi bake --audio` can no longer delete a maker's own files: it empties only a folder an earlier bake made, and only once its arguments are right |
 | 4078 | When a game's rules crash or never end a turn, `playtest`, `autobalance` and `replay` name the seed and the place, in place of dying or hanging |
 | 4079 | A playtest no longer says a game passed when most tries never got there, or when no try was played |
 | 4081 | `verify --complete` passes a game only when a play really paused it, opened its settings and credits, and heard its music and sounds |
