@@ -873,12 +873,21 @@ mod tests {
         }
         let check = rust_of(&older, None);
         assert!(!check.ok, "{check:?}");
-        assert!(check.help.as_deref().unwrap().contains("`rustup update stable`"));
+        assert!(
+            check
+                .help
+                .as_deref()
+                .unwrap()
+                .contains("`rustup update stable`")
+        );
         assert_eq!(check.install.as_deref(), Some("rustup update stable"));
         // In a game: its pinned toolchain.
         let check = rust_of(&older, Some(&equal));
         assert!(check.help.as_deref().unwrap().contains(&equal), "{check:?}");
-        assert_eq!(check.install, Some(format!("rustup toolchain install {equal}")));
+        assert_eq!(
+            check.install,
+            Some(format!("rustup toolchain install {equal}"))
+        );
         let check = rust_of(&older, Some("stable"));
         assert_eq!(check.install.as_deref(), Some("rustup update stable"));
         // A pin that is itself too old: no command passes it.

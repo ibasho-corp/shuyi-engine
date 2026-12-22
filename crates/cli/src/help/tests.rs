@@ -69,9 +69,8 @@ fn every_command_answers_help_and_h_with_its_usage_and_writes_nothing() {
 fn new_dash_h_makes_no_folder_and_a_folder_that_starts_with_a_dash_is_refused() {
     let dir = folder("new", false);
     let game = Fake::default();
-    let new = |items: &[&str]| {
-        crate::main_in(&dir, words(&[&["new"], items].concat()), Some(&game))
-    };
+    let new =
+        |items: &[&str]| crate::main_in(&dir, words(&[&["new"], items].concat()), Some(&game));
     assert_eq!(new(&["-h"]), 0);
     assert_eq!(new(&["--help"]), 0);
     assert_eq!(new(&["-x", "--no-input"]), 2);

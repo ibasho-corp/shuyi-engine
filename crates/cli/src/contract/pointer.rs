@@ -30,7 +30,10 @@ impl Shell {
             let mut path = path.replace('\\', "/").trim_end_matches('/').to_owned();
             for part in ["/bin", "/usr", "/mingw64"] {
                 let cut = path.len().saturating_sub(part.len());
-                if path.get(cut..).is_some_and(|end| end.eq_ignore_ascii_case(part)) {
+                if path
+                    .get(cut..)
+                    .is_some_and(|end| end.eq_ignore_ascii_case(part))
+                {
                     path.truncate(cut);
                 }
             }

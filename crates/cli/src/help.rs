@@ -79,17 +79,13 @@ fn text(
         "app-info" => part("app-info [--check]"),
         "glyph-tiles" => part("glyph-tiles"),
         "corners" => part_of_corners(command),
-        "frame-png" => crate::frame_png::usage(
-            command,
-            options,
-            game.map_or("", |game| game.frame_notes()),
+        "frame-png" => {
+            crate::frame_png::usage(command, options, game.map_or("", |game| game.frame_notes()))
+        }
+        "web" => project.and_then(|p| p.config.web.as_ref()).map_or_else(
+            || part("web [--release] [--<feature>...]"),
+            |rules| crate::web::usage(rules, command),
         ),
-        "web" => project
-            .and_then(|p| p.config.web.as_ref())
-            .map_or_else(
-                || part("web [--release] [--<feature>...]"),
-                |rules| crate::web::usage(rules, command),
-            ),
         "private-assets" => project
             .and_then(|p| p.config.private_assets.as_ref())
             .map_or_else(
