@@ -1298,7 +1298,7 @@ The five tickets the release waits for are 4247 to 4250, split out of
 | 3855 | A damaged or missing file is an error that names it, never an empty file, and animations, fonts and atlases read every picture format the game turned on |
 | 3856 | A game's own rules for its data tables run whenever the file is read, so a bad value is shown at its line and a reload keeps the last good one |
 | 2653 | An online game joins a server's room with one type from shuyi-net, which handles the hello, the wait when rooms are full, the resync and the leaving |
-| 4164 | In any real-time game, a press made a little too early or too late still counts (split off 2434, and blocked by nothing) |
+| 4164 | In any real-time game, a press made a little too early or too late still counts (split off 2434, parked with the action kit) |
 | 4256 | An ECS game's systems that share nothing run on several threads, with the same result as one by one (split off 2108) |
 | 3389 | In the browser, music keeps playing while a slow frame or a loading level holds the page (a recording first shows whether it cuts today) |
 
