@@ -161,8 +161,8 @@ setting itself.
     code, fuzzing (ADR-0172), CodeQL and SonarCloud. Check each name
     against `ci.yml`, and add one link to CI's runs on `main`;
   - what hasn't been done, each item a link to its ticket or decision:
-    the weekly full mutation run (3553), and the page and check on
-    agent-written code (2847, `D-2026-12-19.4`);
+    the weekly full mutation run (3553). The page and check on
+    agent-written code are done (2847, ADR-0250): link the ADR;
   - no count that goes stale: no lines, commits or coverage. `cargo xtask
     check-readme` fails the words `ticket NNNN`, so an item's own words
     are the link.

@@ -46,6 +46,9 @@ None.
   synth voices if 2206 ships them.
 - Desktop and the web.
 - **This repository**: the PR moves the ticket to `done/`.
+- **From 2847 (done):** GPL source is never pasted into, or opened in,
+  a session that edits this repository (ADR-0250 §5): the port is worked
+  in sessions of its own repository, and the PR here in another.
 
 **Out (do not do):**
 - OPL (AdLib) emulation.

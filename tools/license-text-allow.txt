@@ -1,0 +1,22 @@
+# The paths that may hold license text, beside the notice files (ADR-0250),
+# read by `cargo xtask check-license-text`. One a line: a path or a glob
+# (`*` in a segment, `**` for any segments), then `| <phrase>` to allow that
+# one phrase of crates/xtask/src/license_text.rs alone, then `#` and why.
+
+# License text on purpose.
+crates/cli/src/notices.rs  # writes a shipped game's NOTICES.txt
+crates/cli/src/notices/tests.rs  # the notices it is tested on
+crates/cli/src/web.rs  # tests that the web build's notices hold ours
+crates/xtask/src/license_text.rs  # this check's phrases
+crates/xtask/src/license_text/tests.rs  # the lines it is tested on
+tools/license-text-allow.txt  # names the phrases it allows
+THIRD_PARTY_ASSETS.md  # the list of third-party files and their licenses
+
+# A license only named: why a dependency is refused or excepted.
+crates/app/Cargo.toml | MPL-2.0  # why the `directories` crate is left out
+crates/app/src/storage/native.rs | MPL-2.0  # the same
+crates/assets/src/credits.rs | GPL-3.0  # tests that a credit under it is refused
+crates/script/README.md | MPL-2.0  # Rhai's `smartstring`, the one exception to ADR-0002 §8
+crates/script/src/tests.rs | MPL-2.0  # the same
+crates/sound-out/Cargo.toml | MPL-2.0  # why a crate is left out
+deny.toml | MPL-2.0  # the exception for `smartstring`
