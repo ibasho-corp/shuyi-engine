@@ -3,6 +3,7 @@ id: "2846"
 title: shuyi export writes an SBOM beside each package, and a page says what the engine gives a game for the EU Cyber Resilience Act
 type: feature
 milestone: After MVP
+tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
@@ -73,7 +74,7 @@ What exists, checked on 2026-11-23:
   built, not what is in it. It moves into `release/` every file but
   `*.json`. Its `export.yml` uploads the packages, `*.debug` and the two
   reports.
-- `SECURITY.md` doesn't exist yet: 2005 writes it.
+- `SECURITY.md` doesn't exist yet: 4248 writes it.
 
 The game, checked on 2026-11-23 at its pin
 `50472bbcd3084555a61728a5d07518f720bd6514`:
@@ -121,11 +122,11 @@ None. The engine's own CRA position is Nick's answer to 3529
 - A page, `docs/cyber-resilience.md`: what the engine gives a game's
   maker for the CRA, and what stays theirs. Plainly not legal advice. A
   row for it in the docs map.
-- **Either order with 2005:** if 2005 is done, the page links
+- **Either order with 4248:** if 4248 is done, the page links
   `SECURITY.md` for the supported versions and how to report a
   vulnerability; if not, the page names the Security tab's private
   reporting and says `SECURITY.md` comes with the first release, and
-  2005 links the page from `SECURITY.md` when it writes it.
+  4248 links the page from `SECURITY.md` when it writes it.
 - **From 3512 (done):** the page's statement on how the engine handles
   vulnerabilities links
   [ADR-0244](../../docs/adr/0244-security-releases.md) on security
@@ -138,7 +139,7 @@ None. The engine's own CRA position is Nick's answer to 3529
 - Behaviour: every export writes one more file beside its package.
 
 **Out (do not do):**
-- `SECURITY.md` itself: 2005; the community files and the issue forms:
+- `SECURITY.md` itself: 4248; the community files and the issue forms:
   1132 (parked).
 - How a security fix is released, advised and yanked: 3512 (done,
   ADR-0244).
@@ -240,7 +241,7 @@ into a new ticket.
       optional `export.auditable`, `NOTICES.txt`, the release's
       checksums and attestations, `cargo deny` and the weekly advisory
       check (ADR-0037), the supported-version policy and how to report
-      a vulnerability (the 2005 and 3512 clauses).
+      a vulnerability (the 4248 and 3512 clauses).
     - *What stays yours*: your own support period, your reports to
       ENISA's single reporting platform, your conformity assessment and
       technical documentation, and an SBOM of anything you add outside

@@ -123,6 +123,7 @@ None.
 - One engine screen with a menu (2310's profiles screen, or another)
   moves to a `.ui.ron`, with its snapshot unchanged.
 
+- **Either order with 3234:** if 3234 is done, add its widgets as nodes here (`Toggle`, `Choice`, `Slider`, `ScrollPanel`, `TabBar`, `Image`, and the `tip` field), with `DocScreen::set_value`, as its *`.ui.ron` nodes* bullet says; if not, nothing to do (3234 adds them when it lands).
 - **Either order with 4130:** if 4130 is done, add `Button` and `Card` nodes to the `.ui.ron` widget list; if not, nothing to do (4130 adds them when it lands).
 
 **Out (do not do):**

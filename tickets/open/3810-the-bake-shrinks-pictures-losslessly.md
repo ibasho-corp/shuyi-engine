@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: []
+blocked_by: ["3855"]
 nick_input: none
 completed:
 ---
@@ -84,6 +84,11 @@ None (a veto is enough, per the decision of 2026-12-02).
   `snake` and `trails`, and of the game's public assets (as research
   2906 measured them: numbers only, no file of the game committed),
   before and after, in the completion notes and in `docs/formats.md`.
+
+- **3855 comes first:** today an animation set, a proportional font or a
+  RON atlas reads its picture as PNG alone. With WebP in the pack they
+  would fail in the packed game and nowhere else. Test one of each over a
+  WebP pack.
 
 **Out (do not do):**
 - Lossy pictures in a pack. No ticket: a lossy picture can't be proved

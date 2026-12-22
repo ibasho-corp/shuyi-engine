@@ -64,6 +64,7 @@ the CI check 60, docs 40).
    its `audio.ron` entry, and ship `music` beside the program.
 2. Export it in the `export` job's Linux leg (or in `launcher.sh` from the
    package's artifact) and start it through its launcher as above.
+   If 3590 is done, wait with its wait for the trace, not a sleep.
 3. Assert the recorded file holds a sample that isn't zero, and that the
    trace opened `<folder>/music/<track>`.
 4. Docs: `docs/targets/desktop.md`'s *What a Linux package needs to

@@ -30,12 +30,18 @@ A packed game's start reads every picture and sound whole:
 
 Measured: the embedded image table, 2.81 ms to about 0.4 ms (7x per
 2,416 pictures), which is small. The packed-path gain ("tens of ms") is
-not measured; the case it matters for is a pack read file by file on the
-web, where each read is a fetch.
+not measured. On the web a read is no fetch: the page streams the pack
+once (`crates/app/src/pack_file.rs`). The case it matters for is the
+Playdate reading its pack file by file from a slow disk (3315).
 
 **Either order with 2267:** if 2267 is done, `Bundle::head` reads through
 its single-copy `SourceFiles`; if not, `head` is added to `SourceFiles`
 here and 2267 keeps it.
+
+**Either order with 3855** (files read by their formats): if 3855 is
+done, a picture's size comes from the registry through one call of
+`DecodeCx`: give that call `Bundle::head`, for every kind that names a
+picture. If not, 3855 uses `head`.
 
 ## Nick input
 
@@ -64,6 +70,11 @@ in this ticket's ADR, as ADR-0234 keeps a file's bytes unread until checked.
 
 ## Implementation steps
 
+0. Time a packed start of a real game's pack before any change, native
+   and web, and read how much of it is these whole reads. If the reads
+   cost under 20 ms on both and 3315 isn't done, stop: close the ticket
+   with the numbers in its completion notes. If 3315 is done, go on for
+   the Playdate.
 1. `crates/assets/src/bundle`: `fn head(&self, path, n) -> Option<Cow<[u8]>>`,
    default reading the whole file and slicing; the pack and the source
    layers read only `n` bytes.
@@ -75,6 +86,8 @@ in this ticket's ADR, as ADR-0234 keeps a file's bytes unread until checked.
 
 ## Acceptance criteria
 
+- [ ] Step 0's numbers are in the completion notes, with the choice they
+      led to.
 - [ ] **Guard:** a `shuyi-ui` test over a counting `Source`:
       `BasicData::load` on a baked pack reads no byte of any `.ogg`,
       `.wav` or `.png` beyond its 24-byte head.

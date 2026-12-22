@@ -1,6 +1,6 @@
 ---
 id: "2167"
-title: "A stage's state machine in shuyi-core: Phase<S> with enter and exit hooks at one point a step, and Watched<S> for a thing's own state"
+title: "A stage's phases in shuyi-core: Phase<S> with enter and exit hooks at one point a step"
 type: feature
 milestone: After MVP
 tier: 2
@@ -12,7 +12,7 @@ nick_input: none
 completed:
 ---
 
-# 2167 — A stage's state machine in shuyi-core
+# 2167 — A stage's phases in shuyi-core
 
 ## Context
 
@@ -29,6 +29,10 @@ The sketch is `research/ecs/src/sketches/hooks.rs` (a stage's state 45
 code lines, a thing's state 22, with tests), in 2904's harness. Once
 2705's last commit deletes the harness, read it at the commit
 `docs/research/ecs.md` links.
+
+The sketch also has `Watched<S>`, for a thing's own state. That is left
+out. 2143's `Machine<S>` holds the same (the state, and the one before)
+and its `go` returns the change, so one thing's state has one type.
 
 It is a kit by the kit rule (ADR-0189 §4): generic over the world `W`
 and the id, it names no `Arena`, `Id<T>`, `World` or `Entity`. 2155's
@@ -54,22 +58,22 @@ None.
     state's exit hooks, then the new state's enter hooks, each in the
     order added. A hook that sets `next` again is applied at the next
     point, never inside this one. A stage calls `apply` once, first in
-    each step (tick games) or at the end of each command (turn games);
-  - `Watched<S> { now: S, was: S }` for a thing's own state, with
-    `take_change(&mut self) -> Option<(S, S)>`: the change since the
-    last pass, `(old, new)`, catching `was` up;
-  - the pass over many things stays the game's: an arena stage walks its
-    things in id order and calls its hook for each change (15 lines in
-    the sketch), and the module's docs show it.
-- serde on `Phase<S>` and `Watched<S>`, so the state is hashed and
-  saved with the stage.
-- `Phase<S>` and `Watched<S>` are plain structs with public fields, left
-  exhaustive and listed in `tools/exhaustive.ron` as `plain`;
+    each step (tick games) or at the end of each command (turn games).
+- serde on `Phase<S>`, so the phase is hashed and saved with the stage.
+- `Phase<S>` is a plain struct with public fields, left exhaustive and
+  listed in `tools/exhaustive.ron` as `plain`;
   `Hooks<W, S>` keeps its fields private (ADR-0039).
 - **No feature**, as 2166 says of its queue: a small generic a game that
   never names it doesn't compile.
-- The module's docs: a turn game with three phases, and an arena stage
-  whose things change state, each with the rule above.
+- The module's docs: a turn game with three phases, with the rule above,
+  and a small table of which to use: 2143's `Machine` for one thing's
+  state (a guard, a shopkeeper), `Phase` for a game's phases, the screen
+  stack for menus and pause.
+- **ADR-0189 §7** is amended: a thing's own state is 2143's `Machine`,
+  passed over in id order, in both stores.
+- **Either order with 2143:** if 2143 is done, the table links its
+  `Machine`, and its table's row on phases links here; if not, the table
+  says that `Machine` comes with 2143, and 2143 adds the links.
 - **The skill pack:** `skills/shuyi-stage-field/SKILL.md` and
   `skills/shuyi-stage-grid/SKILL.md` name `Phase` where they teach a
   stage's flow, in a line each.
@@ -78,13 +82,12 @@ None.
 - `State<S>`, `NextState<S>`, `OnEnter`, `OnExit`, sub-states and
   computed states in `shuyi-ecs`: 2155, blocked by this ticket, wraps
   this rule;
-- the ECS's system over `Watched<S>`: 2155 or the game's own (21 lines
-  in the sketch);
+- a thing's own state, and the pass over many things in id order: 2143;
 - the app's own states (menus, pause): the screen stack
   (`crates/ui/src/screen.rs`), unchanged;
 - an event queue: 2166.
 
-**Estimated size:** about 450 lines (code 120, tests 200, docs 130).
+**Estimated size:** about 350 lines (code 90, tests 150, docs 110).
 
 ## Implementation steps
 
@@ -92,9 +95,9 @@ None.
    `research/ecs/src/sketches/hooks.rs` with its tests.
 2. Write `crates/core/src/phase.rs` from it, with doc examples.
 3. Add it to `crates/core/src/lib.rs` and to the prelude if the prelude's
-   rule takes it; list `Phase` and `Watched` in `tools/exhaustive.ron`.
+   rule takes it; list `Phase` in `tools/exhaustive.ron`.
 4. Write the tests below.
-5. Update the skills, then run the gates.
+5. Amend ADR-0189 §7, update the skills, then run the gates.
 
 ## Acceptance criteria
 
@@ -102,9 +105,7 @@ None.
       enter hooks, each in the order added.
 - [ ] A hook that asks for another state is applied at the next point,
       not inside the current one.
-- [ ] An arena pass over `Watched` things calls its hook in id order.
-- [ ] Two runs of a stage that changes phase and things' states give
-      one hash list, and a stage saved to RON between steps and read
+- [ ] Two runs of a stage that changes phase give one hash list, and a stage saved to RON between steps and read
       back steps on with the same hashes.
 - [ ] `shuyi-core` builds for `thumbv7em-none-eabihf` with it.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
@@ -115,7 +116,7 @@ None.
 ## Tests required
 
 - Unit: exit before enter; registration order; no `next`, no hooks; a
-  hook asking for a state; `take_change`.
+  hook asking for a state.
 - Property: random requests over a few steps give the same hash twice.
 - Snapshot / integration: the save-and-step-on test above.
 

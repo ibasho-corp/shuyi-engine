@@ -42,6 +42,13 @@ None. A game opts in to the row.
 - `present_game` (`crates/platform/src/app.rs`) sets `Frame::scale` from
   the settings in place of `DEFAULT_SCALE`; the loading card keeps the
   default (the settings aren't read yet).
+- **`BasicGame::scale(ScaleMode)`** (`crates/platform/src/basic.rs`): the
+  scale a short-path game starts with, as `.background(…)` sets what it
+  does without focus. A short-path game's settings are `()`, whose
+  `DEFAULT_SCALE` is `Integer`, so today it can't choose to fill the
+  window (found by Wurmvor Idle, the audit of 2026-12-21). The builder's
+  value reaches the first frame, the loading card and "Restore defaults",
+  and `check --target` compares it with `shuyi.ron`'s targets.
 - `ScaleMode::key`: the options screen's text key of each, as
   `TextSpeed::key` gives (`options.value.sharp`, `options.value.fill`).
 - `OptionRow::scale()`: a choice row built with `OptionRow::choice` if
@@ -54,6 +61,12 @@ None. A game opts in to the row.
   `EngineOnly` (`impl GameSettings for ()`), each `#[serde(default)]`
   so a file without it loads with the default; with 2110 done, a new
   `VERSION` of the `()` form and its fixture, as its guard asks.
+- **Either order with 4161:** if 4161 is done, the engine writes its own
+  fields in one place: add `scale` there, and in no game's form. If not,
+  add it to the three forms as above, and 4161 moves it.
+- **Either order with 4162:** if 4162 is done, a short-path game may have a
+  settings type of its own: it says its scale there or in the builder, and
+  both at once is an error that names them. If not, 4162 adds that rule.
 - hello-grid's options screen gets the row after the map look; the
   templates don't.
 
@@ -64,7 +77,7 @@ None. A game opts in to the row.
 has a private one, so no game builds it field by field. The game's PR
 that moves the pin follows this one.
 
-**Estimated size:** about 500 lines (code 200, tests 200, docs 50, text
+**Estimated size:** about 600 lines (code 250, tests 240, docs 60, text
 50).
 
 ## Implementation steps
@@ -88,6 +101,9 @@ that moves the pin follows this one.
 - [ ] A `Harness` test: the toy's presented frame carries `Fit`; after
       `Settings::scale` is set to `Integer`, it carries `Integer`.
 - [ ] A toy settings file without `scale` loads with `Fit`.
+- [ ] A short-path game with `.scale(ScaleMode::Fit)` shows its first frame
+      and its loading card filling the window, and "Restore defaults" comes
+      back to `Fit`. Without the call it starts at `Integer`, as today.
 - [ ] hello-grid's options test (`tests/it/options.rs`) lists
       `options.row.scale` after `options.row.look`.
 - [ ] All gates in the `run-gates` skill pass.

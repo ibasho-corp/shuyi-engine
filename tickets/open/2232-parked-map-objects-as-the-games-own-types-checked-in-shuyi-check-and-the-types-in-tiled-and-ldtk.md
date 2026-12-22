@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["1119", "1124"]
+blocked_by: ["1124"]
 nick_input: none
 completed:
 ---
@@ -45,7 +45,7 @@ What Shuyi has today (read on 2026-10-21):
 - ADR-0004 §2: Tiled and LDtk "names and custom properties become ids".
   They stay strings. ADR-0004 puts the editors' fixture files in
   `crates/assets/tests/fixtures/`.
-- 1124 (parked) imports both editors into one `TileMap`, whose object
+- 1124 (open) imports both editors into one `TileMap`, whose object
   layers are "named boxes and points with properties". Nothing maps
   them to a game's types, nothing checks them, and nothing tells the
   editors what a game's types are.
@@ -163,10 +163,10 @@ None.
       relative to the map file, so it is joined to the map's folder
       (from `file`). A path that leaves the bundle's root is an error
       naming the field;
-    - **`Fx`** (1119): when a field asks for the newtype `Fx` (serde
+    - **`Fx`** (2139, done): when a field asks for the newtype `Fx` (serde
       calls `deserialize_newtype_struct("Fx", ..)`), a `float` gives its
       `Fx`, and an `int` gives that many whole units, never raw bits. If
-      1119's `Fx` doesn't deserialize through that call, change its
+      2139's `Fx` doesn't deserialize through that call, change its
       `Deserialize` so it does, keeping its RON form and its hash
       fixtures;
     - **no floats:** `deserialize_f32` and `deserialize_f64` are an
@@ -376,7 +376,7 @@ variant and the `Op::ALL` slice an entry. **From 2086 (done):** `Op` is
 
 ## Implementation steps
 
-1. Read 1124's `TileMap` (objects, places, properties, levels), 1119's
+1. Read 1124's `TileMap` (objects, places, properties, levels), 2139's
    `Fx` and its serde, ADR-0004 §2, ADR-0019 §5, ADR-0022, 2013's ADR,
    `grid_map.rs` (`MapFeature`), `format.rs` (`claims`, `load`,
    `load_each`), `bundle.rs` (`files_under`, `file`), `game.rs`,

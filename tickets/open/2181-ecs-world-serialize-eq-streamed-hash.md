@@ -164,7 +164,7 @@ None.
 - `World: Deserialize`: a world reads back only into one with its
   registrations (`World::load`). How a saved `History` of an ECS game
   reads back is 2108's (`EcsRules`, its *History* line);
-- `EcsRules`, `EcsTickSim` and the parallel schedule: 2108;
+- `EcsRules` and `EcsTickSim`: 2108; the parallel schedule: 4256;
 - a ready-made search key over a world: a game's key says what its
   rules read, and the docs show one;
 - a schema for `World` or `Entity` (`schemars`): the retro's 3.5, a

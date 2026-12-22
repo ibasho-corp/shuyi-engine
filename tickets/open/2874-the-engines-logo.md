@@ -21,7 +21,7 @@ logo and such" (`docs/decisions.md`, *2026-11-28: games show a "Made with
 Shuyi Engine" card unless they turn it off*). The engine has no logo:
 nothing under `site/` or anywhere else is one. There is no
 `TRADEMARKS.md` (`D-2026-12-19.9`): the README's *The name* holds the
-name's few rules (2849).
+name's few rules (2887).
 
 This ticket makes the logo and the pictures the card is painted from.
 3279 builds the card itself and waits for this one.
@@ -80,11 +80,11 @@ about the logo is his to decide; the drawing is the agent's work.
   header; the root `README.md` shows the wordmark at its top.
 - **The docs map** (`docs/README.md`) gets a row for `brand/README.md`
   (the `document` skill).
-- **Either order with 2849:** if 2849 is done, add the logo's terms to
+- **Either order with 2887:** if 2887 is done, add the logo's terms to
   the README's *The name*: the logo may be shown unchanged to say a game
   or a tool is made with or for Shuyi Engine; it may not be altered,
   used as another product's logo, or used to suggest the project
-  endorses something. If not, nothing to do (2849 writes those terms,
+  endorses something. If not, nothing to do (2887 writes those terms,
   since the logo exists by then).
 
 **Out (do not do):**
@@ -106,7 +106,7 @@ the SVGs and the text grids). Counted from the steps and doubled.
 ## Implementation steps
 
 1. Read `docs/decisions.md` (2026-10-14 and 2026-11-28),
-   `docs/adr/0002-*.md` §8 and 2849's Scope (its clause with 2874).
+   `docs/adr/0002-*.md` §8 and 2887's Scope (its clause with 2874).
 2. Sketch three different directions as text grids at 160×90 (a mark made
    of a grid of cells, a mark from the letter S, an abstract mark, for
    example). For each, draw the one-bit card at 200×120 and the 16×16
@@ -121,7 +121,7 @@ the SVGs and the text grids). Counted from the steps and doubled.
    `brand/README.md`.
 6. Add the favicon and the header wordmark to the website, and the
    wordmark to the root `README.md`.
-7. Settle the clause with 2849 (Scope).
+7. Settle the clause with 2887 (Scope).
 8. Run the `run-gates` skill (the website's gate checks the site builds).
 
 ## Acceptance criteria
@@ -139,7 +139,7 @@ the SVGs and the text grids). Counted from the steps and doubled.
 - [ ] The website shows the favicon and the header wordmark; the root
       `README.md` shows the wordmark.
 - [ ] `docs/README.md` maps `brand/README.md`.
-- [ ] The clause with 2849 is settled.
+- [ ] The clause with 2887 is settled.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).

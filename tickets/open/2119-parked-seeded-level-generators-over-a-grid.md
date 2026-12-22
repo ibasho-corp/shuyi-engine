@@ -3,7 +3,7 @@ id: "2119"
 title: "Seeded level generators over a grid: cellular caves, BSP rooms, a drunkard's walk, connectivity repair, and weighted tables as data"
 type: feature
 milestone: "Engine: roguelikes"
-tier: 2
+tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
@@ -36,13 +36,21 @@ and Unreal 5.8:
 
 What Shuyi has today:
 
-- `Grid<T>`, `Pos`, `Dir::ALL` and `neighbors4`, four directions only,
-  and `TileSet`, a bitset of a map's tiles (`crates/core/src/grid.rs`);
-- `reachable` and `flow_field`, one Dijkstra over four directions
-  (`crates/core/src/path.rs`);
-- `RandomSource` with `roll_percent` and `roll_below`, `SimRng`, and
+- `Grid<T>`, `Pos`, `Dir`, `Dir8`, `neighbors4` and `neighbors8`, and
+  `TileSet`, a bitset of a map's tiles (`crates/core/src/grid.rs`);
+- `reachable`, `flow_field` and, for eight-way maps, `reachable_on`,
+  `flow_field_on` and `find_path` (2117, done; `crates/core/src/path.rs`);
+- `RandomSource` with `roll_percent`, `roll_below`, ranges, picks,
+  shuffles, bags, `weighted_index` over `&[u32]` and `pick_weighted` over
+  `(u32, T)`, `SimRng` with named streams and forks (2114, done), and
   `ScriptedRng` for tests (`new` scripts `roll_percent`, `with_below`
   scripts `roll_below`) in `crates/core/src/rng.rs`;
+- `shuyi-procgen` with noise, `Grid::map`, the `shuyi-procgen` skill
+  (`skills/shuyi-procgen/`), and the ADR on what a seed promises (2118,
+  done);
+- golden tables (`shuyi_assets::golden`, the `golden!` macro, `cargo xtask
+  golden --bless`) and the CI job `determinism`, which runs them on wasm32
+  (2116, done);
 - `state_hash`, whose `StateHash` prints as 16 hex digits
   (`crates/core/src/hash.rs`);
 - the `.map` format reads a `GridMap<T, F>` whose `tiles` are a
@@ -54,31 +62,19 @@ What Shuyi has today:
   the map looks like". So a generated `Grid<TerrainId>` draws right with
   no extra step.
 
-Planned:
+Weighted tables as data, checked at load, are here. A game's loot design
+beyond them is the game's.
 
-- 2118 adds `shuyi-procgen`, noise, `Grid::map`, the `shuyi-procgen`
-  skill (`skills/shuyi-procgen/`), and the ADR on what a seed promises;
-- 2114 adds RNG helpers on `RandomSource` (ranges, picks, shuffles,
-  bags, and `weighted_index` over `&[u32]` and `pick_weighted` over
-  `(u32, T)`), and named streams and forks of `SimRng`. Weighted tables
-  as data, checked at load, are here; a game's loot design beyond them
-  is the game's;
-- 2116 adds golden tables (`shuyi_assets::golden`, the `golden!` macro,
-  `cargo xtask golden --bless`) and the CI job `determinism`, which runs
-  them on wasm32;
-- 2117 adds eight-way moves and point-to-point A* to the grid kit,
-  with `Grid::neighbors8`;
-- 2120 adds field of view; 2735 is the example and template.
+Planned: 2120 adds field of view, and 2735 is the example and template.
 
 Why it matters:
 
-- **The game first:** Visions of Shuyi planned no generated levels
-  when this was parked. Since then, game#1277 plans a run-time room
-  generator for a delve (rooms, walls and doors, connectivity; its
-  enemies and chests stay the game's), which is this ticket's BSP rooms
-  and connectivity repair. Unparking is Nick's call. Until then the
-  game writes its own, and its pin bump after this ticket replaces it. Nothing here changes for the game:
-  it doesn't use `shuyi-procgen`.
+- **The game first:** Visions of Shuyi's delve has generated floors now.
+  game#1277 is done with a stand-in generator of the game's own
+  (`crates/core/src/delve/floor.rs` in its repository). It waits for this
+  ticket's rooms and connectivity repair only (game ADR-0139), and the
+  pin bump after this ticket replaces it. Its enemies and chests stay the
+  game's. So rooms and repair come first here.
 - **Other 2D games:** Nick added roguelikes on 2026-10-20
   (`docs/decisions.md`). Each generator here is under a hundred lines,
   but a roguelike needs several, and each needs the same promises: pure,
@@ -300,6 +296,16 @@ None.
 - noise (2118), field of view (2120), and the example and template
   (2735).
 
+**Estimated size:** about 1,300 lines (code 500, tests 650, docs 150).
+
+**Split:** past 900 lines, split off caves, the walk and `WeightedTable`
+(steps 4 and 5) into a new ticket. Rooms and repair stay here, since the
+game waits for them.
+
+**Either order with 4320:** if 4320 is done, noise has its new values; if
+not, 4320 writes the golden rows of any generator here that reads noise
+again. None of this ticket's own does.
+
 **`WeightedTable` lives in `shuyi-core`** (the redundancy sweep of 2026-11-28), beside
 `rng.rs`'s weighted picks, not in `shuyi-procgen`, so the parked
 encounter, drop, pack and roll tables (2751, 2760, 2747) hold
@@ -313,22 +319,22 @@ their clauses say so).
 
 1. Read 2118's ADR, crate and README, 2114's helpers and ADR, 2116's
    `shuyi_assets::golden` and ADR-0039.
-2. Write `Cell`, the three rules types with their raw forms and checks,
-   and the corridor helper, with unit tests.
-3. Write `caves`, then `rooms`, then `walk`, each with its unit and
-   property tests, in `crates/procgen/src/carve/tests.rs` (as
+2. Write `Cell`, `RoomRules` with its raw form and checks, and the
+   corridor helper, with unit tests.
+3. **The game's part first.** Write `rooms`, then `regions` and `repair`,
+   each with its unit and property tests, in
+   `crates/procgen/src/carve/tests.rs` (as
    `crates/core/src/path/tests.rs` sits beside `path.rs`).
-4. Write `regions` and `repair`, with their tests.
+4. Write `caves`, then `walk`, with their rules types and tests.
 5. Write `WeightedTable`, its tests and `crates/procgen/tests/table.rs`.
 6. Write the golden test, bless `carve.ron` with `cargo xtask golden
    --bless`, and check the `determinism` job runs it.
 7. Write the docs and the doc test. Run the gates.
 
-If the diff passes about 700 changed lines without the golden table,
-leave `WeightedTable` out with its tests and its golden row. Write a
-parked follow-up ticket for it (the `write-ticket` skill, blocked by
-this one), add it to 2735's `blocked_by`, fix 2114's and 2735's lines
-that name 2119 for it, and say so in the completion notes.
+A split (the **Split:** line above) writes the follow-up ticket with the
+`write-ticket` skill, blocked by this one, adds it to 2735's and 4311's
+`blocked_by`, and fixes the lines of open tickets that name 2119 for what
+moved.
 
 ## Acceptance criteria
 

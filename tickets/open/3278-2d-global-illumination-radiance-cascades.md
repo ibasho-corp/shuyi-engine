@@ -14,9 +14,6 @@ completed:
 
 # 3278 — 2D global illumination by radiance cascades
 
-**Parked** with the 2D effects (2326–2328): it starts when 3325 and 2328 are
-unparked and done.
-
 ## Context
 
 Arcane lights its 2D scenes with radiance cascades (`core/src/renderer/radiance.rs`,
@@ -28,7 +25,7 @@ rule 9), and floats on the GPU never reach the rules (rule 5).
 
 ## Nick input
 
-None once unparked.
+None.
 
 ## Scope
 

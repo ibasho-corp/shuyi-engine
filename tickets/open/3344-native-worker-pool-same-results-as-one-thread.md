@@ -28,7 +28,7 @@ target, by policy:
   has no threads we use.
 - [ADR-0015](../../docs/adr/0015-real-time-strategy-at-scale-command-sims-columns-flow-fields-and-ai-in-layers.md)
   §10 allows threads only in the parked RTS module (2717's `rayon`
-  feature), and 2108 plans a parallel ECS schedule. Both split one step
+  feature), and 4256 plans a parallel ECS schedule. Both split one step
   across threads and wait for it to finish.
 
 So a desktop, a Steam Deck or a phone with eight cores runs a bot's
@@ -156,7 +156,7 @@ None.
   says so).
 
 **Out (do not do):**
-- Splitting one step across threads and waiting for it: 2108's parallel
+- Splitting one step across threads and waiting for it: 4256's parallel
   ECS schedule and 2717's `rayon` passes. Those run inside a step; a job
   runs beside the frame.
 - Loads and asset decoding on the pool. ADR-0097's load steps build one

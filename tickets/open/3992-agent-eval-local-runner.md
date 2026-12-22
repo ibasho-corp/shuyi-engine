@@ -24,7 +24,7 @@ run's log, score and game stay private unless Nick says one is good
 enough to show). The sprint amended 2525 with this runner, the day 2525
 was done: 2525 built the CI runs (`cargo xtask eval-plan`, `eval-run`,
 `eval-record`, `.github/workflows/agent-eval.yml`), so the runner is a
-ticket of its own. The overnight eval (4005) needs it: a 720-minute box
+ticket of its own. An overnight run needs it: a 720-minute box
 is past GitHub's 360-minute job limit.
 
 The sprint's two notes on 2525, moved here:
@@ -66,7 +66,7 @@ secret and no environment.
 - The run as 2525's, where the machine allows: a fresh `shuyi new` game,
   the task's prompt, the run line and the cap, the MCP entry, the
   `cargo` wrapper's log, the box (the task's `time_box_minutes`, 720 for
-  4005's task), the grade, the record. On Windows, the box's stop and the
+  4005's long task), the grade, the record. On Windows, the box's stop and the
   kill of what the agent started use a job object or the platform's own
   tool, as `run/process.rs` uses a process group on Linux; no second user
   is made on the person's machine.
@@ -78,7 +78,7 @@ secret and no environment.
   `--local`; `evals/README.md`'s *The agent runs* gains the local runner.
 
 **Out (do not do):**
-- The overnight task and its rubric (4005); publishing any run (2884
+- The long task (4005) and the rubric over the contact sheet (4257); publishing any run (2884
   is the CI eval's page, and an overnight run is shown only on Nick's
   word, 2885).
 - Codex (3986).

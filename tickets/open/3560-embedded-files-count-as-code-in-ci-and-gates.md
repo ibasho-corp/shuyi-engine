@@ -3,6 +3,7 @@ id: "3560"
 title: Every file a crate builds in counts as code, in CI's path filter and in the local gates, and each local gate runs its CI job's steps
 type: infra
 milestone: After MVP
+tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
@@ -67,6 +68,13 @@ Nick's decision of 2026-11-28 (no required checks on `main` day to day)
 makes a missed job on a pull request matter more: nothing re-checks it
 before the release.
 
+**From 4236 and 3991 (done):** the path rules live in `ci_classify` in
+`scripts/ci-changes.sh`, and its `code` arm already names
+`site/content/learn/`, `site/data/how-do-i.toml` and
+`THIRD_PARTY_ASSETS.md`. Of the files above, only
+`site/data/engine-terms.toml` still isn't `code`. Read `changes.yml`
+above as that script: the workflow only declares the outputs.
+
 The first release no longer waits for this ticket: Nick dropped the
 process blockers and the cookbook from it on 2026-12-16
 ([`decisions.md`](../../docs/decisions.md), D-2026-12-16.4). It stays
@@ -79,12 +87,11 @@ None.
 ## Scope
 
 **In:**
-- `changes.yml`'s `code` arm names `site/data/*` and
-  `site/content/learn/*`, and `THIRD_PARTY_ASSETS.md` before the `*.md`
-  arm. The header comment says why (files a crate compiles in).
+- `ci_classify`'s `code` arm (`scripts/ci-changes.sh`) names
+  `site/data/engine-terms.toml`, and keeps it in `crates`. The header
+  comment says why (files a crate compiles in).
 - A test in `crates/xtask` that lists every file a crate compiles in
-  and fails when `changes.yml`'s classifier would not class it as
-  `code`:
+  and fails when `ci_classify` would not class it as `code`:
   - each `include_str!` and `include_bytes!` with a literal path in a
     `.rs` file under `crates/`, resolved against that file's folder;
   - each `shuyi_embed::Table::new(…).dir("…")` in a `build.rs`,
@@ -104,7 +111,7 @@ None.
   case of it, or is kept beside it.
 
 **Out (do not do):**
-- A narrower `changes.yml` output that runs only `shuyi-cli`'s jobs for
+- A narrower output that runs only `shuyi-cli`'s jobs for
   these files. They join `code`; if the extra full runs cost too much,
   3508's budget shows it first.
 - Holding `builds_a_game` to every embedded folder. The five gates
@@ -120,9 +127,7 @@ None.
 
 ## Implementation steps
 
-1. `.github/workflows/changes.yml`: add `site/data/*`,
-   `site/content/learn/*` and `THIRD_PARTY_ASSETS.md` to the `code`
-   arm at line 112 (which comes before the `*.md` and `site/*` arms).
+1. `scripts/ci-changes.sh`: `site/data/engine-terms.toml` sets `code` too.
    Add a paragraph to the header comment: "`code` holds every file a
    crate compiles in (`include_str!`, `include_bytes!`, the `shuyi_embed`
    tables of a `build.rs`), checked by `embedded_files_class_as_code`."
@@ -138,10 +143,10 @@ None.
    relative to the root with `/` separators.
 3. In `gates.rs`'s tests, `embedded_files_class_as_code`: for each
    embedded file, and for each tracked file under an embedded folder not
-   matched by its skips, `classify(&classifier(changes.yml), &[path])`
-   gives `code == true`. The failure lists every path with the file and
-   line that embeds it, and says to add an arm to `changes.yml`'s `code`
-   case.
+   matched by its skips, `ci_classify` gives `code=true` (through
+   whatever `gates.rs` runs it with today). The failure lists every path
+   with the file and line that embeds it, and says to add it to the `code`
+   arm of `scripts/ci-changes.sh`.
 4. `gates.rs`: `GAME_FILES` gains `"clippy.toml"` and `"rustfmt.toml"`
    (the array's length becomes 8), and `game_inputs!` names "the root's
    clippy.toml and rustfmt.toml". Add both to the existing table test of
@@ -170,8 +175,8 @@ None.
       or `THIRD_PARTY_ASSETS.md` classes as `code` (a test of
       `classify` over each, and the `detect` job's log on this PR shows
       the arm).
-- [ ] `embedded_files_class_as_code` passes, and fails when the
-      `site/data/*` arm is taken out (checked by hand, in the notes), and
+- [ ] `embedded_files_class_as_code` passes, and fails when
+      `site/data/engine-terms.toml` is taken out of the arm (checked by hand, in the notes), and
       on a fixture `include_str!` of a `site/` file no arm names.
 - [ ] A string inside a `//` comment or a doc comment is not read as an
       embed (a fixture).

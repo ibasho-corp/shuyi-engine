@@ -49,7 +49,7 @@ None.
   `crates/assets/tests/it/fuzz.rs`.
 
 **Out (do not do):**
-- Pinning shapes to the pack `VERSION` (3839).
+- Pinning shapes to the pack `VERSION` (3836).
 - New fuzz targets.
 
 ## Implementation steps

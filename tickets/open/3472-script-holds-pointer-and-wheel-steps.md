@@ -5,7 +5,7 @@ type: feature
 milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
-effort: medium
+effort: high
 status: todo
 blocked_by: []
 nick_input: none
@@ -26,6 +26,11 @@ menus and grid maps (2405, 2413, done), and the Harness drives them
 (`Harness::point`, `click`, `click_text`, `wheel` in
 `crates/platform/src/harness/pointer.rs`; `Harness::hold`, `hold_pad`),
 but the script can't.
+
+So no tool can play a real-time or a pointer-only game. The game Wurmvor
+Idle, played with the mouse alone, carries cheat debug channels that
+click for its `play.ron` scenarios (`crates/game/src/shell/cheats.rs` in
+its repository) until this lands.
 
 - **godot-ai's `input_sequence`** plays a frame-timed timeline of
   actions, keys, mouse and gamepad in one call.
@@ -48,8 +53,7 @@ None.
 
 **In:**
 - New `Step` variants (`Step` is matched by `script::frames` and
-  `Script::play`; step 1 checks whether it is `#[non_exhaustive]`, and a
-  `Breaking:` line goes in if `cargo xtask api` says so):
+  `Script::play`; it is `#[non_exhaustive]`, so they break no game):
   - `Down(String)` and `Up(String)`: key chords down in one frame and
     staying down, or let go (`{"down": "Right"}`, `{"up": "Right"}`);
     `PadDown`/`PadUp` (`{"pad_down": "South"}`); `ActDown`/`ActUp`
@@ -63,12 +67,20 @@ None.
   - `Point { x, y }` (console pixels), `Click { x, y }`, `ClickText(String)`
     (the visible text, as `Harness::click_text`), `Wheel(i32)`,
     `LeavePointer`.
+  - `ClickHit { widget, item }`, for what has no text (an inventory slot,
+    a picture button): it clicks the hit area that a widget recorded for
+    that item (`Hit`, `crates/ui/src/frame/hit.rs`). No such area is
+    `SH0001`, listing the frame's hit areas.
+  - Each click takes `right` or `double` (`Harness::right_click`,
+    `double_click`, `crates/platform/src/harness/pointer.rs`).
   - At the script's end every key, button and pointer press still down
     is let go in one more frame, so a script can't leave input stuck;
     a limit says which.
+- **The Harness** gains the same key down and up as calls, or its rustdoc
+  shows how a test plays a `Script` that holds two actions.
 - The CLI flags: `--down`, `--up`, `--hold Right:0.5`, `--act-down`,
   `--act-up`, `--pad-down`, `--pad-up`, `--point X,Y`, `--click X,Y`,
-  `--click-text "Start"`, `--wheel N`, in `frame-png`, `run` and
+  `--click-text "Start"`, `--click-hit WIDGET:ITEM`, `--wheel N`, in `frame-png`, `run` and
   `scene` (`frame_png::parse_args`, `run::parse_args`, the usage texts).
 - `Step::check`: names known (`Chord::parse`, `Button::parse`), an
   action the game has, a point inside the console (`ClickText` checked
@@ -90,18 +102,29 @@ None.
   schema descriptions are short `schemars(description)`s, for the MCP
   tool list's budget: a new step's keeps to a line too.
 - **Either order with 3476** (`shuyi solve`; written 2026-11-28 from the analysis of other engines): 3476 builds beside this ticket and its scope says what it takes from here. If 3476 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3476 does its part when it lands).
-- **Either order with 3477** (Wins; written 2026-11-28 from the analysis of other engines): 3477 builds beside this ticket and its scope says what it takes from here. If 3477 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3477 does its part when it lands).
+- **Either order with 3477** (a scenario can replay a winning record):
+  nothing passes between the two. If 3477 is done or not, a scenario with
+  `record:` replays the rules' commands, and one with `steps:` plays these
+  steps.
+- **Either order with 3468** (`frame_png`'s `boxes`): if 3468 is done, the
+  error that lists the frame's hit areas gives them as its `boxes` do; if
+  not, nothing to do (3468 builds the listing in an answer, and `ClickHit`
+  only clicks).
 - **Either order with 4029:** if 4029 is done, add this ticket's step
   kinds to its MCP session state machine's generator; if not, nothing to
   do (4029 generates them when it lands).
 - **Either order with 4031:** if 4031 is done, add this ticket's steps
   to its `Step` strategy (its exhaustive `match` fails to compile until
   you do); if not, nothing to do (4031 generates them when it lands).
-- **Either order with 4058:** if 4058 is done, the ship bar's `menus`,
+- **Either order with 4051:** if 4051 is done, the ship bar's `menus`,
   `pause` and `restart` (`crates/cli/src/contract/verify/ship.rs`) take
-  this ticket's `ClickText` and `Click` steps as well as actions, and a
-  `play` route holding a click needs no `act("Confirm")`; if not,
-  nothing to do (4058 adds those arms when it lands).
+  this ticket's click steps (`ClickText`, `Click`, `ClickHit`) as well as
+  actions, and a `play` route holding a click needs no `act("Confirm")`;
+  if not, nothing to do (4051 adds those arms when it lands).
+- **Either order with 4081:** if 4081 is done, the ship bar's routes to
+  the settings, the Key bindings screen and the credits take this
+  ticket's steps too; if not, nothing to do (4081 takes them when it
+  lands).
 
 **Out (do not do):**
 - Touch gestures beyond one pointer (swipes, pinches: 2407, parked).
@@ -110,7 +133,7 @@ None.
 - Keys named in a game's code (rule 8): these are test inputs, read by
   `check-keys` as the Harness's are.
 
-**Estimated size:** about 650 lines (code 300, tests 250, docs 100).
+**Estimated size:** about 900 lines (code 400, tests 370, docs 130).
 
 ## Implementation steps
 
@@ -130,6 +153,13 @@ None.
       (a test reads the held input each frame).
 - [ ] `--click-text "Start"` on Hello, Grid's title opens the stage, as
       `--act Confirm` does.
+- [ ] On a tick game, holding an action for 1 second steps the rules 60
+      times with it held.
+- [ ] With two actions down and one let go, the other stays held.
+- [ ] A `play.ron` scenario holds a key, and another opens a right-click
+      menu on a slot that has no text, both with no debug channel.
+- [ ] A `ClickHit` that names nothing on the frame is `SH0001` and lists
+      what is there.
 - [ ] A script ending with a key down lets it go in one more frame and
       the answer has the limit.
 - [ ] Over the link (the link's test build), `hold` plays; `click-text`

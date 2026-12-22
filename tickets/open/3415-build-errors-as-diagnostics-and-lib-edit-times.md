@@ -25,7 +25,11 @@ runs the game's tool program with `cargo run --quiet … mcp-host`
 (`crates/cli/src/mcp/child.rs`, `Cargo::launch`, through
 `Program::cargo_args` in `crates/cli/src/project.rs`). Cargo's stderr is
 copied on and its last bytes are kept: `const TAIL: usize = 6000`
-(`child.rs:20`, `keep_tail`). When the program doesn't build, the answer
+(`child.rs:38`, `keep_tail`). **From 3785 (done):** the build already runs
+with `--message-format=json-render-diagnostics` (`child.rs:35`, put in by
+`run_args`), to count the crates. In that form cargo prints the errors
+itself and leaves them out of the JSON, so the list this ticket needs
+isn't in what the server reads today. When the program doesn't build, the answer
 is `SH3005` (`codes::GAME_PROGRAM`) with "the last of its output"
 (`Program::stopped`; `crates/cli/errors/SH3005.md`). Cargo prints errors
 in order, and the first one is usually the cause, so a long cascade
@@ -64,6 +68,10 @@ other message does. Hot reload of code is ADR-0177 (2905), built by
 
 **Either order with 3383:** if 3383 is done, the clean tools build it times is part of this report; if not, 3383 adds it.
 
+**Either order with 4255:** if 4255 is done, put this ticket's measured
+library-edit times in the book's table (`fast-compiles.md`) in place of
+its row measured by hand; if not, 4255 takes them from this report.
+
 **Either order with 4210:** if 4210 is done, add the diagnostics beside its top-10 units and critical path; if not, 4210 adds those beside this report.
 
 ## Nick input
@@ -77,7 +85,8 @@ None.
   compiler message as a `Diagnostic` (level, rustc code, message, file,
   line, column, the rendered text, and rustc's suggestions).
 - The MCP server builds the game's tool program with
-  `--message-format=json` before it runs it, and answers a failed build
+  `--message-format=json` in place of 3785's form (its count of crates
+  stays, and the server prints each message's `rendered` text itself), and answers a failed build
   with `SH3005` and the build's errors in order, the first first, in a new
   answer field `diagnostics`. The error's text names the first error with
   its place. The stderr tail stays only for a program that built and then

@@ -93,7 +93,11 @@ None.
   thinking bot `units_per_frame` from the target profile (a new
   `budgets.think_units_per_frame`; calibrated by 3011 and 3013). The
   screen keeps animating meanwhile: the cursor blinks, and a "thinking"
-  sign appears after 0.5 s. **Either order with 3013** (the Steam Deck
+  sign appears after 0.5 s. **Either order with 3011** (the Playdate
+  measured): if 3011 is done, set `playdate`'s value from its report in
+  `docs/targets/playdate.md`, as it set `frame_instructions`; if not,
+  give it a provisional value, and 3011 sets it from its measurements.
+  **Either order with 3013** (the Steam Deck
   measured): if 3013 is done, set `steam-deck`'s value from its report
   in `docs/targets/steam-deck.md`, the bench scenarios' frame times on
   the Deck against their x86 instruction counts (3008), applied to

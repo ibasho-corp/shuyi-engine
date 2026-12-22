@@ -22,7 +22,7 @@ status to the tickets it names. The file's own header says "one that
 finishes an answer sets it `ready`", in prose, and
 `crates/cli/src/catalog.rs` (about lines 130–146) only parses the word.
 The retro of PRs #838–#941 found two answers wrong. Checked here against
-`tickets/` on 2026-12-14, 24 of the 34 answers disagree with their
+`tickets/` on 2026-12-21, 22 of the 35 answers disagree with their
 tickets:
 
 - `online/lockstep` (`docs/modules.ron:82`) is `ready`, with tickets
@@ -38,14 +38,15 @@ tickets:
   and 1146 (the referee), all open.
 - `scripts/rhai` is `planned`, though 2101 (the `shuyi-script` crate)
   is done and 2102 is open.
-- 19 answers are `parked` whose tickets are all open with no `Parked:`
-  title: `top-down`, `isometric`, `side-view`, `hex-grid`,
+- 17 answers are `parked` with at least one ticket open and no `Parked:`
+  in its title: `isometric`, `side-view`, `hex-grid`,
   `first-person-grid`, `first-person`, `third-person`, `top-down-3d`,
-  `movers`, `rigid-body`, `procedural`, `diorama`, `full-3d`, `rts`,
+  `rigid-body`, `procedural`, `diorama`, `full-3d`, `rts`,
   `visual-novel`, `mystery`, `dungeon-crawler`, `party-rpg`,
   `action-rpg`. Nick unparked their tickets to tier 2 on 2026-11-28
   (`docs/decisions.md`, *the tiers*; 2924), and no PR touched the
-  statuses.
+  statuses. (`top-down` and `movers` are rightly `parked`: Nick parked
+  their tickets again, D-2026-12-16.6.)
 
 `docs/modules.md`'s rows have the same drift: the module rows from
 `shuyi-physics` to `shuyi-action` say `parked` for unparked work,
@@ -122,7 +123,7 @@ None.
   any such row the bot flips.
 
 **Out (do not do):**
-- Writing the 24 statuses in this PR: its own guard refuses it. The bot
+- Writing the statuses in this PR: its own guard refuses it. The bot
   writes them on `main` after the merge (its `paths:` include the new
   source), and the completion notes list what it changed.
 - The guides' `Status:` (`docs/guides/*.md`): `guides.rs` rule 5 already
@@ -159,7 +160,7 @@ ticket; `docs/modules.ron`, which `shuyi` reads, stays here.
    table's heading and its first cell.
 5. The ticket lint's warning, beside `marks::stale_marks`.
 6. The workflow, the ticket lists, the *Serves* cell and the docs, as
-   *In* says. Run the rewriter locally to see the 24 answers and the rows
+   *In* says. Run the rewriter locally to see the answers and the rows
    change; commit none of it.
 
 ## Acceptance criteria
@@ -167,8 +168,8 @@ ticket; `docs/modules.ron`, which `shuyi` reads, stays here.
 - [ ] `cargo xtask roadmap` on the branch rewrites `docs/modules.ron` so
       that `online/lockstep` is `building`, `online/server` `building`
       (2790 open), `online/rollback` and `online/referee` `planned`,
-      `scripts/rhai` `building`, and the 19 answers *Context* lists
-      `planned`, and changes nothing else in the file.
+      `scripts/rhai` `building`, and the 17 answers *Context* lists
+      `planned` (as `tickets/` stands then), and changes nothing else in the file.
 - [ ] A ticket named by an answer or a row that is in neither folder
       fails the ticket lint.
 - [ ] `check-docs` fails a PR that changes an existing answer's status

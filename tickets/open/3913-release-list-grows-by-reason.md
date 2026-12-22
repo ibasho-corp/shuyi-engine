@@ -69,8 +69,8 @@ milestone after the release.
 waits for the game, sessions pick as before, and follow-ups join the
 release on their own*). The retro of PRs #838–#941 found that agents
 added 8 of the 9 tickets that joined 2005 in that window: 3916 (a
-follow-up of 3906), 3933 to 3938 (3933 filed the other five as its
-follow-ups) and 3952. Nick: "only follow ups of the cohort already
+follow-up of 3906), 3933 with its five follow-ups (now one ticket,
+3934) and 3952. Nick: "only follow ups of the cohort already
 there can automatically join as blockers otherwise its my (Nick's)
 decision". So the second reason is wider than a split: **a follow-up**
 of a listed ticket, which that ticket names on its `Follow-ups:` line

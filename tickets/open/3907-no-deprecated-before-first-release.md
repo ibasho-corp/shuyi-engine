@@ -51,9 +51,9 @@ that has never been released. A UK spelling is one way in; a rename of
 any other kind (2226's `english` was one) is another.
 
 **Last fixed:** 3556 (#817), which removed the aliases and left no
-guard. 2005's policy, *Deprecate where a forwarder is cheap*
-(`tickets/open/2005-the-first-release-on-crates-io.md`, about line
-185), starts with the first release, and this ticket keeps it working
+guard. 4248's policy, *Deprecate where a forwarder is cheap*
+(`tickets/open/4248-version-policy-security-md-and-the-0-1-promise.md`),
+starts with the first release, and this ticket keeps it working
 after then.
 
 **Where it runs.** `cargo xtask api-text --check` runs in CI's `api`
@@ -111,7 +111,7 @@ None.
     old item, and write a `Breaking:` line with a `migration` block
     (ADR-0195 §4)".
 
-  A released crate's attributes pass (ADR-0170 §2 and 2005's policy
+  A released crate's attributes pass (ADR-0170 §2 and 4248's policy
   hold). Release status is per crate: a crate added after the first
   release is unreleased too, and ADR-0195 says "before a crate's first
   release".
@@ -141,7 +141,10 @@ None.
   `docs/releasing.md`'s *Before a release* list gains a step:
   `cargo xtask api-text --check --require-index` passes at the release
   commit, so no skip in a PR's run can let an item ship. The release
-  workflow runs it too: that is 2005's (see **Out**).
+  workflow runs it too.
+  - **Either order with 4250:** if 4250 is done, add the step to
+    `.github/workflows/release.yml`, after `cargo xtask game-green` and
+    before anything is published; if not, nothing to do (4250 adds it).
 - **The spelling message** (`api_text.rs:402`) depends on the item's
   crate: unreleased, "rename it to `{us}` and write a `Breaking:` line
   with a `migration` block; before the crate's first release no alias
@@ -158,12 +161,10 @@ None.
   only fails a future PR.
 
 **Out (do not do):**
-- The release workflow's step running `cargo xtask api-text --check
-  --require-index` after `cargo xtask game-green` and before
-  `cargo publish`: 2005 writes `.github/workflows/release.yml`, and it
-  is blocked by this ticket, so the flag exists when it does.
+- The rest of the release workflow (4250). The first release doesn't
+  wait for this ticket (`D-2026-12-16.4`).
 - After the first release, checking that a deprecated alias is removed
-  one release later: 2005's policy, and 2523's `shuyi upgrade`
+  one release later: 4248's policy, and 2523's `shuyi upgrade`
   migrations, own what happens after a release.
 - File keys in the UK spelling (`colour:`): ADR-0170 §3 keeps them.
 - Any change to `tools/exhaustive.ron` or `tools/constructors.ron`

@@ -42,6 +42,8 @@ by binary and module:
 - `shuyi-server::it` `play`, 34 s;
 - `xtask` `ids`, 14 s (135 s on Windows: git).
 
+**Either order with 4251:** if 4251 is done, measure the phases again first: it takes 5 to 7 minutes out of each system's; if not, leave the time of `builds.rs`' test out of the shares above.
+
 ## Nick input
 
 None.

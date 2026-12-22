@@ -25,6 +25,14 @@ was made while the game was closed. The Bevy coverage audit of
 for them. Bevy has no idle example; its real clock and low-power loop
 make one (`crates/bevy_time/src/real.rs`, `examples/window/low_power.rs`).
 
+The one idle game on the engine is Wurmvor Idle
+(https://github.com/ibasho-corp/wurmvor-idle). It needs the time away and
+not the big number: its crates have no such type. Until the engine gives
+it the time, its `crates/game/src/clock.rs` (159 lines) reads the wall
+clock itself, and its `engine-notes.md` lists it under "No wall time for
+a game" and "No catch-up runner for hours of simulated time". So the two
+halves of this ticket are two pieces of work (*Split* below).
+
 Two rules shape it here: the core reads no clock (ADR-0002), and
 numbers in a simulation are integers. So the time away is read by the
 backend and handed in as a command, and the big number is an integer
@@ -43,8 +51,13 @@ None.
   scientific) is the text layer's, through the language pack.
 - **Time away:** when a save loads, the backend computes the whole
   seconds since it was written and the game gets one command,
-  `AwayFor(seconds)`, capped by game data. A replay with the same
-  command gives the same hash; the core never reads the clock.
+  `AwayFor(seconds)`, capped by game data. A clock set back gives 0. A
+  replay with the same command gives the same hash; the core never reads
+  the clock. One fact, not one long frame: a game spends the hours in
+  slices over several frames (3613's `TimedTurns`), and the docs page
+  says so. Wurmvor Idle's `session/mod.rs` is the case to fit: it spends
+  a load's hours in slices of ten minutes, and it must be able to drop
+  `clock.rs`'s reading at load.
 - **An example** in the gallery on the turn path (one command per
   second of play from 2115's timers): generators, upgrades, a prestige
   reset kept in the save, painted by a skin; a bot playtest reports the
@@ -62,10 +75,16 @@ None.
 
 **Estimated size:** about 1,200 lines (code 550, tests 450, docs 200).
 
-**Split:** past 1,000 lines, split off the example into a new ticket.
+**Split:** past 1,000 lines, so before any code, into two tickets. This
+one keeps *Time away* (about 400 lines), which a game waits for, and
+drops the rest from its title and heading. A new ticket takes `BigNum`, the example and
+the clause with 4129 (about 800 lines). The same PR points 4129's
+mentions at the new ticket and adds it to 3614's `blocked_by`; 3386's
+clause on `AwayFor` stays here, and its words on the example move.
 
 ## Implementation steps
 
+0. Split the ticket as *Split* says, and work *Time away* here.
 1. Read `crates/core/src/save.rs`, 2115's timers and the language pack's
    number formatting.
 2. Write `BigNum` with its tests.
@@ -78,7 +97,7 @@ None.
 - [ ] `BigNum` arithmetic agrees with a big-integer reference within its
   mantissa's precision (property test), and equals on wasm32.
 - [ ] A save loaded 3,600 seconds later gives `AwayFor(3600)`, capped
-  at the game's limit.
+  at the game's limit; one loaded on a clock set back gives 0.
 - [ ] A record of the example replays to the same hash.
 - [ ] 1.5e303 formats as the language pack says in English.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.

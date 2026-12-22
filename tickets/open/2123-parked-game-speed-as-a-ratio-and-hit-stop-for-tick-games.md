@@ -1,18 +1,20 @@
 ---
 id: "2123"
-title: "Game speed as a ratio for tick games, hit-stop as simulation state, and the view and UI on real time"
+title: "Parked: Game speed as a ratio for tick games, hit-stop as simulation state, and the view and UI on real time"
 type: feature
 milestone: "Engine: real time"
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: todo
-blocked_by: ["1119"]
+status: blocked
+blocked_by: ["2137"]
 nick_input: none
 completed:
 ---
 
 # 2123 — Game speed and hit-stop for tick games
+
+> **Parked** (Nick, 2026-12-16, `docs/decisions.md`, D-2026-12-16.6): it waits with 1119, which that decision parked by name with it: genre coverage waits until Shuyi Crew and Shuyi Studio are fully ready. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
 
 > **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): **Either order with 4104:** if 4104 is done, its impacts may name a hit-stop; if not, 4104 adds it.
 
@@ -63,10 +65,9 @@ What Shuyi has today:
 
 What is planned:
 
-- 1119 (parked): `TickSim`, `TickRecord`, `replay`, and `TickDriver`,
+- 2137 (done): `TickSim`, `TickRecord`, `replay`, and `TickDriver`,
   which steps the simulation `FrameInput::ticks()` times and keeps no
-  clock of its own. The same comparison gives 1119 the input latch
-  (its Scope, *Input reaches the steps*): a frame that runs no step
+  clock of its own. It has the input latch: a frame that runs no step
   keeps its presses for the next step, whatever the reason, a slowed or
   stopped game speed included. It ships in the same PR as `TickDriver`.
 - 2316 (done, ADR-0153): debug pause, step and slow motion in
@@ -159,7 +160,7 @@ None.
   - turn games read only real time, and the speed doesn't touch them;
   - a pause menu stops the world with no speed, because only the top
     screen updates (`crates/ui/src/screen.rs`).
-- **`GameSpeed`** in `shuyi_ui::tick` (the module 1119 creates):
+- **`GameSpeed`** in `shuyi_ui::tick` (2137's module):
   - a `u16` in parts of 256, in a private field: 256 is normal, 0 stops the
     world, 1024 (4x) is the most;
   - constants `STOPPED`, `QUARTER`, `HALF`, `NORMAL`, `DOUBLE`, `MAX`;
@@ -180,7 +181,7 @@ None.
   sets it in its update, and it applies from the next frame. The doc
   comment says:
   - a stage that changes it puts it back when it leaves;
-  - presses made while it is `STOPPED` wait in 1119's latch for the
+  - presses made while it is `STOPPED` wait in 2137's latch for the
     next step, so a stage whose HUD used them clears the latch (as it
     does when covered) before it sets the speed back.
 - **`Game::clock_speed(&self) -> GameSpeed`** (`crates/ui/src/game.rs`):
@@ -218,7 +219,7 @@ None.
 - **The Harness** (`crates/platform/src/harness.rs`):
   - `Harness::game_speed(&mut self, speed: GameSpeed) -> &mut Self`
     sets `Ctx::game_speed`;
-  - 1119's `harness.steps(n)` runs exactly `n` simulation steps at any
+  - 2137's `harness.steps(n)` runs exactly `n` simulation steps at any
     speed above 0. It runs frames until `App::ticks_given` has grown by
     `n`, each short enough to bring at most one step: `FRAME_DT` divided
     by the speed rounded up to a whole number (1/60 s at `NORMAL` and
@@ -226,7 +227,7 @@ None.
     panics with a message naming the speed. Like `wait`, it panics after
     `MAX_FRAMES` frames, naming the speed, when the speed is too slow to
     finish.
-- **`Freeze`**, the hit-stop helper, in `shuyi_core::tick` (1119's
+- **`Freeze`**, the hit-stop helper, in `shuyi_core::tick` (2137's
   module), `no_std`, no floats, kept small:
   - `Freeze` with private fields `world_step: u64` and `left: u16`,
     `Freeze::new()` and `Default`;
@@ -242,16 +243,24 @@ None.
     hash;
   - the doc comment says that presses still reach `step` while frozen,
     so a sim can keep a press for after the freeze, and that a sim keys
-    clips and particles on `world_step` to hold them still.
-- **1119's example sim** (the dot) uses it: when the dot reaches the
-  edge of its area (give it one if 1119's dot has none) it freezes for
+    clips and particles on `world_step` to hold them still. **Either order
+    with 4164:** if 4164 is done, add the test that its `ActionBuffer`
+    keeps counting through a `Freeze`. If not, 4164 adds it.
+- **2137's example sim** (`Dot` in `crates/core/src/toy.rs`) uses it:
+  when the dot reaches the edge of its area (give it one: today its
+  plane is endless) it freezes for
   6 steps. A direction pressed during the freeze is kept and used when
   the freeze ends.
+- **Either order with 4317:** if 4317 is done, `TickClock` starts and
+  resets a quarter of a step in, not at 0: keep it a quarter of `STEP`,
+  whatever the speed, and count the tests' first frames from there; if
+  not, nothing to do (4317 sets the quarter).
+- **Either order with 1119:** if 1119 is done, the dot moves in `FxVec2`
+  with inertia: the freeze holds its speed too; if not, nothing to do
+  (1119 moves the dot and keeps the freeze).
 - **Presses at slow speeds.** At `QUARTER` three frames in four run no
-  step. 1119's latch keeps those presses for the next step; this ticket
-  tests it under speed and builds no latch of its own. If 1119 is done
-  without the latch, stop: write a ticket for it (`write-ticket` skill),
-  add it to `blocked_by`, and say so in the Completion notes.
+  step. 2137's latch keeps those presses for the next step; this ticket
+  tests it under speed and builds no latch of its own.
 - **Command sims.** 2706's `CommandDriver` reads `FrameInput::ticks()`
   as `TickDriver` does, so it gets the speed with nothing more.
   **Either order with 2706:** if 2706 is done, add one test that `HALF`
@@ -305,7 +314,7 @@ None.
 - pausing the world under a menu: the screen stack already does it;
 - a driver-level hold or hit-stop counted in frames;
 - per-entity time dilation: a sim scales its own speeds;
-- the input latch (1119's, *Input reaches the steps*): this ticket only
+- the input latch (2137's, done): this ticket only
   tests it under speed;
 - slowing, pitching or pausing sounds and music with the speed: a
   ticket when a game asks, on the playback rate the parked mixer (3030)
@@ -328,7 +337,7 @@ None.
 
 1. Read ADR-0003 §2, ADR-0024 §4 and §5, `crates/platform/src/tick.rs`,
    `Clock` and `step` in `crates/platform/src/app.rs`, `set_ticks` and
-   `frame` in `crates/ui/src/game.rs`, 1119's `shuyi_core::tick`,
+   `frame` in `crates/ui/src/game.rs`, 2137's `shuyi_core::tick`,
    `shuyi_ui::tick`, its latch, `harness.steps` and its example sim, and
    2316, 2361, 2706, 2720 and 2756 if they are done.
 2. Write the ADR, the status lines of ADR-0003 and ADR-0024, and their
@@ -342,7 +351,7 @@ None.
    `App::frame` and `App::frame_after`, add `App::ticks_given`, and
    update `docs/platform-backends.md`.
 6. Add `Harness::game_speed` and make `harness.steps(n)` count steps.
-7. Add `Freeze` with its unit tests, and use it in 1119's example sim.
+7. Add `Freeze` with its unit tests, and use it in 2137's example sim.
 8. Write the property tests and the Harness tests below.
 9. Do the either-order parts for 2316, 2361, 2706, 2720 and 2756. If
    the PR passes about 600 changed lines (snapshots aside), move the
@@ -371,9 +380,8 @@ None.
 - [ ] For random frame scripts and random speed histories (0 to 4x,
       changing on any frame), the hash list of the live run equals
       `replay` over the `TickRecord` the run made (property test with
-      the Harness and 1119's example sim). If 1119's `TickDriver`
-      doesn't record its run, the test builds the record from the
-      `TickInput`s the driver handed the sim.
+      the Harness and 2137's example sim, recorded with
+      `TickDriver::recording`).
 - [ ] While the example's stage stays on top, its `TickRecord` has one
       step for each step `App` handed out, and frames at `STOPPED` add
       nothing to it.
@@ -415,7 +423,7 @@ None.
 - Property: `NORMAL` equals the old `TickClock`; live hashes equal
   `replay` under any speed history; no press is lost or doubled at any
   speed.
-- Snapshot / integration: the Harness tests above with 1119's example
+- Snapshot / integration: the Harness tests above with 2137's example
   sim; a snapshot of the example's text dump across a hit-stop; the
   2316 tests above, and the 2361 tests when that ticket is done.
 

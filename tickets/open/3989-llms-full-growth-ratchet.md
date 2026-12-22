@@ -1,42 +1,48 @@
 ---
 id: "3989"
-title: A PR that grows llms-full.txt inside its budget's margin fails, not every PR once it is over
-type: infra
+title: "A text budget fails only the PR that grew the text, never main or an unrelated PR"
+type: bug
 milestone: After MVP
+tier: 2
 model: opus-5.6 / gpt-6.2-sol
-effort: high
+effort: medium
 status: todo
 blocked_by: []
 nick_input: none
 completed:
 ---
 
-# 3989 — A PR that grows llms-full.txt inside its budget's margin fails, not every PR once it is over
+# 3989 — A text budget fails only the PR that grew the text
 
 ## Context
 
-`cargo xtask llms` (`crates/xtask/src/llms.rs`) fails CI's `site` job
-when `llms-full.txt` passes `FULL_BUDGET_BYTES` (400 000), and since
-ticket 2876 (ADR-0197) warns, as a `::warning::` annotation, within
-`FULL_MARGIN_BYTES` (20 000) of it. Twice now the file went over on
-`main` and failed every open PR's `site` job, whatever the PR changed:
-2876 on 2026-12-04, and ticket 2886 on 2026-12-15, ten days after 2876
-made 38 981 bytes of room.
+Three checks hold a text to a size:
 
-2886's notes say why 2876's guard didn't hold: once `main` was inside
-the margin, the warning showed on every PR alike, the ones that grew
-Learn and the ones that didn't, for about two days, and none acted on
-it. Learn grows on most merges (90 to 2 400 bytes each, about 8 000 a
-day in December), so any room made by trimming lasts days to weeks, and
-the PR that crosses the line is just the next one (#961, +518 bytes,
-for 2886).
+- `cargo xtask llms` (`crates/xtask/src/llms.rs`): `llms-full.txt`, at most
+  `FULL_BUDGET_BYTES` (400,000), with a warning inside `FULL_MARGIN_BYTES`
+  (20,000) of it (ADR-0197);
+- `cargo xtask check-book` (`check`, `crates/xtask/src/book/budget.rs`):
+  each page of the book, from `tools/book-budget.ron`;
+- `cargo xtask check-context` (`check_cap`, `crates/xtask/src/context.rs`):
+  each file an agent reads whole, from `tools/context-budget.ron`
+  (ADR-0220).
 
-What would hold is a check that fails the PR that **grows** the file
-while it is inside the margin, and only that one: the PR adding to Learn
-trims as it adds, or raises the budget in a PR that says why, while a PR
-that doesn't touch Learn stays green. Two PRs merged together can still
-pass it together (decision of 2026-11-28: no merge queue), but only by
-the margin's 20 000 bytes, not by whatever `main` drifted to.
+Each fails whoever pushes next, not who grew the text. Two PRs that both fit
+alone merge, the sum is over, and `main` and every open PR go red.
+
+Read on 2026-12-21, every failed run of `ci.yml` since 2026-12-16: 24 of 130
+failed on a text budget, 10 of them on `main`. The causes were the
+`run-gates` skill at 8,006 of 8,000 bytes (five runs of `main` in three
+minutes), `llms-full.txt` 954 bytes over, and `actions.md` at 2,483 of 2,300
+words. Before that, `llms-full.txt` had failed every open PR on 2026-12-04
+(2876) and on 2026-12-15 (2886). 2895 and 4220 raised a cap and wrote
+`Guard: none`.
+
+A page of the book also fails when it is 10 % **under** its cap, so a PR
+that trims a page fails too.
+
+The warning alone doesn't work (2886's notes): inside the margin it showed
+on every PR alike for two days, and nobody acted on it.
 
 ## Nick input
 
@@ -45,59 +51,72 @@ None.
 ## Scope
 
 **In:**
-- CI's `site` job learns the size `llms-full.txt` has on the PR's base
-  (the merge base with `main`), built the same way (`site/errors.sh`,
-  `cargo xtask site-data`, the copy scripts, `zola build`, `cargo xtask
-  llms --full-only`), from a checkout of the base's Learn sources.
-- `cargo xtask llms --base-size <bytes>`: an error when the file is
-  over `FULL_BUDGET_BYTES - FULL_MARGIN_BYTES` **and** larger than the
-  base's, naming both sizes and what to trim; the margin's warning
-  stays for a PR that doesn't grow it. Over the budget stays an error
-  for every PR, as today.
-- `crates/xtask/src/llms.rs` takes the repository's root from its
-  options or the working directory rather than only `CARGO_MANIFEST_DIR`
-  if building the base needs it (decide in the ticket's work; note it).
-- On a push to `main` (no base), the check is as today.
-- ADR-0197 amended (or a new ADR amending it) and `site/README.md`.
+- **One rule, in one function the three checks call.** Over the cap is an
+  error only on a branch that changed that text or its cap. It is a warning
+  on any other branch, and on `main`. The warning names the text, its size
+  and its cap.
+- **What a branch changed** is its diff from the merge base with
+  `origin/main`. A file's size on each side is its git blob's, with CRLF
+  read as LF.
+- **`llms-full.txt`** is built from the Learn pages, so the branch "changed
+  it" when the Learn sources' total bytes (the pages, and the files the
+  copy scripts put into them) grew from the base to the head. Inside the
+  margin, such a PR fails, and names what to trim. The base's site is not
+  built.
+- **A text over its cap that the PR shrank** passes with the warning, even
+  if it is still over: trimming is never refused.
+- **Under a cap is no error.** `check-book` prints the lower number, as a
+  note, and a cap still can't be raised without a comment.
+- A new ADR amends ADR-0197 and ADR-0220 with the rule. The headers of the
+  two `.ron` files and `site/README.md` say it.
 
 **Out (do not do):**
-- Raising `FULL_BUDGET_BYTES` or `FULL_MARGIN_BYTES`.
-- Trimming Learn (2886 does it this time).
-- `main`'s cancelled runs (3905) and a red `main`'s issue (3580).
+- Raising a budget, trimming a text, or a new budget file or command.
+- Merging the three readers into one file.
+- The report of a red `main` (3580).
 
-**Estimated size:** about 500 lines (code 200, tests 200, CI and docs 100).
+**Either order with 3594:** if 3594 is done, `check-book` and
+`check-context` run in `--fast` and use this rule with no change; if not,
+nothing to do.
+
+**Estimated size:** about 300 lines (code 130, tests 130, docs 40).
 
 ## Implementation steps
 
-1. `crates/xtask/src/llms.rs`: `Options.base_size: Option<usize>` from
-   `--base-size`; in `run`, after the budget check, the growth check
-   above. Tests in `llms/tests.rs` at each edge: inside the margin and
-   grown by one byte (error), inside and equal (warning), outside the
-   margin and grown (nothing), no base (as today).
-2. `.github/workflows/ci.yml`, `site` job, on `pull_request`: build the
-   base's `llms-full.txt` in a second worktree with the same steps, read
-   its size from the `llms-full.txt: N bytes` note, and pass
-   `--base-size`. Keep the job's time in mind: measure it, say it in
-   the notes.
-3. ADR and `site/README.md`.
+1. A small module in `crates/xtask/src/` with the rule: given the size at
+   the base, the size at the head, the cap at each side and whether this is
+   `main`, it answers fine, warning or error. `context.rs` already works out
+   what a branch touched (`touched`): reuse it.
+2. `check_cap`, `budget::check` and `llms.rs` call it. `llms` takes a
+   `--base <ref>` and sums the Learn sources' blobs at both ends.
+3. CI passes the base on a PR, and none on `main`.
+4. The ADR, the two headers and `site/README.md`.
 
 ## Acceptance criteria
 
-- [ ] A PR that adds a byte to Learn while `main` is inside the margin
-      fails its `site` job, naming the base's size, its own and the
-      margin.
-- [ ] A PR that changes nothing of Learn, with `main` inside the
-      margin, passes with the warning.
-- [ ] Over the budget still fails every PR.
-- [ ] The `site` job's added time is measured and in the notes.
+- [ ] With a text over its cap, `main` passes with a warning, and so does a
+      PR that doesn't touch the text (a test for each of the three checks).
+- [ ] A PR that adds a byte to a text over its cap fails, naming the text,
+      both sizes and the cap.
+- [ ] A PR that adds bytes to Learn while `llms-full.txt` is inside its
+      margin fails, and one that adds none passes.
+- [ ] The two races replay as tests: `run-gates` at 8,006 of 8,000 bytes,
+      and `llms-full.txt` 954 bytes over. `main` passes with a warning, and
+      the next PR that grows the file fails.
+- [ ] A page 10 % under its cap passes, and the lower number is printed.
+- [ ] No text of an ADR, a skill or a budget file still says that over the
+      budget fails every PR.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
-- Unit: the growth check at each edge (step 1).
-- Integration: the `site` job on this ticket's own PR shows the base's
-  size in its log.
+- Unit: the rule at each edge, and the two races. They are this ticket's
+  guard: they cover the one function every text budget goes through.
 
 ## Completion notes
+
+*(Filled in by the session that completes the ticket: what was done,
+deviations, notes for Nick, and always a `Follow-ups:` line naming the
+tickets it leaves or saying `Follow-ups: none`.)*

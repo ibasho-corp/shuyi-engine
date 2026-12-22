@@ -42,13 +42,21 @@ of them can tell a tap from a hold today.
 (`vibrato` and `step`), so two different sounds can share a hash the same
 way.
 
-The game calls `state_hash` on `TickInput` (game
-`crates/ui/src/screens/battle/mod.rs` and `start.rs`), so any golden hash
-of a value with a skipped field moves: the completion notes need a
-`Breaking:` line for it (2035's rule, `tickets/README.md`, *Breaking
-changes*). 2527 and 3738 compare `state_hash` and get the fix with no
-change of their own; 2147 adds a skippable `mods` field to `Made`, which
-this keeps from colliding.
+The game hashes its battle state (its
+`crates/ui/src/screens/battle/mod.rs`), whose types skip fields, so its
+hashes move: the completion notes need a `Breaking:` line for it (2035's
+rule, `tickets/README.md`, *Breaking changes*).
+
+Wurmvor Idle stores a hash in its saves: `crates/rules/src/save/mod.rs`
+keeps `state_hash` of its `WorldDto` and marks a save whose world doesn't
+match it `edited`. `WorldDto` has a skipped field (`shops`,
+`save/dto.rs`), so a save nobody touched reads as edited after its next
+pin move, though it still loads. `hash.rs`'s module doc promises one hash
+on every platform and says nothing of engine versions.
+
+2527 and 3738 compare `state_hash` and get the fix with no change of
+their own; 2147 adds a skippable `mods` field to `Made`, which this keeps
+from colliding.
 
 ## Nick input
 
@@ -60,7 +68,13 @@ None.
 - A skipped struct field writes a new tag byte, `tag::SKIP`, in both
   struct impls of `Hasher`. A value with no skipped field keeps its hash.
 - The module doc states the rule and the property test proves it.
-- The golden values that move are refreshed, with a `Breaking:` line.
+- The golden values that move are refreshed, with a `Breaking:` line. It
+  names hashes a game stored (in its saves, say) as well as golden rows,
+  and says what such a game does: write the hash again at the pin move.
+- `hash.rs`'s module doc and the book's *Determinism and the hash*
+  (`rules-as-commands.md`) say what holds across engine versions: the
+  form is frozen from the first release, and after it changes only with a
+  `Breaking:` line.
 
 **Out (do not do):**
 - Changing `SeatInput`'s or `SfxDef`'s serde shape (the RON and wire
@@ -100,9 +114,12 @@ None.
       generated shapes (the guard, `AGENTS.md` rule 14).
 - [ ] A value with no skipped field hashes as before (a fixed test pins
       one such value's hash from before the change).
-- [ ] `hash.rs`'s module doc says a skipped field writes `SKIP`.
+- [ ] `hash.rs`'s module doc says a skipped field writes `SKIP`, and it
+      and the book say what holds across engine versions.
+- [ ] One test pins the hash of a value that uses every tag, a skipped
+      field included, so a later change of the form fails.
 - [ ] The completion notes have a `Breaking:` line for the moved golden
-      values, and the `Guard:` line names the proptest.
+      values and for hashes a game stored, and the `Guard:` line names the proptest.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
@@ -110,7 +127,8 @@ None.
 
 ## Tests required
 
-- Unit: the `SeatInput` and `SfxDef` regressions; one unchanged hash.
+- Unit: the `SeatInput` and `SfxDef` regressions; one unchanged hash;
+  the pinned hash of the value with every tag.
 - Property: `distinct_values_have_distinct_forms` (generator above;
   property `a != b ⇒ form(a) != form(b)`; fixed inputs: the three
   `SeatInput`s).

@@ -43,6 +43,11 @@ None.
   the first) sections, expanding into
   `to_key` (still a `match`) and the `#[cfg(test)]` `code_for`.
 - The two hand matches go.
+- **Either order with 2435** (every key works on the web): if 2435 is
+  done, the web notes above `to_key` are gone and a test walks every
+  keyboard key through the web page's table: keep it, walking this
+  ticket's table. If not, leave the notes, and 2435's test walks the table
+  made here.
 - **Behaviour:** none. `to_key` is `pub(crate)`: no API change.
 
 **Out (do not do):**

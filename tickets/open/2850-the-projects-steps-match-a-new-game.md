@@ -1,7 +1,7 @@
 ---
 id: "2850"
 title: "The book's project starts from the game shuyi new makes today, and a check keeps step 1 equal to it"
-type: infra
+type: bug
 milestone: After MVP
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
@@ -41,6 +41,16 @@ the template since then left step 1 behind, and nothing failed:
   `Data` is `BasicData<stages::Action, stages::Own>`; the title calls
   `stages::play` and `stages::start`. Step 1's `lib.rs`, `title.rs` and
   `stages.rs` still have `UiAction` and `stages::first`.
+- **So a reader's own game stops compiling at step 2.** Since 2503 the
+  files `shuyi new` writes and the pages' copies differ in code the later
+  steps build on. A new game's `lib.rs` and `title.rs` use
+  `stages::Action`, `play`, `start` and `crash_record`. Step 2 says to
+  replace the whole of `stages.rs` with a file that has `first` and none
+  of those. Step 1's title-higher try changes `Rect::new(x, 8, width, 3)`,
+  and a new game's line says `Rect::new(x, top, width, 3)`. `git apply
+  --check` of `site/tutorial-steps/patches/02-board.patch` on a new game
+  fails on `stages.rs`, `title.rs` and `tests/it/main.rs`. (Compared file
+  by file in the audit of 2026-12-21, not compiled.)
 - Older: step 1's page says `shuyi new` asks only the GitHub question
   (about line 33), while the quick start (`quick-start.md`, about lines
   110–113) says it asks about worked examples first.
@@ -62,6 +72,9 @@ None.
 
 **In:**
 
+- **First, on its own:** one line on step 1's page saying the pages match
+  the Codespace's copy of the game for now, not one `shuyi new` makes
+  today. The rest of this ticket takes it out again.
 - Every step, `01-new` to `10-ship`, gets what a new game has today:
   `files/audio.ron` and the four `files/sfx/*.sfx.ron` as the template
   writes them, the `sfx` feature in its game crate's `Cargo.toml`, and
@@ -79,6 +92,14 @@ None.
   the quick start's, and the command it shows is the one a reader runs
   today (with `--no-examples` if the quick start's flow asks the
   examples question).
+- **The steps' prose follows the code**, not step 1's table alone:
+  - step 1 reads every file line by line, so it covers today's
+    `lib.rs`, `title.rs` and `build.rs`, and names the parts a newcomer
+    may leave alone (the packed files, the private files);
+  - steps 2 and 6 speak of `stages::first`: say what the template's
+    `stages.rs` has in its place;
+  - step 5 swaps `UiAction` for `Action`; `stages::Action` is there from
+    step 1 now, so the swap is one line.
 - **The check**: a test (in `crates/xtask`, run by `cargo xtask gates`
   and CI, beside the tutorial's other checks) that runs the `shuyi new`
   of step 1's page, from the command written on the page, into a
@@ -109,6 +130,15 @@ lands, since the check replaces it, and name the check in the docs map's
 row; if not, nothing to do (3557 then adds no rule and names this
 check). Either way, step 1's import is the template's when this ticket
 is done.
+
+**Either order with 4083:** if 4083 is done, the template's title is the
+engine's menu and step 1 has it already: keep the two equal. If not, 4083
+changes both, and regenerates the later steps.
+
+**Either order with 4085:** if 4085 is done, the template's
+`the_files_load`, `tests/title.rs` and `check_text` part have changed, and
+4085 changed step 1 with them: the check finds them equal; if not, 4085
+changes both and runs this check.
 
 **Either order with 2879:** if 2879 is done, check-imports reads
 `site/tutorial`: each deep import step 1's new files copy from the
@@ -144,6 +174,9 @@ step's folder too and `--record` it; the locks it refreshes are kept with
       passes its tests.
 - [ ] The check passes, and fails when a file is added to the template's
       base part (shown by a test or in the completion notes).
+- [ ] The nine patches of `site/tutorial-steps/patches/` apply in turn to
+      a fresh game made with step 1's command, apart from the check's
+      listed differences, and the game compiles after each.
 - [ ] Step 1's file table and its words on what `shuyi new` asks match
       the template and the quick start.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.

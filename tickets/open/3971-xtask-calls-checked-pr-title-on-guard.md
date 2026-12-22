@@ -59,7 +59,7 @@ second directory tracker, `located_steps` and `moves` (`:418`–`:560`).
 (`crates/xtask/Cargo.toml`), and this adds no edge"
 (`tickets/done/3918-pr-title-checked-before-the-pr.md`, step 2). Two
 readers of one language drift. The guard's reader fails closed and is
-tested as a guard (and 3956 holds it to the shells themselves);
+tested as a guard (3956 adds the real commands it misread);
 `pr_title`'s is not. `pr_size::runs_a_pr_step` (`pr_size.rs:611`) is a
 third reader: it splits on whitespace and punctuation. It stays out
 (below).
@@ -169,11 +169,12 @@ None.
     `crates/xtask/src/pr_title/tests.rs` whose expectation changes is
     changed to the guard's reading and listed in the notes.
 
-**Either order with 3956:** if 3956 is done, the guard reads
-typographic quotes (`‘’‚‛“”„`) as PowerShell does, and `pr_title` needs
-no check of its own for them; if not, `pr_title` stays silent on a
-command holding one, as `tokens` is today, with a comment naming 3956,
-which removes it.
+**Either order with 3956:** if 3956 is done, keep its rule that a PR of
+another repository (`--repo`, `-R`) gets no answer from the hook, with its
+tests; if not, 3956 adds the rule to the new reader.
+
+`pr_title` stays silent on a command holding a typographic quote
+(`‘’‚‛“”„`), as `tokens` is today: the guard doesn't read them.
 
 **From 3948 (done):** `pr_title.rs` reads `--body` (`-b`) and
 `--body-file` (`-F`) beside `--title` (`step` gives a `Found` with an

@@ -78,6 +78,10 @@ None.
   `site/data/how-do-i.toml:73`, the assertion in
   `crates/xtask/src/api_text/tests.rs:123`, and the `llms` twin snapshot
   `crates/xtask/src/llms/snapshots/xtask__llms__tests__twin-engine-terms.snap`.
+- **Either order with 4157** (a picture from a file): if 4157 is done, its
+  section *A picture from your files* moves into the new chapter too,
+  before the painted picture, and its how-do-I rows are repointed. If
+  not, 4157 writes it in the new chapter.
 - `tools/book-budget.ron`: chapter 2's cap lowered to its new count
   (at most 3,300 words, from about 4,350), and a row for chapter 11.
 

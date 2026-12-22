@@ -96,6 +96,10 @@ None.
 - **Over the link:** `crop` and `max_side` work on the window's picture
   (the client crops); `crop_to`, `boxes` and `if_changed` are refused
   with a limit naming why (the link sends no items).
+- **Either order with 3472:** if 3472 is done, its `ClickHit` step names a
+  hit area by the same `widget` and `item` that `boxes` answers: use one
+  listing for both. If not, nothing to do (3472 uses `boxes`' listing
+  when it lands).
 - The schemas regenerated, `docs/contract.md`'s `frame_png` row, the
   `shuyi-test` skill (look at less: `crop_to`, `max_side`, `boxes`).
 

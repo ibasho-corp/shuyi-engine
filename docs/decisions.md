@@ -4348,7 +4348,7 @@ chose "Decide then".
   modules may imply.** `D-2026-12-19.9` (names) A few lines in the
   README's *The name*: a `shuyi-*` module or crate by someone else says
   it is unofficial, and "made with" or "for Shuyi Engine" is welcome.
-  No `TRADEMARKS.md`. 2849 writes it.
+  No `TRADEMARKS.md`. 2887 writes it.
 - **Who may send code is decided when outside pull requests are
   wanted.** `D-2026-12-19.10` (contributions) No DCO, CLA or relicensing
   promise is recorded now, and *Still open* (2026-10-14) keeps the

@@ -1,18 +1,18 @@
 ---
 id: "3746"
-title: "The shuyi-stage-grid skill says how a game made from blank gets its rules, without copying another template's crate"
+title: "One command writes the fenced rules crate into any game, and every skill that names crates/rules says so"
 type: feature
 milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
-effort: low
+effort: medium
 status: todo
 blocked_by: []
 nick_input: none
 completed:
 ---
 
-# 3746 — The grid skill on a game made from blank
+# 3746 — One command gives any game its rules crate
 
 ## Context
 
@@ -32,7 +32,14 @@ the game crate (`site/tutorial/10-ship/crates/game/src/rules.rs`), so
 either way works; the skill names only one, and the one a blank game
 can't reach.
 
-Friction, not a break: copying worked.
+**A second game has done it since** (audit of 2026-12-21). Wurmvor Idle,
+made from `blank`, is played on panels and has no grid. Its
+`engine-notes.md` (*No rules crate for a game without a map*) says it
+copied `clippy.toml` and `tests/layers.rs` from the grid part by hand,
+adapted `AGENTS.md`, and added the `rules:` line of `shuyi.ron`. A list
+of files in the grid skill would not have reached it: it never read that
+skill. `shuyi-stage-field` and `shuyi-test` also start with
+`crates/rules` and don't say how to get one.
 
 ## Nick input
 
@@ -41,45 +48,65 @@ Friction, not a break: copying worked.
 ## Scope
 
 **In:**
-- **One answer, the pure crate.** A new game's `AGENTS.md` (*The
-  layers*) already says a game keeps its rules in `crates/rules`, and the
-  skill must not tell an agent otherwise. The skill's *Steps* say what a
-  game without `crates/rules` does: make it, with its fence
-  (`Cargo.toml`, `clippy.toml`, `tests/layers.rs`, `AGENTS.md`), from one
-  command or one documented list of the grid template's files, never by
-  making a throwaway game to copy.
-- That command or list exists: an option of `shuyi new` that writes only
-  the rules crate's files into an existing game, or the files' list in
-  the skill with where each comes from. Choose the smaller that a test
-  can hold to the template (the crate's files change with it).
+- **One command, `shuyi add rules`,** run in a game that has no rules
+  crate. It writes `crates/rules` with its `Cargo.toml`, `clippy.toml`,
+  `tests/layers.rs`, `AGENTS.md` and `CLAUDE.md`, and a small `TurnRules`
+  state with one test. It adds the crate to the workspace, makes the game
+  crate depend on it, and names it in `shuyi.ron`'s `rules:`. Run twice,
+  the second run changes nothing and says so. A `crates/rules` that is
+  already there is refused, with nothing written.
+- **One copy of the fence.** The fence's files come from the grid part
+  (`templates/shuyi-default/stages/top-down-grid/crates/rules/`), so they
+  can't drift. Only the small `lib.rs` is new. 3614's idle part reuses
+  the same files.
+- **The skills say it.** A new game's `AGENTS.md` (*The layers*) already
+  says a game keeps its rules in `crates/rules`. Every shipped skill that
+  tells the reader to work there names the command for a game without
+  one: `shuyi-stage-grid` (step 1), `shuyi-stage-field` (step 1),
+  `shuyi-test` (step 1) and `shuyi-gates` (*The rules crate's fence*).
+- `docs/contract.md`'s `add`, its MCP tool, and the base `AGENTS.md`.
+- **Either order with 2543:** if 2543 is done, its finding for a rules
+  crate with no fence names this command; if not, nothing to do (2543
+  writes that finding when it lands).
 - The book's box pusher keeps its rules in the game crate; the skill
   says why the book does (a teaching order) and that a game's
   `AGENTS.md` asks for the crate, so the two don't read as a conflict.
 - The skill's worked example still runs (`cargo xtask check-skills`).
 
 **Out (do not do):**
-- Adding parts after `shuyi new` in general (a bigger design).
+- Adding any other part after `shuyi new` (a stage, a kind): a bigger
+  design.
 - Changing the `blank` template.
+- Moving rules a game already wrote in its game crate.
+
+**Estimated size:** about 450 lines (code 200, tests 180, docs 70).
 
 ## Implementation steps
 
-1. Read the skill's steps and the book's box-pusher chapters on rules.
-2. Write the case into the skill; link the book's page by its
+1. Read `crates/cli/src/contract/add.rs` and how `shuyi new` writes a
+   part and merges a `Cargo.toml` and a `.ron` file (`docs/templates.md`).
+2. Write the command over those, with its tests.
+3. Write the case into the skills; link the book's page by its
    `shuyi://learn/…` URI and its site URL.
-3. Run `cargo xtask check-skills`.
+4. Run `cargo xtask check-skills`.
 
 ## Acceptance criteria
 
-- [ ] `shuyi-stage-grid` says how a game without `crates/rules` makes
-      it, and agrees with the game's `AGENTS.md`.
-- [ ] A test holds the way it names (the command or the files' list) to
-      the grid template's rules crate.
+- [ ] A blank game after `shuyi add rules` passes `cargo shuyi lint`,
+      with the fence checked and no limit about it, and `cargo test`.
+- [ ] In it, a hash map or an `f64` in `crates/rules` fails `lint`.
+- [ ] A second run changes nothing. A `crates/rules` made by hand is
+      refused and left as it was.
+- [ ] A test fails when a shipped skill tells the reader to work in
+      `crates/rules` and doesn't name the command.
 - [ ] The skill pack (`skills/`) is updated (`cargo xtask docs-rules`, 3534).
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
+- Integration: a blank game made in a test, the command run on it, and
+  the files it wrote compared with the grid part's.
 - The skills' examples (`cargo xtask check-skills`) pass.
 
 ## Completion notes

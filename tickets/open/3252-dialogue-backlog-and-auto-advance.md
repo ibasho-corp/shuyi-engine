@@ -3,6 +3,7 @@ id: "3252"
 title: "A dialogue backlog that jumps back, auto-advance that waits for the voice, and the lines that can come next, over DialoguePlayer"
 type: feature
 milestone: After MVP
+tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo

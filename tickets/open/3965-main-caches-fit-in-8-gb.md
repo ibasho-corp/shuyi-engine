@@ -1,6 +1,6 @@
 ---
 id: "3965"
-title: "`main`'s caches fit in 8 GB, so the weekly jobs' caches survive a week"
+title: "`main`'s caches fit in 8 GB, so the jobs that run on every push start warm and the weekly ones' caches survive"
 type: infra
 milestone: After MVP
 model: sonnet-5.6 / gpt-6.1-terra
@@ -11,34 +11,40 @@ nick_input: none
 completed:
 ---
 
-# 3965 — `main`'s caches fit in 8 GB, so the weekly jobs' caches survive a week
+# 3965 — `main`'s caches fit in 8 GB, so jobs start warm
 
 ## Context
 
-The retro of PRs #838–#941 (2026-12-14) found the Actions cache over
-GitHub's limit again, after 3923 (done, ADR-0207) made every cache
-`main`'s. Checked on 2026-12-14 at 05:28 UTC:
+3923 (done, ADR-0207) made every cache `main`'s. The Actions cache is
+still over GitHub's 10 GB limit. Checked on 2026-12-21:
 
 - `gh api repos/ibasho-corp/shuyi-engine/actions/cache/usage`:
-  10,908,200,757 bytes (the retro read 11.13 GB a few hours earlier),
-  against the repository's 10 GB.
+  10,946,012,135 bytes. On 2026-12-14 it was 10,908,200,757.
 - `gh api "repos/ibasho-corp/shuyi-engine/actions/caches?per_page=100&sort=size_in_bytes"`:
-  36 entries, every one `refs/heads/main`, every one of one dependency
-  generation (the key's last part, `…-2b203c9c`). The largest: the
-  three eval legs, `v0-rust-eval-{1,2,3}-eval-Linux-x64-…`, 617, 540
-  and 494 MB (1.65 GB); `export-windows` 512; `checks` 459;
-  `template-grid` 451 and `template-blank` 420; `export-linux` 407;
-  `modules` 400; `skills-0` and `skills-2` 363 and 357; `wasm` 354;
-  `export-macos` 354; the three `test` legs 339, 332 and 278. Ten
-  more hold 110 to 220 MB each (`tickets`, `crew`, `site`, `clippy`,
-  `no-std`, `determinism`, both `compile-times`, both `trails-server`).
-- **What is missing** is what `main` saves rarely: no key of
-  `mutants.yml` (`mutants`, `mutants-adapters`, `weekly-baseline`),
-  `fuzz.yml`, `long-run.yml`, `sound-parity.yml`'s four jobs,
-  `conflict-report.yml`, `pages.yml`, `flaky-rerun.yml`, nor `coverage`,
-  `web-render`, `bench`, `api` or `skills-1`. `fuzz.yml`'s scheduled run
-  of 2026-12-13 21:10 (run 49164341567) saved one; it was gone eight
-  hours later.
+  every key listed is on `refs/heads/main` and of one dependency
+  generation (the key's last part, `…-2616267c`). The largest, in MB:
+
+| Key group | MB |
+| --- | --- |
+| the eval legs, `eval-1`, `-2`, `-3` | 554, 621, 483 |
+| `build` (Linux) | 608 |
+| `export-windows`, `-linux`, `-macos`, `-web` | 486, 411, 314, 291 |
+| `sound-parity-windows`, `sound-parity`, `sound-parity-macos` | 540, 478, 277 |
+| `template-grid`, `template-blank` | 483, 427 |
+| `coverage`, `bench` | 480, 434 |
+| `test`: Windows, Linux, macOS | 414, 375, 353 |
+| `skills-2`, `-0`, `-1` | 360, 356, 333 |
+| `sound-give-up`, `web-render`, `tutorial-tries` | 339, 333, 326 |
+| `perspectives`, `web-tutorial`, `xtask-tests` | 304, 295, 271 |
+
+- **One generation alone is over the limit**, so jobs that run on every
+  push lose their caches too, not only the weekly ones. In `main`'s CI
+  run 50916380063, `clippy`, `coverage`, `bench` and the macOS tests
+  logged `No cache found`. `coverage` compiled 287 crates and `bench` 292.
+- On 2026-12-14 the keys of the weekly and rare workflows (`mutants.yml`,
+  `fuzz.yml`, `long-run.yml`, `conflict-report.yml`, `pages.yml`) were
+  missing. `fuzz.yml`'s run of 2026-12-13 21:10 (run 49164341567) saved
+  one, and it was gone eight hours later.
 
 Why the rare ones go:
 
@@ -50,7 +56,7 @@ Why the rare ones go:
   every-push jobs'.
 - **Every key changes with the workspace's manifests.** The last part of
   a rust-cache key is its dependency hash, of `Cargo.lock` and the
-  manifests, the same in every key (`…-2b203c9c` today). `Cargo.lock`
+  manifests, the same in every key (`…-2616267c` today). `Cargo.lock`
   alone changed in 40 commits on `main` from 2026-11-14 to 12-14 (`git
   log origin/main --since=2026-11-14 --oneline -- Cargo.lock`). After
   each such change, `main`'s next run saves a new generation of every
@@ -90,6 +96,8 @@ steps; 3508 adds its ceilings and carries the keys into its composite.
 
 **Either order with 4211:** if 4211 is done, use its variant counts for the cache sizes; if not, 4211 gives its counts in this ticket's terms.
 
+**Either order with 3930:** if 3930 is done, its warm times are the eval legs' numbers in step 1; if not, give 3930 the keys' new names, if a cut renames them, and it measures the legs on those.
+
 ## Nick input
 
 None.
@@ -99,7 +107,8 @@ None.
 **In:**
 - **Measure** each of `main`'s cache key groups: its size, and the
   minutes its job saves with it (cold against warm).
-- **Shrink one generation of `main`'s caches to 3.5 GB or less**, by the
+- **Shrink one generation of `main`'s caches to 3.5 GB or less** (or to
+  the number step 2 ends on), by the
   rules of step 2: a cache that saves too little per byte goes, and
   jobs that build the same dependencies share one key saved by one of
   them. Then a regeneration (old and new) and the rare caches stay under
@@ -116,9 +125,8 @@ None.
   own rust-cache steps; a game's cache is its own repository's.
 
 **Out (do not do):**
-- The eval legs' keys (`eval-<i>`, 1.65 GB): 3930 measures the legs on
-  them first. Count them as they are; if 3.5 GB can't be reached without
-  them, say so in the notes and leave them.
+- The eval legs' times and their ledger row: 3930. Their keys are in
+  *Scope* like any other.
 - Timeouts, the composite setup step, and the runs' budget: 3508.
 - Changing what any job checks, its runner, or ADR-0130's guard
   (`cache-targets` on a job with the private files).
@@ -143,7 +151,8 @@ docs 150).
    measure it from the run of its workflow that last saved one. Put the
    table in the completion notes.
 2. **The cuts**, decided from step 1's table, in this order, until the
-   table's sum of one generation is 3.5 GB or less. The PR's own runs
+   table's sum of one generation is 3.5 GB or less. Start with 2, which
+   moves the most. The PR's own runs
    can't show a cut's warm time: a PR saves no cache (ADR-0207), so a key
    renamed or shared here is cold on every PR run until `main` saves it.
    The daily check of step 6 is what reads the result after the merge.
@@ -156,14 +165,21 @@ docs 150).
       naming it: `check-workflows`' rule 3 (`workflows.rs`) refuses
       otherwise, and stays as it is.
    2. Jobs whose rust-cache steps have the same `workspaces:` and the
-      same middle hash in the key (`7ec55000` today: the same toolchain
-      and environment) share one key, saved by the job of the group whose
-      cache is largest in step 1's table.
+      same middle hash in the key (the same toolchain and environment)
+      share one key, saved by the job of the group whose cache is largest
+      in step 1's table. On 2026-12-21 about a dozen Linux jobs have the
+      hash `e92492fd`: `test`, `sound-give-up`, `web-render`,
+      `web-tutorial`, `tutorial-tries`, `perspectives`, `xtask-tests`,
+      `coverage` and `bench` among them. Those that build the plain dev
+      profile share one key. `coverage` and `bench` build other profiles,
+      and keep a key each unless the table says otherwise.
    3. A key that saves less than 1 minute of its job a run, or less than
       2 minutes per GB, loses its rust-cache step (its job builds cold).
-   No cut touches a job of a full run's longest chain (`web-render`,
-   `coverage`, `sound-parity`'s jobs and the three `test` legs, 3909),
-   whatever its numbers. Each cut is one commit naming the bytes and
+   No job is left out of the cuts for being on a full run's longest chain:
+   those jobs start cold today. If the sum is still over 3.5 GB, raise
+   `generation_bytes` to what is left, 4.5 GB at most, so that two
+   generations still fit in 10 GB until the old one is pruned, and say so
+   in the ledger. Past that, cut the keys that save least per GB. Each cut is one commit naming the bytes and
    minutes it moves.
 3. **The weekly-only keys.** For each key that only a scheduled run saves
    (`mutants.yml`'s, `fuzz.yml`'s, `long-run.yml`'s,
@@ -177,7 +193,7 @@ docs 150).
 4. **The ledger** `tools/ci-budget.ron` (see the 3508 clause), read by
    `crates/xtask/src/ci_budget.rs` with `serde` and `ron`, as `flaky.rs`
    reads `tools/flaky.ron`: `cache_bytes: 8_000_000_000` and
-   `generation_bytes: 3_500_000_000`, with a header comment saying what
+   `generation_bytes: 3_500_000_000` (or step 2's number), with a header comment saying what
    reads it, why each number (the eviction order and the regeneration
    above), and that a ticket raising one says why.
 5. **The command.** `cargo xtask ci-budget cache [--repo <owner/name>]`
@@ -208,7 +224,7 @@ docs 150).
    (the workflow and `crates/xtask/src/ci_budget.rs`) as a dry run,
    `prune --dry-run` and `cache` with `actions: read` only, as
    `crew-watch.yml`'s `dry-run` job does.
-7. **The ADR** (`write-adr`): one generation of `main`'s caches at 3.5 GB
+7. **The ADR** (`write-adr`): one generation of `main`'s caches at `generation_bytes`
    or less and all of them at 8 GB; the prune after each run of `main`;
    the cut rules of step 2; a weekly-only cache read every 6 days or not
    saved. It names ADR-0207 and ADR-0130 as rules it sits beside, and
@@ -224,9 +240,12 @@ docs 150).
 - [ ] Step 1's table and each step 2 cut, with its bytes and minutes, are
       in the completion notes.
 - [ ] Step 1's table, with step 2's cuts applied, sums one generation to
-      3.5 GB or less; or the notes say what is left over it and why (the
-      eval clause in **Out**). After the merge, the daily `cache` job
+      `generation_bytes` or less, 4.5 GB at most. After the merge, the daily `cache` job
       measures it, and fails past either ceiling.
+- [ ] On the second `main` run after the merge, no job that keeps its
+      cache logs `No cache found` (a run of the ticket that closes this
+      one, or the notes added after the merge). The cold and warm minutes
+      of `clippy`, `coverage` and `bench` are in the notes.
 - [ ] Each weekly-only key is either read every 6 days by another run,
       per step 3's four weeks of runs, or saved no more (the table in the
       notes).

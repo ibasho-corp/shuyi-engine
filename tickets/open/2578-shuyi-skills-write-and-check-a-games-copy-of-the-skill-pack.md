@@ -1,8 +1,9 @@
 ---
 id: "2578"
-title: "shuyi skills: write a game's copy of the skill pack, and --check that it is this shuyi's"
+title: "shuyi skills: write a game's copy of the skill pack, --check that it is this shuyi's, and run the check in a new game's CI"
 type: feature
 milestone: After MVP
+tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
@@ -28,6 +29,10 @@ A request from the game.
    game/engine boundary audit of 2026-11-03. The game wrote it itself
    (game ticket 1192, game ADR-0097): `crates/xtask/src/skill_pack.rs`,
    114 production lines and about 100 of tests, over `Pack::embedded`.
+   Wurmvor Idle asks for the same thing: its open ticket 0109 plans a
+   copier and a CI check of its own unless this lands first. A stale copy
+   is silent, so a command nobody runs doesn't fix it: a new game's CI
+   runs the check.
 4. **The generic shape:** `shuyi new` writes the pack once
    (`template::compose::with_skills`: every skill but the modules'), and
    `shuyi add` copies a module's skill once (`catalog::copy_skill`).
@@ -70,6 +75,12 @@ None.
   `lib.rs` beside `check-skills`.
 - `skills/README.md` (how a game gets the pack) says that `cargo shuyi
   skills` keeps the copy current after the engine moves.
+- **A new game runs it.** The template's
+  `templates/shuyi-default/base/.github/workflows/ci.yml` gets a step,
+  `cargo shuyi skills --check`, beside `cargo shuyi check`, and its
+  `AGENTS.md` one line: after the engine moves, run `cargo shuyi skills`.
+  The check covers only the skills the game holds, so a game that starts
+  with fewer passes it too.
 - Additive, no API break. The game's PR that moves the pin follows this
   one (game#1224).
 
@@ -78,7 +89,7 @@ None.
 **Out (do not do):**
 - Rewriting a game's code or files after a break (2517's and 2523's
   jobs); this keeps only the skill copy.
-- Adding `skills --check` to a new game's gates in the template.
+- Adding the step to games made before this: each adds the one line.
 - Changing `shuyi new`, `shuyi add` or `check-skills`.
 - A contract operation or an MCP tool for it. (3434 serves the pack
   itself over MCP's skills extension, at the engine revision the game
@@ -100,8 +111,10 @@ None.
 3. `lib.rs`: the `skills [--check]` arm, `COMMANDS` (`[&str; 14]`) and
    `usage`.
 4. `skills/README.md`.
-5. **Measure:** about 120 production lines and 120 test lines, judged by
-   the game's 114.
+5. The template's CI step and `AGENTS.md` line; bless what a template
+   edit changes (`crates/cli`'s `plans.golden`).
+6. **Measure:** about 300 lines: 120 of code, 130 of tests, 50 of docs
+   and template, judged by the game's 114.
 
 ## Acceptance criteria
 
@@ -110,6 +123,11 @@ None.
       adding `.claude/skills/shuyi-gone/`, it fails naming each.
 - [ ] `shuyi skills` then makes `--check` pass, and leaves a game's own
       `.claude/skills/write-ticket/` byte for byte.
+- [ ] A game made by `shuyi new` has the step in its CI, and the step's
+      command passes on it and fails after one `shuyi-*` file is edited
+      (the template's own test).
+- [ ] The completion notes say, for Wurmvor Idle, that its ticket 0109 is
+      now one CI step.
 - [ ] A module's skill is written only when the module is on or its
       folder is already there.
 - [ ] A file with `\r\n` endings and the pack's `\n` bytes is no

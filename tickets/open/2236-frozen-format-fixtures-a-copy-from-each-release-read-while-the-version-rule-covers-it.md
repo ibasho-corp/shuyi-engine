@@ -160,7 +160,7 @@ None.
     release, the file and the error (`ContentError` shows
     `file:line:column: message`, and serde's message names the field);
   - the message says what to do: read the old name too
-    (`#[serde(alias = "old")]`, or a field read and ignored), as 2005's
+    (`#[serde(alias = "old")]`, or a field read and ignored), as 4248's
     rule says; or, for a break the policy allows, list it in
     `breaks.ron` with the ticket whose `Breaking:` line names it. Never
     edit a copy.
@@ -183,11 +183,11 @@ None.
   - `--check` writes nothing. It fails when the folder is missing, or
     when a file is changed, missing or extra against what freezing
     would write now, naming each.
-- **The release** (2005's):
+- **The release** (4250's workflow):
   - `.github/workflows/release.yml` runs `cargo xtask freeze-formats
     --check` in a job that every `cargo publish` job needs, so a tag
     without its copy publishes nothing;
-  - where 2005 wrote how a release is made (find it with `grep -rn
+  - where 4250 wrote how a release is made (find it with `grep -rn
     "cargo publish" docs .claude/skills`): in the PR that sets the
     release's version, run `cargo xtask freeze-formats` and commit the
     copy, then tag.
@@ -202,12 +202,12 @@ None.
   - what is frozen, and from where;
   - each release freezes in the PR before its tag, and the release
     workflow checks it;
-  - the covered releases, from point 2 of 2005's rule;
+  - the covered releases, from point 2 of 4248's rule;
   - `breaks.ron` for point 4, and a copy is never edited;
   - the test kinds the copies are read with (`Shot`, `Cue`,
     `sample::Action`, the map's terrains) only grow.
 
-  It extends 2005's version-policy ADR and ADR-0007, and doesn't
+  It extends 4248's version-policy ADR and ADR-0007, and doesn't
   restate them. Its row goes in `docs/adr/README.md`.
 - **Docs,** in `docs/formats.md`:
   - a section *Frozen copies*, after *The built-in formats*: what is
@@ -249,7 +249,7 @@ None.
 
 ## Implementation steps
 
-1. Read 2005's version-policy ADR and its `release.yml`, ADR-0007,
+1. Read 4248's version-policy ADR and 4250's `release.yml`, ADR-0007,
    ADR-0023, `crates/assets/src/format/builtin_tests.rs`,
    `crates/assets/src/pack/tests.rs`, `crates/cli/src/project.rs`,
    and `crates/xtask/src/main.rs` and `toolchain.rs`.

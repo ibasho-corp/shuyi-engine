@@ -6,7 +6,7 @@ milestone: After MVP
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
-blocked_by: ["3077"]
+blocked_by: []
 nick_input: none
 completed:
 ---
@@ -41,7 +41,7 @@ files that `.gitattributes` (`* text=auto eol=lf`) treats as text:
 | `tickets/done/3048-…-appinfo-at-run-time.md` | a raw carriage return at line 465 (``- `--check` ignores `^M` ``) | 3048 |
 | `crates/app/src/audio/native_music.rs` | raw bytes 0x01, 0x00, 0x02 and 0x04 in the byte strings at lines 343 and 346 (`ogg_framing`). This one is past 8,000 bytes, so `diff` still shows it, but it is the same mistake | 2234 (#537) |
 | `crates/{assets,net}/tests/fuzz-regressions/…` (4 files: `pack/header-only`, `deep-nesting`, `hello`, `turn-out-of-turn`) | really binary: fuzz inputs (ADR-0172), with no `binary` line | 3552, 1140 |
-| `.sentry-native/settings.dat`, `examples/hello-grid/.sentry-native/settings.dat` | binary data that the Playdate Simulator's crash reporter (sentry-native 0.14.2) writes in the folder it runs from. Both `.sentry-native/` folders (16 tracked files: an install id, a session and a crash event each) were committed by mistake with 3010 (`90ea5aa7b`). Open ticket 3077 removes them and ignores the folder | 3010 |
+| `.sentry-native/settings.dat`, `examples/hello-grid/.sentry-native/settings.dat` | binary data that the Playdate Simulator's crash reporter (sentry-native 0.14.2) writes in the folder it runs from. Both `.sentry-native/` folders (16 tracked files: an install id, a session and a crash event each) were committed by mistake with 3010 (`90ea5aa7b`). Ticket 3077 removes them and ignores the folder | 3010 |
 
 No ticket fixed this before: searching `tickets/done` and `git log` for
 "NUL byte", "as binary" and "binary file" finds only unrelated hits.
@@ -64,8 +64,7 @@ None.
   write the byte as an escape (`'\0'`, `b"\x01"`, `\r`) or, for a file
   that really is binary, give it a `binary` line in `.gitattributes`.
 - A fast gate, which runs in CI too.
-- The eight files that are not the Simulator's fixed (3077, a blocker,
-  removes the other two):
+- The ten files fixed, the Simulator's two by a `binary` line:
   - `locks.rs`: `'\0'`.
   - `native_music.rs`: `b"\x01vorbis\0\0\0\0\x02"` and `b"OggS\0\x04"`.
     The bytes stay the same, and its tests prove it.
@@ -81,6 +80,9 @@ None.
     crates/net/tests/fuzz-regressions/* binary
     crates/net/tests/fuzz-regressions/README.md text eol=lf diff merge
     ```
+  - `.gitattributes`: `**/.sentry-native/settings.dat binary`.
+    **Either order with 3077:** if 3077 is done, the files are gone: leave
+    this line out. If not, add it, and 3077 removes it with the files.
     The README line comes after the glob, so its `text diff merge`
     wins. Check with `git ls-files --eol` that the four are
     `attr/-text` and the READMEs and `deep-expression` aren't.
@@ -99,8 +101,8 @@ it lands first).
 - A rule on valid UTF-8 or on other characters (zero-width, bidi
   controls): not what makes git hide a file. File a ticket if wanted.
 - Other `.gitattributes` lines for binary types already listed there.
-- The `.sentry-native/` folders and their `.gitignore` line: 3077, a
-  blocker. `crates/cli/build.rs` and
+- Removing the `.sentry-native/` folders and their `.gitignore` line:
+  3077. `crates/cli/build.rs` and
   `crates/xtask/tests/fixtures/conflict-pairs.ron` only name the
   folder; neither reads it.
 
@@ -130,7 +132,7 @@ it lands first).
    nothing the engine ships needs the siblings*, with a comment naming
    this ticket. `cargo xtask ci-jobs --check` and the gates' tests say
    whether anything else must list it.
-4. Fix the eight files as the Scope says, and write `docs/formats.md`'s
+4. Fix the files as the Scope says, and write `docs/formats.md`'s
    line. Run `cargo test -p xtask locks`
    (it matches `update_locks` too) and `cargo test -p shuyi-app
    native_music` (`ogg_framing` is in its `mod tests`).

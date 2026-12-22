@@ -31,6 +31,10 @@ build on. Here values cross the boundary through ADR-0084 (serde and
 JSON Pointer, no reflection registry), by the names 2221's
 `SceneRegistry` gives components. ADR-0189 (2904's) wins where it differs.
 
+**Either order with 4256:** if 4256 is done, the hash check runs in the parallel
+schedule too; if not, it runs in the serial schedule alone, and
+4256's property test adds a script system.
+
 ## Nick input
 
 None.
@@ -41,7 +45,7 @@ None.
 - **A script system:** a `.rhai` file with a header that declares what
   it reads and writes, for example
   `// reads: Position, Speed` and `// writes: Position`. The schedule
-  places it like a Rust system, so the parallel schedule (2108) keeps
+  places it like a Rust system, so the parallel schedule (4256) keeps
   its hash.
 - **Values by name:** components and resources cross as script maps
   through serde, by their registered names; a write the header didn't

@@ -59,7 +59,8 @@ chain's words and of `give_up::KEPT`'s seven lines, one of them a whole
 `features = [...]` line of `crates/app/Cargo.toml`.
 
 The footprint has no end date: 3079, which removes quad-snd and with it
-the footprint, is parked. Nothing fixed this before: `tickets/done`
+the footprint, stays parked until the game is proven on the new sound
+(D-2026-12-14.1). Nothing fixed this before: `tickets/done`
 holds the footprint's tickets (2057 made actions and versions match by
 key, so Dependabot no longer breaks it; 3597 made the gate run on every
 PR), and neither took a shared line out of a quote.
@@ -150,7 +151,7 @@ footprint is written, not what giving up does.
   written when the split below happens or when a PR is held up by one of
   them.
 - What giving up removes or keeps, ADR-0068's rule, or when the chain
-  ends (3079, parked).
+  ends (3079, which waits as *Context* says).
 - The chain's own crates and owned paths.
 
 **Estimated size:** about 1,400 lines (footprint.ron's removed edits

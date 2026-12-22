@@ -3,6 +3,7 @@ id: "2611"
 title: "The hosted preview's page, its load test and accessibility review, and a month's cost to host it"
 type: feature
 milestone: "Engine: networking"
+tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo

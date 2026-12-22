@@ -38,7 +38,7 @@ only those both have (`cargo metadata`'s `features`). For a crates.io
 baseline, this command reads the published version's features the same
 way, from its manifest.
 
-2005 publishes the first release and writes the version policy as an
+2005 publishes the first release, and 4248 writes the version policy as an
 ADR: one version for `shuyi` and every `shuyi-*` crate, 0.x while the
 API moves, and the `Breaking:` lines since the last tag decide the
 next version. Its first release has nothing to compare with, so it
@@ -135,7 +135,7 @@ None.
       a major ask on 0.2.0 needs 0.3.0, on 1.4.2 needs 2.0.0; a minor
       ask on 1.4.2 needs 1.5.0. All crates share one version, so the
       release needs the largest of them. The message says nothing was
-      published, and to raise the workspace version (2005's version
+      published, and to raise the workspace version (4248's version
       policy) and tag again.
   - **No verdict is never a pass.** A semver run that fails without
     naming a break (a build error, a download error), or an index
@@ -148,7 +148,7 @@ None.
     nightly and no `cargo-public-api`. `api.rs`'s `missing_tools` is
     split so this command asks for that one tool, with the same install
     line.
-- **A job `release-api` in `.github/workflows/release.yml`** (2005's
+- **A job `release-api` in `.github/workflows/release.yml`** (4250's
   workflow), on the tag's run:
   - `runs-on: ubuntu-latest`, `permissions: contents: read`, checkout
     with `persist-credentials: false`;
@@ -157,9 +157,10 @@ None.
     rustdoc of `shuyi-app` and of its baseline, which need them;
   - `cargo-semver-checks` at `SEMVER_CHECKS` through `bash
     scripts/install-tool.sh cargo-semver-checks@<SEMVER_CHECKS>`, as in
-    `ci.yml` (**from 4233 (done):** `cargo xtask check-workflows` rule 9
-    fails `taiki-e/install-action`, whose downloads give up after about
-    55 seconds);
+    `ci.yml`, never `taiki-e/install-action`, whose downloads give up
+    after about 55 seconds (**either order with 4252:** if 4252 is done,
+    no rule holds this and the script is still the one to use; if not,
+    `cargo xtask check-workflows` rule 9 refuses the action);
   - no `Swatinem/rust-cache`: no job of the tag's run reads the Actions
     cache (2005). Building each crate twice without a cache takes
     minutes, which is fine once per release;
@@ -178,7 +179,7 @@ None.
   - a wrong finding is not argued away: the release takes the larger
     version (cheap on 0.x), with no issue upstream (ADR-0038 §7, as
     ADR-0105 amends it);
-  - it cites 2005's version policy and ADR-0038 and doesn't restate
+  - it cites 4248's version policy and ADR-0038 and doesn't restate
     them. ADR-0038 stays as it is.
 
   Its row goes in `docs/adr/README.md`.

@@ -33,6 +33,9 @@ completed:
    has a private checkout made for exactly that.
 5. **An example from another genre:** any commercial game that buys an
    asset pack: a platformer's tileset, a card game's frames.
+6. **What the game does today:** a person copies each pick into the
+   private repository by hand and adds its credits row (its
+   `docs/architecture.md`, §15).
 
 ## Nick input
 

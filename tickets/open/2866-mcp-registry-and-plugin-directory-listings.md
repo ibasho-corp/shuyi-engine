@@ -1,6 +1,6 @@
 ---
 id: "2866"
-title: "Agent directories: the MCP server in the official MCP Registry from the release job, and the skill pack ready for Anthropic's plugin directory"
+title: "Agent directories: the MCP server in the official MCP Registry from the release job, the skill pack ready for skills.sh and Anthropic's plugin directory, and each listing checked to install"
 type: infra
 milestone: After MVP
 model: sonnet-5.6 / gpt-6.1-terra
@@ -33,6 +33,10 @@ listing keeps working long after launch posts fade.
   Anthropic's plugin directory takes one through a web form the owner
   submits (<https://claude.com/docs/plugins/submit>): not a PR, flagged
   here because it is Nick's submission. Only if 2859 says yes.
+- **skills.sh** is where the most-starred skill packs for making games
+  with agents are found (2934's research,
+  [`docs/research/2934-ai-engines-december-2026.md`](../../docs/research/2934-ai-engines-december-2026.md),
+  gap 21). Only if 2859 says yes. Merged in from 2896 on 2026-12-21.
 
 The heat check of 2859: a listing's text can't be changed without a new
 version, so it says "grid games", never "make games" or "2D games" alone.
@@ -63,12 +67,20 @@ here.
   screenshot and test 2D grid games with no window, from an agent.
   Deterministic, text-first. Rust, MIT or Apache-2.0."
 - The `mcp-name:` line, visible, in `shuyi-cli`'s README.
-- A step in the release workflow (2005's) after `cargo publish`: install
+- A step in the release workflow (4250's) after `cargo publish`: install
   `mcp-publisher` at a pinned version, checked by its hash, license
   checked (`AGENTS.md`, rule 7); sign in by GitHub OIDC; publish. On every
   release, since the registry is in preview and may reset.
 - A test that `server.json`'s version equals `shuyi-cli`'s.
 - `server.json` checked against the registry's schema in CI.
+- **skills.sh:** read what a listing needs on the day, and write it in the
+  notes with its URL. A manifest it needs is generated from `skills/` and
+  checked by a test, so it can't drift. Listing must be free and need no
+  contract (`D-2026-11-28.31`).
+- **An install check of each listing** at a release: install the pack from
+  it into an empty folder and see that every skill loads. By hand and
+  recorded in the notes where CI can't drive it. It is a line in
+  `docs/releasing.md`, with the step that updates each listing.
 - `.claude-plugin/marketplace.json`'s descriptions say "grid games
   (turn-based and in real time)"; the plugin's version follows the
   release.
@@ -106,6 +118,8 @@ here.
 - [ ] `shuyi-cli`'s README shows the `mcp-name:` line as text.
 - [ ] `server.json`'s and the marketplace's descriptions say "grid" and have no word from 2861's keep-out list.
 - [ ] zizmor reports no finding on the release job.
+- [ ] A fresh install from each listing loads every skill (the notes say how
+      it was tried).
 - [ ] After the release, the registry's API returns the server at the released version (completion notes).
 - [ ] The skill pack (`skills/`) is updated, or the completion notes have a `Skills:` line saying why not.
 - [ ] The completion notes have a `Book:` line.

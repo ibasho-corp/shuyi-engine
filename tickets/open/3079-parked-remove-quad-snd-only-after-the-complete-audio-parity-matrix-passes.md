@@ -1,17 +1,19 @@
 ---
 id: "3079"
-title: "Remove quad-snd only after the complete audio parity matrix passes"
+title: "Parked: Remove quad-snd only after the complete audio parity matrix passes"
 type: infra
 milestone: "Engine: in-house platform"
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: blocked
 blocked_by: ["2902", "2573", "3032", "2397", "2234", "2378", "3084", "3942", "3994", "3385"]
 nick_input: none
 completed:
 ---
 
 # 3079 — Remove quad-snd after complete parity
+
+> **Parked** (D-2026-12-14.1): until the game is proven on the new sound; Nick says when.
 
 ## Context
 
@@ -117,6 +119,13 @@ Missing mandatory automated evidence still blocks removal.
   entry for each number it removes (its path as the check names it, its old
   value as `from`, `to: None`), with two sightings (the final comparative
   matrix's runs, step 1) and this ticket.
+
+- **Either order with 3908:** if 3908 is done, the removal deletes its
+  `sound_chain` output and the give-up parts of its filter with the chain;
+  if not, 3908 does what is left of its filter without them.
+- **Either order with 2272:** if 2272 is done, the removal deletes its
+  one warning for a build on quad-snd that plays a file at another rate
+  than 44.1 kHz; if not, 2272 leaves that warning out.
 
 **Out (do not do):** weakening parity budgets, silently abandoning a port,
 new codecs/mixers/DSP, future GBA implementation, replacing SDK audio.

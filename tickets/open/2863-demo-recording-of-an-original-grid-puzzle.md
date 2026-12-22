@@ -51,7 +51,9 @@ Visions of Shuyi appears (`AGENTS.md`, rule 4).
 
 **In:**
 - `docs/launch/demo/prompt.md`: one fixed prompt for an original small
-  grid puzzle (3 levels), with rules invented for it.
+  grid puzzle (3 levels), with rules invented for it. It asks for pieces
+  and floors drawn with sprites, not letters: the clip is the first look
+  many people get, and the engine is for pixel art.
 - `docs/launch/demo/rehearsals.md`: a row per rehearsal run (model,
   minutes, the agent's tool calls, what failed). At most five runs, to
   cap their cost.
@@ -92,6 +94,7 @@ Visions of Shuyi appears (`AGENTS.md`, rule 4).
 - [ ] `prompt.md`, `rehearsals.md`, `recording-script.md` and `captions.md` exist in `docs/launch/demo/`.
 - [ ] `rehearsals.md` shows at least one run that worked on the first try, on the released version.
 - [ ] `captions.md` states the model, the minutes and the attempt count.
+- [ ] The recorded puzzle is drawn with sprites, not letters.
 - [ ] The puzzle plays on the website's Examples page, and its README states its rules and its prompt.
 - [ ] The GIF is under 8 MB; the main cut is 60–90 seconds; the vertical cut is 15 seconds or less.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.

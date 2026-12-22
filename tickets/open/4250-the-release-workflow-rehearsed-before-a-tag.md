@@ -1,0 +1,157 @@
+---
+id: "4250"
+title: "The release workflow is written and rehearsed before the first tag: checks, a draft with every file, then the publish"
+type: infra
+milestone: MVP
+tier: 1
+model: opus-5.6 / gpt-6.2-sol
+effort: high
+status: todo
+blocked_by: []
+nick_input: none
+completed:
+---
+
+# 4250 — The release workflow, rehearsed before a tag
+
+## Context
+
+Split out of 2005 on 2026-12-21, so that this work can start before the
+release does (`D-2026-12-14.3`).
+
+`.github/workflows/release.yml` doesn't exist. The half of the release
+that does, `.github/workflows/binaries.yml` (3562), has never made one:
+
+- `gh release list` prints nothing, and `gh run list --workflow
+  binaries.yml` shows 158 runs, every one a `pull_request`
+  (2026-12-21). Its `release` job is off on a pull request (`if:
+  github.event_name != 'pull_request'`, about line 211). 3562 left "a
+  draft prerelease made by hand" for after its merge, and no ticket took
+  it.
+- It runs on its own on a pushed `v*` tag, and uploads with `gh release
+  upload … --clobber`, so a second run replaces files people may have
+  downloaded. It attests nothing, while the `release.yml` a new game gets
+  does (`templates/shuyi-default/base/.github/workflows/release.yml`,
+  *Attest the files*).
+
+A version on crates.io can never be replaced. So everything that can fail
+has to run before `cargo publish`, and be tried before the first tag.
+
+## Nick input
+
+None. The `release` environment, the trusted publisher and the tag rule
+are Nick's own clicks, and 2005 lists them.
+
+## Scope
+
+**In:**
+- **`release.yml`, on a tag `vX.Y.Z`,** in this order:
+  1. `cargo xtask game-green "$GITHUB_SHA"` (3551), then a check that the
+     tag is `v` and the workspace's `version`, then the gates.
+  2. Every file of the GitHub Release, uploaded to a **draft**: the four
+     `shuyi` archives, Hello, Grid's packages, `llms-full.txt`, and one
+     `SHA256SUMS`. Each is attested as the template's `release.yml` does
+     (`actions/attest` with `subject-checksums`; `id-token`,
+     `attestations` and `artifact-metadata: write` on that job only).
+  3. `cargo publish --workspace --locked`, which publishes the crates of
+     `cargo xtask check-publish --order` in dependency order.
+  4. The draft is made public, then the checks that read the public
+     Release run (the install scripts, `cargo binstall --dry-run`).
+
+  A failure stops the run there. No `--clobber`: a file that is already
+  on the release fails the run.
+- **The publish job** runs in the `release` environment with
+  `permissions: id-token: write`, and gets a short-lived token through
+  crates.io's trusted publishing (`rust-lang/crates-io-auth-action`,
+  pinned by SHA). No crates.io token is stored (2011's ADR). No job of a
+  tag's run reads the Actions cache.
+- **`binaries.yml` is called, not triggered.** `release.yml` calls it
+  with the tag. Its `push` trigger goes, and so does `cargo xtask
+  check-install`'s check of that trigger
+  (`crates/xtask/src/install_lines.rs`, `workflow`), so a tag doesn't
+  build the archives twice.
+- **A dry run by `workflow_dispatch`:** the same jobs on a branch's
+  commit, with `cargo publish --dry-run --workspace`, a draft that stays
+  a draft, and `game-green`'s answer as a warning. It can't publish: the
+  publish job runs on a tag only.
+- **The workspace's `publish` turns on**, so CI's package step drops its
+  `sed` and `--allow-dirty`.
+- **`CHANGELOG.md`**, written whole by `cargo xtask changelog --format
+  keep-a-changelog` (2804) from the tags and the history (`fetch-depth:
+  0`). The Release's text is the section under the tag's `## [X.Y.Z]`.
+- **Docs at the release's version (2808):** `cargo xtask llms --full-only
+  --out <dir>` at the tag makes `llms-full.txt`. `pages.yml` downloads,
+  for each minor version, the newest release's copy into
+  `public/v<x.y>/` before `cargo xtask llms` runs, which lists it under
+  *Released versions*. A release without the file is skipped with a
+  notice.
+- **Hello, Grid's packages (3050):** for each `build` entry of `cargo
+  shuyi export --plan --json` in `examples/hello-grid`, a call of
+  `.github/workflows/export.yml`.
+- **One trial of `binaries.yml` as it is, first:** `gh workflow run
+  binaries.yml --ref main`. Read the draft it makes: the four archives
+  `docs/releasing.md` lists, `SHA256SUMS`, and both licenses and
+  `NOTICES.txt` in each. Delete the draft and link the run in the notes.
+- `docs/releasing.md` says what the workflow does, in place of "2005's",
+  and how a rehearsal is started. The `security-release` skill's "(2005
+  writes it)" goes.
+- **Either order with 3907:** if 3907 is done, step 1 also runs `cargo
+  xtask api-text --check --require-index`; if not, nothing to do (3907
+  adds that step to `release.yml`).
+
+**Out (do not do):**
+- The tag, the sign-off, the publish and what is read after it (2005).
+- How `shuyi-app` is published while its package can't be verified: 2005
+  settles it. Until then the dry run leaves out `shuyi-app` and `shuyi`
+  and says so.
+- What the packages hold (4247).
+  - **Either order with 4247:** if 4247 is done, the dry run compiles
+    each package; if not, it passes `--no-verify`, and 4247 takes that
+    out of `release.yml`.
+- A public preview release on GitHub, and signed programs (3051).
+- Any new check on pull requests.
+
+**Estimated size:** about 550 lines (workflows about 300, code and tests about 130, docs about 120).
+
+## Implementation steps
+
+1. The trial of `binaries.yml`. Fix what it shows.
+2. `release.yml` with its dry run, then `binaries.yml`'s triggers and
+   `check-install`.
+3. `CHANGELOG.md`, `llms-full.txt` and Hello, Grid's packages.
+4. Run the dry run on the branch, read its draft, and delete the draft.
+   GitHub starts a `workflow_dispatch` only for a file that is already on
+   `main`, so give `release.yml` a `push` trigger on this branch alone for
+   the trial, and take it out before the merge.
+
+## Acceptance criteria
+
+- [ ] A dry run on this PR's branch is green, linked in the notes, and
+      its draft held every file of step 2 with checksums and
+      attestations (`gh attestation verify` passes on one archive).
+- [ ] The notes link the trial of `binaries.yml` and say what its
+      archives held.
+- [ ] Every step that can fail runs before `cargo publish`, and only a
+      tag's run can reach that job.
+- [ ] No workflow uploads to a release with `--clobber`, and
+      `binaries.yml` has no `push` trigger.
+- [ ] `cargo xtask check-workflows`, `check-pins` and `check-install`
+      pass, and zizmor reports nothing new.
+- [ ] `pages.yml` skips a release that has no `llms-full.txt` with a
+      notice, held by a test or a run linked in the notes.
+- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+
+## Tests required
+
+- Unit: `install_lines`' `workflow` without the `push` trigger, and with
+  one, which fails.
+- Property: none.
+- Snapshot / integration: the dry run.
+
+## Completion notes
+
+*(Filled in by the session that completes the ticket: what was done,
+deviations, follow-up tickets created, notes for Nick.)*

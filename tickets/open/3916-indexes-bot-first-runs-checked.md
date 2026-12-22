@@ -1,6 +1,6 @@
 ---
 id: "3916"
-title: "The indexes bot's first runs after 3906 are checked on `main`: a merge, a dispatch whose pushes run out, and the daily run"
+title: "A dispatched run of the indexes bot whose pushes run out is seen starting one more run that finishes"
 type: infra
 milestone: After MVP
 tier: 2
@@ -12,7 +12,7 @@ nick_input: none
 completed:
 ---
 
-# 3916 — The indexes bot's first runs after 3906 are checked on `main`
+# 3916 — The indexes bot's dispatch whose pushes run out is seen working on `main`
 
 ## Context
 
@@ -22,6 +22,15 @@ now named *Indexes*; ADR-0200 amends ADR-0182). Its PR could test the
 code (the replay test, `roadmap --untouched`), not the workflow's runs
 on `main`, which only exist after the merge. Its acceptance criteria 3
 and 4 moved here: they need the run ids of real runs.
+
+**Two of the three are seen (checked on 2026-12-21):**
+
+- A merge: the push run 50882629754 (`d0ea6af3b`, green) wrote
+  `ef9334b35`, *Indexes: refresh after d0ea6af*, by `shuyi-bot`, with
+  4133's `(done)` mark. The bot's own push, run 50882866286, was skipped.
+- The daily run: the `schedule` run 50799400515 (`4b8917204`) is green.
+
+No dispatched run exists yet, so that is what is left.
 
 The first release no longer waits for this ticket: Nick dropped the
 process blockers and the cookbook from it on 2026-12-16
@@ -35,19 +44,12 @@ None.
 ## Scope
 
 **In:**
-- After the first merge on `main` that moves a ticket to `done/` without
-  touching `docs/ROADMAP.md`, the *Indexes* run of that push writes the
-  ticket's `(done)` mark (and the list, if 2005 waited for it) in one
-  commit `Indexes: refresh after <short sha>` by `shuyi-bot`, and its
-  last step (`adr-index --check`, `roadmap --check`) passes. The bot's
-  own push starts no second run (`refresh` is skipped on it).
 - A run dispatched on `main` with `tries: 0` (`gh workflow run
   adr-index.yml --ref main -f tries=0`) fails its `refresh` job with
   `exhausted`, and its `redispatch` job starts one run
   (`redispatched: true`) that writes the files, or finds nothing to
   write, and ends green, and dispatches nothing more.
-- The first `schedule` run ends green.
-- A fault found in any of them is fixed in this ticket's PR, with a test
+- A fault found in it is fixed in this ticket's PR, with a test
   where `crates/xtask` holds the fault, or named as a new ticket when it
   is larger.
 
@@ -60,24 +62,18 @@ ids), more only if a run finds a fault.
 
 ## Implementation steps
 
-1. Find the first *Indexes* run on `main` after 3906's merge that wrote
-   `docs/ROADMAP.md` (`gh run list --workflow adr-index.yml`), and the
-   commit it pushed. Check the marks of the PRs merged since 3906, and
-   that no run followed the bot's own push.
-2. Dispatch with `tries: 0`; read the failed run and the redispatched
+1. Dispatch with `tries: 0`; read the failed run and the redispatched
    one.
-3. Wait for the first scheduled run (04:41 UTC) and read it.
-4. Put the three run ids in the completion notes.
+2. Put the two run ids in the completion notes.
 
 ## Acceptance criteria
 
-- [ ] On `main`, the bot's run writes the marks and the list after a
-      merge, and `roadmap --check` passes after it (the run id is in the
-      notes).
+- [x] On `main`, the bot's run writes the marks and the list after a
+      merge, and `roadmap --check` passes after it (run 50882629754).
 - [ ] A run dispatched on `main` with `tries: 0` fails, and its
       `redispatch` job starts one run that writes the files (or finds
       nothing to write) and ends green. The run ids are in the notes.
-- [ ] The first scheduled run ends green (its id is in the notes).
+- [x] A scheduled run ends green (run 50799400515).
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] All gates in the `run-gates` skill pass.

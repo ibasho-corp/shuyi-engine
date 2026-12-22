@@ -3,6 +3,7 @@ id: "3445"
 title: "Each change's own private pin file: shuyi private-assets merges a base pin with pin files per branch, so two pull requests never edit one pin line"
 type: feature
 milestone: After MVP
+tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo

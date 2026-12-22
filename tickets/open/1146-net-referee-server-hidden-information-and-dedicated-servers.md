@@ -33,7 +33,7 @@ this ticket had planned: 2616's `shuyi-server` is a headless library
 WebSocket, with optional TLS (rustls on ring), limits on connections,
 addresses and messages, `/healthz`, `/stats`, a cost guard and a
 graceful shutdown. A game owns its binary and calls
-`shuyi_server::run`. This ticket stays parked, and adds the referee as
+`shuyi_server::run`. This ticket adds the referee as
 a second room kind of that crate instead of creating a binary.
 Hosting is 2618's ADR's, and the book's hosting page is 2856's.
 

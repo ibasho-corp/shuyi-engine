@@ -1,18 +1,20 @@
 ---
 id: "2705"
-title: "Research: units at scale: an arena of structs, columns, or an ECS at 1 000, 5 000 and 10 000 units"
+title: "Parked: Research: units at scale: an arena of structs, columns, or an ECS at 1 000, 5 000 and 10 000 units"
 type: research
 milestone: "Engine: real-time strategy"
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
-blocked_by: ["1119", "2116", "2139", "2170"]
+status: blocked
+blocked_by: ["2116", "2139", "2170"]
 nick_input: none
 completed:
 ---
 
 # 2705 — Research: units at scale, an arena, columns or an ECS
+
+> **Parked** (Nick, 2026-12-16, `docs/decisions.md`, D-2026-12-16.3): the genre packs wait until Shuyi Crew and Shuyi Studio are fully ready, and this is part of the real-time strategy pack. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
 
 > **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): genre packs moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
@@ -54,7 +56,7 @@ ticket measures first.
 compile time, a readable dump). This ticket is that spike, at the scale
 of an RTS.
 
-It needs 2139 (`Fx`, `FxVec2`, done), 2170 (`Arena<T>`) and 1119, and 2116 (golden
+It needs 2139 (`Fx`, `FxVec2`, done), 2170 (`Arena<T>`, done) and 2116 (golden
 tables, and the wasm32 runner of CI's `determinism` job). The core's
 seeded random numbers and hash are there already (`shuyi_core::rng`,
 `shuyi_core::hash`). The answer decides how 2707 is written.

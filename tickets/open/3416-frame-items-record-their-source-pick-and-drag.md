@@ -6,7 +6,7 @@ milestone: After MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["3417", "3773"]
+blocked_by: []
 nick_input: none
 completed:
 ---
@@ -53,7 +53,7 @@ and leave the link read-only but for a player's input (ADR-0047). So a
 drag never changes running state. The client turns the drag into an
 edit of the file through 3773's JSON-Pointer `patch` operation (with its
 check of the file's hash), and hot reload (2220, done) brings the new
-value into the game. That is why 3773 comes first.
+value into the game. 3773 and 3417 are done, so nothing blocks this.
 
 Found by the engine blind-spot audit of 2026-11-23 ("No picking or
 dragging in the viewport, and no record of which file an object came
@@ -162,8 +162,8 @@ None.
 **Estimated size:** about 1,600 lines (code 800, tests 550, docs 250).
 
 **Split:** past 900 lines, split off steps 5–7 (handles, `Request::Handles`
-and `--drag`) into a new ticket blocked by this one and by 3773, and drop
-3773 from this ticket's `blocked_by`.
+and `--drag`) into a new ticket blocked by this one. Then re-point the mentions of
+handles in 3418, 3526, 3468, 2506 and 2507.
 
 ## Implementation steps
 

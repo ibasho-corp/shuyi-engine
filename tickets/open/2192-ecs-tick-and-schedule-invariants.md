@@ -56,7 +56,7 @@ None.
 **Out (do not do):**
 - A Kani harness (the model proptest covers it).
 - Changing `MAX_AGE` or `CHECK_EVERY`.
-- 2108's parallel schedule.
+- 4256's parallel schedule.
 
 ## Implementation steps
 

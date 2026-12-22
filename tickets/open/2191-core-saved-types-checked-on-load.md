@@ -54,6 +54,9 @@ None.
   `SeatInput::decode`.
 - Each refusal's error names the field and the rule.
 - A load proptest per type.
+- **Either order with 4315:** if 4315 is done, its checked-in texts of
+  `SimRng` and `TickRecord` still read and write the same; if not, nothing
+  to do (4315 writes texts these checks accept).
 
 **Out (do not do):**
 - Changing any serialized shape: the text and bytes of a valid value

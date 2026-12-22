@@ -69,6 +69,10 @@ None.
   answers gain `ref` (`shuyi://out/<sha256>`, the whole answer stored
   under `<git common dir>/shuyi/out/`) and `digest`; a `budget` input
   cuts the body, `limits` saying what.
+- **Either order with 3788** (new-only answers by default): if 3788 is
+  done, `perf`'s body is its summary and slowest frames, and `events` is
+  no tool, so `step` with no script takes its place here; if not, use
+  what is there, and 3788 keeps the `ref` and `budget` working.
 - `since: <ref>` on `scene`, `check` and `lint`: only what changed.
 - The playtest history's default moves to `<git common
   dir>/shuyi/playtest/`, with a `Behaviour:` line; `--history` keeps

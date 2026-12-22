@@ -40,7 +40,7 @@ What Shuyi has today:
   owner and the repository's settings" among the decisions left for the
   tickets that need them. This is that ticket.
 - `CONTRIBUTING.md`: outside pull requests aren't accepted yet.
-- No `GOVERNANCE.md`, no `SECURITY.md` (2005 writes it), and no list of
+- No `GOVERNANCE.md`, no `SECURITY.md` (4248 writes it), and no list of
   the accounts and secrets the engine runs on.
 - The repository's settings, read with `gh api` on 2026-10-20:
   - one ruleset on the default branch, "protect main", made that day. It
@@ -73,7 +73,7 @@ What Shuyi has today:
   the crates and the pinned actions), `security.yml`'s weekly advisory
   check, zizmor as a step of the `lint` job under `ci-result` (ticket 3593), `codeql.yml` with a
   `codeql-result` that stays optional, and `scorecard.yml`. ADR-0037
-  rules out a publishing token in CI (2005 builds trusted publishing)
+  rules out a publishing token in CI (4250 builds trusted publishing)
   and keeps Dependabot security updates off. 2011's Out puts Dependabot
   alerts on this ticket's checklist.
 
@@ -215,7 +215,7 @@ Then tell the session "done". It checks the result, read-only, with
     (the successor archives the repository or hands it on, and the
     README says so);
   - **security reports:** through private vulnerability reporting (the
-    repository's *Security* tab), never a public issue. 2005's
+    repository's *Security* tab), never a public issue. 4248's
     `SECURITY.md` holds the policy.
 - **`docs/continuity.md`**, public. **From 3528 (done):** 2869 writes it
   first, as Nick asked on 2026-11-28: the services the project runs on,
@@ -319,11 +319,11 @@ Then tell the session "done". It checks the result, read-only, with
 **Out (do not do):**
 - changing any setting, ruleset, secret, collaborator or account, from
   code or with a `gh api` call that writes (that is Nick's setup);
-- `SECURITY.md`: 2005 writes it, and the response time Nick chooses here
+- `SECURITY.md`: 4248 writes it, and the response time Nick chooses here
   replaces its "best effort" in this ticket's PR if it differs;
 - `.github/dependabot.yml`, the weekly security workflow, CodeQL and
   Scorecard (2011), and crates.io trusted publishing (2011's ADR sets
-  the rule, 2005 builds it). This ticket only lists 2011's
+  the rule, 4250 builds it). This ticket only lists 2011's
   `codeql-result`, as *With 2011 (done)* above says;
 - adding crates.io owners and the trusted publisher, with no release
   token (2005 does; this ticket reads them from crates.io for its row);

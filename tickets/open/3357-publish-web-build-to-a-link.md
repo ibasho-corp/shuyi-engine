@@ -107,6 +107,14 @@ off by default. The engine runs no service and holds no key.
 - **Docs:** `docs/contract.md` (the `publish` row and its codes), the base's
   `README.md` and `AGENTS.md` *Releasing*, the book's chapter 9
   (`site/content/learn/book/targets-and-export.md`).
+- **The box pusher's last step** (`site/content/learn/book/box-pusher/10-ship.md`,
+  *Put it on Pages*) becomes the exact commands, from a game with no
+  repository (step 1 makes it with `--no-github`) to a link that opens,
+  with what each prints. Today it says to publish `dist/web/` "by a
+  workflow that builds it or by pushing the folder to a branch", and gives
+  no steps for either. **Either order with 2898:** if 2898 is done, its
+  short route by hand is there: replace it; if not, write the section, and
+  2898 leaves it.
 - **Either order with 3410:** if 3410 is done, add GitHub Pages to its places
   (its amended Scope); if not, nothing to do (3410 adds it when it lands).
 - **Either order with 3052:** if 3052 is done, its "Putting a web build
@@ -159,6 +167,9 @@ ticket; `--to itch` stays here.
 - [ ] `--to pages` without `PUBLISH_ON_PAGES` is refused and names how to set it.
 - [ ] A made game's `pages.yml` passes actionlint and zizmor, and its jobs are
       skipped when the variable isn't `true`.
+- [ ] Someone who made the box pusher with step 1's command reaches a
+      playable link from step 10's page alone (walked through once, said
+      in the completion notes).
 - [ ] Nothing in this ticket publishes anywhere unless `--to` names a place.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).

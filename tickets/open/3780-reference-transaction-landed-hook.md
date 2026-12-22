@@ -45,7 +45,7 @@ None.
 - The `run-gates` skill's `reference/hooks.md`: the hook among git's hooks.
 
 **Out (do not do):**
-- The `Waits on: #N` line and the `waits` reply: 3760, 3769.
+- The `Waits on: #N` line and the `waits` reply: 3760.
 - Anything in Shuyi Crew's repository.
 
 **Estimated size:** about 150 lines (scripts 60, tests 60, docs 30).

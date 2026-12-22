@@ -19,8 +19,8 @@ completed:
 Found by the session-memory survey of 2026-12-14 (see 3978's Context).
 
 The `engine lint` step of `gates --fast` runs `cargo run -q -p
-shuyi-cli --locked -- lint` (`crates/xtask/src/gates.rs:318`), and so
-does CI's lint step (`.github/workflows/ci.yml:150`). The session's MCP
+shuyi-cli --locked -- lint` (`crates/xtask/src/gates.rs:388`), and so
+does CI's lint step (`.github/workflows/ci.yml:233`). The session's MCP
 server builds `shuyi` with `cargo run -q --bin shuyi` (`.mcp.json`), and
 xtask builds it as a dependency. With `-p`, cargo unifies features over
 that one package. With `--bin`, it unifies them over the workspace's
@@ -47,15 +47,15 @@ None.
 ## Scope
 
 **In:**
-- `gates.rs:318`: `cargo run -q --bin shuyi --locked -- lint`.
+- `gates.rs:388`: `cargo run -q --bin shuyi --locked -- lint`.
 - The two template steps that make a game with `shuyi new`
-  (`gates.rs:508` and `:523`): `--bin shuyi` as well.
-- `ci.yml:150`: the same.
+  (`gates.rs:641` and `:657`): `--bin shuyi` as well.
+- `ci.yml:233`: the same.
 - The other workflow steps that build or run `-p shuyi-cli` from a
-  folder of the workspace (on 2026-12-14: `ci.yml:709` `cargo build`,
-  `:965` `doctor`, `:972` and `:1146` `new`, `:1649` and `:1666`
-  `bench` from `crates/cli/toy`, `binaries.yml:150` the release
-  build). For each one: when its job builds the workspace or `--bin
+  folder of the workspace (on 2026-12-21: `ci.yml:911` `cargo build`,
+  `:1158` `doctor`, `:1165` and `:1422` `new`, `:1941` and `:1958`
+  `bench` from `crates/cli/toy`, `agent-eval.yml:140`, which builds
+  `-p xtask -p shuyi-cli`, and `binaries.yml:155` the release build). For each one: when its job builds the workspace or `--bin
   shuyi` into the same target too, change it to `--bin shuyi`; when it
   is the job's only build, it may keep `-p`, and goes in the guard's
   list of allowed steps with why. `cargo update -p` and `cargo test -p`
@@ -78,7 +78,7 @@ None.
 
 ## Implementation steps
 
-1. Change the three `gates.rs` steps and `ci.yml:150`; decide each of
+1. Change the three `gates.rs` steps and `ci.yml:233`; decide each of
    the other workflow steps (*Scope*) and write the decisions in the
    notes.
 2. Fix the comments the grep finds.

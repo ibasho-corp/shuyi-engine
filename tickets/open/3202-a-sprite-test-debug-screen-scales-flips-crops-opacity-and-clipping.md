@@ -3,6 +3,7 @@ id: "3202"
 title: "A sprite-test debug screen: one picture drawn scaled, flipped, cropped, under the glyphs, see-through and cut by a box"
 type: feature
 milestone: After MVP
+tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo

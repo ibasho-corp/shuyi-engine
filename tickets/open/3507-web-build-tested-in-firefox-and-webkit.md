@@ -109,7 +109,7 @@ None.
 - A lint that every CI job has a timeout, and CI's cost: 3508. This
   ticket sets its own new job's `timeout-minutes` only.
 - Making a cell a required check on `main`: branch protection is
-  Nick's (decision ticket 2060).
+  Nick's, and they chose none (D-2026-11-28.47).
 - Widening a capture's tolerance for a browser. ADR-0052 §5 keeps
   `Tolerance::default()` for every backend; a browser that misses it has
   a bug, and a bug ticket.

@@ -41,7 +41,8 @@ checked against 1141 lines 46–47, 1143's Out and 1147's §3.)
 This ticket adds that path on our own relay, self-hosted as ADR-0006 §5
 asks:
 
-1. a UDP mode in `shuyi-relay` (1141), beside its WebSocket;
+1. a UDP mode for the relay, 1141's room kind in `shuyi-server`
+   (`crates/server`), beside its WebSocket;
 2. datagrams encrypted and authenticated, keyed by a connect token the
    relay hands out over the TLS WebSocket;
 3. optional hole punching, with the relay as the rendezvous and the
@@ -50,10 +51,6 @@ asks:
 
 It reuses 1143's reliable layer over UDP, so the reliable channel is
 not written twice.
-
-Neither `crates/net` (1140) nor `crates/relay` (1141) exists yet
-(`ls crates`: `alloc-count app assets cli core embed embed-macros
-platform playdate script shuyi sound sound-out ui xtask`).
 
 ## Nick input
 
@@ -77,7 +74,7 @@ same $4–6 a month VPS runs it.
   - that a direct path shows each peer the other's IP address, so it
     is off unless the game turns it on (Steam hides addresses; we
     don't pretend to).
-- **The relay's UDP mode**, in `crates/relay`:
+- **The relay's UDP mode**, in `crates/server`:
   - a UDP socket on a configured port, beside the WebSocket;
   - a `ConnectToken` the relay issues to each peer that joins a room,
     sent as a control message over its TLS WebSocket. It holds the
@@ -166,7 +163,7 @@ the direct path) into a new parked ticket, blocked by this one.
 ## Implementation steps
 
 1. Write the ADR (Scope), and link it from ADR-0006 §1.
-2. In `crates/relay`, add the connect token: issue it on join over the
+2. In `crates/server`, add the connect token: issue it on join over the
    WebSocket, seal it with the relay's key, check it on the UDP side.
    Unit tests of the token: expiry, a wrong room, a tampered byte.
 3. Add the encrypted packet layer in `shuyi-net` (sequence nonce,

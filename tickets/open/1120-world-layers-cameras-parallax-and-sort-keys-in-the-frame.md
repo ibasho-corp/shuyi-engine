@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
-blocked_by: ["1119", "2184", "2335", "2336", "3282"]
+blocked_by: ["2184", "2335", "2336", "3282"]
 nick_input: none
 completed:
 ---
@@ -156,7 +156,9 @@ None. Our game's frames don't change.
   (`skills/shuyi-stage-field/SKILL.md`) lists this ticket in
   `waits_for`: drop 1120 from it, and teach world layers in the skill
   (the camera with its follow, dead zone and shake, parallax, sort keys
-  and viewports). `check-skills` passes.
+  and viewports). `check-skills` passes. **Either order with 2899:** if
+  2899 is done, the skill's room scrolls by an offset written by hand:
+  put this ticket's camera in its place; if not, nothing to do.
 - **Either order with 2103:** if 2103 is done, add its sprite skin,
   `particles::sprite`: each particle of a `ParticlesView` drawn as a
   frame of its clip on a world layer, with its look's tint and blend.

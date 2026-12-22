@@ -86,6 +86,10 @@ None.
   `site/content/learn/book/games-and-screens.md`, *The engine's own
   screens and widgets*.
 
+**Either order with 4083:** if 4083 is done, a new game's title opens a
+plain credits screen of its own: open this one there and delete the plain
+one. If not, 4083 opens this one from the start.
+
 **Either order with 2351:** if 2351 is done, the credits keys' English
 goes in its engine English file; if not, put it in
 `crates/ui/src/toy/en.ron` (2351 moves it with the rest).

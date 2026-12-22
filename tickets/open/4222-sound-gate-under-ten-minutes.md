@@ -7,7 +7,7 @@ model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["3079"]
-nick_input: none
+nick_input: decision
 completed:
 ---
 
@@ -52,16 +52,41 @@ still wait for the others.
 
 The cold read of 2026-12-17 raised 22 questions (13 fact, 8 technical, 1
 look, none product). Most of the facts are what 3079 leaves, which step 1
-reads once 3079 is done. The four below changed the text.
+reads once 3079 is done. Q1 to Q4 below changed the text.
 
-**Either order with 3908:** if 3908 is done, start from its narrowed `sound` filter and its Linux leg that records alongside the others; if not, this ticket gives the Linux leg no `needs` itself (the judge alone waits for the recordings) and leaves the filter to 3908.
+**Its limits keep needing tickets.** From `git log --numstat` (2026-12-21),
+the gate has added 20,180 lines and the sound it checks about 17,100.
+`budget.ron` has 23 commits and `capture.py` 26. Most of the later ones
+move a timing limit that failed a change which did nothing: 3385 raised a
+Linux latency limit set from 20 runs from 0.64 to 0.81, and 4045's macOS
+retry was reworked by 4228 within days. Nothing says how often a limit
+fails such a change. 2926 was to work that out with a noise model for each
+cell, half of them quad-snd's, which 3079 deletes. It is folded in here,
+for the timing cells that stay on a pull request.
+
+**Either order with 3908:** if 3908 is done, start from its narrowed `sound` filter; if not, leave the filter to 3908. Either way this ticket gives the Linux leg no `needs`.
 
 **From 4202 (done):** the `ports` jobs (`sound-linux-floor`, `sound-macos`) don't run on a pull request, and the target below leaves them out.
 
 ## Nick input
 
-None. Nick set the target (under 10 minutes, 2026-12-17). How the gate
-meets it is technical, and the ADR this ticket writes records the choice.
+**Decision**, before the gate is built (step 3's ADR has the numbers).
+Nick set the target (under 10 minutes, 2026-12-17). How the gate meets it
+is technical but for one thing, which is Nick's, as `AGENTS.md` rule 6
+says a gate is never weakened:
+
+> Today every change to sound is checked for being right and for being
+> fast. The right-or-wrong checks give the same answer every time. The
+> speed checks vary with the machine, and often fail a change that did
+> nothing. May the speed checks (delay, processor and memory use) run once
+> a week on `main` instead of on each change?
+
+- **A (recommended):** yes. Each change is still checked for wrong or
+  missing sound. A change that makes sound slower or later could sit on
+  `main` for up to a week before an issue says so.
+- **B:** no, every check stays on each change. The gate then takes longer
+  than ten minutes, or keeps failing changes that did nothing, and the
+  ADR says by how much.
 
 ## Open questions
 
@@ -69,6 +94,7 @@ meets it is technical, and the ADR this ticket writes records the choice.
 - Q2 [fact] How is the critical path, queue left out, measured? | default: from the jobs API, the longest `needs` chain of `completed_at` less `started_at` | settled by agent: Scope, *The target, measured*
 - Q3 [fact] May a GPL tool such as valgrind run in the gate? | default: yes, a CI tool isn't shipped; the ADR names its license | settled by agent: Scope, *A tool the gate runs on CI*
 - Q4 [technical] What does the worker do if no shape keeps every PR-breakable cell on the PR and meets 10 minutes? | default: the ADR says by how much, and Nick is asked before building | settled by agent: Scope, *If the target can't be met*
+- Q5 [product] May the timing cells run weekly on `main` instead of on each pull request? | default: yes, with an issue on a failure | open
 
 ## Scope
 
@@ -96,18 +122,29 @@ meets it is technical, and the ADR this ticket writes records the choice.
     so a PR that changed no sound crate doesn't rebuild. The corpus
     (3–3.4 minutes on each leg) is cached on a hash of `corpus.ron` and
     what makes it.
-  - **Parallel and sharded legs.** No leg waits for another. Only the
-    judge waits, for the artifacts. A leg whose recordings still exceed
+  - **Parallel and sharded legs** (the Linux part came from 3908). No leg
+    waits for another. The Linux recording becomes a job of its own with
+    no `needs`, which records its own inconclusive timings again, as the
+    others do. The judge keeps the name `sound-parity`, and only it waits,
+    for the artifacts. `tools/flaky.ron`'s `matrices` entry names the
+    Linux recorder for the Linux and browser cells, so a failed one
+    re-runs the job that recorded it. A leg whose recordings still exceed
     the target splits its scenarios (`scenarios.ron`) across runners.
   - **Fewer, shorter recordings.** Each device scenario is cut to the
     shortest that still exercises what it checks, and the ADR names
     which mandatory cell each scenario serves. A scenario that serves
     none goes.
-  - **What runs where.** A cell may run on `main`'s pushes or on a
-    schedule rather than on each PR only if the ADR says why a PR
-    can't break it unseen, and the job that runs it fails loudly and
-    opens an issue, as `security.yml` does for `advisory`. A cell that
-    a PR's sound change can break stays on the PR.
+  - **What runs where, the shape to start from.** A pull request runs
+    the checks that give the same answer every time (the mixer and the
+    decoders, bit-exact on the null output), and one short recording per
+    system and in the browser: is it heard, with no gap? If Nick says yes
+    (Q5), the CPU, memory, latency and spread cells run weekly on `main`,
+    and a failure opens one issue, as `security.yml` does for `advisory`.
+    The ADR says what a pull request could then break unseen for up to a
+    week. If the answer is no, a cell a PR's change can break stays on the PR.
+  - **A timing cell that stays on a pull request** states its false-fail
+    rate, worked out from its stored runs, and how many runs its limit
+    needs (from 2926).
 - **Then build it.** `sound-parity.yml`, `crates/xtask/src/sound_parity*`,
   `tools/sound-parity/` (`capture.py`, `scenarios.ron`, `budget.ron`) and
   CI's `sound-parity` job are reshaped as the ADR decides. The workflow,
@@ -119,11 +156,10 @@ meets it is technical, and the ADR this ticket writes records the choice.
   includes the build, the corpus, every recording and the judge. It is
   read from the jobs API (`gh api .../actions/runs/<id>/jobs`): the
   longest chain of `needs`, each job's `completed_at` less its
-  `started_at`. A script in `crates/xtask` prints it for a run, and the
-  calibration's notes use it. The
-  median of a 10-run calibration (`calibrate.yml`) is under 10 minutes and
-  its slowest run under 12. `tools/ci-jobs.ron`'s `sound-parity` entry
-  (or its renamed entry) is lowered to what the calibration measured, so
+  `started_at`. Three ordinary runs, of pull requests that run the gate,
+  are each under 10 minutes, and the notes name them.
+  `tools/ci-jobs.ron`'s `sound-parity` entry
+  (or its renamed entry) is lowered to what those runs measured, so
   CI holds the new time from here on.
 - **No mandatory cell lost.** Every mandatory cell 3079 leaves is checked
   after this ticket, on the PR or where the ADR moved it. The ADR's table
@@ -173,7 +209,7 @@ meets it is technical, and the ADR this ticket writes records the choice.
 
 **Split:** past 900 lines, split off the moves the ADR picks after the
 first two (in the order of minutes saved) into a new ticket blocked on
-this one, with the ADR, the target and the calibration staying here.
+this one, with the ADR and the target staying here.
 
 ## Implementation steps
 
@@ -190,11 +226,12 @@ this one, with the ADR, the target and the calibration staying here.
 4. Reshape `sound-parity.yml` and the xtask judge (`sound_parity.rs`,
    `sound_parity/`) as the ADR says. Move the cells, delete the
    scenarios that serve none, and make the legs parallel.
-5. Update `budget.ron`: each new count's limit comes from a calibration,
-   each moved cell keeps its number, and `version` and `raises` are
+5. Delete the retry, noise and spread code that only the moved cells
+   used. Update `budget.ron`: each new count's limit comes from measured
+   runs, each moved cell keeps its number, and `version` and `raises` are
    updated where `cargo xtask sound-parity budget --base` needs them.
-6. Run a 10-run calibration and put its run and per-job minutes in the
-   notes. Lower `tools/ci-jobs.ron`'s entry.
+6. Put three ordinary runs and their per-job minutes in the notes.
+   Lower `tools/ci-jobs.ron`'s entry.
 7. Docs: `tools/sound-parity/README.md`, the `run-gates` skill's pages
    that name the sound jobs, and `docs/platform-backends.md` where it
    names the gate (the `document` skill).
@@ -202,9 +239,12 @@ this one, with the ADR, the target and the calibration staying here.
 ## Acceptance criteria
 
 - [ ] An ADR records the gate's shape, the map from every mandatory cell 3079 left to its new check, and the minutes measured for each option.
-- [ ] A 10-run calibration: median critical path under 10 minutes, slowest under 12, queue time left out (the run and the minutes in the notes).
+- [ ] Three ordinary runs, each with a critical path under 10 minutes, queue time left out (the runs and the minutes in the notes).
+- [ ] Nick's answer to Q5 is in `docs/decisions.md`, and the gate follows it.
+- [ ] Each timing cell left on a pull request has its false-fail rate and its number of runs beside its limit.
+- [ ] The retry, noise and spread code that only the moved cells used is gone, and the notes give the gate's lines before and after.
 - [ ] Every mandatory cell is checked on the PR or where the ADR moved it, and a job that runs off the PR opens an issue when it fails.
-- [ ] No limit in `budget.ron` is loosened; a new count's limit comes from a calibration.
+- [ ] No limit in `budget.ron` is loosened; a new count's limit comes from measured runs.
 - [ ] `tools/ci-jobs.ron` holds the new time for the sound gate.
 - [ ] An injected slowdown and an injected wrong sample still fail the gate (the gate's own tests, as for the old one).
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
@@ -215,7 +255,7 @@ this one, with the ADR, the target and the calibration staying here.
 
 - Unit: the judge on recorded numbers for each moved cell: a pass, a
   wrong sample, a slowdown, and missing evidence failing.
-- Integration: the reshaped workflow on CI, and the 10-run calibration.
+- Integration: the reshaped workflow on CI, in the three runs.
 
 ## Completion notes
 

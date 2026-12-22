@@ -34,9 +34,11 @@ Found by the retro of PRs #720–#830 (2026-12-04), reviewing #764 (ticket
    `crates/cli`, `crates/xtask` and `tools` for `debug_readout` finds
    none. Because the file is the game's own once written, a pin move
    can't fix it. Only the engine can, by holding the forwarding itself.
-2. **The `perspectives` CI job runs on every pull request.** It has no
-   `needs: changes` / `if:` (`.github/workflows/ci.yml:1140`), and
-   `crates/xtask/src/gates.rs:565` registers it as `Filter::Always`. On
+2. **The `perspectives` CI job runs on every pull request.** It waits
+   for `changes`, but its `if:` only skips a run that reuses an earlier
+   one's code jobs (`needs.changes.outputs.reuse == ''`, ticket 3991,
+   `.github/workflows/ci.yml`), whatever the PR changes, and
+   `crates/xtask/src/gates.rs` registers it as `Filter::Always`. On
    the ticket-only PR #812 it ran for 6 minutes (run 47190687284,
    19:58:02 to 20:04:10) while `lint` and `determinism` were skipped. On
    `main` it took 7 minutes 19 seconds (run 47240759924). It builds games
@@ -77,8 +79,9 @@ None.
   `crates/ui/src/screen.rs` (`include_str!`), lists the `fn` names of
   `pub trait Screen`, and fails when one is missing from the probe's
   list, so a new method can't skip the first test.
-- CI: `perspectives` runs under `needs: changes` and `if:
-  needs.changes.outputs.code == 'true'`, and its `gates.rs` row becomes
+- CI: `perspectives`' `if:` also asks for
+  `needs.changes.outputs.code == 'true'`, beside the `reuse` test it has,
+  and its `gates.rs` row becomes
   `CODE`. For the class: a test in `gates.rs` that each `Filter::Always`
   gate is on a fixed list, each with a reason (the tickets job, `site`,
   and the reusable workflows that filter inside: `playtest`, `fuzz`,
@@ -93,6 +96,11 @@ None.
   by `pause_on_focus_lost::<S>()` while a `Holder` holds it. If not,
   nothing to do (3295 adds the method to `Holder` and to the probe's
   list when it lands).
+
+- **Either order with 4160:** if 4160 is done, `Screen` has a method called
+  as the game stops, and the template's `Flow` forwards it: `Holder`
+  forwards it to the screen it holds, and the probe lists it. If not, 4160
+  adds it to `Holder`.
 
 **Out (do not do):**
 - Games already made: their `flow.rs` stays theirs. The completion notes

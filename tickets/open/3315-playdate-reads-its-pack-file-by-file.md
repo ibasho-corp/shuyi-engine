@@ -76,6 +76,10 @@ None.
   over the source. `pack()` stays for a game that wants its pack whole,
   its doc comment saying when (a pack under about 6 MB) and pointing at
   `pack_layer`.
+- **Either order with 3845:** if 3845 is done, a start reads no media
+  bytes, so the source reads less from the disk: count it in this
+  ticket's numbers; if not, nothing to do (3845 then has the Playdate as
+  its reason).
 - **The run report** (3090's `RunReport`): the slow reads it already
   lists count the pack's reads too, so a part that reads many small files
   shows.

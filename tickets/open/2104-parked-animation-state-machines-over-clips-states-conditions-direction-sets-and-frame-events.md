@@ -1,18 +1,20 @@
 ---
 id: "2104"
-title: "Animation state machines over clips: states, conditions on parameters, exits when a clip ends, direction sets and frame events, as data"
+title: "Parked: Animation state machines over clips: states, conditions on parameters, exits when a clip ends, direction sets and frame events, as data"
 type: feature
 milestone: "Engine: animation"
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: todo
-blocked_by: ["1119", "2231", "2335"]
+status: blocked
+blocked_by: ["2231", "2335"]
 nick_input: none
 completed:
 ---
 
 # 2104 — Animation state machines over clips
+
+> **Parked** (Nick, 2026-12-16, `docs/decisions.md`, D-2026-12-16.6): it waits with 1119, which that decision parked by name with it: genre coverage waits until Shuyi Crew and Shuyi Studio are fully ready. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
 
 > **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): animation moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
@@ -36,14 +38,11 @@ a **direction set**. Mixing poses is for bones (2105).
 
 The rule from [ADR-0004](../../docs/adr/0004-assets-standard-files-in-the-engines-own-data-out-and-a-deterministic-movement-kit.md)
 §3 holds: the frame shown is a pure function of the data and the time.
-A tick simulation (1119) stores a small `AnimState` per thing, so
+A tick simulation (2137, done) stores a small `AnimState` per thing, so
 replays are exact.
 
-No code here uses 1119: `AnimState` and `step` take a plain step
-number, which a game counts from `FrameInput::ticks()`, and the toy
-needs no tick simulation. 1119 stays in `blocked_by` only because the
-Parked note names it: whoever unparks this ticket before 1119 is done
-drops it from both.
+`AnimState` and `step` take a plain step number, which a game counts
+from `FrameInput::ticks()`, and the toy needs no tick simulation.
 
 ## Nick input
 

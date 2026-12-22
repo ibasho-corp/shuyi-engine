@@ -3,6 +3,7 @@ id: "3449"
 title: "pr-size, its commit hook and the gates runner in shuyi-process, set up per repository"
 type: infra
 milestone: After MVP
+tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
@@ -25,10 +26,14 @@ before its tests) is a fork of the engine's `crates/xtask/src/pr_size.rs`
 `changed_files`, `repo_of`, `hook_input`, `hook_json`, `hook_answer` and
 `runs_a_pr_step`.
 
-**What the game plans.** game#0145 ports the engine's gates runner
-(`crates/xtask/src/gates.rs`, 1,720 lines, engine 2054), about 900
-lines with its tests, and says so: "this ticket ports it rather than
-designing one".
+**The gates runner is ported already.** game#0145 is done: it ported the
+engine's runner (`crates/xtask/src/gates.rs`, engine 2054) into the game.
+So the game has its own copy of both, and only pr-size still differs
+enough to need a decision.
+
+**3448's answer decides this ticket too.** If Nick picks Shuyi Crew there,
+delete this ticket and 3448 together, after game#1423 (which has
+engine#3449 in its `blocked_by`) waits on the Shuyi Crew ticket instead.
 
 **What stays per repository.** The game's pr-size has rules the engine
 lacks: the moved-marker warnings (`changed_lines`, `touches`,

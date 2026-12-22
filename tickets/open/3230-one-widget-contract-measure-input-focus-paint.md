@@ -19,7 +19,7 @@ Found by the engine blind-spot audit of 2026-11-23 (the in-game UI
 area: "no shared widget contract", high).
 
 **What Shuyi has today.**
-- Four widgets in `crates/ui/src/widgets/`: `Menu` (`menu.rs`), `Ask`
+- The widgets in `crates/ui/src/widgets/`: `Menu` (`menu.rs`), `Ask`
   (`ask.rs`), `NameBox` and `NameEntry` (`name_entry.rs`), with
   `ListCursor` (`list.rs`) under the menu. No trait joins them:
   `grep 'pub trait' crates/ui/src` finds `Screen`, `GameData`,
@@ -31,7 +31,9 @@ area: "no shared widget contract", high).
   `paint(ctx, view, buf, x, y)`; `ask::glyph::rect(view, buf)` and
   `paint(palette, view, buf)`, which centres the box on the whole
   buffer; `name_entry::glyph::paint_typing(palette, buf, rect, view)`
-  and `paint_grid(palette, buf, rect, view)`.
+  and `paint_grid(palette, buf, rect, view)`. Each has a twin named `_in`
+  that takes the `Ctx` in place of the palette and asks the game for the
+  box's look; those are what the engine's screens call.
 - Hits are recorded by painters into the frame (2405, done;
   [ADR-0134](../../docs/adr/0134-pointing-in-turn-games-and-screens.md)),
   under a `WidgetKey` (`crates/ui/src/frame/hit.rs`). Only `Menu` has a
@@ -129,11 +131,17 @@ None.
      chooses nothing (Left and Right today); `keeps` is Up and Down;
      `paint` is `menu::glyph::paint` at the rect's corner.
    - `Ask<T: Copy + PartialEq>`: `measure` is the width and height
-     `ask::glyph::rect` computes; a new `ask::glyph::paint_in(palette,
-     view, buf, rect)` paints in a given rect, and `paint` stays and
-     calls it with `rect`, so its snapshots don't change; `Chosen`
-     carries the answer's index.
-   - `NameBox` and `NameEntry`: over `paint_typing` and `paint_grid`.
+     `ask::glyph::rect` computes; a new `ask::glyph::paint_at(ctx, view,
+     buf, rect)` paints in a given rect. Today's `paint_in(ctx, view,
+     buf)`, which the engine's screens and the game call, stays and calls
+     it with `rect`, so its snapshots don't change; `Chosen` carries the
+     answer's index.
+   - `NameBox` and `NameEntry`: over `paint_typing_in` and
+     `paint_grid_in` (`widgets/name_entry/glyph.rs`), which take the rect
+     already.
+   - **From 4133 (done):** `popup` (`widgets/popup.rs`), the menu that
+     opens beside a hit: `measure` is its box's size, and it keeps placing
+     itself.
      Where a view needs an argument the widget doesn't hold (their
      `title`), the impl is on a small wrapper (`NameEntry::titled(self,
      title: Label)`), named in the docs.
@@ -187,7 +195,7 @@ None.
    the Context, implemented, registered and painted beside a menu.
 
 **For the game:** additive. A new trait, new types, impls on the
-engine's widgets, a new `ask::glyph::paint_in` and a defaulted
+engine's widgets, a new `ask::glyph::paint_at` and a defaulted
 `GameData` method; no signature changes. The game pins engine
 `50472bbc`. `gh search code --repo ibasho-corp/visions-of-shuyi 'trait
 Widget'` finds nothing, and `'widget_kinds'` finds nothing. Its
@@ -197,6 +205,7 @@ Widget'` finds nothing, and `'widget_kinds'` finds nothing. Its
 anything new from `widgets::contract`. Its `impl GameData for Shuyi`
 (`crates/ui/src/screen.rs`) gets the default.
 
+- **Either order with 4116:** if 4116 is done, the painters that take only a palette are gone: build on the `_in` painters, as part 2 says. If not, build on them all the same, and nothing else to do.
 - **Either order with 4130:** if 4130 is done, move its `Button` and `Card` onto the contract with the other widgets; if not, nothing to do (4130 builds them on the contract when it lands).
 - **Either order with 4134:** if 4134 is done, carry its yes/no answers (`Ask::yes_no`'s hits, the click outside) and the screens' Back mark (`BACK_WIDGET`) onto the contract with `Ask`; if not, nothing to do (4134 builds them on the contract when it lands).
 - **Either order with 4135:** if 4135 is done, move its `ScrollBar` onto the contract with the other widgets; if not, nothing to do (4135 builds it on the contract when it lands).
@@ -237,8 +246,8 @@ add its id to 2330's `blocked_by`.
 2. Write `Size`, `WidgetInput`, `Handled`, `WidgetEvent`, `PaintCtx`
    and `Widget` in `widgets/contract.rs`, with the module docs and a
    doc test of a small widget.
-3. Implement `Widget` for `Menu`, `Ask` (with `ask::glyph::paint_in`),
-   `NameBox` and `NameEntry`.
+3. Implement `Widget` for `Menu`, `Ask` (with `ask::glyph::paint_at`),
+   `NameBox`, `NameEntry` and `popup`.
 4. Write `WidgetKinds` and `GameData::widget_kinds`.
 5. Do the either-order parts whose tickets are done (2371, 2409,
    2322, 3231, 3235).
@@ -281,8 +290,8 @@ add its id to 2330's `blocked_by`.
 ## Tests required
 
 - Unit: each method on each engine widget; `Handled` for each kind of
-  action; hits under the key; `WidgetKinds` errors; `paint_in` against
-  `paint`.
+  action; hits under the key; `WidgetKinds` errors; `paint_at` against
+  `paint_in`.
 - Property: `Widget::handle` agrees with `handle_with_sound` on random
   action sequences; `measure` never exceeds `room` for a menu that
   fits.

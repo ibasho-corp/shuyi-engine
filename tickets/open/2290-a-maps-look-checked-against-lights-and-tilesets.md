@@ -3,6 +3,7 @@ id: "2290"
 title: "A map's look checked against the lights and the tilesets: a light that isn't one, a prop no look draws, each at its place in the header"
 type: feature
 milestone: After MVP
+tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo

@@ -1,6 +1,6 @@
 ---
 id: "2887"
-title: "The README says which kinds of game work today, written from the catalog"
+title: "The README is true, and a check keeps its crate table so"
 type: bug
 milestone: After MVP
 tier: 2
@@ -12,34 +12,32 @@ nick_input: none
 completed:
 ---
 
-# 2887 — The README says which kinds of game work today, written from the catalog
+# 2887 — The README is true, and a check keeps its crate table so
 
 ## Context
 
 An outside review of the engine (2026-12-16) said that free movement,
 isometric, side view, 3D and networking are "all parked". The tickets
-say otherwise. The README is what said it:
+say otherwise. The README said it.
 
-- `README.md`, *Game styles*: free movement, isometric and
-  side-scrolling "come after Visions of Shuyi launches". *3D, later*:
-  "All of it is parked until the engine reaches parity with the game".
-  *More kinds of game, later*: "parked until after Visions of Shuyi
-  launches". *Networking*: "It is parked until the engine reaches parity
-  with the game."
+**From 2843 (done):** the short README dropped those sentences. One
+sentence of status written by hand is left, in *What it is for*
+(`README.md:76-77`): "This release is for turn-based and grid games drawn
+as pixel art", with real time and smooth 2D to "come in later releases".
+Nothing says which parts are built, being built or parked, and nothing
+checks the sentence.
+
 - The facts: Nick unparked all of these to tier 2 on 2026-11-28
-  (D-2026-11-28.28). Free movement and a 3D slice are in the sprint of
-  2026-12-15 (`docs/ROADMAP.md`: 1119, 1120, 1122, 3610, 3101, 3103,
-  4101). Online rooms are built: 2614, 2615, 2616 and 2621 are done, and
+  (D-2026-11-28.28). Free movement and a 3D slice (1119, 1120, 1122,
+  3610, 3101, 3103, 4101) wait again since 2026-12-16
+  (`D-2026-12-16.6`), so the block shows them as parked. Online rooms are built: 2614, 2615, 2616 and 2621 are done, and
   `examples/trails` ships a `trails-server` whose test client follows
   300 steps over WebSocket.
-- `README.md:11` says "so do two examples", and
-  `site/content/_index.md` says "one example". `examples/` holds three:
-  hello-grid, snake and trails.
 
-**The last time:** no ticket ever fixed these sentences. 2924's PR
+**The last time:** 2843 removed the sentences and left no check. 2924's PR
 (c3ae58b92) unparked 181 tickets and changed no line of `README.md`.
 2614's (ce8da6e2d) and 2616's (e0d72d04e) built the rooms and the
-server and left "It is parked". The class is a status written by hand
+server and left "It is parked" standing. The class is a status written by hand
 in prose outside `docs/modules.ron`, with nothing to check it. 3797
 fixes the same drift inside `docs/modules.ron` and `docs/modules.md`,
 whose statuses the adr-index bot will write from `tickets/`. This
@@ -49,16 +47,60 @@ The home page already makes each feature card's status from its
 tickets at every build (`site/data/features.toml`, ticket 2815), but
 no card says which kinds of game work.
 
+**Merged on 2026-12-21.** Four tickets each planned an edit of the same
+page. 2849 (the name's lines), 2880 (the crate table) and 2889 (how the
+code is made) are now part of this one, so the page changes once. What
+else it gets wrong today:
+
+- **Real time and scrolling.** *What it is for* puts "real time (free
+  movement, collision, cameras and scrolling)" in later releases. Snake
+  and Trails run in real time on a grid, and the grid map's camera
+  already scrolls by tiles (`centered_on` and `follow` in
+  `crates/ui/src/grid/camera.rs`).
+- **The crate table** lacks four crates: `shuyi-ecs`, `shuyi-procgen`,
+  `shuyi-server` and `shuyi-embed-macros`. The `shuyi-net` row names only
+  the `Transport` trait, while the crate also holds `room`, `director` and
+  `lockstep` (`crates/net/src/lib.rs`, its crate doc). `cargo xtask
+  check-docs` holds the docs map's row to the workspace
+  (`docs::crate_docs`, 3533), but nothing holds this table, so three
+  crates landed in two weeks without a row.
+- **The first command fails.** The install script exits 1 with "no
+  release yet", since there is no release. Only the book's Quick start
+  says to build from source until then.
+- **The first example** is Hello, Grid: 3,606 lines of code against
+  Snake's 780 (`cargo xtask template-lines`). Its README never says that
+  it is the long form.
+- **How the code is made.** An outside review of 2026-12-16 called code
+  that no person reviews "a real trust question for anyone adopting it".
+  The page says nothing about it. No person reads or reviews the code, by
+  Nick's choice (`D-2026-12-16.1`).
+- **The name.** Nick chose "A few lines on outside modules"
+  (`D-2026-12-19.9`), with no lawyer (`D-2026-12-19.3`). They aren't
+  written.
+
+The page is 159 lines. 2843 (done) made it a short front door, and it
+stays near 150.
+
 ## Nick input
 
-None. This states facts the catalog and the tickets already hold; it
-changes no decision.
+None. This states facts the catalog, the tickets and
+`docs/decisions.md` already hold. It changes no decision.
+
+**Setup**, Nick's own click, optional: on the repository's main page, the
+gear beside "About", add the topics `rust`, `game-engine`, `gamedev` and
+`2d` (`D-2026-12-19.8`). The session reads the result (`gh repo view
+ibasho-corp/shuyi-engine --json repositoryTopics`) and never changes the
+setting itself.
 
 ## Scope
 
 **In:**
-- **The block.** `README.md` gains a section *What it makes today*,
-  after *What it will be like*. It holds a block between the marker
+- **What works, in words.** *What it is for* and the book's introduction
+  say: grid games, played in turns or in real time, on maps that scroll by
+  tiles with the hero. Free movement, smooth cameras and collision come
+  later, with the roadmap's link.
+- **The block.** `README.md`'s *What it is for* gains, below that
+  sentence, a block between the marker
   lines `<!-- what-it-makes: written by cargo xtask roadmap from
   docs/modules.ron -->` and `<!-- /what-it-makes -->`, made by `pub fn
   what_it_makes(concerns: &Concerns) -> String` in a new
@@ -93,20 +135,68 @@ changes no decision.
   - If it isn't, the block shows the file's statuses as they are. Add a
     line to 3797's Scope in this PR saying that its rewrite runs before
     the block is written, in the same run.
-- **The prose.** Every status claim the block now states leaves
-  `README.md`. The design sentences and their ADR links stay:
-  - the status note: "and so do two examples" becomes "and so do the
-    examples in `examples/`", that folder name a link to it;
-  - *Game styles*: "come after Visions of Shuyi launches, unless the
-    game needs them sooner" becomes a pointer to *What it makes today*;
-  - *3D, later*: drop "All of it is parked until the engine reaches
-    parity with the game";
-  - *More kinds of game, later*: drop "Each is a module or an example,
-    parked until after Visions of Shuyi launches";
-  - *Networking*: drop "It is parked until the engine reaches parity
-    with the game".
-- **The home page.** In `site/content/_index.md`, "and one example"
-  becomes "and [the examples](@/examples/_index.md)". Add four cards to
+- **The crate table.** A row each for `shuyi-ecs` and `shuyi-procgen`
+  ("A module: …", beside `shuyi-script` and `shuyi-net`),
+  `shuyi-server` (after `shuyi-app`) and `shuyi-embed-macros` (after
+  `shuyi-embed`), one line long, from each crate's own doc. The
+  `shuyi-net` row names rooms, quick play and lockstep.
+- **The table's check.** `cargo xtask check-docs` fails when the table
+  under `## The crates` and the packages directly under `crates/` differ:
+  a crate with no row, a row whose folder isn't its crate's, a row for no
+  crate. `xtask` needs none. Add `readme_crates` to
+  `crates/xtask/src/docs.rs`, beside `crate_docs`, with
+  `workspace_members`. Each failure names the crate and says "add a row to
+  README.md's *The crates*". `usage.txt`'s `check-docs` entry and the docs
+  map's README row say so.
+- **`## How the code is made and checked`,** just above `## Working on
+  the engine`, in as few lines as say it, the rest in
+  `docs/repository.md`:
+  - coding agents write almost all the code. Nick decides the product.
+    No person reads or reviews the code, by choice (`D-2026-12-16.1`), and
+    the checks stand in for it;
+  - what every change passes, each with a link to its ADR or workflow:
+    tests with golden hashes, clippy pedantic, `forbid(unsafe_code)`
+    outside the platform backends, the float ban (ADR-0032), the public
+    API and semver checks (ADR-0038), mutation testing of the changed
+    code, fuzzing (ADR-0172), CodeQL and SonarCloud. Check each name
+    against `ci.yml`, and add one link to CI's runs on `main`;
+  - what hasn't been done, each item a link to its ticket or decision:
+    the weekly full mutation run (3553), and the page and check on
+    agent-written code (2847, `D-2026-12-19.4`);
+  - no count that goes stale: no lines, commits or coverage. `cargo xtask
+    check-readme` fails the words `ticket NNNN`, so an item's own words
+    are the link.
+  - `crates/shuyi/src/lib.rs`'s crate doc links the section, for docs.rs.
+  - **Either order with 2861:** if 2861 is done, the section links its
+    page's *How it is built*, and both say the same; if not, nothing more
+    (2861 links this section).
+  - **Either order with 3553:** if 3553 is done, the line says the full
+    run finishes each week and links it; if not, it says it hasn't
+    finished yet (3553 changes the line).
+- **The name.** *The name* gains a few plain lines: a crate or module by
+  someone else may use a `shuyi-*` name, and says in its description that
+  it is unofficial, not made or endorsed by the project; "made with" and
+  "for Shuyi Engine" are welcome; the name isn't registered, and this is a
+  request, not a legal claim.
+  - **Either order with 2526:** if 2526 is done, the lines state its
+    naming rule and link the README's "Naming your crate" paragraph; if
+    not, nothing more (2526 adds its rule here).
+  - **Either order with 2874:** if 2874 is done, the lines add the logo's
+    terms: shown unchanged to say a game or a tool is made with or for the
+    engine, never altered, never another product's logo, never a sign of
+    endorsement; if not, nothing more (2874 adds them here).
+- **Until there is a release,** one sentence beside the install line, in
+  the README and `site/llms-header.md`, says that there is none yet and
+  gives the build-from-source line of the Quick start.
+  - **Either order with 2005:** if 2005 is done, leave the sentence out;
+    if not, write it (2005 takes it out with the first release).
+- **The first example.** The section names Snake as the short way in, and
+  Hello, Grid as the long form. Hello, Grid's README opens by saying that
+  it is the long form and when a game needs that.
+  - **Either order with 3615:** if 3615 is done, Snake's picture leads the
+    page already, so keep it; if not, the picture stays Hello, Grid's
+    (3615 changes it).
+- **The home page.** Add four cards to
   `site/data/features.toml`, after the existing rows. Each card has
   `tickets`, so `cargo xtask site-data` makes its status:
   - "Grid games, in turns or in real time": `tickets = ["2739",
@@ -123,12 +213,20 @@ changes no decision.
 - Changing any status in `docs/modules.ron` or `docs/modules.md`
   (3797).
 - The guides and the book's contents (2888).
+- Moving Hello, Grid's code, or its `asset_memory.rs`.
+- `SECURITY.md` and what 0.1 promises (4248), the community files (1132,
+  parked), `docs/continuity.md` (2869), a `TRADEMARKS.md` and registering
+  the name (`D-2026-12-19.9`).
+- 2861's page, launch posts (2859, 2865), and any comparison with another
+  engine.
 - The crates' own READMEs, and the existing home cards' rows (the
   *Bevy's homepage* pair in `docs/ROADMAP.md`).
 - A test that the block equals `what_it_makes` of the repository's
   `docs/modules.ron`. A PR that adds an answer would fail it before the
   bot runs. Staleness is `roadmap --check`'s job on `main`, as for the
   roadmap's marks.
+
+**Estimated size:** about 750 lines (code about 280, tests about 260, docs about 210).
 
 ## Implementation steps
 
@@ -142,11 +240,15 @@ changes no decision.
 3. Write `what_it_makes` and its tests in
    `crates/xtask/src/modules/readme.rs`.
 4. Wire it into `cargo xtask roadmap` and `--check`, then the workflow.
-5. Edit `README.md`: add the section, the markers and the prose
-   changes, then run `cargo xtask roadmap` to fill the block.
+5. Write `readme_crates` and its tests first, and see it name the four
+   missing crates. Then edit `README.md` once: the prose, the markers, the
+   rows, the section, the name's lines, the install sentence and the first
+   example. Run `cargo xtask roadmap` to fill the block.
 6. Edit the home page and add the cards, then run `cargo xtask
    site-data` and `site/check-build.sh`.
 7. Add the line to 3797's Scope, if 3797 is not done.
+8. The book's introduction, `site/llms-header.md`, Hello, Grid's README,
+   and `cargo doc -p shuyi --no-deps` with `RUSTDOCFLAGS=-D warnings`.
 
 ## Acceptance criteria
 
@@ -157,15 +259,31 @@ changes no decision.
       `README.md`. A unit test covers it on fixture texts.
 - [ ] `grep -n -i -E 'parked|after Visions of Shuyi launches'
       README.md` finds only the block's `Parked:` line, if it has one.
-- [ ] The README names no count of examples.
 - [ ] `adr-index.yml` commits `README.md`, and runs on a change to
       `docs/modules.ron` or `crates/xtask/src/modules/readme.rs`.
 - [ ] The built home page shows the four new cards with statuses made
-      from their tickets. Its hero names no count of examples.
+      from their tickets.
 - [ ] An unknown status word in `docs/modules.ron` fails `cargo xtask
       check-modules`, naming the answer.
+- [ ] The README and the book's introduction say that grid games run in
+      real time too and that maps scroll by tiles.
+- [ ] The crate table has the four new rows. `cargo xtask check-docs`
+      fails, naming the crate, for a crate with no row, a wrong folder and
+      a row for no crate, and passes on the new README.
+- [ ] `## How the code is made and checked` stands just above `## Working
+      on the engine`. It says no person reviews the code, links each
+      check, lists what isn't done with links, and holds no count of
+      lines, commits or coverage.
+- [ ] *The name* says that an outside `shuyi-*` module says it is
+      unofficial, and that the name isn't registered.
+- [ ] While there is no release, the README and `llms.txt` give the
+      build-from-source line beside the install line.
+- [ ] *The first example* names Snake as the short way in, and Hello,
+      Grid's README opens by saying it is the long form.
+- [ ] The README is at most 165 lines.
 - [ ] The completion notes have a `Guard:` line naming `cargo xtask
-      roadmap --check` and the bot's run.
+      roadmap --check`, the bot's run and `check-docs`' crate table, and
+      say whether the topics are set.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
@@ -182,6 +300,10 @@ changes no decision.
     and a CRLF README keeps CRLF.
 - Unit: `check_fresh` reports a stale block, and a fresh one passes.
 - Unit: the reader refuses a status word outside the four.
+- Unit: `readme_crates` on a temporary folder: a table that matches
+  passes; a crate with no row, a wrong folder, a row for no crate and a
+  README without the heading each fail once; `xtask` needs no row. On this
+  repository it returns nothing.
 - Integration: a test that reads the repository's `README.md` and finds
   each marker line exactly once, in order.
 

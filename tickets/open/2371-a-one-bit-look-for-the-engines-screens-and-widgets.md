@@ -3,6 +3,7 @@ id: "2371"
 title: "A one-bit look for the engine's screens and widgets: Options, Key bindings, Profiles, the layout picker, menus, questions and name entry painted for a one-bit screen"
 type: feature
 milestone: After MVP
+tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo

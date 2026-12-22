@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2105", "2702", "2134"]
+blocked_by: ["2105", "2702", "2134", "2124"]
 nick_input: none
 completed:
 ---
@@ -38,8 +38,8 @@ None.
 - `IkConstraint { bones, target, bend, mix }` on a 2105 rig, solved
   after the pose is mixed, by 2702's `reach_two_bone` and `reach_fabrik`
   (moved to where both can call them, if the layers ask).
-- `FootPlacement`: a cast down through the tile or shape collision under
-  each foot bone; the foot rests on the ground and the hip lowers.
+- `FootPlacement`: 2124's cast down through the tile or shape collision
+  under each foot bone; the foot rests on the ground and the hip lowers.
 - The DragonBones and Spine imports read their IK constraints into it,
   lifting 2216's refusal.
 
@@ -52,7 +52,7 @@ None.
 
 ## Implementation steps
 
-1. Read 2105, 2134, 2702 and 2216 and what they shipped (types, files,
+1. Read 2105, 2124, 2134, 2702 and 2216 and what they shipped (types, files,
    ADRs) before writing anything; where a name below differs from the
    shipped one, the shipped one wins.
 2. Add the constraint and its solve step.

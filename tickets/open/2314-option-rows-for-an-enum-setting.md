@@ -3,6 +3,7 @@ id: "2314"
 title: "Option rows for an enum setting: one call from the values, their text keys and a getter and setter"
 type: feature
 milestone: After MVP
+tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo

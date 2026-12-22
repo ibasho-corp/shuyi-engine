@@ -63,7 +63,7 @@ None.
 
 **Out (do not do):**
 - Making the matcher linear.
-- Checking paths of packs (3843).
+- Checking paths of packs (3831).
 
 ## Implementation steps
 

@@ -36,6 +36,14 @@ completed:
 5. **An example from another genre:** any game made with `shuyi new`
    that its owner publishes: a platformer, a farming game.
 
+6. **The policy it copies has a hole.** The engine's `deny.toml` says that
+   every RustSec advisory fails unless it is ignored there. It sets
+   neither `unsound` nor `unmaintained`, and cargo-deny's default for both
+   is `workspace`: a crate deeper in the tree passes in silence. One does:
+   `Cargo.lock` has rustix 1.1.5, and RUSTSEC-2026-0486 is fixed from
+   1.1.6 (reached only through `insta`, a test dependency, so it ships in
+   no game).
+
 ## Nick input
 
 None.
@@ -72,6 +80,11 @@ None.
     needs a paid plan): `if: ${{ !github.event.repository.private }}`;
   - `.github/workflows/scorecard.yml`, publishing results only for a
     public repository.
+- **Every advisory, at any depth.** The engine's `deny.toml` sets
+  `unsound = "all"` and `unmaintained = "all"`, and the template's carries
+  both. rustix moves to 1.1.6 or later in `Cargo.lock`. Each finding that
+  remains is fixed, or ignored with its reason. `cargo xtask check-pins`
+  fails when either file lacks one of the two lines.
 - `ci.yml` gains a `ci-result` job that needs every job of the
   workflow and fails when any failed or was cancelled (a skip by design
   passes), so one required check stands for CI. The template's
@@ -97,11 +110,12 @@ None.
   `shuyi repos` makes the private repository's ruleset only).
 - Changing what the engine's own workflows do.
 
-**Estimated size:** about 1,000 lines (YAML and TOML 450, tests 300,
+**Estimated size:** about 1,050 lines (YAML and TOML 470, tests 330,
 docs 250).
 
-**Split:** past 1,000 lines, split off CodeQL and Scorecard (the two
-code-scanning workflows) into a new ticket.
+**Split:** the estimate is just past 1,000 lines. If the work is too, split off CodeQL and Scorecard (the two
+code-scanning workflows) into a new ticket. The advisories part stays
+here, with `deny.toml`.
 
 ## Implementation steps
 
@@ -123,6 +137,7 @@ code-scanning workflows) into a new ticket.
 - [ ] `ci-result` fails when one needed job fails, and passes when a job is skipped by its `if:` (a test reading the YAML, and a note of one real run in the completion notes).
 - [ ] CodeQL's job is skipped on a private repository by its `if:`.
 - [ ] `cargo xtask check-pins` covers the template's new action pins.
+- [ ] Both `deny.toml` files set `unsound` and `unmaintained` to `all`, `check-pins` fails without either line, `cargo deny check` passes here, and `Cargo.lock` holds rustix 1.1.6 or later.
 - [ ] `cargo xtask template-lines --check` passes (no Rust is added to the template).
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
@@ -132,6 +147,7 @@ code-scanning workflows) into a new ticket.
 
 - Unit: the template test that reads each new file from a made game and
   checks the `ci-result` job's `needs` lists every job.
+- Unit: `check-pins` on a `deny.toml` with each of the two lines missing.
 - Integration: the `templates` job's actionlint, zizmor and `cargo deny`
   on the made game.
 

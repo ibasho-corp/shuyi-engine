@@ -33,8 +33,10 @@ blocks in 11 or more files, most of them ceremony:
   `Default` and `Debug` for a phantom type parameter, and `Ron<T>` and
   `Json<T>` are two copies.
 
-A search of the game for `impl Format for` and `impl TextFormat for`
-found none, so no game writes one of these by hand.
+The game writes three formats by hand (`gh search code`, 2026-12-21, its
+`main`: one in `crates/content/src/formats.rs`, two in
+`crates/tools/src/game_tools/importers.rs`). They implement the public
+traits, which don't change here.
 
 ADR-0007: formats are plugins; this changes how the built-in ones are
 written, not what they are.

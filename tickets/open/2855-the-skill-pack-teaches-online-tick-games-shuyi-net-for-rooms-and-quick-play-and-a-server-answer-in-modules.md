@@ -97,6 +97,10 @@ None.
     binary behind a `server` feature calling `shuyi_server::run`; the
     client's `net` feature and its connection screen; the director's
     config (rooms, warm rooms, seats);
+  - joining from the client with 2653's type, and drawing its states.
+    **Either order with 2653:** if 2653 is done, teach it, and the worked
+    example's two clients are it; if not, teach `RoomClient` and the
+    handshake as they are, and 2653 changes the skill;
   - the client transports behind `net`, and the bytes each adds to a
     shipped game, copied from 2617's and 2790's completion notes;
   - testing over `MemoryNetwork` with seeded faults, and finding a

@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2794", "4132", "4130", "2894"]
+blocked_by: ["2794", "3613", "4132", "4130", "2894"]
 nick_input: none
 completed:
 ---
@@ -52,9 +52,9 @@ None.
 **In:**
 - A template part, `when: Picked("kind", "idle")`, beside `base`
   (`docs/templates.md`, *`template.ron`* and *Stages*): a rules crate
-  on the turn path (one command a step from 2115's timers, `AwayFor`
-  from 2794 applied on load, a `BigNum` resource and one generator to
-  buy), a `PageHost` shell with a side menu and a header showing the
+  on the turn path (time driven by 3613's `TimedTurns`, which also
+  spends 2794's `AwayFor` over frames after a load, a `BigNum` resource
+  and one generator to buy), a `PageHost` shell with a side menu and a header showing the
   number, a page of `Card`s and `Button`s and a second page, all played
   by the pointer and by keys.
 - Tests in the written game: a Harness test that buys a generator by a
@@ -76,13 +76,16 @@ None.
 - **Settled when written:**
   - The part writes its own rules crate, as the grid part does
     (`crates/rules/src/lib.rs`), so a game's rules stay apart from its
-    screens; a part per answer is ADR-0013's shape.
+    screens. Its fence's files are the grid part's, one copy, as 3746's
+    command writes them; a part per answer is ADR-0013's shape.
   - It writes no stage: a game played on panels has none, so it stays
     on `blank`'s single screen stack with the `PageHost` as its top
     screen after the title.
 
 **Out (do not do):**
-- The kit, `BigNum` and time away: 2794.
+- The kit, `BigNum` and time away: 2794. Its split makes `BigNum` and
+  the example a ticket of their own; this one waits for both halves.
+- `TimedTurns`: 3613, or the ticket its split makes.
 - The widgets: 4130, 4131, 4132.
 - Cloud saves and offline notifications (2794's Out).
 

@@ -40,6 +40,8 @@ None.
   through `web-sys` (the `Navigator` and `Gamepad` features). The same
   pads, buttons and standard mapping reach `shuyi_ui::input::pad`.
 - **Sound output** (`sound.js`, `shuyi-sound-out`'s `sys.rs`):
+  - **Either order with 3389:** if 3389 is done, carry over the shape it
+    chose for sound through a slow frame; if not, nothing to do.
   - The AudioWorklet stays JS, as it must. `shuyi-sound-out` gains a
     feature, `wasm-bindgen`, under which `sys.rs` declares the same
     `shuyi_sound_*` functions with `#[wasm_bindgen(module =

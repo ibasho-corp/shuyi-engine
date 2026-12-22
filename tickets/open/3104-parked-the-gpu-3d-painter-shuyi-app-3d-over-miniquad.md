@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: todo
-blocked_by: ["3103", "3003", "3017", "2018"]
+blocked_by: ["3103", "3003", "2018"]
 nick_input: none
 completed:
 ---
@@ -36,10 +36,10 @@ the version macroquad pins is the one used, so there is only one copy.
 
 It builds on 3103 (the 3D view, the module layer hook, the painter
 registry), 3003 (`shuyi-app` as the macroquad backend of
-`shuyi-platform`), 3017 (target capabilities: the web profile's
-`three_d` capability records what the web can run) and 2018 (the
-capture mode and the `render` CI job that compare a window with the
-raster).
+`shuyi-platform`) and 2018 (the capture mode and the `render` CI job
+that compare a window with the raster). 3017 (parked: target
+capabilities) gives a profile the `three_d` field that records what the
+web can run. This ticket doesn't wait for it.
 
 `shuyi-app` is a default crate, and 2003's `check-modules` fails when a
 default crate depends on a module (ADR-0009 §4). So the painter is a
@@ -121,8 +121,9 @@ None.
   it gives, and which features that loses, in the Completion notes.
 - **The web check.** Run every effect in the web build in the browser
   pane, one at a time, and note in the PR what runs and what doesn't.
-  Record the result in the `web` profile's capabilities (3017's
-  `three_d` field):
+  **Either order with 3017:** if 3017 is done, set the `web` profile's
+  `three_d` from the result, as below; if not, record the result in the
+  Completion notes, and 3017 sets it when it lands:
   - if WebGL 2 runs every effect, `web` stays `three_d: Full`;
   - if it drops any, `web` becomes `three_d: Hardware { .. }` with the
     effects that run, and triangle and texture limits set from 3008's
@@ -170,7 +171,7 @@ None.
 6. Add the effect passes, one at a time, each checked on desktop and in
    the web build.
 7. Add the fixture scene and its tolerance to 2018's `render` job.
-   Record the web's effects in its profile.
+   Record the web's effects (in its profile, if 3017 is done).
 
 ## Acceptance criteria
 
@@ -180,9 +181,10 @@ None.
 - [ ] The look test passes within the tolerance in 2018's `render` job.
 - [ ] The web build passes and draws the fixture scene in the browser
       pane, and the PR notes each effect's result on WebGL 2.
-- [ ] The `web` profile's `three_d` matches what ran on WebGL 2. If it
-      drops an effect, `shuyi check --target web` fails on a fixture
-      skin that needs that effect.
+- [ ] What ran on WebGL 2 is recorded: with 3017 done, in the `web`
+      profile's `three_d` (and if it drops an effect, `shuyi check
+      --target web` fails on a fixture skin that needs that effect);
+      without it, in the Completion notes.
 - [ ] Too many point lights, and a skin of more than 64 joints, are
       counted in `limits`, never dropped silently (tests).
 - [ ] All gates in the `run-gates` skill pass.

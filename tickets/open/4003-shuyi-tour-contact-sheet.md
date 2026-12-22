@@ -1,13 +1,13 @@
 ---
 id: "4003"
-title: "`shuyi tour`: every screen and each verify scenario's last frame on one contact sheet, with look lints for blank, off-frame, cut and low-contrast frames"
+title: "`shuyi tour`: every screen and each verify scenario's last frame on one contact sheet, with the frame lint's findings and lints for a blank frame and a sprite off the frame"
 type: feature
 milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2556", "3479"]
+blocked_by: ["2556", "3479", "3483"]
 nick_input: none
 completed:
 ---
@@ -21,11 +21,15 @@ Part of the sprint of 2026-12-15 (`docs/ROADMAP.md`, *The sprint of 2026-12-15*;
 Polish is judged by looking. `frame_png` and sheets (2514) exist, and
 `shuyi monkey` (3479) walks every screen, but nothing puts every
 screen in one picture an agent can read, and nothing flags a blank,
-single-colour, cut-off or low-contrast frame. The studio skill (4004)
-and the overnight eval's judge (4005) both read the sheet.
+single-colour, cut-off or low-contrast frame. The skill for
+unattended runs (4004) and the vision judge of the eval (4257) both read
+the sheet.
 
-It builds on 3479's walk rather than adding a third walker, and shares
-2353's cut-text check where 2353 is done (either order).
+It builds on 3479's walk rather than adding a third walker, and on
+3483's `frame::lint` for what it already finds (faint text, a picture cut
+by the frame's edge) rather than a second formula. Cut text is found by
+2353's walk in a made-up language, which a tour in the game's own
+language can't replace.
 
 ## Nick input
 
@@ -37,15 +41,15 @@ It builds on 3479's walk rather than adding a third walker, and shares
 - `shuyi tour [--out <dir>]` and an MCP `tour` tool returning the sheet
   as an image: each declared screen (3479's walk) and the last frame of
   each `play.ron` scenario, in one PNG with a JSON index.
-- Lints with problem codes: a blank or single-colour frame, a sprite
-  wholly off the frame, cut text (2353's check, either order), and text
-  contrast under 4.5 to 1: the ratio of the relative luminances of the
-  text's colour and the colour behind it, (L1 + 0.05) / (L2 + 0.05),
-  computed in integers from the palette's colours (4103's looks meet
-  the same bound).
+- Each frame's `frame::lint` findings (3483), with their codes, beside
+  its tile in the index.
+- Two lints of its own, with problem codes: a blank or single-colour
+  frame, and a sprite wholly off the frame. Put them in `frame::lint` if
+  they fit there, so `run` and `verify` find them too.
 
 **Out (do not do):**
 - A vision model inside the engine. Video capture.
+- Cut text (2353), and a contrast rule of its own (3483's holds).
 
 **Estimated size:** about 900 lines (code 400, tests 300, docs 200).
 

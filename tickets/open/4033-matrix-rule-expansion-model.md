@@ -1,18 +1,18 @@
 ---
 id: "4033"
-title: "check-pins' matrix rule matches a model of GitHub's matrix expansion: an include that brings back a dropped leg is refused, and one string masker goes"
+title: "check-pins refuses a matrix include that brings back an excluded value by only some of its keys, and one string masker goes"
 type: bug
 milestone: After MVP
 tier: 2
-model: opus-5.6 / gpt-6.2-sol
-effort: medium
+model: sonnet-5.6 / gpt-6.1-terra
+effort: low
 status: todo
 blocked_by: []
 nick_input: none
 completed:
 ---
 
-# 4033 — check-pins' matrix rule matches a model of GitHub's matrix expansion
+# 4033 — check-pins refuses a partial include that brings back an excluded value
 
 ## Context
 
@@ -32,8 +32,12 @@ back a `b` leg, and `check` passes. The leg carries no `os`, so whether
 it re-runs the dropped job depends on how the job reads the missing
 key; the counterexample is real at the matrix level.
 
+One workflow has an `exclude` today (`ci.yml`'s `export`, line 463), so a
+short rule that refuses a little too much is enough. A model of GitHub's
+whole expansion, which this ticket first planned, isn't worth its code.
+
 Two maskers of quoted strings do the same job:
-`crates/xtask/src/workflows.rs:414` (`mask_strings`) and
+`crates/xtask/src/workflows.rs:468` (`mask_strings`) and
 `matrix.rs:148` (`unquoted`).
 
 ## Nick input
@@ -43,45 +47,37 @@ None.
 ## Scope
 
 **In:**
-- `proptest` as an `xtask` dev-dependency, if it isn't there yet.
-- `expand(matrix)`: GitHub's expansion, written from its docs.
-- A property tying `check` to the model, and the fix of the rule.
-- A property that the two maskers agree, then one of them deleted.
+- `check` refuses an `include` entry that agrees with an excluded entry
+  on every key the two share, at least one, even when it leaves some of
+  the excluded entry's keys out. It refuses it too when a leg with that
+  value is left: the message says to write the legs as whole lists, as
+  `ci.yml`'s `test` job does.
+- `unquoted` deleted, its caller reading `mask_strings`.
 
 **Out (do not do):**
 - Changing CI's workflows, unless the fixed rule refuses one of them
   (then fix that workflow in the same PR).
-- check-workflows' `needs` rule (4036).
+- A model of GitHub's matrix expansion, or a property test of one.
+- check-workflows' `needs` rule, which has no known fault.
 
 ## Implementation steps
 
-1. Add `proptest` to `crates/xtask/Cargo.toml`'s `[dev-dependencies]`
-   if it isn't there.
-2. In `matrix.rs`, write `expand(matrix) -> Vec<Leg>` following GitHub's
-   documented order: the product of the keys, minus each `exclude`, then
-   each `include` added to every leg it doesn't overwrite an original
-   value of, or as a new leg when it overwrites on every leg.
-3. Generator: 1..3 keys with 1..3 values, 0..3 excludes, 0..3 includes
-   with partial keys. Property: `check` refuses if and only if the
-   legs of `expand` differ from the legs of an expansion that applies the
-   includes before the excludes (an include brings back what was
-   excluded).
-4. Fix `check` to compute the answer from `expand` instead of the key
-   comparison at line 69.
-5. Keep as fixed cases: 3928's `ci.yml` matrix; the counterexample above.
-6. A property that `mask_strings` and `unquoted` give the same output on
-   generated expressions with quotes and escapes; then delete one and
-   call the other from both places.
+1. In `matrix.rs`, compare the entry with each dropped one on the keys
+   both have, in place of `drop.iter().all(…)` at line 69. An
+   entry that shares no key passes, as today.
+2. Keep as example tests: 3928's `ci.yml` matrix, the counterexample
+   above, and an entry that shares a key with another value (it passes).
+3. Delete `unquoted`, call `mask_strings` from `dropped`, and move its
+   test's cases (a `''` inside a string, a context's name inside one).
 
 ## Acceptance criteria
 
 - [ ] The counterexample above is refused, naming the include.
-- [ ] The expansion property holds over 1,024 cases, and fails on today's
-      rule (checked before the fix).
 - [ ] 3928's matrix keeps its result, and the repository's workflows
       pass.
 - [ ] One string masker is left, and about 20 lines are gone.
-- [ ] Guard (AGENTS.md rule 14): the expansion-model property.
+- [ ] Guard (AGENTS.md rule 14): the example tests above, over the one
+      rule every workflow's matrix goes through.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
@@ -89,8 +85,7 @@ None.
 
 ## Tests required
 
-- Property: the expansion model (step 3); the masker agreement (step 6).
-- Unit: the fixed cases.
+- Unit: the example tests of step 2, and the masker's cases of step 3.
 
 ## Completion notes
 

@@ -40,7 +40,7 @@ What Shuyi has (read on 2026-10-21):
 - No `#[deprecated]` anywhere in `crates/`. 2226 plans the first ones
   (`Lang::english` kept one release as a deprecated alias of
   `Lang::source_text`).
-- 2005's version-policy ADR (semver, 0.x, "a note in the changelog, a
+- 4248's version-policy ADR (semver, 0.x, "a note in the changelog, a
   pin bump in the game") and 2804's `Breaking:` lines, listed first in
   the changelog. On 2026-10-20 this comparison added to both:
   deprecate where a forwarder is cheap, fix the latest release only,
@@ -78,7 +78,7 @@ What Shuyi has (read on 2026-10-21):
   on `shuyi-app`, so `cargo install shuyi-cli` builds no window library.
 - `shuyi new` makes a game follow the engine's `main` branch by default
   today (`Engine::Main`, `#[default]` at
-  `crates/cli/src/contract/new.rs:79`, its limit at line 309). 2005
+  `crates/cli/src/contract/new.rs:79`, its limit at line 309). 4249
   makes new games name the released version, so by the time this
   ticket starts a new game's `Cargo.lock` names a release. A game on a
   git revision or an engine checkout is still handled (below).
@@ -211,7 +211,7 @@ asked in 2005's sign-off.
        error from the plan: a `changed` API line by its `new`, a
        `removed` one by the entry's `Breaking:` line and its migration
        block's `before` and `after`. Fix each `deprecated` warning by its
-       note now: the old name goes in a later release (2005's policy).
+       note now: the old name goes in a later release (4248's policy).
        Read each `Behaviour:` line and search the game's tests and
        content for what it names.
     6. Run `cargo shuyi upgrade` for the game's content files, then
@@ -258,7 +258,7 @@ asked in 2005's sign-off.
   - an entry applies where its `find` strings occur in the game's code,
     or where the compiler names its API line; pins only narrow the
     list.
-  It extends 2005's version-policy ADR and 3456's ADR.
+  It extends 4248's version-policy ADR and 3456's ADR.
 - **For the game:** nothing changes in its files or the library API.
 
 **Out (do not do):**
@@ -272,7 +272,7 @@ asked in 2005's sign-off.
   warnings denied, so an old name left in a template fails it, a
   deprecated one too.
 - The deprecation rule, the fixes-to-the-latest-release rule and what a
-  breaking change needs: 2005's version-policy ADR.
+  breaking change needs: 4248's version-policy ADR.
 - The `migration` block's shape and the per-release migration guide on
   the site and in `CHANGELOG.md`: 2804.
 - The `Breaking:` line itself and CI's check that a breaking PR has one:
@@ -282,7 +282,7 @@ asked in 2005's sign-off.
 - An automatic rewriter of Rust code, like Unity's API Updater: a
   research ticket at most, once real entries show which changes are
   mechanical.
-- Fixes for older releases, backports or an LTS (2005's policy: the
+- Fixes for older releases, backports or an LTS (4248's policy: the
   latest release only).
 - A game's content files: 2517's `shuyi upgrade`.
 - Saves and records: 2110 and 2111.
@@ -295,7 +295,7 @@ docs 200).
 
 ## Implementation steps
 
-1. Read 2005's version-policy ADR, 2804's `crates/xtask/src/changelog.rs`
+1. Read 4248's version-policy ADR, 2804's `crates/xtask/src/changelog.rs`
    and the block's shape in `tickets/README.md`, 2010's
    `breaking_lines`, ADR-0022, 1134's skill format and worked examples,
    2012's `bump-rust` skill, and 3455's and 3456's ADRs and

@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["1119", "2231", "3807"]
+blocked_by: ["2231", "3807"]
 nick_input: none
 completed:
 ---
@@ -58,13 +58,16 @@ None.
     the `TileMap` keeps of a tileset (image, tile size, columns, margin,
     spacing, animations, tile properties) comes from that read, never
     from the `tiled` crate's own tileset types. Add to that reader what
-    it lacks (each tile's custom properties, unless 2274 added them);
+    it lacks (each tile's custom properties);
     don't write a second one.
     A test checks that the crate and the reader agree on each fixture's
     tile count and tile size;
   - LDtk: the vendored generated types with their MIT notice in
     `THIRD_PARTY_ASSETS.md`.
-  Both have fixtures made with each tool's free editor.
+  Both have fixtures made with each tool's free editor. Each reader is
+  behind a feature of `shuyi-assets`, off by default, as 2203's formats
+  are (`tiled = ["std", "dep:tiled"]`, `ldtk = ["dep:serde_json"]`),
+  with its outside crates' lines in `tools/layers.ron`.
 - **Objects keep what a game needs to type them** (2232 reads them): the
   editor's id (Tiled's object id as text, LDtk's entity `iid`), the
   name, the class (Tiled's object class, which TMX writes as `type`;
@@ -170,6 +173,10 @@ None.
   kind if it is one), summed up in a line, with `--print` writing the
   map's text dump, as 2231 does for `AnimationSet`. That file's module
   doc says `import` needs no change for these importers: correct it.
+- **Either order with 4075** (`import`'s errors, the likely kind first):
+  if 4075 is done, give these formats a place in its choice of the
+  likely kind; either way take Tiled and LDtk out of `import`'s limit
+  (`crates/cli/src/contract/import.rs`, about line 921).
 - **The skill pack. From 1134 (done):** drop 1124 from the
   `waits_for` of `skills/shuyi-import-art/SKILL.md` (if the LDtk
   importer moved to a follow-up, that ticket's id takes its place), and
@@ -181,15 +188,9 @@ None.
 - **Either order with 2719:** if 2719 is done, its RTS example's map
   is made in code and stays so: nothing to do. If not, nothing to do
   either: 2719 draws that map in Tiled or LDtk.
-- **Either order with 2274:** if 2274 is done, its `grid_map::import`
-  (`TiledGrid`, `LdtkGrid`, `MapObject`) already reads a tile layer and
-  whole-pixel objects into the grid kit's `GridMap`. Build `TileMap`
-  beside it and reuse its `tiled` feature. Widen its small LDtk serde
-  types to what `TileMap` keeps, or replace them with the vendored types
-  above, so there is one set. Make `TiledGrid` and `LdtkGrid` read
-  through `TileMap`'s readers, so a file is parsed once, and keep 2274's
-  rules (whole pixels, no float in a `GridMap`). If not, nothing to do:
-  2274 reads its tile layers from this ticket's `TileMap` when it lands.
+- **2274 comes after this one** and builds the grid kit's `GridMap` from
+  this ticket's `TileMap`, so keep what it reads: a tile's class and its
+  properties, and an LDtk IntGrid layer's values with their identifiers.
 - **Size.** If the PR passes about 600 changed lines (not counting
   fixtures, snapshots and the vendored LDtk types), the parts for 2122,
   2362 and 2709 are left to those tickets (their clauses then add
@@ -199,6 +200,8 @@ None.
   is cut to fit. The PR that moves `MapWorld` or the LDtk importer out
   adds its follow-up to the `blocked_by` of each open ticket that needs
   that part (2232, 2318 and 2360 read LDtk maps; 2318 reads `MapWorld`).
+  2274 ships its Tiled half without LDtk: the LDtk follow-up takes its
+  `LdtkGrid`.
 
 **Out (do not do):**
 - disk layers (done in 2207: `shuyi-app` reads a folder into a layer; only

@@ -1,18 +1,20 @@
 ---
 id: "2706"
-title: "Command sims: CommandSim, timed commands and records that replay, in shuyi-core"
+title: "Parked: Command sims: CommandSim, timed commands and records that replay, in shuyi-core"
 type: feature
 milestone: "Engine: real-time strategy"
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
-blocked_by: ["1119"]
+status: blocked
+blocked_by: ["2137", "2139"]
 nick_input: none
 completed:
 ---
 
 # 2706 — Command sims: timed commands and records that replay
+
+> **Parked** (Nick, 2026-12-16, `docs/decisions.md`, D-2026-12-16.3): the genre packs wait until Shuyi Crew and Shuyi Studio are fully ready, and this is part of the real-time strategy pack. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
 
 > **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): genre packs moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
@@ -20,7 +22,7 @@ completed:
 
 [ADR-0003](../../docs/adr/0003-game-styles-stages-two-kinds-of-simulation-cameras-and-projections.md)
 §2 has two shapes of simulation: turn rules driven by commands, and tick
-simulations driven by inputs per step (`TickSim`, built by 1119). A
+simulations driven by inputs per step (`TickSim`, built by 2137). A
 real-time strategy game is a third shape: it steps 60 times a second,
 but its input is the orders players give, not the keys they press.
 [ADR-0015](../../docs/adr/0015-real-time-strategy-at-scale-command-sims-columns-flow-fields-and-ai-in-layers.md)
@@ -31,8 +33,8 @@ needs it and `shuyi-net` must not depend on a module (ADR-0015,
 *Consequences*). It is generic: any game whose input is orders can use
 it. 2707 is its first user.
 
-It needs 1119: `Fx`, `TickSim`, `TickRecord`, `replay`, `TickDriver`
-and the Harness's `steps(n)`.
+It needs 2139's `Fx`, and 2137's `TickSim`, `TickRecord`, `replay`,
+`TickDriver` and the Harness's `steps(n)`, all done.
 
 ## Nick input
 
@@ -41,10 +43,10 @@ None.
 ## Scope
 
 **In:**
-- **In `shuyi_core::tick`**, beside 1119's `TickSim`:
-  - `Timed<C> { step: u64, player: PlayerId, command: C }`. `PlayerId`
-    is the one 1119's `TickInput` uses; if 1119 has none, add
-    `PlayerId(u8)` here.
+- **In `shuyi_core::tick`**, beside 2137's `TickSim`:
+  - `Timed<C> { step: u64, player: PlayerId, command: C }`. 2137's
+    `TickInput` numbers its seats by index and has no `PlayerId`, so
+    this ticket adds `PlayerId(u8)`.
   - `trait CommandSim` as ADR-0015 §2 writes it: `type Command: Clone +
     Eq + Serialize + DeserializeOwned`, `type Event`, `fn step(&mut
     self, due: &[Timed<Self::Command>]) -> Vec<Self::Event>`, `fn
@@ -75,13 +77,13 @@ None.
   - `replay_commands<S: CommandSim>(sim: &mut S, record:
     &CommandRecord<S::Command>) -> Vec<u64>`: steps `record.steps`
     times, feeding each step its `due` slice, and returns the hash after
-    each step. It has the same shape as 1119's `replay`: the caller
+    each step. It has the same shape as 2137's `replay`: the caller
     builds `sim` from `record.seed`.
   - A **text dump** of a record: a header line with the seed and the
     step count, then one line per command, `step player command`, the
     command in compact RON.
   - Nothing here reads a clock, a file or a float.
-- **In `shuyi_ui::tick`**, beside 1119's `TickDriver`:
+- **In `shuyi_ui::tick`**, beside 2137's `TickDriver`:
   - `CommandDriver<S: CommandSim>`: steps the sim `FrameInput::ticks()`
     times, as `TickDriver` does. The accumulator is `App`'s `TickClock`
     (ADR-0024 §4), so it gets the same cap and 2123's game speed with

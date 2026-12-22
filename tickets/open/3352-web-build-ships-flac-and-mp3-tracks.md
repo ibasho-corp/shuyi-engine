@@ -63,6 +63,10 @@ None.
   128, "folders of `.ogg` tracks"); `crates/cli/web/README.md` if it names
   the extension.
 
+- **Either order with 2384** (music on the short path): if 2384 is done,
+  its export test, which used an OGG track, gets a FLAC and an MP3 one
+  too; if not, nothing to do (2384 tests all three when it lands).
+
 **Out (do not do):**
 
 - the in-house sound backend's streamed FLAC and MP3 tracks (2275);

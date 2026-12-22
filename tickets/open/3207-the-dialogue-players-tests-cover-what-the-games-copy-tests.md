@@ -3,6 +3,7 @@ id: "3207"
 title: "The dialogue player's tests cover what the game's copy tests: three property tests and the cases of replies, music and absent speakers it lacks"
 type: infra
 milestone: After MVP
+tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo

@@ -29,9 +29,10 @@ Unreal 5.8 and Defold. Each of them lets a game call a web API:
 
 What Shuyi has today (checked 2026-10-20 and 2026-10-21):
 
-- **No HTTP anywhere.** `Cargo.lock` has no HTTP or TLS crate (no
-  `ureq`, `reqwest`, `hyper`, `rustls` or `ring`), and nothing in
-  `crates/` sends a request.
+- **No HTTP anywhere.** `Cargo.lock` has no HTTP client crate (no
+  `ureq`, `reqwest` or `hyper`; `rustls` and `ring` are there since
+  2617, for the WebSocket client), and nothing in `crates/` sends a
+  request.
 - **The `Platform` trait** (`crates/platform/src/platform.rs`) has
   `display`, `present`, `poll_input`, `system_events`, `storage`,
   `audio` and `text_input`. None reaches a network.

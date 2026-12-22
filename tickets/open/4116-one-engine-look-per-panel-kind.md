@@ -53,6 +53,9 @@ None.
   `paint_grid` and `paint_box`; fold each palette-only painter into its
   `_in` form.
 - A `print_help` helper for the six footers.
+- **Either order with 3230:** if 3230 is done, move the widget contract's
+  callers to the `_in` painters. If not, nothing to do (3230 builds on
+  them).
 - **Breaking:** the five removed pub fns (no game caller, per the
   search): `Breaking:` lines.
 

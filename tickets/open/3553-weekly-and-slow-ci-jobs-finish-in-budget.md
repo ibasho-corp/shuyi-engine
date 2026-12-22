@@ -3,6 +3,7 @@ id: "3553"
 title: "CI's weekly and slow jobs finish and stay in budget: the full mutation run, eval, fast gates' times, and `crash --symbols` off by default"
 type: infra
 milestone: After MVP
+tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
@@ -39,6 +40,13 @@ again on 2026-11-28 at `b5f697ce`:
   - the mutants step has `continue-on-error: true`, and nothing reads
     the shards' `mutants.out` afterwards: a missed mutant is seen by no
     one.
+
+  **The audit of 2026-12-21** looked again: none of its 8 scheduled runs
+  since 26 October succeeded (5 failed, 3 were cancelled). One shard of
+  the four, in run 50816324553, listed 13,008 mutants, so the whole run
+  is about 52,000. At the diff shards' speed that is an estimated 185 to
+  300 hours of runners, so no count of shards finishes it each week on
+  GitHub's Free plan.
 - **Coverage turned `main` red for reasons outside the code** (a
   corrupt `.profraw`, a SonarCloud outage). That part moved to 3910 (the
   retro of PRs #720–#830, 2026-12-04, saw it twice more on `main`),
@@ -97,8 +105,9 @@ None.
   timed-out mutant, as `security.yml` does for `advisory`.
 - **(b)** moved to 3910: a corrupt `.profraw` or a SonarCloud outage
   no longer fails `coverage`.
-- **(c) `eval` runs when its inputs change.** A new `changes.yml` output,
-  `eval`: a game's inputs (the paths `builds_a_game` reads), `evals/`,
+- **(c) `eval` runs when its inputs change.** A new output, `eval`, set
+  by `ci_classify` in `scripts/ci-changes.sh`, where every path rule is
+  since 3991 (`changes.yml` only declares the output and passes it on): a game's inputs (the paths `builds_a_game` reads), `evals/`,
   `crates/xtask/src/eval.rs` and `crates/xtask/src/eval/`, the modules
   the eval calls (`script.rs`, `script/`, `skills.rs`, `skills/` in
   `crates/xtask/src/`), `crates/xtask/src/main.rs`, which dispatches
@@ -115,10 +124,10 @@ None.
   `--symbols` works as before. `tools/compile-budget.ron`'s
   `dependencies` comes back to 150. No public type changes; the
   `crash` operation's schema is the same.
-- **Either order with 2889:** if 2889 is done, the PR that makes the
+- **Either order with 2887:** if 2887 is done, the PR that makes the
   weekly full mutation run finish also changes that README section's
   line about it (it now finishes, with a link to the run); if not,
-  nothing to do (2889 writes the line as it then stands).
+  nothing to do (2887 writes the line as it then stands).
 
 **Out (do not do):**
 - Required checks (Nick, 2026-11-28), and the workflows'
@@ -158,7 +167,12 @@ None.
 **Estimated size:** about 1,000 lines (code 420, tests 320, workflows
 and docs 260).
 
-**Split:** past 900 lines, split off (e), steps 10–12 (the `symbols`
+**Split:** first, split off (a), the weekly mutation run (steps 1 to 3, its
+criteria and tests, and the clauses with 2887, 2055, 3508, 4206 and 3547),
+into a new ticket, and take it out of this one. That ticket starts from
+the audit's numbers above: it mutates a part of the crates each week, or
+turns the weekly schedule off and leaves the pull requests' own run, which
+stays. Then, past 900 lines, split off (e), steps 10–12 (the `symbols`
 feature), into a new ticket.
 
 ## Implementation steps
@@ -204,10 +218,10 @@ feature), into a new ticket.
    clause), with a test over a fixture `outcomes.json`.
 4. (Coverage: moved to 3910.)
 5. (Sonar: moved to 3910.)
-6. **The `eval` output.** In `changes.yml`, an `eval` output beside
-   `crates` and `sound` (the description, the outputs of `detect` and
-   of `workflow_call`, `eval=false` set first, `eval=true` on other
-   events, and its arms). The paths are `builds_a_game`'s
+6. **The `eval` output.** In `scripts/ci-changes.sh`, `ci_classify` sets
+   `eval` beside `crates` and `sound` (false first, then its arms), and
+   `changes.yml` declares it (its description, the outputs of `detect` and
+   of `workflow_call`, true on other events). The paths are `builds_a_game`'s
    (`GAME_FOLDERS`, `GAME_FILES`, and `crates/*` but not
    `crates/xtask/*`, as `builds_a_game` leaves xtask out), `evals/*`,
    `crates/xtask/src/eval.rs`, `crates/xtask/src/eval/*`,
@@ -229,7 +243,7 @@ feature), into a new ticket.
 8. **The skills.** `run-gates` (line 29): paste
    `target/gates/summary.md` into the PR's body as it is; `work-ticket`
    §6 the same. Run `pwsh -File scripts/sync-agent-skills.ps1 -Check`.
-9. **Docs for (a) and (c).** `changes.yml`'s header comment for `eval`; a
+9. **Docs for (a) and (c).** `ci-changes.sh`'s header comment for `eval`; a
    line in `run-gates`' *Mutation testing* for the weekly run and its
    issue, and what a session does with a `mutants` issue (writes a
    ticket from it).
@@ -293,7 +307,7 @@ feature), into a new ticket.
 
 - Unit: the missed-mutant listing over a fixture `outcomes.json` (missed,
   timeout, caught, unviable) and the issue's text.
-- Unit (`gates.rs`): `classify` of the `eval` arm; every
+- Unit (`gates.rs`): `ci_classify`'s `eval` arm; every
   `builds_a_game` path classes as `eval`; the summary file equals the
   printed block.
 - Unit (`shuyi-cli`): `crash --symbols` without the feature; the

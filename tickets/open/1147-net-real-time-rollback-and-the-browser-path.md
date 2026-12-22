@@ -38,8 +38,7 @@ from the round's start on join (2614 the rooms, 2615 quick play, 2616
 the server, 2617 and 1142 the clients over WebSocket). So real time in
 the browser no longer waits for this ticket: it works over WebSocket,
 with clients that show confirmed steps behind a 1–2 step jitter buffer
-and don't predict. This ticket stays parked and keeps what that model
-doesn't cover:
+and don't predict. This ticket keeps what that model doesn't cover:
 
 - rollback for 2–4 peers (GGRS against our own, with 2604's costs);
 - **client-side prediction of the player's own rider**, with

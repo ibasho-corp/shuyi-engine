@@ -42,6 +42,10 @@ scene moves about 3,200 items. The scene and its timing loops are
 fills alone, against the cut before 4118), both run by hand on an
 optimised build.
 
+**Either order with 4158** (a later screen covers an earlier one): if 4158
+is done, the frame knows which screen an item came from: keep that out of
+`Item`'s size. If not, 4158 keeps to the size reached here.
+
 ## Nick input
 
 None.

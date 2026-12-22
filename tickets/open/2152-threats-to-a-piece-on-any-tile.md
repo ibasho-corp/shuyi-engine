@@ -3,6 +3,7 @@ id: "2152"
 title: "What threatens a piece if it stood on a tile: each other piece searched once, searched again only when the moved piece could change its moves"
 type: feature
 milestone: After MVP
+tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo

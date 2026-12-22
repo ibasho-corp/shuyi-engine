@@ -159,6 +159,9 @@ None.
   that `BasicData` reads `frames.ron`.
 - **No ADR:** the kind, its format and its check follow ADR-0007 and
   ADR-0019 as they stand.
+- **Either order with 4162:** if 4162 is done, `BasicData` reads a font
+  table and palettes from the game's files: read `frames.ron` beside them,
+  in the same place. If not, nothing to do (4162 adds them there).
 - **Either order with 2516:** if 2516 is done, `image` is a
   `Ref<ImageInfo>` (the `image` kind), written as the same string, so
   `shuyi check` gives a missing image its file and line. `resolve`

@@ -27,7 +27,7 @@ completed:
 3. *(No friction review: a missing feature.)*
 4. **The generic shape:** `AtlasSpec` (`crates/assets/src/atlas.rs:433`)
    reads "every image directly inside its folder", one picture per
-   file. 1123 imports Aseprite and TexturePacker sheets, and 2274 Tiled
+   file. 1123 imports Aseprite and TexturePacker sheets, and 1124 Tiled
    and LDtk tile sets: each a tool's own metadata. A plain grid sheet,
    the commonest shape of a bought pack, has none, and nothing reads it.
 5. **An example from another genre:** a roguelike's tile sheet of 16×16
@@ -50,7 +50,9 @@ None.
   `Format`, its fuzz-style test, a determinism fixture as a row in
   `shuyi_assets::golden` named `atlas: sheet.ron`, and its entry in
   the fuzz registry as `docs/formats.md`'s *Fuzzing* says, ADR-0172).
-  Its fields: `image`, `cell: (w, h)`, `margin`, `spacing`, the names
+  Its fields: `image`, `cell: (w, h)`, `origin: (x, y)` (where the
+  first cell starts), `gap: (x, y)` (between cells), both (0, 0) when left
+  out, the names
   (by row-major list, or by name to `(col, row)`), and `skip_empty`.
 - Errors, each with the file and line: a named cell outside the image, a
   named cell that is empty (every pixel transparent), and a name used
@@ -62,12 +64,12 @@ None.
 - A worked example in the `shuyi-import-art` skill.
 
 - **Settled by the cold read:**
-  - `margin` and `spacing` are `u32` pixels; the names are a list (row-major) or a map of name to `(col, row)`; `skip_empty` skips empty cells in a row-major list.
+  - `origin` and `gap` are pairs of `u32` pixels, so a sheet whose rows and columns are spaced apart differently reads too (the game Wurmvor Idle has read its packs with these four fields, `SheetDef` in its `crates/game/src/skin/picture.rs`); the names are a list (row-major) or a map of name to `(col, row)`; `skip_empty` skips empty cells in a row-major list.
   - The format is matched by its file name `sheet.ron` (a name rule beside the extension rules); if the registry has no name rule yet, add one, as ADR-0007's `Format` allows a format to say what it reads.
   - A sheet's pictures are named `<sheet folder>/<name>` beside the loose images; `#` splits a file from a name in `sheet.ron#name`.
 
 **Out (do not do):**
-- Aseprite and TexturePacker sheets (1123); Tiled and LDtk (2274).
+- Aseprite and TexturePacker sheets (1123); Tiled and LDtk (1124).
 - Trimming or rotating cells.
 
 **Estimated size:** about 1,000 lines (code 400, tests 400, docs 200).
@@ -99,7 +101,7 @@ None.
 
 ## Tests required
 
-- Unit: each error; margin and spacing arithmetic.
+- Unit: each error; `origin` and `gap` arithmetic, unequal in x and y.
 - Property: any in-bounds grid gives `cols × rows` cells, each inside
   the image.
 - Fuzz-style: the format's decode on arbitrary bytes (ADR-0007).

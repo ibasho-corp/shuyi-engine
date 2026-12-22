@@ -1,6 +1,6 @@
 ---
 id: "4008"
-title: "Sprites rendered from models: a sheet of angles and clip frames from a Blender run or a glTF, cut to the palette in integers, as a deterministic route to sprites"
+title: "Sprites from models: shuyi sprite sheet turns the frames a game's own Blender script rendered into a sheet and its clips, cut to the palette in integers"
 type: feature
 milestone: After MVP
 tier: 2
@@ -12,7 +12,7 @@ nick_input: none
 completed:
 ---
 
-# 4008 — Sprites rendered from models
+# 4008 — Sprites from models
 
 ## Context
 
@@ -23,6 +23,12 @@ method. Two exist: recipes of shapes (2299), and rendering a model at
 fixed angles into a sprite sheet, the way many studios turn 3D models
 into 2D sprites. This is the second, on 4007's Blender runner.
 
+**Who owns what** ([ADR-0227](../../docs/adr/0227-blender-runs-outside-the-engine.md)
+§5): no file of the engine imports Blender's `bpy`, and `cargo xtask
+check-bpy` fails one that does. So the script that sets up the camera and
+renders the frames is the game's own, run by `shuyi blender run`. The
+engine owns what comes after: the frames to a sheet.
+
 ## Nick input
 
 `None.`
@@ -30,29 +36,36 @@ into 2D sprites. This is the second, on 4007's Blender runner.
 ## Scope
 
 **In:**
-- `shuyi sprite render <model> --angles 8 --clip walk --size 32`:
-  renders through 4007 (Blender, orthographic, no anti-aliasing) and
-  writes a sheet and its `.sprite.ron` clips (2231).
+- `shuyi sprite sheet <frames>`: reads a folder of PNG frames named by
+  clip, angle and frame (the naming is this ticket's), cuts each to its
+  size, and writes a sheet and its `.sprite.ron` clips (2231).
+- The skill says how the game's script renders those frames, in prose and
+  single calls, never a program: an orthographic camera, no
+  anti-aliasing, 8 angles, one file a frame.
 - The palette fit in integers by 3801's `palette::fit` (nearest colour,
   optional ordered dither), with 2299's outline, so a sheet keeps to the game's palette.
-- The same input gives the same bytes (cut and sheet; Blender's own
-  render is checked by a hash where its version matches).
+- The same frames give the same sheet, byte for byte. Blender's own
+  render is the game's to pin (`shuyi.ron`'s `blender:`).
 
 **Out (do not do):**
-- A 3D renderer inside the engine for this (3103 is the 3D view).
+- Rendering with no Blender, through the engine's own 3D view in
+  software (4101): a follow-up, waiting with the parked 3D slice.
+- Any Blender script in the engine or the skill pack (ADR-0227 §5).
 - Image models.
 
 **Estimated size:** about 800 lines (code 350, tests 250, docs 200).
 
 ## Implementation steps
 
-1. Write the sheet layout and the `.sprite.ron` output.
+1. Read ADR-0227. Write the frames' naming, the sheet layout and the
+   `.sprite.ron` output.
 2. Reuse 3801's palette fit and 2299's outline.
 3. Add the CLI command, the MCP tool and the skill section.
 
 ## Acceptance criteria
 
-- [ ] Rendering a checked-in fixture's frames gives a sheet whose bytes match a golden.
+- [ ] `shuyi sprite sheet` on checked-in frames gives a sheet whose bytes match a golden, with no Blender installed.
+- [ ] `cargo xtask check-bpy` passes: no engine file holds a Blender program.
 - [ ] Every pixel of the sheet is a palette colour or clear.
 - [ ] The clips play in a template game (scene test).
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.

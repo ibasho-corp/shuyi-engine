@@ -3,6 +3,7 @@ id: "3091"
 title: "The engine's built-in target profiles readable by id from a no_std crate, one copy for the engine and its games"
 type: feature
 milestone: After MVP
+tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo

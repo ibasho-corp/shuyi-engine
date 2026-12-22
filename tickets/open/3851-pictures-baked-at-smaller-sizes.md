@@ -32,6 +32,8 @@ completed:
 5. **An example from another genre:** an RPG's item icons in an
    inventory and a tooltip; a strategy game's unit portraits in a list
    and a panel.
+6. **What the game does today:** it draws 16-pixel art at 1x and
+   32-pixel art at 2x only (its `docs/architecture.md`, §15).
 
 ## Nick input
 

@@ -40,9 +40,9 @@ Three problems:
 
 1. **The game's policy is hard-coded in the engine** (`AGENTS.md` rule
    4):
-   - `credits::LICENSES` (line 84) is "game ADR-0013's code and font
+   - `credits::LICENSES` (line 76) is "game ADR-0013's code and font
      lists";
-   - `audio::LICENSES` (`crates/assets/src/audio.rs`, line 31) cites
+   - `audio::LICENSES` (`crates/assets/src/audio.rs`, line 77) cites
      game ADR-0013 and ADR-0027;
    - the errors cite them as if they were this repository's ADRs:
      `(ADR-0013: …)` in `credits.rs`, `(ADR-0027: …)` in `audio.rs`.
@@ -52,10 +52,10 @@ Three problems:
    `CC-BY-4.0`, which ADR-0002 §8 allows for art, is refused, and one
    under `MIT` passes.
 3. **Only bought files are checked.** A CC0 or CC-BY pack an agent
-   downloads into a game's `files/` needs no credit today. The templates
-   (`templates/grid`, `templates/blank`) ship Terminus (OFL-1.1) with a
+   downloads into a game's `files/` needs no credit today. The template
+   (`templates/shuyi-default`) ships Terminus (OFL-1.1) with a
    README line and no credits file. `THIRD_PARTY_ASSETS.md` says a
-   game's "own registry lists them", and no template has one.
+   game's "own registry lists them", and the template has none.
 
 3039 writes `NOTICES.txt` into every web build from the crates, the web
 shell's scripts and the game's license texts, and 3004 writes it into
@@ -195,8 +195,8 @@ ships (rule 7, `deny.toml`) don't change.
     (`.github/workflows/ci.yml`, 3039) also looks for the heading
     `Works the game credits`.
 - **Templates and Hello, Grid:**
-  - `templates/grid/crates/game/files/credits.ron` and
-    `templates/blank/crates/game/files/credits.ron` hold one credit:
+  - `templates/shuyi-default/base/crates/game/files/credits.ron` holds
+    one credit:
     ```ron
     (credits: [
         (id: "terminus", group: Fonts, title: "Terminus Font",

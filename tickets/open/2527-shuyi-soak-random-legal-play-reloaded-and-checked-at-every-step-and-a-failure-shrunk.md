@@ -321,6 +321,12 @@ least 1), and `HelloTools::soak` is wired the same way
 soaks 20 seeds through `soak::soak`, as its other tests call `playtest`
 and `replay`.
 
+- **Either order with 4078:** if 4078 is done, `play` also stops at its
+  limit of commands within one turn, and reports it as `playtest` does
+  (`play` stops only on the outcome or the turn, so a free command chosen
+  again and again never ends); if not, nothing to do (4078 moves the soak
+  onto its limit when it lands).
+
 **From 1134 (done):** `skills/shuyi-test/SKILL.md` gets a short section
 (soak in CI; a shrunk record turned into a regression test with
 `soak::commands`), and `skills/shuyi-debug-replay/SKILL.md` says to run

@@ -6,7 +6,7 @@ milestone: After MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["3049", "3071"]
+blocked_by: ["3071"]
 nick_input: none
 completed:
 ---
@@ -26,7 +26,7 @@ Off Steam, a bare `tar.gz` is the least friendly Linux format. It does
 not open on a double-click and does not appear in the desktop's menu.
 An AppImage is the usual format for itch.io and DRM-free Linux
 releases. Flathub is the main Linux store outside Steam. No ticket
-plans either one. 3004 (done, line 359) and 3049 (open, line 265) both
+plans either one. 3004 (done, line 359) and 3049 (done, line 265) both
 put "Flatpak and AppImage" under Out, and nothing else names them
 (`grep -rni 'appimage\|flatpak\|flathub' tickets docs crates`). A
 blind-spot audit of 2026-11-23 found this gap (low severity, no
@@ -36,7 +36,8 @@ game pins engine `50472bbc`).
 
 What this ticket builds on:
 
-- **3049** (needed first) puts the game's identity in every package.
+- **3049** (done) puts the game's identity in every package
+  (`crates/cli/src/export/identity.rs`: `desktop_entry`, `linux_files`).
   The `linux` `tar.gz` gets `share/applications/<id>.desktop` and
   `share/icons/hicolor/<n>x<n>/apps/<id>.png`, and `identity.rs` has
   `Identity` and `icons`. The AppImage and the Flatpak reuse those

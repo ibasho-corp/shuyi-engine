@@ -3,6 +3,7 @@ id: "3253"
 title: "Sound over time in shuyi_ui::audio: one looping bed shared by the screens, a music pool that rotates with quiet gaps, and sound cues played after a delay"
 type: feature
 milestone: After MVP
+tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo

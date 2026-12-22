@@ -42,9 +42,8 @@ at 2a4ab1af, the engine at 0b9914ed), added to Steam as a non-Steam game:
   game's `desktop` frame is 800 × 512 at `scale: integer`: in the Deck's
   1280 × 800 the largest whole scale that fits is 1, so the frame sits at
   its own size inside wide borders. This ticket's *Display* is the fix on
-  the Deck. Meanwhile game#0935 plans to switch the game, which draws at
-  `ScaleMode::Integer` today, to `ScaleMode::Fit` (ADR-0140), which would
-  fill the Deck at × 1.5625.
+  the Deck. Since then game#0935 (done) switched the game to
+  `ScaleMode::Fit` (ADR-0140), which fills the Deck at × 1.5625.
 - **Which build a Deck runs.** *Display* below assumes the Deck runs a
   build of its own (`SHUYI_TARGET=steam-deck`). Before building that, find
   out from Steamworks' documentation whether Steam can hand a Deck a
@@ -180,18 +179,24 @@ None. Running it on a real Deck is 3013.
 
 ## Implementation steps
 
-1. Add the exporter over 3004's `linux` build, with
+1. Settle *Which build a Deck runs* (Context): read Steamworks'
+   documentation on depots and launch options, and look on the Deck for a
+   way to know it without Steamworks. If Steam can't hand the Deck a
+   build of its own, the profile is chosen when the game starts: change
+   steps 2 and 3 to that before writing the exporter, and record what was
+   found in the completion notes.
+2. Add the exporter over 3004's `linux` build, with
    `SHUYI_TARGET=steam-deck` set for the build, and a CI step that runs
    it in 3004's sniper container job.
-2. Add the fullscreen setting to the macroquad backend: where the facts
+3. Add the fullscreen setting to the macroquad backend: where the facts
    say not windowed, fullscreen from the start and whatever the frame
    says. The scaling is 2333's `place` with the game's `ScaleMode`
    (without 2333, integer through `console::layout`).
-3. Add Deck pad detection and its `HelpKeys` names (positions stay
+4. Add Deck pad detection and its `HelpKeys` names (positions stay
    positions).
-4. Add the resume after a gap, with a test through the headless backend
+5. Add the resume after a gap, with a test through the headless backend
    (a fake clock gap).
-5. Write the docs, and export an example.
+6. Write the docs, and export an example.
 
 ## Acceptance criteria
 

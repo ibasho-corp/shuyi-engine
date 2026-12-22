@@ -70,6 +70,20 @@ its `README.md` and `docs/`, `docs/live-state.md` among them).
 one instance of the class; 3758 moved the tickets and left the skills'
 examples and the comments. No ticket checked the *Parked* table.
 
+**Docs that say the wrong thing about what is built** (added
+2026-12-21):
+
+- `crates/net/README.md` says that `connect` answers `Unsupported` "until
+  1142" (about line 182). 1142 is done, and the web has a client. It calls
+  the relay (1141), LAN play (1143) and lobbies (1145) parked (lines
+  36–55), and `skills/shuyi-net/SKILL.md:20` says the same of the first
+  two. None of the three tickets is parked. Check the other tickets both
+  pages call parked (1146, 1147, 1148) on the day.
+- `docs/ROADMAP.md`'s row of 2616 marks TLS and a cost guard as done.
+  `crates/server/README.md` says that neither is there: they are 2640.
+- `crates/core/src/perspective.rs` says that a stage and a camera "are
+  generic over `P`". Nothing takes a perspective marker yet.
+
 ## Nick input
 
 None.
@@ -93,6 +107,14 @@ None.
   with ADR-0187 and `research/2923-studio-architecture.md` named as this
   repository's record of the decision, and its last column says a change
   is Shuyi Crew's (ADR-0210), not this repository's.
+- **The docs that are wrong:** `crates/net/README.md` (`connect` works on
+  the web; the relay, LAN play and lobbies are planned),
+  `skills/shuyi-net/SKILL.md` (planned, not parked), and the roadmap's
+  2616 row (plain WebSocket, limits and health; TLS and the cost guard are
+  2640). The `perspective` docs of `shuyi-core` and `shuyi-ui` say that
+  nothing takes a marker yet, and that stages, layers and cameras will.
+  Whichever of 3610 and 1120 lands first makes them true. The markers stay
+  public, since a 0.x release may still change them (`D-2026-12-01.1`).
 - **Guard 1, the ticket lint** (`cargo xtask ticket-lint`): it fails a
   table row in `docs/ROADMAP.md`'s `## Parked` section (to the next
   `## ` heading) whose first cell names a ticket in `tickets/done/`: a
@@ -111,6 +133,9 @@ None.
   script's `-Check` holds equal), `tickets/` (read as today) and
   `tools/moved-tickets.ron`. Every key of that file counts, `retired`
   ones too. The error is `bare`'s, with the file and line.
+- **Guard 3, in the same reader:** in a crate's `README.md` and in
+  `skills/**/*.md`, the word "parked" in the same sentence as a ticket's
+  id fails when that ticket isn't parked, naming the ticket.
 
 **Out (do not do):**
 - The open tickets named in the *Parked* rows that Nick unparked on
@@ -119,6 +144,8 @@ None.
 - Rewriting history: ADRs, research, decisions and done tickets keep
   their bare ids.
 - Shuyi Crew's own docs.
+
+**Estimated size:** about 450 lines (code 170, tests 190, docs 90).
 
 ## Implementation steps
 
@@ -148,6 +175,9 @@ None.
       `crew#NNNN`, a test file, and the history.
 - [ ] `git grep` of the moved ids over the paths of Guard 2 finds none
       bare, and `cargo xtask ticket-lint` passes.
+- [ ] The four docs of the scope say what is built, planned and parked
+      today, and a crate README that calls an open, unparked ticket parked
+      fails the lint.
 - [ ] `docs/README.md` gives the studio's architecture no home in this
       repository.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
@@ -162,6 +192,8 @@ None.
 - Unit: `check_bare_ids_in_files` on fixture texts: a skill line, a `//!`
   line, a `.rs` code line (not read), a prefixed id (`crew#NNNN`), a
   range ending in a moved id, and a test file.
+- Unit: Guard 3 on a README line naming a parked ticket, one that isn't,
+  a done one, and an id with no "parked" near it.
 
 ## Completion notes
 

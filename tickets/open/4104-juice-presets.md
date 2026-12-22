@@ -7,7 +7,7 @@ tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
-blocked_by: ["2340", "4153", "2103"]
+blocked_by: ["2340", "4153", "2103", "4155"]
 nick_input: none
 completed:
 ---
@@ -33,6 +33,8 @@ that ignore the player's settings.
 - A `.juice.ron` of named impacts; one call from a screen or a stage
   triggers the set.
 - 2340's reduced-motion, shake-strength and flash settings respected.
+- 4155 first: it makes a small shake move the frame at all, which the
+  presets are tuned against.
 - **Either order with 2123:** if 2123 is done, impacts may hit-stop; if
   not, 2123 adds it.
 - Five defaults in the template.

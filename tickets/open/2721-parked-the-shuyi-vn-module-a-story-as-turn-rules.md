@@ -1,20 +1,22 @@
 ---
 id: "2721"
-title: "The shuyi-vn module: a story as turn rules, stage directions as dialogue commands, and characters as data"
+title: "Parked: The shuyi-vn module: a story as turn rules, stage directions as dialogue commands, and characters as data"
 type: feature
 milestone: "Engine: visual novels"
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
-status: todo
-blocked_by: ["game#1131", "2003", "2116", "2140"]
+status: blocked
+blocked_by: ["2003", "2116", "2140"]
 nick_input: none
 completed:
 ---
 
 # 2721 — The shuyi-vn module: a story as turn rules
 
-> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): genre packs moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
+> **Parked** (Nick, 2026-12-16, `docs/decisions.md`, D-2026-12-16.3): new genre work, the genre packs among it, starts once Shuyi Crew and Shuyi Studio are fully ready. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+
+> **Unparked before that** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): genre packs moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 

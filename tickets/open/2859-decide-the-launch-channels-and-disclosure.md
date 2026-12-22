@@ -96,6 +96,8 @@ with the `ask-nick` skill:
    *Recommended:* yes, and let others list it. Is the MCP Registry
    (published from the release job) and a web form to Anthropic's plugin
    directory, submitted by Nick, allowed? *Recommended:* yes (2866).
+   May the skill pack be listed on skills.sh too, free, and from which
+   release? *Recommended:* yes, from the first release (2866).
 6. **7DRL 2027** (late February to early March 2027) with a small
    original roguelike made with the engine, which unparks 2119 and 2120
    early? *Recommended:* Nick's call; it is the best trial channel found,

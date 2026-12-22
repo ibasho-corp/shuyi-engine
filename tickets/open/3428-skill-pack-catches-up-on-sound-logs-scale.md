@@ -1,6 +1,6 @@
 ---
 id: "3428"
-title: "The skill pack catches up: the picture and sound formats, the audio manifest, the log file, a target's scale and the bots' seed"
+title: "The skill pack catches up: sound formats, the audio manifest, the log file, pop-up menus, screen transitions, masks and the ship check"
 type: feature
 milestone: After MVP
 model: sonnet-5.6 / gpt-6.1-terra
@@ -11,7 +11,7 @@ nick_input: none
 completed:
 ---
 
-# 3428 — The skill pack catches up: the picture and sound formats, the audio manifest, the log file, a target's scale and the bots' seed
+# 3428 — The skill pack catches up: sound formats, the audio manifest, the log file, pop-up menus, screen transitions, masks and the ship check
 
 ## Context
 
@@ -23,10 +23,9 @@ format, a rule a game keeps". Most skills kept up with the last 60 PRs
 `shuyi-input`). These didn't:
 
 - **`shuyi-import-art`'s table of kinds** (`skills/shuyi-import-art/SKILL.md`,
-  about lines 40 and 44) lists a picture as `.png` and sounds and music
-  as `.wav` and `.ogg`. 2203 and 2234 added JPEG, WebP, QOI and JPEG XL
-  pictures and FLAC and MP3 sounds and tracks, each behind a
-  `shuyi-assets` feature; 2225 added `.sfx.ron` sound effects (the `sfx`
+  the row *sounds and music*) lists sounds and music as `.wav` and
+  `.ogg`. 2234 added FLAC and MP3 sounds and tracks, each behind a
+  `shuyi-assets` feature (its picture row is right now); 2225 added `.sfx.ron` sound effects (the `sfx`
   feature, which the template turns on). Its step 3 (about line 69) says
   a short-path game reads "its text, keys, palette and font itself";
   since 2225 `BasicData::load` reads `files/audio.ron` too.
@@ -53,16 +52,19 @@ format, a rule a game keeps". Most skills kept up with the last 60 PRs
   target has "its scale (`integer` or `fit`)", but not that the window
   draws the game's `GameSettings::DEFAULT_SCALE` and the target's scale
   should match it, as the template's `shuyi.ron` says.
-- **`shuyi-balance-bots`** (2133): it doesn't name
-  `shuyi_core::bots::playtest::bot_seed`, the seed of an entrant's bots
-  that the template uses, and its personas paragraph (about line 211)
+- **`shuyi-balance-bots`** (2133): its personas paragraph
   names only `UnknownFeature`, though the settings
   (`RolloutSettings`, `PlanSettings`, so a persona's `settings`) now
   refuse unknown fields.
-- **The template's `AGENTS.md`** (`templates/shuyi-default/base/AGENTS.md`,
-  *The short path*, about lines 116–117) says `BasicData` loads "the
-  text, the keys, the palette and the font from `files/`"; it loads the
-  sounds from `files/audio.ron` too.
+- **What later PRs added and no skill names** (found by the audit of
+  2026-12-21; `grep -rE 'PopupMenu|transition_look|MaskId' skills` finds
+  nothing): pop-up menus (`PopupMenu`, opened with `open_at_hit`,
+  `open_at` or `open_at_pointer`, 4133), screen transitions
+  (`ctx.transition_look`: a fade, a wipe or a dissolve) and masks, which
+  the book teaches in *Light and masks*
+  (`site/content/learn/book/frame-and-skins.md`).
+- **`shuyi-ship`** doesn't name `cargo shuyi verify --complete`, the check
+  that a game has all a finished game needs.
 
 ## Nick input
 
@@ -72,7 +74,7 @@ None.
 
 **In:**
 
-- `shuyi-import-art`: the picture and sound rows name every format, and
+- `shuyi-import-art`: the sound row names every format, and
   which feature of `shuyi-assets` each needs (one link to
   `docs/formats.md`'s table, not a copy of the sizes); a `.sfx.ron` row
   or line; step 3 names `audio.ron`.
@@ -95,8 +97,14 @@ None.
   `docs/platform-backends.md`), that it keeps the last three runs, and
   `SHUYI_LOG` to filter it while debugging on a desktop.
 - `shuyi-ship`: the target's scale matches `DEFAULT_SCALE`, in a line.
-- `shuyi-balance-bots`: `bot_seed`, and the unknown-field error.
-- The template's `AGENTS.md` line.
+- `shuyi-balance-bots`: the unknown-field error.
+- `shuyi-screen`: a row for `PopupMenu` among its widgets, a line on
+  `ctx.transition_look` with its three looks, and one link to the book's
+  *Light and masks*.
+- `shuyi-ship`, its first step: `cargo shuyi verify --complete`. The book's
+  `box-pusher/10-ship.md` names it too once the box pusher has its play
+  guide. **Either order with 2881:** if 2881 is done, add that line to
+  `10-ship.md`; if not, 2881 adds it with the guide.
 
 **Out (do not do):**
 
@@ -111,28 +119,28 @@ None.
 
 1. Read `skills/README.md` and each skill above, `docs/formats.md`'s
    audio sections, `docs/crash-reports.md`, and the rustdoc of
-   `BasicData::load`, `bot_seed` and `Harness::dropped_sounds`.
-2. Edit each skill, and the template's line.
+   `BasicData::load`, `PopupMenu` and `Harness::dropped_sounds`.
+2. Edit each skill.
 3. `cargo xtask check-skills` (the worked examples on a new game).
 4. Run the gates.
 
 ## Acceptance criteria
 
-- [ ] `shuyi-import-art` names every picture and sound format the engine
+- [ ] `shuyi-import-art` names every sound format the engine
       reads, with its feature, and `.sfx.ron`.
 - [ ] A skill teaches the audio manifest's cue rules (`max_copies`,
       `when_full` and `priority` among them), `max_voices`,
       `volume_curve`, loop regions and dropped plays.
 - [ ] `shuyi-debug-replay` names the log file and `SHUYI_LOG`.
 - [ ] `shuyi-ship` and `shuyi-balance-bots` say the facts above.
-- [ ] The template's `AGENTS.md` names `audio.ron`.
+- [ ] `shuyi-screen` names `PopupMenu` and `ctx.transition_look`, and links
+      *Light and masks*; `shuyi-ship` names `verify --complete`.
 - [ ] `cargo xtask check-skills` passes.
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
-- `cargo xtask check-skills`; the template's tests (`cargo xtask
-  template-lines --check` if the template's text counts).
+- `cargo xtask check-skills`.
 
 ## Completion notes
 

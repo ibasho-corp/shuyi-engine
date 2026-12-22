@@ -42,7 +42,9 @@ None.
   documents them. Coyote time and the jump buffer are
   `shuyi_core::timer::Countdown` values counted in steps (2115), and
   their lengths in the RON may be given in milliseconds and turned into
-  steps with `steps_from_ms` at load.
+  steps with `steps_from_ms` at load. **Either order with 4164:** if 4164
+  is done, they are its `Grace` and `ActionBuffer` instead. If not, 4164
+  moves them, with the tests here unchanged.
 - Parallax: several world layers (1120) with factors under ½, and a
   backdrop that repeats sideways, laid out by 2338's `tiled_sprites`
   (its tiles mapped into world items, the origin moving with the

@@ -7,7 +7,7 @@ tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
-blocked_by: ["1121"]
+blocked_by: ["1121", "3345"]
 nick_input: none
 completed:
 ---

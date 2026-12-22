@@ -114,6 +114,9 @@ None. When it unparks is his call (above).
   `export` job exports Hello, Grid alone; 3536 adds snake and makes its
   checks take any game, after which this example can join it.
 
+- **Either order with 4318:** if 4318 is done, a chaser's next tile down
+  its `flow_field` and its turns come from 4318's calls; if not, write
+  them here and 4318 moves them.
 - **Either order with 2163** (Reach in a tick game; written 2026-11-28 from the analysis of other engines): 2163 builds beside this ticket and its scope says what it takes from here. If 2163 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (2163 does its part when it lands).
 
 **Out (do not do):**

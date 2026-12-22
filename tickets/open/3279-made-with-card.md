@@ -3,6 +3,7 @@ id: "3279"
 title: "A \"Made with Shuyi Engine\" card before a game's first screen, on unless the game turns it off"
 type: feature
 milestone: After MVP
+tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
@@ -100,7 +101,7 @@ None. The product question (on unless turned off) is answered.
   `crates/platform/intro/`, read with `include_bytes!` and named
   `intro::MADE_WITH_PNG` and `intro::MADE_WITH_ONE_BIT_PNG`.
   - The copies live in the crate, not `brand/`, because a crate packaged
-    for crates.io (2005) can't read a file outside its folder.
+    for crates.io (4247) can't read a file outside its folder.
   - A test checks that the copies are equal to `brand/card/`'s, byte for
     byte.
   - The two together are at most 8 KiB, checked by a test. A game that

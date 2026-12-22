@@ -1,17 +1,17 @@
 ---
 id: "3234"
-title: Toggle, slider, choice, scroll panel, tab bar, tooltip and image node are standalone widgets a screen or a .ui.ron places
+title: Toggle, slider, choice, scroll panel, tab bar, tooltip and image are standalone widgets a screen places
 type: feature
 milestone: After MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["3230", "2330"]
+blocked_by: ["3230"]
 nick_input: none
 completed:
 ---
 
-# 3234 — Toggle, slider, choice, scroll panel, tab bar, tooltip and image node are standalone widgets
+# 3234 — Toggle, slider, choice, scroll panel, tab bar, tooltip and image are standalone widgets
 
 ## Context
 
@@ -53,8 +53,8 @@ card game's tooltip on a card's keyword.
 
 This ticket builds them on the widget contract of 3230, so layout
 (2329), focus (2355), hits (2405), the look and the accessibility
-description (2322, parked) see each one. It adds each one as a
-`.ui.ron` node (2330).
+description (2322, parked) see each one. A screen places them from Rust.
+2330's `.ui.ron` gets a node for each, whichever ticket lands second.
 
 ## Nick input
 
@@ -97,15 +97,18 @@ None.
     tab chooses it (a `Hit` per tab).
   - `Tooltip`: a text key on any widget. It shows beside the widget
     while the widget has the focus or the pointer is over it, after a
-    delay counted in frames (no clock). It stays on the screen: it goes
-    to the other side when it would leave it. The same rule works with
-    a pad and with a mouse.
+    delay counted in frames (no clock). It stays on the screen, by
+    4133's placement beside a hit (done, `widgets/popup.rs`), not a second
+    one. The same rule works with a pad and with a mouse.
   - `Image`: a picture from the game, named by text in the file. It is
     resolved through a new `GameData::ui_image(&self, name: &str) ->
     Option<UiImage>` (an `ImageId` and its source rectangle), with a
     default of `None`. An unknown name is an error from `shuyi check`.
     It measures as its picture's size and is drawn as an `Item::Sprite`.
-- **`.ui.ron` nodes** in 2330's format: `Toggle`, `Choice`, `Slider`,
+- **Either order with 2330:** if 2330 is done, add the nodes below and
+  `DocScreen::set_value` here. If not, 2330 adds them, and the criteria
+  that name a `.ui.ron` move to it.
+- **`.ui.ron` nodes** (with 2330 done) in 2330's format: `Toggle`, `Choice`, `Slider`,
   `ScrollPanel(child)`, `TabBar(tabs: [(label, page)])`, `Image(name)`,
   and an optional `tip: "text.key"` on any widget node. A value comes
   from the game's code through `DocScreen` by the node's `id` (a
@@ -176,7 +179,7 @@ slider and the image node here.
 ## Implementation steps
 
 1. Read 3230's contract as it landed, 2329's `layout` module, 2330's
-   `UiDoc` and `DocScreen`, and `widgets/menu.rs` with its `view.rs`
+   `UiDoc` and `DocScreen` if it is done, and `widgets/menu.rs` with its `view.rs`
    and `glyph.rs`, which are the pattern for a widget.
 2. Write `widgets/toggle.rs`, `widgets/choice.rs` and
    `widgets/slider.rs`. Each has its state, a view, a glyph painter and
@@ -195,9 +198,9 @@ slider and the image node here.
 6. Add `UiAction::PrevPage` and `UiAction::NextPage` (the
    `input-actions` skill; outside `ALL`), then write
    `widgets/tab_bar.rs`.
-7. Write `widgets/tooltip.rs`: the delay in frames, the placement and the
-   flip at the screen's edge, and the `tip` field on any node.
-8. Add the `.ui.ron` nodes to 2330's format, `DocScreen::set_value`, and
+7. Write `widgets/tooltip.rs`: the delay in frames, and 4133's placement
+   and flip at the screen's edge.
+8. With 2330 done, add the `.ui.ron` nodes to its format, `DocScreen::set_value`, and
    the `(id, value)` in its `ScreenResult`. Add one example screen in
    `examples/` that uses every new widget from a `.ui.ron`.
 9. Re-export the widgets from `widgets.rs`, and update the docs that
@@ -230,10 +233,10 @@ slider and the image node here.
 - [ ] A `Tooltip` shows after its delay in frames, and not before. One on
       a widget at the screen's right edge is drawn to its left, fully on
       the screen.
-- [ ] An `Image` node with a name `GameData::ui_image` doesn't know fails
-      `shuyi check`, naming the file and the node path.
-- [ ] The example's `.ui.ron` builds a screen with every new widget, and
-      `shuyi check` passes on it.
+- [ ] An example screen shows every new widget, built in Rust.
+- [ ] With 2330 done: an `Image` node with a name `GameData::ui_image`
+      doesn't know fails `shuyi check`, naming the file and the node path,
+      and the example's screen is built from a `.ui.ron` that passes it.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] All gates in the `run-gates` skill pass.
 

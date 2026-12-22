@@ -3,6 +3,7 @@ id: "2580"
 title: "Glyph stamping onto a picture, public: glyph_tiles::stamp_glyphs with a rule for clear pixels"
 type: feature
 milestone: After MVP
+tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo

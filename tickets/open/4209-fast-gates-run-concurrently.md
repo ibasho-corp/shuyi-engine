@@ -33,6 +33,9 @@ Narrowing `fmt` to the changed `.rs` files was considered and left out:
 `rustfmt --check <files>` also formats each file's out-of-line child
 modules (`skip_children` is unstable), so it saves less than it seems.
 
+**Either order with 3594:** if 3594 is done, its quick document checks are
+read-only gates of the pool like the rest; if not, 3594 puts them there.
+
 **Either order with 3449:** if 3449 is done, the pool goes into the gates
 runner where 3449 moved it (`shuyi-process`); if not, into `gates.rs`, and
 3449 moves the pool with the runner.

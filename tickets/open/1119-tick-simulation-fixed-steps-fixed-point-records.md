@@ -16,8 +16,6 @@ completed:
 
 > **Parked** (Nick, 2026-12-16, `docs/decisions.md`, D-2026-12-16.6): genre coverage waits until Shuyi Crew and Shuyi Studio are fully ready, so the sprint of 2026-12-15's free movement, its action kit and its 3D slice pause. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
 
-> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): real-time core moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
-
 ## Context
 
 ADR-0003 §2–§4. Top-down free movement, side-scrolling and real-time
@@ -31,9 +29,9 @@ numbers are integer fixed-point, and a run is its seed plus its inputs.
 input latch, and the example sim went to 2137, which snake (2739) and
 the maze chase (2776) build on. Their grids step in tiles and need
 neither of what is left here: positions in fixed point, and an arena of
-entities. Free movement, collision (1122) and the platformer (1127) do,
-so the parked tickets that wait for 1119 still wait for it, and for
-2137 through it.
+entities. Free movement, collision (1122) and the platformer (1127) do.
+They need 2137, 2139 and 2170, all done, and not this ticket: no ticket
+waits for it.
 
 **Split again on 2026-11-23** (the blind-spot audit): the numbers and
 the arena went to 2139 (in the first release), which gathers `Fx`, `FxVec2`,
@@ -78,17 +76,18 @@ None (technical). Scheduling: see above.
   and `check-skills` fails once this ticket is in `done/`: drop 1119
   from that list. If that empties the list, write the skill's worked
   example, `skills/shuyi-stage-field/example.ron`, which CI's `skills`
-  job runs on a fresh `shuyi new` game.
+  job runs on a fresh `shuyi new` game. **Either order with 2899:** if
+  2899 is done, that example is there: extend it; if not, nothing to do.
 - **From 2877 (done):** the `shuyi-stage-field` skill already teaches
   `Fx`, `FxVec2`, `FxRect`, `Angle` and `Arena` (its *What exists
   today*, and steps 3 and 4; 2137 taught fixed steps, `TickSim`,
   records, `replay` and `TickDriver`): teach only the example sim's
   inertia there.
-- **Either order with 2604:** if 2604 is done, nothing to do (its
-  `Crowd` keeps a `Vec<Bouncer>`, and its note says the arena is a `Vec`
-  of slots that clones the same way); if not, nothing to do (2604 keeps
-  `Crowd`'s bouncers in `Arena<Bouncer>` with `Fx` positions and
-  measures the arena's save cost).
+- **Either order with 1122, 2122 and 2123:** each adds to the same
+  example dot (1122 a room, 2122 a second dot on a curve, 2123 a
+  hit-stop at the edge). If one of them is done, keep what it added and
+  move it onto `FxVec2` with the dot; if not, nothing to do (that ticket
+  adds its part to the dot as it finds it).
 
 **Out (do not do):**
 - `Fx`, `FxVec2`, `FxRect`, angles, square roots, `Lerp` for `Fx` and

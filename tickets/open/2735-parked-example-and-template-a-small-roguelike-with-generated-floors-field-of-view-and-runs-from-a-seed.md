@@ -25,11 +25,12 @@ and the starter templates of GameMaker and Construct 3.
 
 What Shuyi has today:
 
-- one example, `examples/hello-grid`: a turn game on a hand-made `.map`,
+- three examples, `examples/hello-grid`, `examples/snake` and
+  `examples/trails`. The first is a turn game on a hand-made `.map`,
   with a Harness playthrough, bots, replay determinism and `frame-png`
-  snapshots (`tests/it/`). Its `src/main.rs` seeds each launch from the
+  snapshots (`tests/it/`). Its `src/lib.rs` seeds each launch from the
   platform (`ctx.game.seed = ctx.music_seed`);
-- two templates, `templates/blank` and `templates/grid`;
+- one template, `templates/shuyi-default`, made of parts (2501, done);
 - [ADR-0009](../../docs/adr/0009-modules-a-small-default-engine-and-opt-in-crates.md)
   §4: a module ships with a README in a fixed order, an example, a skill
   and settings as data, and its README claims a direction only when its
@@ -129,7 +130,7 @@ None.
       `TileSet` per floor merged with `TileSet::union_with`;
     - a foe within its sight radius (`dx² + dy² ≤ r² + r`, the rule
       `field_of_view` uses) that `sees` the hero chases it: it steps to
-      the neighbour with the least `flow_field` distance to the hero,
+      the next tile of a cheapest walk down a `flow_field` to the hero,
       never onto another foe. A step onto the hero attacks it;
     - a foe that doesn't see the hero wanders: `roll_below(5)` picks one
       of `Dir::ALL` or waiting.
@@ -196,20 +197,16 @@ None.
   - `cargo shuyi check`, `cargo shuyi check --target all` and
     `cargo shuyi check-keys` report nothing;
   - if 2527 is done, `shuyi soak` over 20 seeds passes.
-- **CI and Pages,** either order with the other examples (2736, 2737,
-  2738, 2739 and 2740):
-  - if the `wasm` job of `.github/workflows/ci.yml` and
-    `.github/workflows/pages.yml` still name each example by hand
-    (today `examples/hello-grid` alone), change both to a loop over
-    every `examples/*/shuyi.ron` that has a `web` section:
-    `cargo shuyi check --target all` and `cargo shuyi web --release` in
-    each folder, an uploaded artifact per example, and in `pages.yml`
-    each `dist/web` copied to a folder named after the example, with a
-    line on the index page from its `web.title`. The `run-gates` skill's
-    web-build step loops the same way;
-  - if an earlier example made the loop, this one needs no workflow
-    change;
-  - the example gets its card in the website's Examples section,
+- **Either order with 4318:** if 4318 is done, the foe's next tile, the
+  turns and the saved `TileSet` are its calls; if not, write the step so
+  that a neighbour's own cost counts (the least distance alone is wrong
+  where ground has a cost), and 4318 moves it onto its call.
+- **Either order with 4320:** if 4320 is done, nothing to do; if not, a
+  golden table made from noise here is written again by 4320.
+- **CI and Pages** (either order with the other examples, 2736, 2737,
+  2738, 2739 and 2740): both loop over every example already, so no
+  workflow changes.
+  - The example gets its card in the website's Examples section,
     `site/content/examples/<name>.md` (2801, done). 2019's `web-render` job (done) boots it too: it loops over the examples as `pages.yml` does.
 - **The template part** (2501): in `templates/shuyi-default/`, a part
   `kind-roguelike`, `when: Picked(kind, roguelike)`:
@@ -292,8 +289,7 @@ None.
 5. Write `tests/it/`, the golden table and its record, and the
    pictures. Run `cargo shuyi check --target all` and
    `cargo shuyi check-keys` in the example's folder.
-6. Make CI and Pages build every example, if no earlier example did,
-   and add the golden test to the `determinism` job.
+6. Write the example's card, and add the golden test to the `determinism` job.
 7. Count the diff (`git diff --stat main`, fixtures and snapshots
    aside). Under about 600 lines, write the template part and its
    `templates` job entry, and run the made game's own gates

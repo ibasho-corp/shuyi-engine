@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["1119", "2335", "2139"]
+blocked_by: ["2335", "2139"]
 nick_input: none
 completed:
 ---
@@ -180,7 +180,7 @@ None.
     `Deserialize`. `Passed` holds a `u16` (a curve has at most 1024
     points), so nothing depends on the width of `usize`. A `TickSim`
     state that holds a follower hashes it (`shuyi_core::state_hash`).
-    If 1119's `Fx` lacks one of these derives, add it there.
+    If 2139's `Fx` lacks one of these derives, add it there.
   - A view that draws from the time alone (ADR-0004 §3) needs no
     follower: it calls `sample` with the speed times the steps since
     it started. The module docs say so.
@@ -229,8 +229,7 @@ None.
     module docs (`crates/assets/src/lib.rs`) name the module;
   - a game whose `GameTools::check` loads its curves gets their errors
     in `shuyi check --json` with nothing more.
-  - **The golden row:** 2116 is done before this ticket starts (1119
-    is blocked by it), so add the row `curve: curve` to
+  - **The golden row:** 2116 is done, so add the row `curve: curve` to
     `crates/assets/tests/golden/formats.ron`, as its guard asks of a
     new standard format.
   - **Either order with 2515:** if 2515 is done, `CurveFile` derives
@@ -269,15 +268,18 @@ None.
 
   If 2318 is done, it pushes through `Gizmos::push_world`. If not, the
   caller gives an offset, as 2317 does.
-- **The example:** in 1119's tick example (a dot moved by input; the
+- **The example:** in 2137's tick example (`Dot` in
+  `crates/core/src/toy.rs`, a dot moved by input; the
   dot's room if 1122 is done), a second dot patrols a `CatmullRom`
   curve with `PingPong`. The curve comes from a `.curve.ron` fixture
-  read through `Formats::standard()`. If 1119's example lives in
-  `shuyi-core`, which can't reach `shuyi-assets`, the example builds the
-  same curve with `Curve::catmull_rom`, and a test in `shuyi-assets`
+  read through `Formats::standard()`. The example lives in `shuyi-core`,
+  which can't reach `shuyi-assets`, so it builds the same curve with `Curve::catmull_rom`, and a test in `shuyi-assets`
   checks the fixture reads to an equal curve. A test dumps the patrol's
   place every 10 steps for 120 steps as a snapshot, and the example's
   replay hash covers it.
+- **Either order with 1119:** if 1119 is done, the first dot moves in
+  `FxVec2` with inertia, which changes nothing for the patrol; if not,
+  nothing to do (1119 moves the dot and keeps the patrol).
 - **The module docs** say what needs no code here:
   - a camera rail is a follower that 1120's camera follows;
   - a sprite turned along the curve takes `CurvePoint::angle` as
@@ -369,7 +371,7 @@ with real time) and say so in the Completion notes.
 - [ ] A checked-in table of `sample` results on three fixture curves is
       equal on native and `wasm32`: a golden table through 2116's
       `shuyi_assets::golden` (under `crates/core/tests/golden/`, as
-      1119's `fx.ron` is), checked by CI's `test` and `determinism`
+      2139's `fx.ron` is), checked by CI's `test` and `determinism`
       jobs.
 - [ ] `shuyi import` of a curve fixture answers its summary.
 - [ ] The pack's pinned binary form lists `CurveFile`, and

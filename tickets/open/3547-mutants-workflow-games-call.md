@@ -3,6 +3,7 @@ id: "3547"
 title: "The diff-mutation workflow is one a game calls: mutants.yml takes workflow_call inputs, as playtest.yml does"
 type: infra
 milestone: After MVP
+tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo

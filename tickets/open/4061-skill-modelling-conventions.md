@@ -38,37 +38,40 @@ None.
 
 **In:**
 - A reference page in `skills/shuyi-import-art/`: each term in two or
-  three sentences, then the Blender Python that does it headless (a
-  bevel modifier and a weighted-normal modifier, auto-smooth by angle,
-  decimate to a level of detail, UVs laid onto a trim sheet, a kit of
-  modular pieces on a grid exported as named glTF nodes for 3115), and
-  how to check the result with the sprite-sheet render (4008) or a 3D
-  frame.
+  three sentences, then the single calls of Blender's API that do it
+  headless, in prose and inline code, never a program (ADR-0227 §5: the
+  scripts are the game's own, and `cargo xtask check-bpy` fails a fenced
+  one). The terms are a bevel modifier and a weighted-normal modifier,
+  auto-smooth by angle, decimate to a level of detail, UVs laid onto a
+  trim sheet, and a kit of modular pieces on a grid, exported as named
+  glTF nodes for 3115. The page also says how to check the result: the glTF import's own problems, 4008's sheet
+  or a 3D frame.
 - A size and scale convention: one unit is a metre, a door is two, with
-  a reference figure in the kit.
-- A small example kit (a wall, a corner, a door, a floor) made only by
-  the page's scripts, so the page is tested.
+  a figure to model beside. Pieces of a kit end on whole units, so two
+  walls side by side meet with no gap.
 
 **Out (do not do):**
 - engine features;
 - sculpting or character modelling;
-- shipping any model not made by the scripts.
+- any Blender script, or a kit made by one, in the engine's repository:
+  the bridge's ADR forbids it.
 
 ## Implementation steps
 
 1. Read the `document` skill, the Blender section of
    `skills/shuyi-import-art/SKILL.md`, ADR-0227 and 3115.
-2. Write the page and its scripts.
-3. Make the kit with them and load it.
-4. Run `cargo xtask docs-rules` and `check-links`.
+2. Write the page.
+3. Follow it once by hand outside the repository, and import the result:
+   the completion notes say what it gave.
+4. Run `cargo xtask check-bpy`, `docs-rules` and `check-links`.
 
 ## Acceptance criteria
 
-- [ ] Every term this ticket takes has a heading with a script or a
-  named step.
-- [ ] The kit builds from the scripts alone in the skill examples gate
-  (skipped with a message where Blender is absent, as 4007's are).
-- [ ] Two walls of the kit placed side by side meet with no gap.
+- [ ] Every term this ticket takes has a heading with the calls that do
+  it or a named step.
+- [ ] The page says how to check a model, and names the glTF import and
+  4008's sheet for it.
+- [ ] `cargo xtask check-bpy` and `cargo shuyi check-skills skills` pass.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
@@ -76,7 +79,7 @@ None.
 
 ## Tests required
 
-- The skill examples gate on the kit's scripts.
+- None beyond the two checks above: the page is prose.
 
 ## Completion notes
 

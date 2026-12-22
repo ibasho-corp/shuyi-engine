@@ -107,6 +107,9 @@ None.
   fails until you do); the template's `flow.rs` then needs no change
   for it. If not, the template's `Flow` forwards it as step 3 says, and
   3294 carries the forwarding over to its holder when it lands.
+- **Either order with 4159:** if 4159 is done, a game says its pause menu's
+  own rows in one place, and the pause that opens on focus loss has them:
+  keep that when it opens by type. If not, nothing to do (4159 adds it).
 - **The pause menu itself** is never paused over, as today
   (`app.rs:1248`).
 - **Callers moved:** snake (`examples/snake/src/lib.rs:116`), trails

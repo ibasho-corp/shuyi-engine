@@ -36,6 +36,14 @@ The plain-text API is built from rustdoc JSON on the pinned nightly
 (`api::NIGHTLY`), which `cargo build` of `shuyi` can't run. So `shuyi`
 embeds a tracked copy, which a check keeps current.
 
+**The site's own listings are too big to read** (added 2026-12-21).
+`llms.txt` offers each crate's items "to read or search whole"
+(`crates/xtask/src/llms.rs`, about line 1744). `shuyi_ui.txt` is 1,125,845
+bytes, `shuyi_cli.txt` 1,030,206, `shuyi_assets.txt` 752,001 and
+`shuyi_core.txt` 436,164. An agent that follows the advice fills its
+context. In those four, about 6,100 lines (394 KB) are headers of derived
+trait impls (`Clone`, `Debug`, serde's).
+
 ## Nick input
 
 None.
@@ -50,6 +58,12 @@ None.
   small it holds the item lines only (no `impl` line, no line without an
   item in the index), so a change to a trait impl doesn't move it.
   `cargo xtask pr-size` counts it as generated (`is_generated`).
+- **The site's files, by the same writer.** `/api/<crate>.txt` (`--out`,
+  which pages.yml runs) holds the items only too, with no derived trait
+  impl. `--plain`, which the change feed reads, stays complete.
+- **`llms.txt` stops saying "read whole".** It names the prelude and
+  `shuyi docs <name>` first (and `shuyi docs --api <path>` once it is
+  there), then the files, each with its size.
 - **The check:** `cargo xtask api-text --check` (CI's `api` job) also
   fails when the tracked copy differs from what it would write, naming
   the crate and the command that rewrites it.
@@ -60,26 +74,28 @@ None.
 - **The answer** names an `Api` hit's URL in rustdoc's HTML on the site
   (`api/<crate>/…`), or none when the path doesn't map to a page.
 
-- **One module's API, whole.**
-  - `shuyi docs --api <path>` (for example `shuyi::prelude` or `shuyi::prelude::grid`) prints
-    the tracked listing's items under that path, each with its signature and first doc
-    sentence, in the listing's order.
-  - This is what Arcane's per-module `types/*.d.ts` give an agent: a module's whole surface in
-    one read, with no source checkout.
-  - An unknown path is `SH0001`, with the three nearest paths.
-  - The MCP `docs` tool takes an `api` field that does the same.
-  - A line in the template's `AGENTS.md` tools table names it.
+- **A name the index doesn't hold.** A query that is one name (a type, a
+  function) and matches no item says so first, then the nearest hits.
+  Today `docs hit_cells` answers two unrelated pages and never says it.
+- **Either order with 4072** (`docs --read`): if 4072 is done, add
+  `shuyi docs --api <path>` here (about 150 lines more): every item of the
+  tracked copy under a module's path (`shuyi::prelude`), each with its
+  signature and first doc sentence, an unknown path `SH0001` with the
+  three nearest, and an `api` field on the MCP tool, on 4072's reader. If
+  not, 4072 adds it.
+- **Either order with 3745:** if 3745 is done, the game's `AGENTS.md` names
+  the API's text files on the site: change that line to `docs`, which
+  finds them now. If not, 3745 writes the line that way.
 
 **Out (do not do):**
 
 - Changing the ranking (ADR-0154) beyond what a new kind needs.
-- Rustdoc's own search, the aliases and the site's files: 3413 (done).
+- Rustdoc's own search and the aliases: 3413 (done). One file a module on
+  the site: `docs --api` answers that.
 
-**Estimated size:** about 1,100 lines (code 450, tests 380, docs 270),
-counted from the steps and doubled, with `--api` (added 2026-11-28); the
-tracked copy is left out of the count as generated.
-
-**Split:** past 1,000 lines, split off `--api` into a new ticket.
+**Estimated size:** about 810 lines (code 330, tests 300, docs 180),
+counted from the steps and doubled; the tracked copy is left out of the
+count as generated.
 
 ## Implementation steps
 
@@ -94,24 +110,32 @@ tracked copy is left out of the count as generated.
 5. Docs (the `document` skill): the book's *Tools for agents* says
    `docs` finds API items and their aliases.
 
-N. Add `--api` to `docs`'s flags (`crates/cli/src/contract/docs.rs`) over the embedded `crates/cli/api/` copy, with a near-path suggestion, and its row in `templates/shuyi-default/base/AGENTS.md`.
+6. The answer for a name the index doesn't hold, and the either-order
+   parts that apply.
 
 ## Acceptance criteria
 
 - [ ] `shuyi docs --query draw_sprite` answers
       `shuyi_ui::frame::glyph_buffer::GlyphBuffer::add_sprite` among its
       first three hits, as an `Api` hit.
+- [ ] `shuyi docs --query Bundle` lists `BasicData::bundle` among its
+      `Api` hits. A game's author looked for it there, found nothing, and
+      read the file a second way.
+- [ ] The site's `/api/<crate>.txt` has no derived trait impl, `--plain`'s
+      output is unchanged, and `llms.txt` gives each file's size and
+      doesn't say to read one whole.
 - [ ] `cargo xtask api-text --check` fails, naming the crate, when
       `crates/cli/api/` is out of date, and passes on this branch.
-- [ ] `cargo shuyi docs --api shuyi::prelude` prints every item of the prelude with its
-  signature (a test holds one item's line), and an unknown path is `SH0001` naming near
-  paths.
+- [ ] `shuyi docs hit_cells` puts `GlyphBuffer::hit_cells` first, with its
+      signature, and a made-up name answers that no item has it.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
+- Unit: the items-only writer on a type with derived and hand-written
+  impls; `llms.txt`'s line for a crate.
 - Unit: `api_chunks` on a small fixture copy (an item, its aliases);
   the stale-copy check on a fixture.
 - Snapshot: the `docs` answer for `draw_sprite`.

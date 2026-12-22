@@ -126,13 +126,13 @@ later: the free part (the ad-hoc signature and the player note) is in
     (recommended: it costs Nick nothing);
   - Nick pays for a year to check it himself.
 - **The engine's own example packages** (on the engine's GitHub
-  Release, through 3050's job in 2005's tag workflow):
+  Release, through 3050's job in 4250's tag workflow):
   - stay ad-hoc signed, with the player note (recommended);
   - or, on Windows, are signed for free through SignPath Foundation, if
     the engine qualifies (a follow-up ticket);
   - or are signed with Nick's paid accounts (a follow-up ticket with
     `nick_input: setup`); each secret the engine's own workflow then
-    holds gets a row in `docs/continuity.md` (2849, or 2016).
+    holds gets a row in `docs/continuity.md` (2869, or 2016).
 
 If he picks paying, the session gives him the exact setup steps then
 (the Apple membership, a Developer ID Application certificate, an App
@@ -416,7 +416,7 @@ account, its identity check and a certificate profile).
 - signing the engine's own example packages, and any secret of the
   engine's own repository: SignPath or Nick's accounts are each a
   follow-up ticket if Nick picks them, and its secrets get rows in
-  `docs/continuity.md` (2849, or 2016).
+  `docs/continuity.md` (2869, or 2016).
 
 ## Implementation steps
 

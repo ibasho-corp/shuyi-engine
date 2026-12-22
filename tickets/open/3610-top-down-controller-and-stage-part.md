@@ -46,7 +46,7 @@ so the part ships before 1121 if 1121 is late.
   (ADR-0191 §2), for `TopDown`
   only (2184), with a `compile_fail` doc test for another perspective.
 - `templates/shuyi-default/stages/top-down/`: a TickSim stage on 2787's
-  `time: real` answer, a mover in a tile room,
+  `time: ticks` answer, a mover in a tile room,
   a `play.ron` scenario and a pilot. Marked hooks where 2185, 2186 and
   4102 plug in.
 - **Either order with 1120:** if 1120 is done, the stage's camera
@@ -61,6 +61,8 @@ so the part ships before 1121 if 1121 is late.
   actions only, and 1121 adds the rest.
 - The `top-down` answer in `docs/modules.ron` set to ready, and
   `skills/shuyi-stage-field/example.ron` with its `waits_for` removed.
+  **Either order with 2899:** if 2899 is done, the example is there with
+  a room moved by hand: move it onto the controller; if not, write it.
 
 **Out (do not do):**
 - Combat, shots and the HUD (2185, 2186, 4102). The platformer

@@ -141,11 +141,11 @@ None.
 - **Either order with 3614:** if 3614 is done, its guide
   (`docs/guides/idle.md`) says how a game states `POINTER_ONLY`; if not,
   nothing to do (3614 writes that line when it lands).
-- **Either order with 4058:** if 4058 is done, add a provided
+- **Either order with 4051:** if 4051 is done, add a provided
   `Controls::pointer_only()` (`crates/ui/src/input/fit.rs`, answered by
   `GameControls`, read by `verify` through `GameTools::controls`), and
-  make 4058's waiver of `rebinding` refused (its code) for a game
-  that doesn't state `POINTER_ONLY`; if not, nothing to do here (4058
+  make 4051's waiver of `rebinding` refused (its code) for a game
+  that doesn't state `POINTER_ONLY`; if not, nothing to do here (4051
   adds both when it lands).
 
 - **Settled when written:**
@@ -166,7 +166,7 @@ None.
 **Out (do not do):**
 - Making each engine screen usable by the pointer alone: 4134 (the Back
   mark, the yes/no answers, the volume box).
-- The ship bar's `settings` and `menus` parts for such a game: 4058.
+- The ship bar's `settings` and `menus` parts for such a game: 4051.
 - Hiding the engine's help lines that name keys: they are text keys in
   the game's language file, which a pointer-only game words without
   keys.

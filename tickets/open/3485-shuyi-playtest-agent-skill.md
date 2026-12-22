@@ -31,7 +31,7 @@ honestly.
 
 Here the engine makes honesty structural:
 - every verdict in the report is an engine answer saved to a file
-  (`verify`, `playtest`, `prove`, `monkey`), never the agent's reading;
+  (`verify`, `playtest`, `monkey`), never the agent's reading;
 - the agent's own judgement (is it clear? is it fun?) is marked as
   opinion, beside frames it saved.
 
@@ -60,8 +60,8 @@ None.
   4. **Never** "pass" without an answer saying `ok: true`, and never on
      an answer whose `limits` name the thing checked.
   5. **The change loop**: make each candidate change in a new worktree
-     (`skills/shuyi-worktrees`), run `verify`, `prove` (when 3477 is
-     done), `monkey` (when 3479 is done) and `playtest --against last
+     (`skills/shuyi-worktrees`), run `verify` (which replays the winning
+     records too when 3477 is done), `monkey` (when 3479 is done) and `playtest --against last
      --fail-worse` (3481), and merge it back only when all pass.
      Nothing is reset or deleted in the user's own checkout.
 - A worked example (`example.ron`) on a new grid game, run by

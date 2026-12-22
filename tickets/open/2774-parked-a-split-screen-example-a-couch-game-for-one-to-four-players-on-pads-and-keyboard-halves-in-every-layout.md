@@ -55,7 +55,7 @@ None. Unparking is Nick's call, as for every parked ticket.
 - **`examples/couch-gems`**, a crate in the workspace like
   `examples/hello-grid`, built for the desktop and the web as every
   example is:
-  - the rules as a `TickSim` (1119) in `Fx`: each seat's dot moves by
+  - the rules as a `TickSim` (2137) in `Fx` (2139): each seat's dot moves by
     its seat's input (`FrameInput::seat`, 2406) with a speed and a
     stop at the field's walls; gems placed by a named RNG stream
     (2114) from the round's seed; the round's clock an `Every` and a

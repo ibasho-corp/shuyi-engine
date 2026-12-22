@@ -85,6 +85,10 @@ None.
   `ci.yml` runs `cargo shuyi monkey --tries 10 --seconds 30`. Check
   2033's test of the gates' lists, as 2527 does for `soak`.
 - `skills/shuyi-test` (a section) and `docs/contract.md`.
+- **Either order with 4070:** if 4070 is done, the `panic` finding is
+  made from its catch and its problem code, and `monkey` joins its test
+  over the operations that play a game; if not, nothing to do (4070
+  makes them when it lands).
 
 - **Either order with 3485** (The shuyi-playtest-agent skill; written 2026-11-28 from the analysis of other engines): 3485 builds beside this ticket and its scope says what it takes from here. If 3485 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3485 does its part when it lands).
 

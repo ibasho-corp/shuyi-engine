@@ -20,7 +20,11 @@ completed:
    (https://github.com/ibasho-corp/wurmvor-idle), an idle game built on
    thousands of rows of data whose rows name rows of other tables (an
    output names its inputs, a place names what can be found there). The
-   request is this engine ticket.
+   request is this engine ticket. The game has since built its own:
+   `crates/rules/src/ids.rs` (269 lines, sorted text ids to dense ids),
+   `content/cx.rs` (251, each kind's references resolved, every miss a
+   problem) and `content/scan.rs` (249, a scan of the RON text for the
+   line each row starts on).
 2. **The job:** a designer types an id in a cell; a typo is an error at
    that row and column before the game runs, and the rules work with a
    small integer, while saves still name rows by their text id.
@@ -57,6 +61,10 @@ None.
 - `shuyi_assets::table::Table<T: Row>`, where `Row` has `fn id(&self)
   -> &str`, read from RON, JSON or `Csv<T, R>`. Duplicate and empty
   ids are errors with file and line.
+- `Table` keeps the file and line of each row (a CSV's row too), and
+  gives it after the load (`table.place(id)`; name to taste). So a
+  check of the game's own, run once everything is read ("this recipe
+  makes nothing"), names the row it is about.
 - `RowRef<T>` deserializes from a string and is resolved after every
   table of the load has been read. An unknown id is an error with file,
   line and column (a CSV cell's row and column), and every error of a
@@ -92,15 +100,15 @@ None.
 - Hot reload of rows.
 - Moving 2746 or 2142 onto tables (their tickets decide).
 
-**Estimated size:** about 1,400 lines (code 600, tests 600, docs 200).
+**Estimated size:** about 1,450 lines (code 620, tests 620, docs 210).
 
 **Split:** past 1,000 lines, split off the `shuyi check` line (step 5)
 into a new ticket.
 
 ## Implementation steps
 
-1. Read 2516's plan, `crates/assets/src/csv.rs` and
-   `format::decode_with`.
+1. Read 2516's plan, `crates/assets/src/csv.rs`, `format::decode_with`,
+   and Wurmvor Idle's `ids.rs`, `content/cx.rs` and `content/scan.rs`.
 2. Write `Row`, `Table` and their duplicate checks.
 3. Write `RowRef` and the resolve pass, with every error reported at
    once.
@@ -112,6 +120,8 @@ into a new ticket.
 
 - [ ] An unknown id in a CSV cell is reported at its row and column, and a second unknown id in the same load is reported in the same run.
 - [ ] Two tables whose rows name each other's rows resolve.
+- [ ] A check run after the load reads a row's file and line from its `Table`, for RON, JSON and CSV rows.
+- [ ] The completion notes say which lines of Wurmvor Idle's three files this lets it delete, and which it can't.
 - [ ] A save written with `RowId`s reloads to the same rows after the table's rows are reordered.
 - [ ] 10,000 rows with references resolve in under 50 ms on the bench runner (`shuyi bench`).
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
