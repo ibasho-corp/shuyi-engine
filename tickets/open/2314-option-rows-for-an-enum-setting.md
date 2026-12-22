@@ -47,10 +47,11 @@ None.
 **In:**
 - The trait and the builder, documented.
 - `text_speed` (and any other engine row of the same shape) uses it.
-- **Either order with 3240:** if 3240 is done, its `OptionRow::scale`
-  (over `ScaleMode::ALL` and `ScaleMode::key`) moves onto
-  `OptionRow::choice` like `text_speed`, its tests unchanged; if not,
-  nothing to do (3240 builds the row with `OptionRow::choice`).
+- **From 3240 (done):** its `OptionRow::scale` (over `ScaleMode::ALL`
+  and `ScaleMode::key`, built by hand on `RowValue::choice`) moves onto
+  `OptionRow::choice` too if the builder can say what it does: it shows
+  `Ctx::scale_mode`, and sets `Settings::scale` (an `Option`) to `None`
+  when the game's own scale is picked. Its tests stay unchanged.
 - **From 2340 (done):** its `OptionRow::motion` (built by hand on
   `RowValue::choice`) moves onto `OptionRow::choice` too, and `Motion`
   implements `ChoiceSetting`.

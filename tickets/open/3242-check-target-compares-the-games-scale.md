@@ -50,11 +50,18 @@ None.
   100-line limit: put the limit in a helper.
 - `Fake` (`crates/cli/src/contract/fake.rs`) gets a `scale` field.
 - `BasicTools` (`crates/cli/src/basic.rs`) returns
-  `Some(<() as GameSettings>::DEFAULT_SCALE)`; hello-grid's tools
+  `Some(<its BasicGame>.scale_mode())`; hello-grid's tools
   (`examples/hello-grid/src/tools.rs`) `Some(<Prefs as
   GameSettings>::DEFAULT_SCALE)`; the top-down grid template's tools
   delegate to `self.basic().scale()`. Bless the template's plans
   (`SHUYI_BLESS=1 cargo test -p shuyi-cli --lib template`).
+- **From 3240 (done):** a short-path game says its scale with
+  `BasicGame::scale(ScaleMode)`, which `BasicGame::scale_mode()` gives
+  back (`Integer` until said), so this check compares that value with the
+  targets. The message then names what a short-path game sets too:
+  `GameSettings::DEFAULT_SCALE` or `BasicGame::scale`. A test: a
+  `BasicTools` game with `.scale(ScaleMode::Fit)` passes a `fit` target
+  and fails an `integer` one.
 - `docs/contract.md`'s `check --target` row says it; ADR-0140 §2's
   sentence on this ticket becomes what it does.
 - **Either order with 2851:** if 2851 is done, add one sentence to the
@@ -62,7 +69,7 @@ None.
   `check --target` compares a target's `scale` with `DEFAULT_SCALE`; if
   not, nothing to do (2851 writes it).
 
-**Out:** the player's pick (3240); the capture (3241).
+**Out:** the player's pick (3240, done); the capture (3241).
 
 **For the game:** additive (`GameTools::scale` has a default). A game
 whose tools don't offer it gets one more limit line; one whose tools do

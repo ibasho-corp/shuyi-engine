@@ -1,7 +1,7 @@
 //! The player's settings: the engine's (how fast dialogue text is
 //! revealed, whether the game fills the screen, the color theme, the
-//! volume of each sound group ([`Volumes`]), the frame cap, the layout
-//! picked, the language picked, and how much the frame moves and flashes:
+//! volume of each sound group ([`Volumes`]), the frame cap, how the frame
+//! fills the window ([`Settings::scale`]), the layout picked, the language picked, and how much the frame moves and flashes:
 //! [`Motion`], the shake strength and flashing) and the game's own
 //! ([`Settings::game`], a [`GameSettings`]). [`Ctx`](crate::Ctx) loads
 //! them with its storage, from one record under [`SETTINGS_KEY`] in the
@@ -309,8 +309,9 @@ pub trait GameSettings: Debug + Clone + PartialEq + Eq + Default + 'static {
 
     /// How the game's frame fills a window ([`ScaleMode`], ADR-0140): by
     /// the largest whole scale, letterboxed ([`ScaleMode::Integer`]),
-    /// unless the game says otherwise. A backend that shows its display
-    /// 1:1 ignores it.
+    /// unless the game says otherwise, until the player picks
+    /// ([`Settings::scale`]). A backend that shows its display 1:1 ignores
+    /// it.
     const DEFAULT_SCALE: ScaleMode = ScaleMode::Integer;
 
     /// What the game does while its window has no focus (ADR-0077): it
@@ -340,6 +341,7 @@ struct EngineOnly {
     volumes: Volumes,
     voices: bool,
     frame_cap: FrameCap,
+    scale: Option<ScaleMode>,
     layout: Option<String>,
     language: Option<String>,
     motion: Motion,
@@ -367,6 +369,7 @@ impl EngineOnly {
             volumes: s.volumes.clone(),
             voices: s.voices,
             frame_cap: s.frame_cap,
+            scale: s.scale,
             layout: s.layout.map(|l| l.name().to_owned()),
             language: language_to_text(s.language.as_ref()),
             motion: s.motion,
@@ -399,6 +402,7 @@ impl GameSettings for () {
             volumes,
             voices: file.voices,
             frame_cap: file.frame_cap,
+            scale: file.scale,
             layout: file.layout.as_deref().and_then(Layout::from_name),
             language: language_from_text(file.language.as_deref()),
             motion: file.motion,
@@ -432,6 +436,11 @@ pub struct Settings<S: GameSettings> {
     /// once it has applied it; a game that wants to know when asks with
     /// [`Ctx::request_frame_cap`](crate::Ctx::request_frame_cap).
     pub frame_cap: FrameCap,
+    /// How the player wants the frame to fill the window; `None` until they
+    /// pick, and the game's own then holds
+    /// ([`GameData::default_scale`](crate::GameData::default_scale)). Read
+    /// the one in use with [`Ctx::scale_mode`](crate::Ctx::scale_mode).
+    pub scale: Option<ScaleMode>,
     /// The layout the player picked; `None` until they have. Changed only
     /// by [`Ctx::choose_layout`](crate::Ctx::choose_layout), which also
     /// switches the keys.
@@ -468,6 +477,7 @@ impl<S: GameSettings> Default for Settings<S> {
             volumes: Volumes::default(),
             voices: true,
             frame_cap: S::DEFAULT_FRAME_CAP,
+            scale: None,
             layout: None,
             language: None,
             motion: Motion::Full,
@@ -542,6 +552,7 @@ mod tests {
         assert!(s.volumes.is_empty(), "every group at its default");
         assert!(s.voices);
         assert_eq!(s.frame_cap, FrameCap::Fps(60));
+        assert_eq!(s.scale, None, "the game's own");
         assert_eq!(s.layout(), None);
         assert_eq!(s.language, None);
         assert_eq!(s.motion, Motion::Full);
@@ -566,6 +577,7 @@ mod tests {
         s.voices = false;
         s.volumes.set(VOICE, 5);
         s.frame_cap = FrameCap::Off;
+        s.scale = Some(ScaleMode::Integer);
         s.motion = Motion::Reduced;
         s.shake_strength = 0;
         s.flashing = false;
@@ -735,6 +747,27 @@ mod tests {
         };
         assert!(s.to_ron().contains("frame_cap:Fps(240)"), "{}", s.to_ron());
         assert_eq!(Settings::from_ron(&s.to_ron()), Ok(s));
+    }
+
+    /// The toy's saved form and the engine's.
+    #[test]
+    fn a_picked_scale_is_saved_and_a_save_without_one_reads_as_none_picked() {
+        let toy = |text: &str| Settings::from_ron(text).map(|s| s.scale);
+        assert_eq!(toy("Toy(speed: 1)"), Ok(None));
+        let engine = |text: &str| super::Settings::<()>::from_ron(text).map(|s| s.scale);
+        assert_eq!(engine("(text_speed: Fast)"), Ok(None));
+        for mode in ScaleMode::ALL {
+            let s = Settings {
+                scale: Some(mode),
+                ..Settings::default()
+            };
+            assert_eq!(toy(&s.to_ron()), Ok(Some(mode)));
+            let s = super::Settings::<()> {
+                scale: Some(mode),
+                ..super::Settings::default()
+            };
+            assert_eq!(engine(&s.to_ron()), Ok(Some(mode)));
+        }
     }
 
     #[test]

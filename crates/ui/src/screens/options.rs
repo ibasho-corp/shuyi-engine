@@ -7,7 +7,7 @@
 //! volume ([`RowValue::Volume`]), or something Confirm does
 //! ([`RowValue::Action`]). The engine's own settings come as rows ready
 //! made ([`OptionRow::text_speed`], [`OptionRow::fullscreen`],
-//! [`OptionRow::frame_cap`], a volume per sound group
+//! [`OptionRow::frame_cap`], [`OptionRow::scale`], a volume per sound group
 //! ([`OptionRow::volumes`]), [`OptionRow::language`],
 //! [`OptionRow::restore_defaults`]). A change of the language shows on
 //! every screen at once, and Discard puts it back.
@@ -52,6 +52,7 @@ use super::text_keys_help;
 use crate::audio::MenuSound;
 use crate::audio::groups::{MASTER, MUSIC, SFX, UI, VOICE};
 use crate::ctx::{Ctx, GameData};
+use crate::frame::console::ScaleMode;
 use crate::frame::glyph_buffer::GlyphBuffer;
 use crate::frame::hit::{Hit, WidgetKey, grid_cell};
 use crate::input::fixed::{TextKey, text_key};
@@ -90,6 +91,8 @@ pub const HELP_LEAVE: &str = "options.help.leave";
 pub const HELP_OPEN: &str = "options.help.open";
 /// Text key of the Frame rate row's label ([`OptionRow::frame_cap`]).
 pub const FRAME_CAP_ROW: &str = "options.row.frame_cap";
+/// Text key of the Picture row's label ([`OptionRow::scale`]).
+pub const SCALE_ROW: &str = "options.row.scale";
 /// Text key of the Language row's label ([`OptionRow::language`]).
 pub const LANGUAGE_ROW: &str = "options.row.language";
 
@@ -377,6 +380,32 @@ impl<G: GameData> OptionRow<G> {
                     ctx.preview_settings(|s| s.frame_cap = cap.unwrap_or(s.frame_cap))
                 },
                 |ctx| ctx.settings().frame_cap.name(ctx),
+            ),
+        )
+    }
+
+    /// How the frame fills the window ([`ScaleMode`], in the settings),
+    /// labelled Picture ([`SCALE_ROW`]): sharp pixels at a whole scale, or
+    /// the whole screen filled. It shows the one in use
+    /// ([`Ctx::scale_mode`]). Stepping to the game's own
+    /// ([`GameData::default_scale`]) is no pick, so the settings are then
+    /// as they were ([`Settings::scale`](crate::settings::Settings::scale)
+    /// is `None`). A device that shows its display 1:1 has no use for the
+    /// row.
+    pub fn scale() -> Self {
+        Self::new(
+            SCALE_ROW,
+            RowValue::choice(
+                |_| ScaleMode::ALL.map(ScaleMode::key).to_vec(),
+                |ctx| {
+                    let mode = ctx.scale_mode();
+                    ScaleMode::ALL.iter().position(|&m| m == mode).unwrap_or(0)
+                },
+                |ctx, i| {
+                    let own = ctx.game.default_scale();
+                    let picked = ScaleMode::ALL.get(i).copied();
+                    ctx.preview_settings(|s| s.scale = picked.filter(|&m| m != own))
+                },
             ),
         )
     }

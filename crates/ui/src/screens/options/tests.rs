@@ -766,6 +766,39 @@ fn the_frame_rate_row_steps_through_the_games_caps() {
     assert_eq!(c.frame_cap_serial(), serial + 1);
 }
 
+/// The Picture row steps between the two scales: the toy's own is no pick,
+/// the other is saved, and Restore defaults goes back to the toy's.
+#[test]
+fn the_picture_row_steps_between_sharp_pixels_and_the_filled_screen() {
+    use Action::{Cancel, Confirm, CursorDown, CursorLeft, CursorRight};
+    let mut c = ctx();
+    let mut s = OptionsScreen::new(|_| vec![OptionRow::scale(), OptionRow::restore_defaults()]);
+    let shown = |s: &OptionsScreen, c: &Ctx| focused_value(s, c).text().map(str::to_owned);
+    assert_eq!(
+        s.view(&c).focused().map(|r| r.label.as_str()),
+        Some("Picture")
+    );
+    assert_eq!(shown(&s, &c).as_deref(), Some("Fill the screen"));
+    assert_eq!((c.settings().scale, c.scale_mode()), (None, ScaleMode::Fit));
+    press(&mut s, &mut c, &[CursorLeft]);
+    assert_eq!(c.settings().scale, Some(ScaleMode::Integer));
+    assert_eq!(c.scale_mode(), ScaleMode::Integer);
+    assert_eq!(shown(&s, &c).as_deref(), Some("Sharp pixels"));
+    // Back to the toy's own: nothing is changed, so leaving asks nothing.
+    press(&mut s, &mut c, &[CursorRight]);
+    assert_eq!((c.settings().scale, s.changed(&c)), (None, false));
+    // Kept, it is saved.
+    press(&mut s, &mut c, &[CursorLeft]);
+    press(&mut s, &mut c, &[Cancel]);
+    press(&mut s, &mut c, &[CursorLeft, CursorLeft]);
+    assert_eq!(press(&mut s, &mut c, &[Confirm]), "Pop");
+    assert_eq!(saved(&c).scale, Some(ScaleMode::Integer));
+    press(&mut s, &mut c, &[CursorDown]);
+    press(&mut s, &mut c, &[Confirm]);
+    press(&mut s, &mut c, &[Confirm]);
+    assert_eq!(c.scale_mode(), ScaleMode::Fit);
+}
+
 /// A storage that reads nothing and can't be written.
 fn read_only() -> FaultyStorage {
     FaultyStorage::new()

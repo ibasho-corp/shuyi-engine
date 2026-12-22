@@ -33,9 +33,11 @@ use shuyi_assets::palette::{PaletteDef, PaletteRon};
 use shuyi_assets::ron::Ron;
 
 use crate::ctx::{Ctx, GameData};
+use crate::frame::console::ScaleMode;
 use crate::frame::{ConsoleSpec, EngineColor, Palette};
 use crate::module::{Hook, Install, Module};
 use crate::screen::Screen;
+use crate::settings::GameSettings;
 use crate::text::check_key_placeholders;
 
 /// The English screen text by key, in the bundle.
@@ -76,6 +78,8 @@ pub struct BasicData<A: ActionSet, T: Debug + 'static = ()> {
     console: ConsoleSpec,
     /// Whether the game takes a controller.
     controller: bool,
+    /// How its frame fills the window until the player picks.
+    scale: ScaleMode,
     /// The font atlas.
     pub font: FontAtlasDef,
     /// Every picture of the bundle but the font's.
@@ -239,6 +243,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicData<A, T> {
                 palette,
                 console,
                 controller: true,
+                scale: <() as GameSettings>::DEFAULT_SCALE,
                 font,
                 images,
                 bundle,
@@ -257,6 +262,15 @@ impl<A: ActionSet, T: Debug + 'static> BasicData<A, T> {
     #[must_use]
     pub fn no_controller(mut self) -> Self {
         self.controller = false;
+        self
+    }
+
+    /// The same data, of a game whose frame fills the window by `mode`
+    /// until the player picks ([`GameData::default_scale`]).
+    /// `BasicGame::scale` says it for a game on the short path.
+    #[must_use]
+    pub fn scale(mut self, mode: ScaleMode) -> Self {
+        self.scale = mode;
         self
     }
 
@@ -425,6 +439,11 @@ impl<A: ActionSet, T: Debug + 'static> GameData for BasicData<A, T> {
     /// ([`BasicData::no_controller`]).
     fn takes_controller(&self) -> bool {
         self.controller
+    }
+
+    /// `()`'s, unless the game said otherwise ([`BasicData::scale`]).
+    fn default_scale(&self) -> ScaleMode {
+        self.scale
     }
 }
 

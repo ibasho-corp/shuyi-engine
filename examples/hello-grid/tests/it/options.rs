@@ -33,12 +33,22 @@ fn the_options_have_the_settings_key_bindings_and_restore() {
             "options.row.text_speed",
             "options.row.frame_cap",
             "options.row.look",
+            "options.row.scale",
             "options.row.key_bindings",
             "options.row.restore_defaults"
         ]
     );
     let snapshot = h.snapshot();
-    for label in ["Text speed", "Frame rate", "60 FPS", "Map look", "Glyphs"] {
+    let labels = [
+        "Text speed",
+        "Frame rate",
+        "60 FPS",
+        "Map look",
+        "Glyphs",
+        "Picture",
+        "Sharp pixels",
+    ];
+    for label in labels {
         assert!(snapshot.contains(label), "{label}: {snapshot}");
     }
     insta::assert_snapshot!("options", snapshot);
@@ -95,7 +105,7 @@ fn the_text_speed_is_the_engines_own_row() {
 #[test]
 fn a_key_rebound_on_the_key_bindings_screen_works_once_it_is_left() {
     let mut h = title(0);
-    h.keys("Down Enter Down Down Down Enter");
+    h.keys("Down Enter Down Down Down Down Enter");
     assert_eq!(h.screens(), ["title", "options", "key_bindings"]);
     // Confirm's first key, the fifth row: capture, then `c`.
     h.keys("Down Down Down Down Enter c");

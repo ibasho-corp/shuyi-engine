@@ -30,7 +30,7 @@ use shuyi_assets::voice::{ClipVariant, Playable};
 use crate::audio::{AudioConfig, AudioQueue, MusicClock, SoundGroups, pick_from_pool};
 use crate::debug::gizmo::DebugView;
 use crate::frame::color::{ColorSet, EngineColor, Palette, Rgb};
-use crate::frame::console::ConsoleSpec;
+use crate::frame::console::{ConsoleSpec, ScaleMode};
 use crate::frame::draw::{FOCUS_FRAME, FocusRow, PANEL_FRAME, PanelFrame, PanelKind, PanelLook};
 use crate::frame::flash::Flash;
 use crate::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect};
@@ -159,6 +159,14 @@ pub trait GameData: Debug + Sized + 'static {
     /// keeps acting: the engine takes nothing away (ADR-0246).
     fn takes_controller(&self) -> bool {
         true
+    }
+
+    /// How the frame fills the window while the player hasn't picked
+    /// ([`Settings::scale`] is `None`): by default the settings'
+    /// [`GameSettings::DEFAULT_SCALE`]. A game whose settings aren't its own
+    /// says it here (on the short path, `BasicGame::scale` does).
+    fn default_scale(&self) -> ScaleMode {
+        <Self::Settings as GameSettings>::DEFAULT_SCALE
     }
 
     /// Which language a start shows while the player hasn't picked one
@@ -1756,6 +1764,15 @@ impl<G: GameData> Ctx<G> {
     /// The player's settings.
     pub fn settings(&self) -> &Settings<G::Settings> {
         &self.settings
+    }
+
+    /// How the frame fills the window now: the player's pick
+    /// ([`Settings::scale`]), else the game's own
+    /// ([`GameData::default_scale`]).
+    pub fn scale_mode(&self) -> ScaleMode {
+        self.settings
+            .scale
+            .unwrap_or_else(|| self.game.default_scale())
     }
 
     /// Lets `change` edit the settings and, if it changed anything, saves

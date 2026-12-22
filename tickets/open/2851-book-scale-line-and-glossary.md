@@ -26,8 +26,10 @@ Found by the docs audit of 2026-11-25.
   the target's scale "matches the game's `GameSettings::DEFAULT_SCALE`").
   So a reader who writes `scale: fit` in `shuyi.ron` gets a window that
   doesn't fit. `DEFAULT_SCALE` appears nowhere in the book. 2333's
-  `Book:` line left it for the player's pick (3240), which doesn't
-  change this chapter either.
+  `Book:` line left it for the player's pick. That one (3240, done)
+  wrote a paragraph in chapter 7 (`saves-and-settings.md`) on
+  `settings.scale`, `DEFAULT_SCALE` and `BasicGame::scale`, and left
+  chapter 9 as it is.
 - **The glossary** (`site/content/learn/book/glossary.md`) has no row for
   words the chapters now bold or lean on: **stream** (a named stream of
   the seeded random numbers, `rules-as-commands.md`, about line 171),
@@ -48,7 +50,8 @@ None.
 
 - Chapter 9's targets passage: a target's `scale` is what the game
   promises on that target and what `check --target` reads; the window
-  draws `GameSettings::DEFAULT_SCALE`, which the game sets (a short
+  draws `GameSettings::DEFAULT_SCALE`, or a short-path game's
+  `BasicGame::scale`, until the player picks (a short
   snippet in `site/snippets/` if the chapter shows the setting, built by
   the `test` job like the book's other code); and the two should match.
   **Either order with 3242:** if 3242 is done, say in one sentence that
@@ -71,7 +74,7 @@ None.
 
 **Out (do not do):**
 
-- the player's pick of scale in the options (3240) and its words;
+- the player's pick of scale in the options (3240, done) and its words;
 - the box pusher's steps (2850);
 - chapter 10 (3426 and 3427).
 
