@@ -145,11 +145,8 @@ jobs:
           cargo xtask check-publish
           cargo xtask check-publish --index
 
-  # `cargo publish` up to the upload, for every crate it can check.
-  # - `shuyi-app` and `shuyi` are left out: their packages can't be resolved
-  #   while quad-snd and CPAL both link `alsa` (ADR-0152). 3079 takes
-  #   quad-snd out, and 2005 checks that both package before the first tag.
-  # - `--no-verify` until each crate compiles from its own package (4247).
+  # `cargo publish` up to the upload, for every crate: `--no-verify` until
+  # each compiles from its own package (4247).
   package:
     name: package
     needs: plan
@@ -163,9 +160,8 @@ jobs:
       - run: bash scripts/install-rust.sh
       - name: Package the crates, upload none
         run: |
-          cargo publish --dry-run --workspace --locked --no-verify \
-            --exclude shuyi-app --exclude shuyi
-          echo "Packaged, not uploaded: every engine crate but \`shuyi-app\` and \`shuyi\` (4250)." >> "$GITHUB_STEP_SUMMARY"
+          cargo publish --dry-run --workspace --locked --no-verify
+          echo "Packaged, not uploaded: every engine crate." >> "$GITHUB_STEP_SUMMARY"
 
   binaries:
     name: binaries

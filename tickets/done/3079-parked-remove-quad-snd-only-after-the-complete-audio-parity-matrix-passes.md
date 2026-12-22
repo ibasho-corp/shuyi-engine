@@ -182,6 +182,10 @@ and request/notice audits. Manual: required listening/device checks from
   which held on quad-snd alone, went.
 - What was only for going back went: `give-up`, its footprint, its skill, CI's
   `sound-give-up` job and its two steps in `tickets`, and the fence's tests.
+- Every published crate packages with its lockfile: CI's package step has no
+  `--exclude-lockfile`, and `release.yml`'s dry run leaves out neither `shuyi-app`
+  nor `shuyi` (4250 left both workarounds for whoever landed second). All 18 crates
+  packaged locally with `--locked`.
 - [ADR-0252](../../docs/adr/0252-quad-snd-is-removed.md) supersedes ADR-0068 and
   ADR-0203 and says the feature's kept name again. Three older ADRs' `Governs:`
   lines name the files that exist now (0054, 0068, 0137).
@@ -287,8 +291,8 @@ Game: `ibasho-corp/visions-of-shuyi#1087`, the game's next pin move, deletes the
 
 Skills: none, no pack skill names a sound backend or the patch, and the format page's change says which decoder reads the same files.
 
-Coordinated: 2847 (`a994e0609ca4bccb3`; it lands first as #1112, each its own lines of `ci.yml`, `gates.rs`, `main.rs` and `usage.txt`), 4250 (`a464a8f417354cd69`; each its own lines of the root `Cargo.toml`, `ci.yml`, `main.rs` and `usage.txt`; it owns CI's package step, and whoever lands second drops its quad-snd workarounds)
+Coordinated: 2847 (`a994e0609ca4bccb3`; it landed first, as #1112, each its own lines of `ci.yml`, `gates.rs`, `main.rs` and `usage.txt`), 4250 (`a464a8f417354cd69`; each its own lines of the root `Cargo.toml`, `ci.yml`, `main.rs` and `usage.txt`; it landed first, as #1114, and this drops its quad-snd workarounds)
 
-Size: 7,373 counted lines, a removal: about five in six are deleted, 1,725 of them the give-up footprint, and the ticket makes it one commit so that its revert is one step.
+Size: 7,401 counted lines, a removal: about five in six are deleted, 1,725 of them the give-up footprint, and the ticket makes it one commit so that its revert is one step.
 
 Follow-ups: none

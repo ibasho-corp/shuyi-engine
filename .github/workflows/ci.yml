@@ -341,16 +341,15 @@ jobs:
           cargo xtask check-publish --index
       # The engine crates packaged together, each resolved against the
       # others' packages: a dependency with no version, or on a member
-      # that isn't published, fails here. No lockfile: a package's resolve
-      # doesn't carry the root's [patch] of alsa-sys, so shuyi-app's two
-      # `links = "alsa"` can't resolve there (ADR-0152; 3079 takes one
-      # out). --no-verify: the packages build only once 4247 moves
+      # that isn't published, fails here, and so does one that needs a
+      # patch of the root's to resolve (ADR-0252).
+      # --no-verify: the packages build only once 4247 moves
       # templates/, targets/ and skills/ into them.
       - name: Package the engine crates together
         if: ${{ !cancelled() }}
         run: |
           mapfile -t crates < <(cargo xtask check-publish --order)
-          cargo package --no-verify --locked --exclude-lockfile \
+          cargo package --no-verify --locked \
             "${crates[@]/#/--package=}"
 
   # The examples built for the web, as Pages publishes them (pages.yml);

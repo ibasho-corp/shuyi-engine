@@ -8,7 +8,8 @@
   back by features)
 - **Amends:** ADR-0142 (no `quad-alsa-sys` patch: CPAL's `alsa-sys` is the one
   crate that links ALSA); ADR-0229 §3 (no platform has an `old_new` row, so every
-  platform's decoders and mixer are judged on its own row)
+  platform's decoders and mixer are judged on its own row); ADR-0152 §3 (every
+  package keeps its lockfile, `shuyi-app`'s and `shuyi`'s too)
 - **Extends:** ADR-0066 (its last step, the removal)
 - **Governs:** `crates/app/Cargo.toml`, `crates/shuyi/Cargo.toml`, `Cargo.toml`,
   `crates/app/src/audio.rs`, `tools/sound-parity/`,
