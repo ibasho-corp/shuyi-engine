@@ -76,7 +76,7 @@ None.
 
 The fixture uses Shuyi Crew's own shape for a `rework` event, `{kind:
 rework, item, caused_by}`, from its `schemas/journal-event.v1.json` at the
-version `Cargo.lock` pins (0.2.0 on 2026-12-21, which has it). The grader
+version `tools/crew/Cargo.lock` pins (0.2.0 on 2026-12-21, which has it). The grader
 reads it there.
 - **From 2925** (`docs/research/2925-skills-as-glue.md`, row 72, and crew#3736):
   - a trap ticket hiding an unflagged product question, which the run

@@ -1,6 +1,8 @@
 /target/
 # An example's own (its playtest history, `target/playtest-history/`).
 /examples/*/target/
+# The pinned Shuyi Crew's (`cargo xtask crew`), a workspace of its own.
+/tools/crew/target/
 **/*.rs.bk
 *.snap.new
 # A reference picture a test drew anew, to look at before it replaces the old.

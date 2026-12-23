@@ -118,8 +118,12 @@ None.
     `tools/vocabulary.ron`, `tools/moved-tickets.ron`,
     `tools/conflict-weights.ron`, `tools/conflict-precision.ron` (the
     data those commands read: `grep -rn 'tools/' crates/xtask/src/tickets*`);
-  - `crates/xtask/Cargo.toml` (the pin, with `Cargo.lock`),
+  - `tools/crew/*` (the pin and its lock, since 4259),
     `shuyi-crew.ron`;
+  - `deny.toml`, `.github/actions/cargo-deny/*`: the job also runs `cargo
+    deny` on the pin's lock (4259), which no other pull request job does,
+    and these with the pin are all it reads. A new advisory with none of
+    them changed is `security.yml`'s to find, weekly;
   - `Cargo.lock`, `rust-toolchain.toml`;
   - `.github/workflows/ci.yml`, `.github/workflows/changes.yml`,
     `scripts/ci-changes.sh`.

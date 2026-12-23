@@ -392,7 +392,7 @@ engine recommends it as a sidecar install, [ADR-0248](adr/0248-the-engine-recomm
 [ADR-0214](adr/0214-crew-develops-the-engine.md)): the engine's gates, CI,
 hooks and `.claude/skills/` may run it, an engine ticket may wait on a
 `crew#` one, and `cargo xtask check-siblings` holds the shipped side. The
-engine pins a Shuyi Crew release, a version in `crates/xtask/Cargo.toml`
+engine pins a Shuyi Crew release, a version in `tools/crew/Cargo.toml`
 (3772, 3775). What stays engine work is the engine's own ticket tools
 (below), the commands Shuyi Crew reads (`cargo xtask tickets
 footprint|conflicts|doubt`, `cargo xtask next-id`), and any change Shuyi
