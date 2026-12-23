@@ -73,7 +73,11 @@ impl ScriptError {
         let mut inner = innermost(error);
         let place = inner.take_position();
         let kind = match &inner {
-            EvalAltResult::ErrorTooManyOperations(..) => ErrorKind::Limit(Limit::Operations),
+            // `ErrorTerminated` is the runtime's own count (`Runtime::new`),
+            // the only thing that ends a run so.
+            EvalAltResult::ErrorTooManyOperations(..) | EvalAltResult::ErrorTerminated(..) => {
+                ErrorKind::Limit(Limit::Operations)
+            }
             EvalAltResult::ErrorTooManyVariables(..) => ErrorKind::Limit(Limit::Variables),
             EvalAltResult::ErrorStackOverflow(..) => ErrorKind::Limit(Limit::CallDepth),
             EvalAltResult::ErrorDataTooLarge(what, ..) => ErrorKind::Limit(data_limit(what)),
@@ -84,6 +88,12 @@ impl ScriptError {
             other => ErrorKind::Run(other.to_string()),
         };
         Self::at(name, place, kind)
+    }
+
+    /// A run past its operations whose error the language dropped, so its
+    /// place isn't known.
+    pub(crate) fn operations(name: &str) -> Self {
+        Self::at(name, Position::NONE, ErrorKind::Limit(Limit::Operations))
     }
 
     /// The view didn't convert.

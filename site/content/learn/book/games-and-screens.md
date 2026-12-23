@@ -496,7 +496,8 @@ Some modules join nothing: they are libraries the game's rules call. `shuyi-scri
 (feature `script`) is one. It runs rules a game's modders write as text, in the
 language [Rhai](https://rhai.rs), on a view the rules hand it, and gives back plain
 values the rules turn into commands. A script can't change the game, read a clock or
-draw a random number, so a replay with scripted rules stays exact.
+draw a random number, so a replay with scripted rules stays exact. Every run ends: one that
+does too much stops with an error your rules handle.
 
 ## A test of it
 

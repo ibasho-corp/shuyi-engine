@@ -15,9 +15,11 @@
 //! The language is cut to what a rule needs (ADR-0093): integers only
 //! (`i64`, checked: an overflow is an error), no clock, no random numbers,
 //! no files (`import` doesn't compile), no network, no output (`print`,
-//! `debug` and `eval` don't compile). Every run stops at the
-//! [`Limits`]: a number of operations, a string's bytes, a list's items, a
-//! map's entries, variables, the call depth and the expression depth. The
+//! `debug` and `eval` don't compile), and no function that waits (`sleep`),
+//! reads JSON, or tells a script its functions' names. Every run stops at
+//! the [`Limits`]: a number of operations, what its closures do counted
+//! with the rest, a string's bytes, a list's items, a map's entries,
+//! variables, the call depth and the expression depth. The
 //! same script on the same view gives the same values on every platform,
 //! so replays, rewinds and lockstep stay exact.
 //!
@@ -68,8 +70,14 @@ pub use error::{ErrorKind, Limit, ScriptError};
 pub use limits::Limits;
 pub use value::Value;
 
-use rhai::packages::{BasicArrayPackage, BasicMapPackage, CorePackage, LogicPackage, Package};
-use rhai::{AST, CallFnOptions, Dynamic, Engine, Scope};
+use core::cell::Cell;
+use std::rc::Rc;
+
+use rhai::packages::{
+    ArithmeticPackage, BasicArrayPackage, BasicIteratorPackage, BasicMapPackage,
+    BasicStringPackage, LogicPackage, Package,
+};
+use rhai::{AST, CallFnOptions, Dynamic, Engine, EvalAltResult, Module, Scope, Shared};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
@@ -85,6 +93,39 @@ const DISABLED: [&str; 3] = ["print", "debug", "eval"];
 /// It isn't `Send`: a thread that runs scripts makes its own.
 pub struct Runtime {
     engine: Engine,
+    /// The operations the run under way has done, or the last one did:
+    /// counted by the engine's `on_progress`, whichever closure does them.
+    spent: Rc<Cell<u64>>,
+    /// How many a run may do: [`Limits::operations`], at least 1.
+    operations: u64,
+}
+
+/// The functions a script can call, by package: the standard package
+/// without its core language functions (`sleep`, `exit`, `parse_json`,
+/// value tags, the list of functions), its closures' names, its bit fields,
+/// byte blobs, extra string functions and maths (ADR-0093 §2, ADR-0257).
+/// Rhai's `CorePackage` brings the first two: never register it.
+fn packages() -> [(&'static str, Shared<Module>); 6] {
+    [
+        (
+            "ArithmeticPackage",
+            ArithmeticPackage::new().as_shared_module(),
+        ),
+        (
+            "BasicStringPackage",
+            BasicStringPackage::new().as_shared_module(),
+        ),
+        (
+            "BasicIteratorPackage",
+            BasicIteratorPackage::new().as_shared_module(),
+        ),
+        ("LogicPackage", LogicPackage::new().as_shared_module()),
+        (
+            "BasicArrayPackage",
+            BasicArrayPackage::new().as_shared_module(),
+        ),
+        ("BasicMapPackage", BasicMapPackage::new().as_shared_module()),
+    ]
 }
 
 impl Runtime {
@@ -93,13 +134,9 @@ impl Runtime {
     #[must_use]
     pub fn new(limits: Limits) -> Self {
         let mut engine = Engine::new_raw();
-        // The standard package without its bit fields, byte blobs, extra
-        // string functions and maths (ADR-0093 §2): what a rule reads and
-        // returns.
-        CorePackage::new().register_into_engine(&mut engine);
-        LogicPackage::new().register_into_engine(&mut engine);
-        BasicArrayPackage::new().register_into_engine(&mut engine);
-        BasicMapPackage::new().register_into_engine(&mut engine);
+        for (_, package) in packages() {
+            engine.register_global_module(package);
+        }
         for symbol in DISABLED {
             engine.disable_symbol(symbol);
         }
@@ -107,7 +144,21 @@ impl Runtime {
         engine.set_strict_variables(true);
         engine.set_fail_on_invalid_map_property(true);
         limits.apply(&mut engine);
-        Self { engine }
+        // Rhai counts a closure's operations on a copy it drops, so its own
+        // limit starts again at each call of one. This count doesn't.
+        let operations = limits.operations.max(1);
+        let spent = Rc::new(Cell::new(0_u64));
+        let count = Rc::clone(&spent);
+        engine.on_progress(move |_| {
+            let now = count.get().saturating_add(1);
+            count.set(now);
+            (now > operations).then_some(Dynamic::UNIT)
+        });
+        Self {
+            engine,
+            spent,
+            operations,
+        }
     }
 
     /// Compiles `source`, named `name`: the bundle's display path of its
@@ -119,6 +170,7 @@ impl Runtime {
         // variables accept it and the optimizer doesn't fold it.
         let mut scope = Scope::new();
         scope.push(VIEW, Dynamic::UNIT);
+        self.spent.set(0);
         let mut ast = self
             .engine
             .compile_with_scope(&scope, source)
@@ -140,11 +192,11 @@ impl Runtime {
         let view = script.view(view)?;
         let mut scope = Scope::new();
         scope.push_constant_dynamic(VIEW, view);
+        self.spent.set(0);
         let out = self
             .engine
-            .eval_ast_with_scope::<Dynamic>(&mut scope, &script.ast)
-            .map_err(|e| ScriptError::from_eval(&script.name, *e))?;
-        script.read(&out)
+            .eval_ast_with_scope::<Dynamic>(&mut scope, &script.ast);
+        script.read(&self.ended(script, out)?)
     }
 
     /// Calls `script`'s function `function` with `view` as its one
@@ -157,17 +209,37 @@ impl Runtime {
     {
         let view = script.view(view)?;
         let options = CallFnOptions::new().eval_ast(false).rewind_scope(true);
-        let out = self
-            .engine
-            .call_fn_with_options::<Dynamic>(
-                options,
-                &mut Scope::new(),
-                &script.ast,
-                function,
-                (view,),
-            )
-            .map_err(|e| ScriptError::from_eval(&script.name, *e))?;
-        script.read(&out)
+        self.spent.set(0);
+        let out = self.engine.call_fn_with_options::<Dynamic>(
+            options,
+            &mut Scope::new(),
+            &script.ast,
+            function,
+            (view,),
+        );
+        script.read(&self.ended(script, out)?)
+    }
+
+    /// What a run of `script` gave. One past its operations is that error,
+    /// whatever it gave: Rhai's `sort` and `dedup` drop their closure's
+    /// error, so such a run can end with a value.
+    fn ended(
+        &self,
+        script: &Script,
+        out: Result<Dynamic, Box<EvalAltResult>>,
+    ) -> Result<Dynamic, ScriptError> {
+        let past = self.spent.get() > self.operations;
+        match out {
+            Ok(_) if past => Err(ScriptError::operations(&script.name)),
+            Ok(out) => Ok(out),
+            Err(e) => {
+                let mut error = ScriptError::from_eval(&script.name, *e);
+                if past {
+                    error.kind = ErrorKind::Limit(Limit::Operations);
+                }
+                Err(error)
+            }
+        }
     }
 }
 

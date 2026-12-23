@@ -574,3 +574,234 @@ fn a_value_says_what_it_expected() {
         "{error}"
     );
 }
+
+// Every run ends (ticket 4322).
+
+/// Calls one function of a script in a thread of its own, so a run that
+/// never ends fails the test after 10 seconds instead of blocking it (wasm32
+/// has no threads).
+#[cfg(not(target_family = "wasm"))]
+fn call_within_ten_seconds(source: &'static str, function: &'static str) -> ErrorKind {
+    let (done, wait) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let runtime = Runtime::default();
+        let script = compile(&runtime, source);
+        let _ = done.send(error_kind(runtime.call(&script, function, &0)));
+    });
+    wait.recv_timeout(std::time::Duration::from_secs(10))
+        .unwrap_or_else(|e| panic!("{source}: still running after 10 seconds, or it panicked: {e}"))
+}
+
+#[test]
+#[cfg(not(target_family = "wasm"))]
+fn closures_that_call_closures_stop_at_the_operation_limit() {
+    let kind = call_within_ten_seconds(
+        "fn f(d) { if d > 0 { let a = []; a.pad(1000, 0); a.for_each(|i| f(d - 1)); } }\n\
+         fn main(v) { f(2) }",
+        "main",
+    );
+    assert_eq!(kind, ErrorKind::Limit(Limit::Operations));
+}
+
+#[test]
+#[cfg(not(target_family = "wasm"))]
+fn a_script_cant_sleep() {
+    let kind = call_within_ten_seconds("fn main(v) { sleep(9223372036854775807) }", "main");
+    assert!(matches!(kind, ErrorKind::Run(_)), "{kind}");
+}
+
+/// Runs `source` on a new runtime of the default limits: what it gave, and
+/// the operations it was counted.
+fn run_counted(source: &str) -> (Result<Value, ScriptError>, u64) {
+    let runtime = Runtime::default();
+    let script = compile(&runtime, source);
+    let out = runtime.run(&script, &no_view());
+    (out, runtime.spent.get())
+}
+
+/// Every function of the packages that takes a closure, called on `l` (a
+/// list of 1,000 items) or `m` (a map of 200 entries): `BODY` stands for the
+/// closure's work, and each closure's answer keeps the call going. The flag
+/// says whether Rhai drops the closure's error.
+const TAKE_A_CLOSURE: [(&str, bool); 27] = [
+    ("l.map(|v| { BODY; v })", false),
+    ("l.filter(|v| { BODY; true })", false),
+    ("l.for_each(|i| { BODY; })", false),
+    ("l.find(|v| { BODY; false })", false),
+    ("l.find(|v| { BODY; false }, 1)", false),
+    ("l.find_map(|v| { BODY; () })", false),
+    ("l.find_map(|v| { BODY; () }, 1)", false),
+    ("l.index_of(|v| { BODY; false })", false),
+    ("l.index_of(|v| { BODY; false }, 1)", false),
+    ("l.some(|v| { BODY; false })", false),
+    ("l.all(|v| { BODY; true })", false),
+    ("l.reduce(|sum, v| { BODY; v })", false),
+    ("l.reduce(|sum, v| { BODY; v }, 0)", false),
+    ("l.reduce_rev(|sum, v| { BODY; v })", false),
+    ("l.reduce_rev(|sum, v| { BODY; v }, 0)", false),
+    ("l.zip(l, |a, b| { BODY; a })", false),
+    ("l.drain(|v| { BODY; false })", false),
+    ("l.retain(|v| { BODY; true })", false),
+    ("m.map(|k, v| { BODY; v })", false),
+    ("m.filter(|k, v| { BODY; true })", false),
+    ("m.drain(|k, v| { BODY; false })", false),
+    ("m.retain(|k, v| { BODY; true })", false),
+    ("l.dedup(|a, b| { BODY; false })", true),
+    ("l.sort(|a, b| { BODY; a - b })", true),
+    ("l.sort_by(|a, b| { BODY; a - b })", true),
+    ("l.order(|a, b| { BODY; a - b })", true),
+    ("l.order_by(|a, b| { BODY; a - b })", true),
+];
+
+#[test]
+fn what_a_closure_does_counts_in_every_function_that_takes_one() {
+    // A closure that never ends, one that costs far less than the limit but
+    // is called often enough to pass it, and one that calls another.
+    let bodies = [
+        "loop { }",
+        "let n = 0; for i in 0..1000 { n += i; }",
+        "[1, 2, 3].for_each(|i| { let n = 0; for i in 0..300 { n += i; } })",
+    ];
+    let limit = Limits::new().operations;
+    for (call, drops_errors) in TAKE_A_CLOSURE {
+        for body in bodies {
+            let source = format!(
+                "let l = []; for i in 0..1000 {{ l.push((i * 7) % 1000); }}\n\
+                 let m = #{{}}; for i in 0..200 {{ m[`k${{i}}`] = i; }}\n{}",
+                call.replace("BODY", body)
+            );
+            let (out, spent) = run_counted(&source);
+            assert_eq!(
+                error_kind(out),
+                ErrorKind::Limit(Limit::Operations),
+                "{call} with {body}"
+            );
+            if drops_errors {
+                assert!(spent < 2 * limit, "{call} with {body}: {spent}");
+            } else {
+                assert_eq!(spent, limit + 1, "{call} with {body}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_run_stops_at_exactly_its_operations_wherever_they_are_done() {
+    // The last two end inside a closure whose error Rhai drops.
+    for source in [
+        "let x = 0; for i in 0..10 { x += i; } x",
+        "[1, 2, 3].map(|v| v * 2)",
+        "[2, 1].sort(|a, b| a - b)",
+        "[2, 1].dedup(|a, b| a == b)",
+    ] {
+        let (out, spent) = run_counted(source);
+        assert!(out.is_ok(), "{source}: {out:?}");
+        for (operations, stops) in [(spent, false), (spent - 1, true)] {
+            let runtime = Runtime::new(Limits {
+                operations,
+                ..Limits::new()
+            });
+            let script = compile(&runtime, source);
+            let out = runtime.run::<_, Value>(&script, &no_view());
+            assert_eq!(out.is_err(), stops, "{source} at {operations}: {out:?}");
+            if stops {
+                assert_eq!(error_kind(out), ErrorKind::Limit(Limit::Operations));
+            }
+        }
+    }
+}
+
+#[test]
+fn a_run_past_its_operations_says_so_whatever_error_comes_after() {
+    // The sort drops its closure's error, then the list it gives, inside
+    // another, is over the list limit.
+    let source = "let l = []; l.pad(1024, 1);\n[0].map(|v| l.order(|a, b| { loop { } }))";
+    let (out, spent) = run_counted(source);
+    assert!(spent > Limits::new().operations, "{spent}");
+    assert_eq!(error_kind(out), ErrorKind::Limit(Limit::Operations));
+    // One whose error reaches the end names its place.
+    let (out, _) = run_counted("let l = [1];\nl.map(|v| { loop { } })");
+    let error = out.err().unwrap_or_else(|| panic!("it ended"));
+    assert_eq!(error.line, Some(2), "{error}");
+}
+
+#[test]
+fn each_run_on_a_runtime_gets_the_whole_limit() {
+    let runtime = Runtime::default();
+    let most = "let n = 0; for i in 0..25000 { n += i; }";
+    let script = compile(&runtime, &format!("fn main(v) {{ {most} 1 }} {most} 1"));
+    let endless = compile(&runtime, "loop { }");
+    for _ in 0..3 {
+        let ran: Result<i64, _> = runtime.run(&script, &no_view());
+        assert_eq!(ran, Ok(1));
+        assert!(runtime.spent.get() > Limits::new().operations / 2);
+        let called: Result<i64, _> = runtime.call(&script, "main", &no_view());
+        assert_eq!(called, Ok(1));
+        let stopped = runtime.run::<_, Value>(&endless, &no_view());
+        assert_eq!(error_kind(stopped), ErrorKind::Limit(Limit::Operations));
+        // A run that stopped leaves the next script's compile alone.
+        compile(&runtime, "let x = 1 + 2 * 3; x");
+    }
+}
+
+#[test]
+fn a_full_list_sorts_within_the_default_limit() {
+    let source = "let l = []; for i in 0..1024 { l.push((i * 7919) % 1024); }\n\
+                  l.sort(|a, b| if a > b { 1 } else if a < b { -1 } else { 0 }); l[1023]";
+    assert_eq!(run_value(source, &no_view()), Ok(Value::Int(1023)));
+}
+
+#[test]
+fn a_function_named_in_a_text_and_a_closure_are_called() {
+    let source = "fn double(x) { x * 2 }\n\
+                  let add = |a, b| a + b;\n\
+                  [Fn(\"double\").call(4), add.call(1, 2), add.curry(10).call(5)]";
+    let expected = Value::List(vec![Value::Int(8), Value::Int(3), Value::Int(15)]);
+    assert_eq!(run_value(source, &no_view()), Ok(expected));
+}
+
+#[test]
+fn the_functions_left_out_dont_resolve() {
+    for source in [
+        "sleep(1)",
+        "Fn(\"sleep\").call(1)",
+        "parse_json(\"{}\")",
+        "Fn(\"parse_json\").call(\"{}\")",
+        "exit()",
+        "exit(1)",
+        "let x = 1; take(x)",
+        "let x = 1; x.tag",
+        "let x = 1; x.tag = 2; x",
+        "let x = 1; x.set_tag(2)",
+        "get_fn_metadata_list()",
+        "get_fn_metadata_list(\"f\")",
+        "(|x| x).name",
+        "let f = |x| x; f.name()",
+        "let f = |x| x; f.is_anonymous",
+        "Fn(\"eval\").call(\"1 + 1\")",
+    ] {
+        let kind = error_kind(run_value(source, &no_view()));
+        assert!(
+            matches!(kind, ErrorKind::Run(_) | ErrorKind::Compile(_)),
+            "{source}: {kind}"
+        );
+    }
+}
+
+#[test]
+fn rhais_packages_hold_the_functions_we_read() {
+    let read = [
+        ("ArithmeticPackage", 10),
+        ("BasicStringPackage", 36),
+        ("BasicIteratorPackage", 37),
+        ("LogicPackage", 3),
+        ("BasicArrayPackage", 79),
+        ("BasicMapPackage", 20),
+    ];
+    let now = crate::packages().map(|(name, package)| (name, package.count().1));
+    assert_eq!(
+        now, read,
+        "Rhai's package changed: read its new functions (does one wait, reach outside, or \
+         take a closure?), then update the number, and amend ADR-0257 if a script may use it"
+    );
+}
