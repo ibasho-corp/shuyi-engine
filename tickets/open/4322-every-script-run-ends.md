@@ -2,8 +2,8 @@
 id: "4322"
 title: "Every script run ends: what a closure does counts against the operation limit, and a script can't sleep"
 type: bug
-milestone: After MVP
-tier: 2
+milestone: MVP
+tier: 1
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
@@ -68,6 +68,9 @@ use only plain loops, recursion and growing values
 (`crates/script/src/tests.rs:336-378`). 3552's fuzz target runs each
 input under a timeout, but would have to spell `sleep` or nest closures
 by chance. No example or game in this repository uses the module yet.
+
+The first release waits for it: Nick put it on 2005's list on 2026-12-23
+(`D-2026-12-23.1`).
 
 ## Nick input
 

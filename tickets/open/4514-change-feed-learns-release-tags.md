@@ -2,8 +2,8 @@
 id: "4514"
 title: "`shuyi changes` works for a game on a released engine: the change feed learns a release's tag after the fact, and refuses a build older than its newest entry"
 type: bug
-milestone: After MVP
-tier: 2
+milestone: MVP
+tier: 1
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
@@ -67,6 +67,9 @@ the CLI fetches it whole with `curl -fsSL --max-time 30`, uncompressed
 (`:316`). 4084 measured the text answer for about one week at 736,050
 bytes. The JSON's own size was not measured. A slow connection will reach
 the 30 seconds first.
+
+The first release waits for it: Nick put it on 2005's list on 2026-12-23
+(`D-2026-12-23.1`).
 
 ## Nick input
 

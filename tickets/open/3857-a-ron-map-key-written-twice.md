@@ -2,8 +2,8 @@
 id: "3857"
 title: "A key written twice in a RON map is an error at its second place in every data file, not a value silently lost"
 type: bug
-milestone: After MVP
-tier: 2
+milestone: MVP
+tier: 1
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
@@ -45,6 +45,9 @@ Three readers met it and each worked round it alone: `lang.rs` with
 which for each id scans every line of the file (`:318`). That scan misses
 two entries on one line and a space before the colon. 2235 plans a fourth
 copy. 2530 (done) gave codes only to the repeats already found.
+
+The first release waits for it: Nick put it on 2005's list on 2026-12-23
+(`D-2026-12-23.1`).
 
 ## Nick input
 

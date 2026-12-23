@@ -2,8 +2,8 @@
 id: "3390"
 title: "A short-path game's web release waits for its streamed pack before it loads, instead of failing for good when the pack is late"
 type: bug
-milestone: After MVP
-tier: 2
+milestone: MVP
+tier: 1
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
@@ -66,6 +66,9 @@ the first game frame (`crates/app/src/backend.rs:235`), `sfx` is not in
 loads in steps: put this ticket's wait before its first file; if not, this
 ticket moves `BasicGame::start` to `Start::in_steps` with the load as one
 step, and 3353 splits that step into a file a step.
+
+The first release waits for it: Nick put it on 2005's list on 2026-12-23
+(`D-2026-12-23.1`).
 
 ## Nick input
 

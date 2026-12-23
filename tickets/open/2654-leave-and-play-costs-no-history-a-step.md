@@ -78,6 +78,7 @@ None.
   more each 40 seconds (with the default 4, one each 10 seconds). Past it,
   `429`, as past `per_ip`. Derived from `per_ip`, so there is no new
   setting, and a load test that raises `per_ip` raises this.
+- **Not for 0.1.0:** Nick, 2026-12-23 (`D-2026-12-23.2`).
 - **Either order with 2005:** if 2005 is done, `shuyi-net` wasn't in that
   release, and this ticket's PR says the crate may publish in the next
   one; if not, 2005 publishes it with the rest

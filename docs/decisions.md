@@ -4505,3 +4505,27 @@ the machine and often fail a change that did nothing:
 - **Only a change that can affect sound runs the gate.** `D-2026-12-22.2`
   (sound, process) The first rule rests on this: 3908 narrows what starts
   the gate, and 4222 waits for it.
+
+## 2026-12-23: four bugs of the audit join 0.1.0, and the server's history bug doesn't
+
+Source: Nick, in the session of the audit of 2026-12-22 (#1125). Asked
+"Should 3390, 4322, 2654, 4514 and 3857 join the 0.1.0 release list?":
+
+> "sure"
+
+On 2654, described to him as "a player who keeps leaving and rejoining can
+make a server resend the whole round every step":
+
+> "not 0.1.0"
+
+**Rules:**
+
+- **Four bugs join the first release.** `D-2026-12-23.1` (releases) 3390 (a
+  short-path game's web release waits for its files), 4322 (every script
+  run ends), 4514 (`shuyi changes` works on a released engine) and 3857 (a
+  key written twice is an error) join 2005's `blocked_by`.
+- **2654 isn't for 0.1.0.** `D-2026-12-23.2` (releases, networking) 2005
+  doesn't wait for it. D-2026-11-28.50 stands: `shuyi-net` publishes only
+  when its rooms bound what a peer can make them send. What that means for
+  the crates that depend on it (`shuyi`'s `net` feature, `shuyi-server`)
+  is still to be asked.
