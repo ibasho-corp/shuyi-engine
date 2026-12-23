@@ -915,6 +915,83 @@ fn the_token_goes_with_a_compare_to_api_github_com_alone_on_curls_input() {
         assert_eq!(input, None, "{url}");
         assert_eq!(args, ["-fsSL", "--max-time", "30", url]);
     }
+    // The compare's arguments are its own; the feed's are compressed and
+    // give up on a stall.
+    let (args, _) = curl_args(&api, true, None);
+    assert_eq!(
+        args,
+        [
+            "-fsSL",
+            "--max-time",
+            "30",
+            "-H",
+            "Accept: application/vnd.github+json",
+            &api
+        ]
+    );
+    let (args, _) = curl_args(FEED_URL, false, None);
+    assert!(args.contains(&"--compressed".to_owned()), "{args:?}");
+    assert!(args.contains(&"--speed-limit".to_owned()), "{args:?}");
+    assert!(!args.contains(&"--max-time".to_owned()), "{args:?}");
+}
+
+#[test]
+fn a_curl_without_compression_is_asked_again_without_it() {
+    let asked = RefCell::new(Vec::new());
+    let run = |args: &[String], _: Option<&str>| {
+        asked.borrow_mut().push(args.to_vec());
+        if args.iter().any(|a| a == "--compressed") {
+            Err("curl: option --compressed: the installed libcurl version doesn't support this"
+                .to_owned())
+        } else {
+            Ok("feed".to_owned())
+        }
+    };
+    assert_eq!(request(FEED_URL, false, None, &run), Ok("feed".to_owned()));
+    let asked = asked.into_inner();
+    assert_eq!(asked.len(), 2);
+    let without: Vec<&String> = asked[0].iter().filter(|a| *a != "--compressed").collect();
+    assert_eq!(asked[1].iter().collect::<Vec<_>>(), without);
+    // Any other failure is answered as it is, once.
+    let count = RefCell::new(0);
+    let run = |_: &[String], _: Option<&str>| {
+        *count.borrow_mut() += 1;
+        Err("curl: (6) no such host".to_owned())
+    };
+    assert!(request(FEED_URL, false, None, &run).is_err());
+    assert_eq!(*count.borrow(), 1);
+}
+
+/// The feed `cargo xtask changes` wrote after `v0.2.0` was put on a commit
+/// its build had listed with no tag (the xtask's tests hold the file to what
+/// the command writes).
+const RELEASED: &str = include_str!("released.json");
+
+#[test]
+fn a_release_tagged_after_its_build_is_found_and_hears_what_came_after() {
+    let release = "registry+https://github.com/rust-lang/crates.io-index";
+    let dir = game("tagged-later", Some(release));
+    fs::write(dir.join("feed.json"), RELEASED).unwrap();
+    let answer = run(&dir, None);
+    assert_eq!(listed(&answer), [("b".repeat(40), false)], "{answer:?}");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_first_entry_with_no_commit_is_passed_over() {
+    let mut feed = read_feed(FIXTURE, "fixture").unwrap();
+    let mut empty = feed.entries[0].clone();
+    empty.commits.clear();
+    feed.entries.insert(0, empty);
+    let dir = game("empty-first", Some(&git(&sha("b3"))));
+    fs::write(dir.join("feed.json"), serde_json::to_string(&feed).unwrap()).unwrap();
+    let answer = run(&dir, None);
+    assert_eq!(listed(&answer), [(sha("d1"), false)], "{answer:?}");
+    assert_eq!(answer.result.as_ref().unwrap().to, sha("d1"));
+    // A sha in no entry is placed from the newest entry that has a commit.
+    let answer = run_with(&dir, Some("0123456789abcdef"), None, &past_the_feed());
+    assert_eq!(answer.code.as_deref(), Some("SH3022"), "{answer:?}");
+    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]

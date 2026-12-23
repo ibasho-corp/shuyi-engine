@@ -128,23 +128,41 @@ fn after() -> BTreeMap<String, Vec<String>> {
 }
 
 /// A `git` that answers `args` with `log` alone.
-fn fake_git(want: Vec<String>, log: String) -> impl Fn(&[&str]) -> Result<String, String> {
+fn fake_git(want: Vec<String>, log: String) -> impl Fn(&[&str]) -> Result<String, String> + use<> {
     move |args: &[&str]| {
         assert_eq!(args, want.iter().map(String::as_str).collect::<Vec<_>>());
         Ok(log.clone())
     }
 }
 
-fn range_git(from: &str, to: &str, log: String) -> impl Fn(&[&str]) -> Result<String, String> {
-    fake_git(
-        lines(&[
-            "log",
-            "--first-parent",
-            LOG_FORMAT,
-            &format!("{from}..{to}"),
-        ]),
-        log,
-    )
+fn range_git(from: &str, to: &str, log: String) -> impl Fn(&[&str]) -> Result<String, String> + use<> {
+    tagged_git(from, to, log, String::new())
+}
+
+/// A `git` of a `to` that descends from `from`: the merge base, the range's
+/// `log` and the `tags` of `for-each-ref`.
+fn tagged_git(
+    from: &str,
+    to: &str,
+    log: String,
+    tags: String,
+) -> impl Fn(&[&str]) -> Result<String, String> + use<> {
+    let (from, range) = (from.to_owned(), format!("{from}..{to}"));
+    let to = to.to_owned();
+    move |args: &[&str]| match args[0] {
+        "merge-base" => {
+            assert_eq!(args, ["merge-base", from.as_str(), to.as_str()]);
+            Ok(format!("{from}\n"))
+        }
+        "for-each-ref" => {
+            assert_eq!(args, ["for-each-ref", TAG_FORMAT, "refs/tags"]);
+            Ok(tags.clone())
+        }
+        _ => {
+            assert_eq!(args, ["log", "--first-parent", LOG_FORMAT, range.as_str()]);
+            Ok(log.clone())
+        }
+    }
 }
 
 /// The entry of the fake history over the fake listings.
@@ -685,6 +703,150 @@ fn listings_are_read_a_crate_a_file() {
         after()
     );
     assert!(read_listings(&fixture.root.join("previous")).is_err());
+}
+
+// --- Tags filled in later, and builds out of order ---------------------
+
+/// The feed two builds make for the CLI's tests to read: the CLI's
+/// `released.json`.
+const RELEASED: &str = include_str!("../../../cli/src/contract/changes/released.json");
+
+/// The log of the one commit of the history that `c` makes.
+fn untagged(c: char) -> String {
+    history()
+        .lines()
+        .find(|l| l.starts_with(&sha(c)))
+        .unwrap()
+        .replace("HEAD -> main, tag: v0.2.0, origin/main", "")
+        + "\n"
+}
+
+/// The first build of a feed, at the commit `a`, with no tag yet, its files
+/// put where the next build reads them.
+fn first_build(fixture: &Fixture) -> String {
+    let git = fake_git(lines(&["log", "-1", LOG_FORMAT, &sha('a')]), untagged('a'));
+    let mut options = fixture.options();
+    options.commit = sha('a');
+    let written = run(&fixture.root, &options, &git).unwrap();
+    for (name, text) in &written.files[..2] {
+        fixture.previous(name, text);
+    }
+    written.files[0].1.clone()
+}
+
+/// A release's tag on the commit `c`, as `for-each-ref` writes a light one.
+fn light(c: char) -> String {
+    format!("v0.2.0\t{}\t\n", sha(c))
+}
+
+#[test]
+fn a_tag_put_on_a_commit_after_its_build_is_filled_in_by_the_next() {
+    let fixture = Fixture::new("released");
+    let first = first_build(&fixture);
+    assert!(first.contains(r#""tag": null"#));
+    let mut options = fixture.options();
+    options.commit = sha('b');
+    let git = tagged_git(&sha('a'), &sha('b'), untagged('b'), light('a'));
+    let written = run(&fixture.root, &options, &git).unwrap();
+    assert_eq!(written.files[0].1, RELEASED.replace("\r\n", "\n"));
+    assert!(
+        written.note.ends_with("entries given a release's tag: 1"),
+        "{}",
+        written.note
+    );
+}
+
+#[test]
+fn a_tag_is_filled_in_at_the_same_commit_too() {
+    let fixture = Fixture::new("same");
+    let first = first_build(&fixture);
+    let mut options = fixture.options();
+    options.commit = sha('a');
+    let tags = light('a');
+    let git = move |args: &[&str]| {
+        assert_eq!(args[0], "for-each-ref");
+        Ok(tags.clone())
+    };
+    let written = run(&fixture.root, &options, &git).unwrap();
+    assert_eq!(
+        written.files[0].1,
+        first.replace(r#""tag": null"#, r#""tag": "v0.2.0""#)
+    );
+    assert!(written.files[2].1.contains("That is every entry"));
+}
+
+#[test]
+fn an_entry_whose_tags_did_not_change_is_byte_for_byte_what_it_was() {
+    let fixture = Fixture::new("untouched");
+    fixture.previous("listing.json", &previous_listing());
+    fixture.previous("changes.json", PREVIOUS_FEED);
+    let git = tagged_git(&sha('0'), &sha('d'), history(), light('9'));
+    let written = run(&fixture.root, &fixture.options(), &git).unwrap();
+    let old = &PREVIOUS_FEED[PREVIOUS_FEED.find("{\"from\"").unwrap()..];
+    let old = &old[..old.find("changelog\"}").unwrap() + "changelog\"}".len()];
+    assert!(written.files[0].1.contains(old), "{}", written.files[0].1);
+}
+
+#[test]
+fn a_tag_is_read_light_or_annotated_and_only_a_releases() {
+    let text = format!(
+        "v0.1.0\t{}\t\nv0.2.0\t{}\t{}\nnightly\t{}\t\n",
+        sha('a'),
+        sha('1'),
+        sha('b'),
+        sha('c')
+    );
+    let tags = parse_tags(&text).unwrap();
+    assert_eq!(
+        tags,
+        HashMap::from([
+            (sha('a'), "v0.1.0".to_owned()),
+            (sha('b'), "v0.2.0".to_owned())
+        ])
+    );
+    assert!(parse_tags("v0.1.0\n").is_err());
+}
+
+#[test]
+fn a_build_the_feeds_commit_does_not_lead_to_writes_nothing() {
+    let fixture = Fixture::new("older");
+    fixture.previous("listing.json", &previous_listing());
+    fixture.previous("changes.json", PREVIOUS_FEED);
+    // The merge base of an ancestor `d` of the feed's `0` is `d` itself.
+    let git = |args: &[&str]| {
+        assert_eq!(args[0], "merge-base");
+        Ok(format!("{}\n", sha('d')))
+    };
+    let error = run(&fixture.root, &fixture.options(), &git).err().unwrap();
+    assert_eq!(
+        error,
+        "the live feed is at 000000000000, which dddddddddddd doesn't descend from: run Pages \
+         on main's tip instead"
+    );
+}
+
+#[test]
+fn the_two_files_of_two_builds_fail_and_either_alone_does_not() {
+    let fixture = Fixture::new("pair");
+    let other = previous_listing().replace(&sha('0'), &sha('9'));
+    fixture.previous("listing.json", &other);
+    fixture.previous("changes.json", PREVIOUS_FEED);
+    let git = |_: &[&str]| -> Result<String, String> { panic!("no git call") };
+    let error = run(&fixture.root, &fixture.options(), &git).err().unwrap();
+    assert!(error.contains("two builds' files"), "{error}");
+
+    fs::remove_file(fixture.root.join("previous/listing.json")).unwrap();
+    let log = history().lines().next().unwrap().to_owned();
+    let git = move |args: &[&str]| match args[0] {
+        "for-each-ref" => Ok(String::new()),
+        _ => Ok(log.clone()),
+    };
+    assert!(run(&fixture.root, &fixture.options(), &git).is_ok());
+
+    fs::remove_file(fixture.root.join("previous/changes.json")).unwrap();
+    fixture.previous("listing.json", &previous_listing());
+    let git = range_git(&sha('0'), &sha('d'), history());
+    assert!(run(&fixture.root, &fixture.options(), &git).is_ok());
 }
 
 // --- atom.xml ----------------------------------------------------------

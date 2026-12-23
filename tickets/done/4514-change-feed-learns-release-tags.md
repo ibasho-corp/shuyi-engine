@@ -6,10 +6,10 @@ milestone: MVP
 tier: 1
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-23
 touches: ["crates/xtask/src/changes.rs", "crates/cli/src/contract/changes.rs", "docs/releasing.md"]
 ---
 
@@ -130,23 +130,23 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A feed built at commit C with no tag, then built again after `v0.2.0`
+- [x] A feed built at commit C with no tag, then built again after `v0.2.0`
       is put on C, holds `tag: "v0.2.0"` on C: once with a new commit, and
       once at the same commit.
-- [ ] **Guard:** a test takes that feed's text into the CLI's `read_feed`
+- [x] **Guard:** a test takes that feed's text into the CLI's `read_feed`
       form (the two crates' tests share a fixture written by the first), and
       `changes` on a lock with `registry+` and `0.2.0` lists what came
       after.
-- [ ] An entry whose tags didn't change is byte for byte what it was.
-- [ ] A build at an ancestor of the feed's commit fails and writes no file.
-- [ ] A `changes.json` and a `listing.json` of two builds fail. Either file
+- [x] An entry whose tags didn't change is byte for byte what it was.
+- [x] A build at an ancestor of the feed's commit fails and writes no file.
+- [x] A `changes.json` and a `listing.json` of two builds fail. Either file
       missing doesn't.
-- [ ] A feed whose first entry has no commit still answers.
-- [ ] The compare request's arguments are unchanged, and no token goes with
+- [x] A feed whose first entry has no commit still answers.
+- [x] The compare request's arguments are unchanged, and no token goes with
       the feed's (`the_token_goes_with_a_compare_to_api_github_com_alone_on_curls_input`).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -158,5 +158,26 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, a `Follow-ups:` line and a `Guard:` line.)*
+A later build fills in a release's `tag` on an earlier entry; a build that
+doesn't descend from the feed's last one, or over two builds' files, fails
+and writes nothing; the CLI passes over an entry with no commit; the feed
+is fetched compressed, with a stall limit (ADR-0256).
+
+- The live feed on 2026-12-23: 1,688,439 bytes, 197,314 compressed. Under
+  5 MB, so no ticket to split it.
+- The CLI's `released.json` is what the xtask's test writes, and that test
+  holds it to the command's output.
+- Deviations: the two-files check passes a feed with no entry (a build
+  over a lone `listing.json` of its own commit writes one). `docs/contract.md`
+  named the old `curl` line and follows.
+- Documentation: `docs/releasing.md`, `docs/change-feed.md`,
+  `docs/contract.md`, ADR-0256. The skill pack's line on `shuyi changes`
+  still holds.
+
+Behaviour: shuyi-cli: `changes` asks `curl` for the feed compressed, and gives up after a 30-second stall instead of 30 seconds in all
+Behaviour: shuyi-cli: `changes` answers over a feed whose newest entry holds no commit, where it failed with `the feed holds no commit`
+Book: none, the chapter says what `changes` answers, not how it fetches or how the feed is built
+Skills: none, no schema, template, format or problem code changed
+Guard: `a_release_tagged_after_its_build_is_found_and_hears_what_came_after` reads the feed `a_tag_put_on_a_commit_after_its_build_is_filled_in_by_the_next` writes, and `a_build_the_feeds_commit_does_not_lead_to_writes_nothing`
+Follow-ups: none
+Coordinated: told 3390, 3857, 4261 and 4322 before the first edit; 4247 (4247 also edits docs/releasing.md: this ticket changes only its two bullets on the change feed and llms-full.txt, and whoever lands second merges)

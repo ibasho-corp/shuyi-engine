@@ -291,7 +291,7 @@ pub trait Fetch {
     }
 }
 
-/// The feed fetched with `curl -fsSL --max-time 30`, which Windows 10 and
+/// The feed fetched with `curl`, which Windows 10 and
 /// later, macOS and the Linux runners have: no HTTP client weighs on the
 /// game's tools (ADR-0171). GitHub's compare API is asked the same way,
 /// with `GITHUB_TOKEN` if it is set (ADR-0219).
@@ -301,9 +301,23 @@ pub struct Curl;
 /// GitHub's API, the one host a token is sent to.
 const GITHUB_API: &str = "https://api.github.com/";
 
+/// The arguments of the feed's request: compressed, and given up on when it
+/// stalls (under 1 kB a second for 30 seconds), however long the whole takes.
+const FEED_ARGS: [&str; 8] = [
+    "-fsSL",
+    "--compressed",
+    "--connect-timeout",
+    "30",
+    "--speed-limit",
+    "1000",
+    "--speed-time",
+    "30",
+];
+
 /// What `curl` is given for `url`: its arguments, and the text it reads on
-/// its standard input. For a `compare` request (by its purpose, never its
-/// URL's shape) to [`GITHUB_API`] alone, and only when `token`
+/// its standard input. A feed's request has [`FEED_ARGS`], and a `compare`
+/// request 30 seconds in all. For a `compare` request (by its purpose, never
+/// its URL's shape) to [`GITHUB_API`] alone, and only when `token`
 /// (`GITHUB_TOKEN`) is set, the input is the `Authorization` header
 /// (`-H @-`): a token is never in the arguments, which other programs on
 /// the machine can read, never on a feed's request, and never sent to
@@ -313,10 +327,12 @@ pub(crate) fn curl_args(
     compare: bool,
     token: Option<&str>,
 ) -> (Vec<String>, Option<String>) {
-    let mut args: Vec<String> = ["-fsSL", "--max-time", "30"]
-        .iter()
-        .map(|a| (*a).to_owned())
-        .collect();
+    let base: &[&str] = if compare {
+        &["-fsSL", "--max-time", "30"]
+    } else {
+        &FEED_ARGS
+    };
+    let mut args: Vec<String> = base.iter().map(|a| (*a).to_owned()).collect();
     let mut input = None;
     if compare && url.starts_with(GITHUB_API) {
         args.push("-H".to_owned());
@@ -329,6 +345,29 @@ pub(crate) fn curl_args(
     }
     args.push(url.to_owned());
     (args, input)
+}
+
+/// `curl` run with arguments and standard input: the text it answers, or
+/// what it said on failure.
+pub(crate) type Run<'a> = dyn Fn(&[String], Option<&str>) -> Result<String, String> + 'a;
+
+/// `url` asked through `run`, as [`curl_args`] says. A `curl` built without
+/// compression refuses `--compressed`, so such a refusal is tried once more
+/// without it.
+pub(crate) fn request(
+    url: &str,
+    compare: bool,
+    token: Option<&str>,
+    run: &Run,
+) -> Result<String, String> {
+    let (mut args, input) = curl_args(url, compare, token);
+    match run(&args, input.as_deref()) {
+        Err(said) if !compare && said.contains("option --compressed") => {
+            args.retain(|a| a != "--compressed");
+            run(&args, input.as_deref())
+        }
+        answer => answer,
+    }
 }
 
 impl Fetch for Curl {
@@ -345,9 +384,13 @@ impl Fetch for Curl {
 /// request or not.
 fn curl(url: &str, compare: bool) -> Result<String, String> {
     let token = std::env::var("GITHUB_TOKEN").ok();
-    let (args, input) = curl_args(url, compare, token.as_deref());
+    request(url, compare, token.as_deref(), &run_curl)
+}
+
+/// The `curl` program run with `args`, `input` on its standard input.
+fn run_curl(args: &[String], input: Option<&str>) -> Result<String, String> {
     let mut child = Command::new("curl")
-        .args(&args)
+        .args(args)
         .stdin(if input.is_some() {
             Stdio::piped()
         } else {
@@ -603,10 +646,16 @@ enum Outside {
     Unknown(NoAnswer),
 }
 
-/// The feed's newest commit (`entries[0]`'s last) and its first (the
+/// The index of the newest entry that holds a commit: an entry with none (an
+/// old build run again wrote one) is passed over.
+fn newest(entries: &[FeedEntry]) -> Option<usize> {
+    entries.iter().position(|e| !e.commits.is_empty())
+}
+
+/// The feed's newest commit (the newest such entry's last) and its first (the
 /// oldest entry's first), if it holds any.
 fn ends(feed: &Feed) -> Option<(&FeedCommit, &FeedCommit)> {
-    let newest = feed.entries.first()?.commits.last()?;
+    let newest = feed.entries[newest(&feed.entries)?].commits.last()?;
     let first = feed.entries.iter().rev().find_map(|e| e.commits.first())?;
     Some((newest, first))
 }
@@ -891,15 +940,14 @@ fn answer(
     fetch: &dyn Fetch,
 ) -> Answer<ChangesOutput> {
     let entries = &feed.entries;
-    let Some((newest, last)) = entries
-        .first()
-        .and_then(|e| e.commits.len().checked_sub(1).map(|c| (e, c)))
-    else {
+    let Some(at) = newest(entries) else {
         return failed(codes::FILE, "the feed holds no commit");
     };
+    let newest = &entries[at];
+    let last = newest.commits.len() - 1;
     let to_place = match to {
         None => Place {
-            entry: 0,
+            entry: at,
             commit: last,
         },
         Some(rev) => match locate(entries, rev) {
