@@ -6,7 +6,7 @@ milestone: "Engine: in-house platform"
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -135,6 +135,10 @@ as it is, and 4271 deletes it there.
   ledger's recorder for each of the four platforms.
 - Integration: the PR's own run, which starts the matrix as it changes the
   gate.
+
+## Progress
+
+- The workflow, the ledger, the tests and the docs are written; next: the local checks, then the PR's run and the calibration dispatch.
 
 ## Completion notes
 
