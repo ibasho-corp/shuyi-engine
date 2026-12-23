@@ -204,3 +204,28 @@ fn what_is_no_package_is_refused() {
     archive::zip(&dir.path().join("out.zip"), &out).unwrap();
     assert!(refused("out.zip").contains("leads out of it"));
 }
+
+#[test]
+fn a_program_that_cannot_start_is_an_error_at_once() {
+    let from = Instant::now();
+    let limit = Duration::from_secs(20);
+    assert!(run(&mut Command::new("no/such/program"), limit).is_err());
+    assert!(from.elapsed() < limit);
+}
+
+/// Linux starts no program another process holds open for writing.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_program_still_held_open_is_started_once_it_is_let_go() {
+    let dir = Folder::new();
+    let program = dir.path().join("toy");
+    crate::test_exe::write_executable(&program, b"#!/bin/sh\nexit 3\n", 0o755);
+    let held = fs::OpenOptions::new().append(true).open(&program).unwrap();
+    let letting_go = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(300));
+        drop(held);
+    });
+    let ended = run(&mut Command::new(&program), TIME_LIMIT).unwrap();
+    assert_eq!(ended.and_then(|status| status.code()), Some(3));
+    letting_go.join().unwrap();
+}

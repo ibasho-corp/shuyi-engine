@@ -39,7 +39,7 @@ use shuyi_ui::storage::{MemoryStorage, Storage};
 use shuyi_ui::{Game, GameData, StoragePlace};
 
 use crate::log_sink::{self, Heard};
-use crate::{AppConfig, crash, facts, languages, pack_file, storage};
+use crate::{AppConfig, VoiceFiles, crash, facts, languages, pack_file, storage};
 
 /// The variable that asks for it: the report's file.
 const REPORT_VARIABLE: &str = "SHUYI_START_CHECK";
@@ -229,9 +229,7 @@ fn play<G: GameData>(
         if loading >= LOAD_FRAMES {
             return End::StillLoading;
         }
-        if loading > 1 {
-            std::thread::sleep(load_wait);
-        }
+        std::thread::sleep(load_wait);
     }
     let Some(game) = app.game() else {
         return End::NotLoaded;
@@ -425,7 +423,8 @@ pub(crate) fn run<G: GameData>(config: &AppConfig, start: Start<G>, asked: &Aske
     let code = report.exit_code();
     if let Err(e) = std::fs::write(&asked.report, report.text()) {
         log::error!(target: "platform", "{REPORT_VARIABLE}: {}: {e}", asked.report.display());
-        return if code == 101 { code } else { 2 };
+        // A panic's stays.
+        return code.max(2);
     }
     code
 }
@@ -445,7 +444,7 @@ fn run_plan<G: GameData>(
     let facts = facts
         .with_languages(&languages::system())
         .with_storage_place(StoragePlace::Folder(MEMORY_FOLDER.to_owned()));
-    let manifest = voice_manifest(config);
+    let manifest = voice_manifest(config.voices.as_ref());
     let start = start.before_load(move |setup| setup.voice_manifest = manifest);
     let side = |pixels: i32| u32::try_from(pixels).unwrap_or(1).max(1);
     let (width, height) = (side(config.window.width), side(config.window.height));
@@ -473,10 +472,10 @@ fn run_plan<G: GameData>(
     )
 }
 
-/// The text of the game's voice manifest, read as the shipped program reads
-/// it.
-fn voice_manifest(config: &AppConfig) -> Option<String> {
-    let voices = config.voices.as_ref()?;
+/// The text of the manifest of the game's `voices`, read as the shipped
+/// program reads it.
+fn voice_manifest(voices: Option<&VoiceFiles>) -> Option<String> {
+    let voices = voices?;
     let dir = crate::audio::voice::platform_voice_dir(voices.folder, voices.lang);
     let read = pin!(crate::read_voice_manifest(&dir, voices.manifest));
     // On native it reads the file at once, and waits on nothing.

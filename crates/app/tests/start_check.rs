@@ -70,6 +70,17 @@ fn load(mut setup: Setup, kind: &str) -> Result<Game<Toy>, String> {
     })
 }
 
+/// A logger of the game's own, which keeps the engine's out.
+struct NoLogger;
+
+impl log::Log for NoLogger {
+    fn enabled(&self, _: &log::Metadata<'_>) -> bool {
+        false
+    }
+    fn log(&self, _: &log::Record<'_>) {}
+    fn flush(&self) {}
+}
+
 /// Not a test of its own: the game's `main`, when a test asks for it.
 #[test]
 fn child() {
@@ -81,6 +92,9 @@ fn child() {
     let mut config = AppConfig::new(window, STORAGE, no_file, "atlas.png", sounds);
     config.crash = CrashReports::new("1.2.0");
     config.desktop_folder = DesktopFolder::MyGames("Start Check Toy");
+    if kind == "has a logger" {
+        ok(log::set_logger(&NoLogger));
+    }
     let start = Start::new(Card::text("Toy"), look, move |setup| load(setup, &kind));
     run_app(config, start);
     unreachable!("a start without a window exits");
@@ -200,6 +214,13 @@ fn a_pack_missing_of_another_stamp_or_changed_fails_and_the_report_says_which() 
         report.contains("start-check-none.pack, aren't beside the program"),
         "{report}"
     );
+
+    assert!(report.contains("errors: 1\n"), "{report}");
+    // The same where the game has a logger of its own.
+    let mut run = Run::new("has a logger").set(PACK, "start-check-none");
+    let (code, report) = run.run();
+    assert_eq!(code, Some(1), "{report}");
+    assert!(report.contains("errors: 1\n"), "{report}");
 
     let other = Pack::new("other", "toy 0", false);
     let (code, report) = Run::new("plays").set(PACK, &other.name).run();

@@ -205,6 +205,18 @@ fn a_load_that_fails_plays_nothing_and_one_that_waits_is_given_time() {
     assert_eq!((end, heard), (End::StillLoading, LOAD_FRAMES + 1));
 }
 
+#[test]
+fn the_voice_manifest_is_read_as_the_shipped_program_reads_it() {
+    assert_eq!(voice_manifest(None), None);
+    let dir = folder(&[]);
+    std::fs::create_dir(dir.path().join("en")).unwrap();
+    std::fs::write(dir.path().join("en/voice.ron"), "(clips: {})").unwrap();
+    let beside: &'static str = dir.path().display().to_string().leak();
+    let read = |manifest| voice_manifest(Some(&VoiceFiles::new(beside, "en", manifest)));
+    assert_eq!(read("voice.ron").as_deref(), Some("(clips: {})"));
+    assert_eq!(read("none.ron"), None);
+}
+
 /// A report of a run that ended as `end` says, with nothing wrong.
 fn report(end: End) -> Report {
     Report {

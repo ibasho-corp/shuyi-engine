@@ -50,7 +50,7 @@ case "$target" in
     root=$(pwd)
     parent="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/new-game"
     mkdir -p "$parent"
-    (cd "$parent" && cargo run -q --manifest-path "$root/Cargo.toml" -p shuyi-cli -- new demo --template grid --engine-path "$root" --no-input)
+    cargo shuyi new "$parent/demo" --template grid --engine-path "$root" --no-input
     (cd "$parent/demo" && cargo run -q --manifest-path "$root/Cargo.toml" -p shuyi-cli -- export "$target" --release)
     made=$(sed -n 's/^  "package": "\(.*\)",\{0,1\}\r\{0,1\}$/\1/p' "$parent/demo/dist/export/$target/export-report.json" | head -n 1)
     env -u DISPLAY -u WAYLAND_DISPLAY cargo shuyi try-package "$parent/demo/dist/export/$target/$made"

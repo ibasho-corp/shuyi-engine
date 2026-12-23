@@ -455,7 +455,7 @@ jobs:
       fail-fast: false
       matrix:
         target: [windows, macos]
-        exclude: []
+        exclude: ${{ github.event_name == 'push' && fromJSON('[]') || fromJSON('[{"target":"macos"}]') }}
     uses: ./.github/workflows/export.yml
     with:
       target: ${{ matrix.target }}
