@@ -236,7 +236,8 @@ What was started, beside the tests:
 - Hello, Grid's release package on Windows (by hand), and on Linux with no
   display and macOS in CI (the draft's run, https://github.com/ibasho-corp/shuyi-engine/actions/runs/51452070510): passed, 60 frames, the
   screen `title`.
-- A new `grid` game's release package: passed on Windows and macOS in that run; on Linux not yet (its run is still to come)
+- A new `grid` game's release package: passed on Windows and macOS in that run,
+  and on Linux with no display in the next (https://github.com/ibasho-corp/shuyi-engine/actions/runs/51457779285). A temporary part of `ci.sh` made it; CI keeps Hello, Grid's alone
 - On Windows, Hello, Grid with its pack deleted: exit 1, naming the pack.
   With bytes changed in its font and tiles it exits 101, not 1: that game
   panics by design when its files don't load. The report names the refused
