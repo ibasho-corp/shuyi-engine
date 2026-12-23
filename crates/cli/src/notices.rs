@@ -534,13 +534,15 @@ fn crate_work(package: &Package) -> Work {
                 .then(|| format!("https://crates.io/crates/{}", package.name))
         })
         .unwrap_or_default();
+    // Each engine crate holds copies of the engine's two (`cargo xtask
+    // check-publish`): the texts are named as the engine's, once for all.
+    if package.repository.as_deref() == Some(ENGINE_REPOSITORY) {
+        work.texts = engine_texts();
+        return work;
+    }
     work.texts = license_files(package);
     if work.texts.is_empty() {
-        work.texts = if package.repository.as_deref() == Some(ENGINE_REPOSITORY) {
-            engine_texts()
-        } else {
-            written_texts(&work.license, &package.authors)
-        };
+        work.texts = written_texts(&work.license, &package.authors);
     }
     work
 }
