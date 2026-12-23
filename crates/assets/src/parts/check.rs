@@ -127,8 +127,8 @@ impl Found<'_> {
         self.errors.push(e);
     }
 
-    /// Reports each of `repeats`, a key a map of `source` writes twice, but the key
-    /// greys', which [`Self::keys`] reports by their value.
+    /// Reports each of `repeats`, a key a map of `source` writes twice, but
+    /// the key greys', which [`Self::keys`] reports by their value.
     fn repeats(&mut self, source: &str, repeats: &[RepeatedKey]) {
         if repeats.is_empty() {
             return;
