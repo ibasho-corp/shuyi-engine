@@ -16,6 +16,10 @@ The workflow is `.github/workflows/release.yml`
   mixes two releases.
 - The release workflow runs `cargo publish --workspace --locked`, and cargo
   publishes the crates in their dependency order.
+- A package holds only its crate's folder. What `shuyi-cli` embeds from
+  outside it (the template, the skill pack, the docs) is copied into
+  `crates/cli/.package/` by `cargo xtask package-files`, before anything
+  packages the crates; git ignores the copies.
 - The version and `CHANGELOG.md` change at release time only: the
   version is chosen from the `Breaking:` lines since the last tag, and
   `cargo xtask changelog` writes `CHANGELOG.md`. A ticket's PR edits
@@ -76,12 +80,14 @@ A pushed tag `vX.Y.Z` runs `release.yml`. A failure stops it there:
    crates' names on crates.io. Every other gate ran in that CI, which
    `game-green` requires.
 2. The files are built from nothing, with no cache, and `package` runs
-   `cargo publish --dry-run`. `draft` writes one `SHA256SUMS`, attests every
+   `cargo publish --dry-run`, which compiles every crate from its own
+   package. `draft` writes one `SHA256SUMS`, attests every
    file it lists, and uploads them to a draft. Anyone can check a file:
    `gh attestation verify <file> --repo ibasho-corp/shuyi-engine`.
 3. `publish` waits for the `release` environment's reviewer, gets a
-   short-lived token through crates.io's trusted publishing, and publishes
-   the crates. No crates.io token is stored.
+   short-lived token through crates.io's trusted publishing, and uploads
+   the crates `package` compiled. It compiles nothing beside the token. No
+   crates.io token is stored.
 4. `public` checks that the draft still holds the attested files, then
    makes it public. `installs` runs both install scripts and `cargo
    binstall --dry-run` against it.
@@ -98,8 +104,6 @@ of its name fails. When a run stopped:
   ones:** delete what is left of it, then run every job again (`gh run
   rerun <id>`). It makes a new draft, and `publish` leaves out the crates
   that are out already.
-
-Until 4247, `package` passes `--no-verify`.
 
 ## Rehearsing a release
 

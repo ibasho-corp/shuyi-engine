@@ -443,11 +443,11 @@ cargo xtask check-publish [--order | --index]
     shows (description, keywords, categories, readme, documentation), and
     its folder holds its README and the root's two license files.
 
-== package-files | engine
+== package-files | you | engine
 cargo xtask package-files
     Copy what shuyi-cli embeds from outside its folder (the template, the
-    skill pack, the docs' corpus) into crates/cli/package/, which git
-    ignores and shuyi-cli's package holds (ADR-0152 §6). CI and the release
+    skill pack, the docs' corpus) into crates/cli/.package/, which git
+    ignores and shuyi-cli's package holds (ADR-0258). CI and the release
     run it before they package the crates.
 
 == check-modules | you

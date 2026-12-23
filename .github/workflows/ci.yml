@@ -344,7 +344,7 @@ jobs:
       # that isn't published, fails here, and so does one that needs a
       # patch of the root's to resolve (ADR-0252). Each is compiled from
       # its package alone, in a folder outside this checkout, so a file read
-      # from outside a crate fails here too (ADR-0152 §6). --allow-dirty:
+      # from outside a crate fails here too (ADR-0258). --allow-dirty:
       # cargo calls the copies package-files makes dirty, as git ignores
       # them; the first line holds the rest of the checkout to clean.
       - name: Package the engine crates together

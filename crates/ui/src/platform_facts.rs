@@ -382,7 +382,10 @@ mod tests {
         assert!(deck.can_quit());
         assert!(!deck.windowed && !deck.pointer && deck.touch);
         assert_eq!(deck.keyboard, Keyboard::Absent);
-        let playdate = facts("playdate", include_str!("../../assets/targets/playdate.ron"));
+        let playdate = facts(
+            "playdate",
+            include_str!("../../assets/targets/playdate.ron"),
+        );
         assert!(!playdate.can_quit() && !playdate.windowed);
         assert!(!playdate.pointer && !playdate.touch);
         assert_eq!(playdate.keyboard, Keyboard::Absent);

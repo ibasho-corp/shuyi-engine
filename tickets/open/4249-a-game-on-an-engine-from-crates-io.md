@@ -121,9 +121,10 @@ None.
 
 **Out (do not do):**
 - Putting files inside the crates' packages so that they build (4247).
-  - **Either order with 4247:** if 4247 is done, the test's registry
-    holds the packages CI builds; if not, it holds packages made with
-    `--no-verify`, and `shuyi` itself runs from the checkout.
+  - **From 4247 (done):** the test's registry holds packages made as CI
+    makes them: `cargo xtask package-files`, then `cargo package
+    --allow-dirty` (ADR-0258). `shuyi-cli`'s package holds
+    `docs/modules.ron` as `.package/files/modules.ron`; `shuyi`'s holds none.
 - Moving a game from one version to the next (2523's skill, 2517's
   rewrite of files).
 - `shuyi add <crate>@<version>` for an outside module (2526).

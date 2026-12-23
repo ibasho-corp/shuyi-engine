@@ -346,7 +346,10 @@ impl Catalog {
         Ok(Self {
             root: PathBuf::new(),
             concerns,
-            modules: modules_of_features(include_str!(concat!(env!("OUT_DIR"), "/shuyi-features.toml")))?,
+            modules: modules_of_features(include_str!(concat!(
+                env!("OUT_DIR"),
+                "/shuyi-features.toml"
+            )))?,
             skills: Pack::embedded(),
         })
     }

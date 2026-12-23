@@ -10,14 +10,14 @@ repository.workspace = true
 documentation = "https://docs.rs/shuyi-cli"
 keywords = ["game", "engine", "2d", "cli", "mcp"]
 categories = ["game-engines", "command-line-utilities", "development-tools"]
-# `package/` holds the copies of what it embeds from outside this folder,
-# which git ignores and only an `include` packages (ADR-0152 §6). The tests
+# `.package/` holds the copies of what it embeds from outside this folder,
+# which git ignores and only an `include` packages (ADR-0258). The tests
 # read the repository, so they stay out.
 include = [
     "/build.rs",
     "/build/**",
     "/errors/**",
-    "/package/**",
+    "/.package/**",
     "/schemas/**",
     "/src/**",
     "/toy/**",

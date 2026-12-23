@@ -234,10 +234,7 @@ fn pages_are_never_bigger_than_a_targets_texture_limit() {
             .unwrap()
     };
     let web = profile("web.ron", include_str!("../../targets/web.ron"));
-    let desktop = profile(
-        "desktop.ron",
-        include_str!("../../targets/desktop.ron"),
-    );
+    let desktop = profile("desktop.ron", include_str!("../../targets/desktop.ron"));
     assert_eq!(web.display.max_texture_side, 2048);
     assert_eq!(desktop.display.max_texture_side, MAX_SIDE);
     let atlas = AtlasBuilder::new("big", 8192)

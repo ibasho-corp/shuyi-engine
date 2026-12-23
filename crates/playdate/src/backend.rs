@@ -30,8 +30,7 @@ pub const MENU_TITLE: &str = "system_menu.";
 /// The profile of the target, `shuyi-assets`' own: the numbers here are
 /// its, never typed twice.
 fn profile() -> TargetProfile {
-    builtin("playdate")
-        .unwrap_or_else(|errors| panic!("targets/playdate.ron: {errors:?}"))
+    builtin("playdate").unwrap_or_else(|errors| panic!("targets/playdate.ron: {errors:?}"))
 }
 
 /// The game's baked pack in the `.pdx` of `sdk`, read whole into the heap and

@@ -2,7 +2,7 @@
 
 What `shuyi export windows`, `linux` and `macos` make, what each runs
 on, and how to make the Linux one by hand. All three run the `desktop`
-target profile ([`targets/desktop.ron`](../../targets/desktop.ron)):
+target profile ([`targets/desktop.ron`](../../crates/assets/targets/desktop.ron)):
 there is no profile per system or per processor, and `export` runs
 `check --target desktop` before it builds any of them. The operation
 itself is in [`contract.md`](../contract.md) (`export`).

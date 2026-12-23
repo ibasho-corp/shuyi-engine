@@ -5,7 +5,7 @@
 //!
 //! In a checkout they are read where they are. This crate's package holds
 //! no file from outside its folder, so there they are read from the copies
-//! `cargo xtask package-files` made in `package/` before it was packaged.
+//! `cargo xtask package-files` made in `.package/` before it was packaged.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -29,7 +29,7 @@ fn main() {
     assert!(
         checkout || package.is_dir(),
         "this package of shuyi-cli has no `{PACKAGE}/`: `cargo xtask package-files` makes it \
-         before `cargo package` (ADR-0152)"
+         before `cargo package` (ADR-0258)"
     );
     let out = std::env::var_os("OUT_DIR").map_or_default(PathBuf::from);
     for folder in folders() {

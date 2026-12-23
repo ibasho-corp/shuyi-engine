@@ -1,6 +1,6 @@
 //! `cargo xtask package-files`: copies what `shuyi-cli` embeds from outside
-//! its folder into `crates/cli/package/`, so that its package holds it
-//! (ticket 4247, ADR-0152 §6).
+//! its folder into `crates/cli/.package/`, so that its package holds it
+//! (ticket 4247, ADR-0258).
 //!
 //! A package holds only its crate's folder. The folders and files are the
 //! ones `crates/cli/build/embedded.rs` lists, which `build.rs` embeds from
@@ -19,7 +19,7 @@ mod embedded;
 #[path = "../../cli/src/contract/docs/example_text.rs"]
 mod example_text;
 
-/// Writes the copies of the repository `root` into its `crates/cli/package/`,
+/// Writes the copies of the repository `root` into its `crates/cli/.package/`,
 /// and says how many files it wrote.
 pub fn run(root: &Path) -> Result<usize, String> {
     write(root, &root.join(CLI).join(embedded::PACKAGE))

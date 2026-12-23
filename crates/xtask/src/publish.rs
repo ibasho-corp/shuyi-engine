@@ -326,7 +326,7 @@ pub fn check(workspace: &Workspace) -> Vec<String> {
             manifest
                 .lacks
                 .iter()
-                .map(|lack| format!("{name} {lack} ({ADR} §6)")),
+                .map(|lack| format!("{name} {lack} (ADR-0258)")),
         );
         for dep in &manifest.deps {
             let is_member = workspace.members.contains_key(&dep.name);

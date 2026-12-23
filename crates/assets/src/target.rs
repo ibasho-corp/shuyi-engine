@@ -605,10 +605,7 @@ pub(crate) mod tests {
             let profile = builtin(id).unwrap();
             assert_eq!(profile.id, *id);
             let file = format!("targets/{id}.ron");
-            assert_eq!(
-                Ok(profile),
-                TargetProfile::from_source(&file, id, source)
-            );
+            assert_eq!(Ok(profile), TargetProfile::from_source(&file, id, source));
         }
     }
 

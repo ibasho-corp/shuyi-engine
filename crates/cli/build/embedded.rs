@@ -1,4 +1,4 @@
-//! What `shuyi` embeds from outside this crate's folder (ADR-0152 §6): the
+//! What `shuyi` embeds from outside this crate's folder (ADR-0258): the
 //! folders `shuyi_embed::files!` names, and single files. One list for
 //! three readers, each including this file by `#[path]`: `build.rs`, which
 //! embeds them from the checkout, or from [`PACKAGE`] in this crate's
@@ -11,8 +11,8 @@ use std::path::Path;
 use super::example_text::example_text;
 
 /// The folder of this crate that holds the copies its package carries:
-/// ignored by git, made by `cargo xtask package-files`, never by hand.
-pub const PACKAGE: &str = "package";
+/// hidden from the repository's checks and ignored by git, made by `cargo xtask package-files`, never by hand.
+pub const PACKAGE: &str = ".package";
 
 /// Where [`PACKAGE`] keeps [`FILES`], beside a folder for each table.
 pub const PACKAGE_FILES: &str = "files";

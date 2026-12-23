@@ -165,8 +165,8 @@ fn an_example_without_publish_false_fails() {
 fn a_path_only_normal_or_build_dependency_on_an_engine_crate_fails() {
     for section in ["dependencies", "build-dependencies"] {
         let ui = format!(
-            "[package]\nversion.workspace = true\npublish.workspace = true\n[{section}]\n\
-             shuyi-core = {{ path = \"../core\" }}\n"
+            "{}\n[{section}]\nshuyi-core = {{ path = \"../core\" }}\n",
+            UI.split("\n[dependencies]").next().unwrap()
         );
         let kind = section.strip_suffix("-dependencies").unwrap_or("normal");
         assert_eq!(

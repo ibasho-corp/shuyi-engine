@@ -1,6 +1,6 @@
 # The web build
 
-the browser build ([`targets/web.ron`](../../targets/web.ron)): a game's `shuyi export web` package, a zip with `index.html` at its root, run in a browser. How the page is made and checked is in [`crates/cli/web/README.md`](../../crates/cli/web/README.md).
+the browser build ([`targets/web.ron`](../../crates/assets/targets/web.ron)): a game's `shuyi export web` package, a zip with `index.html` at its root, run in a browser. How the page is made and checked is in [`crates/cli/web/README.md`](../../crates/cli/web/README.md).
 
 ## Budgets
 

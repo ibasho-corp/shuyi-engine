@@ -141,7 +141,10 @@ pub const FILES: [EngineFile; 4] = [
         license: "Zlib",
         text: (
             "crates/app/SDL_GameControllerDB-LICENSE.txt",
-            include_str!(concat!(env!("OUT_DIR"), "/SDL_GameControllerDB-LICENSE.txt")),
+            include_str!(concat!(
+                env!("OUT_DIR"),
+                "/SDL_GameControllerDB-LICENSE.txt"
+            )),
         ),
         builds: &[Build::Native],
         within: Some("gilrs"),

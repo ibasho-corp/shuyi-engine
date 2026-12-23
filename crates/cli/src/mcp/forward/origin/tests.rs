@@ -125,6 +125,53 @@ fn the_inputs_cover_what_the_build_reads() {
     }
 }
 
+/// The tables this build embeds from the checkout are what `package-files`
+/// copies for a package to embed: both answer alike.
+#[test]
+fn a_package_embeds_what_the_checkout_does() {
+    let top = repository();
+    let tables: [(&str, &[(&str, &[u8])]); 6] = [
+        ("templates", shuyi_embed::files!("templates")),
+        ("skills", shuyi_embed::files!("skills")),
+        ("learn", shuyi_embed::files!("learn")),
+        ("snippets", shuyi_embed::files!("snippets")),
+        ("tutorial", shuyi_embed::files!("tutorial")),
+        ("examples", shuyi_embed::files!("examples")),
+    ];
+    let folders = embedded::folders();
+    assert_eq!(folders.len(), tables.len());
+    for (folder, (name, table)) in folders.iter().zip(tables) {
+        assert_eq!(folder.table, name);
+        assert_ne!(name, embedded::PACKAGE_FILES, "the single files' folder");
+        let mut copied = Vec::new();
+        for entry in folder.walk(&top).unwrap().files {
+            if let Some(content) = folder.content(&entry).unwrap() {
+                copied.push((entry.path, content));
+            }
+        }
+        let paths = |(path, _): &(String, Vec<u8>)| path.clone();
+        assert_eq!(
+            copied.iter().map(paths).collect::<Vec<_>>(),
+            table.iter().map(|(path, _)| *path).collect::<Vec<_>>(),
+            "{name}"
+        );
+        for ((path, content), (_, embedded)) in copied.iter().zip(table) {
+            assert!(content == embedded, "{name}: {path}");
+        }
+    }
+}
+
+/// The copies' folder is in the package, though git ignores it.
+#[test]
+fn the_manifest_packages_the_copies_git_ignores() {
+    let top = repository();
+    let package = embedded::PACKAGE;
+    let manifest = fs::read_to_string(top.join("crates/cli/Cargo.toml")).unwrap();
+    assert!(manifest.contains(&format!("\"/{package}/**\"")));
+    let ignored = fs::read_to_string(top.join(".gitignore")).unwrap();
+    assert!(ignored.contains(&format!("\n/crates/cli/{package}/\n")));
+}
+
 #[test]
 fn a_builds_output_is_no_input_only_where_its_table_skips_it() {
     assert!(built("examples/hello/target/"));

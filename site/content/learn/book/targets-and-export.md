@@ -21,7 +21,7 @@ the engine that talks to that machine's window, files and sound. A game that nee
 a target has doesn't export there, and the tools say why before anyone builds for it.
 
 The profiles are the engine's
-[`targets/`](https://github.com/ibasho-corp/shuyi-engine/tree/main/targets) folder: `desktop`
+[`targets/`](https://github.com/ibasho-corp/shuyi-engine/tree/main/crates/assets/targets) folder: `desktop`
 (Windows, Linux and macOS), `web` and `steam-deck` on the macroquad backend, and `playdate`
 for its own backend, with phones and the Switch planned.
 

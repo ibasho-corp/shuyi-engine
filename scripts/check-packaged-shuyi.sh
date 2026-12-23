@@ -2,7 +2,7 @@
 # Runs the `shuyi` that `cargo package --target-dir <folder>` compiled from
 # shuyi-cli's own package, in a temporary folder with no checkout around it:
 # `new`, `docs` and `modules` answer from what the package holds (ticket
-# 4247, ADR-0152 §6). First, that the package holds the files most easily
+# 4247, ADR-0258). First, that the package holds the files most easily
 # lost.
 #
 #   bash scripts/check-packaged-shuyi.sh <the folder given to --target-dir>
@@ -13,7 +13,7 @@ crate=$(ls "$packages"/shuyi-cli-*.crate)
 
 held=$(tar -tzf "$crate")
 for file in \
-  package/skills/shuyi-input/SKILL.md \
+  '\.package/skills/shuyi-input'/SKILL.md \
   errors/SH0001.md \
   '.*/\.cargo/config\.toml' \
   '.*/\.github/workflows/.*' \
