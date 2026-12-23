@@ -105,7 +105,7 @@ impl<T: Serialize + DeserializeOwned + Clone + 'static> AnyResource for Slot<T> 
     }
 
     fn load(&self, text: &str) -> Result<Box<dyn AnyResource>, String> {
-        let value = shuyi_assets::parse_ron::<T>("", text).map_err(|e| e.message)?;
+        let value = shuyi_assets::ron::parse_ron_value::<T>("", text).map_err(|e| e.message)?;
         Ok(Box::new(Self(Some(RefCell::new(value)))))
     }
 

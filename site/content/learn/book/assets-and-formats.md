@@ -134,8 +134,8 @@ every kind whose formats know it, and says what it read.
 ## When a file is wrong
 
 A broken file should never crash a game, or be half read. A format finds each problem
-and says where it is, and the tools say how to fix it. These are real messages from
-Moon Garden's `garden.ron`. A **problem code**, like `SH2001`, has a page of its own
+and says where it is, and the tools say how to fix it. Most of these are real messages
+from Moon Garden's `garden.ron`. A **problem code**, like `SH2001`, has a page of its own
 that `cargo shuyi explain SH2001` prints.
 
 The wrong type, `grow_percent: "lots"`:
@@ -162,6 +162,13 @@ A forgotten closing `)`:
 
 ```text
   files/garden.ron:10:1: error[SH2001]: Unexpected end of RON
+```
+
+A key given twice in one map, an easy slip at the end of a long file. Here `wall` is a
+colour of a `palette.ron`:
+
+```text
+  files/palette.ron:40:5: error[SH2009]: the key "wall" is written twice, here and on line 4: keep one
 ```
 
 The check `read_plan` makes by hand, which knows the file and not the line:

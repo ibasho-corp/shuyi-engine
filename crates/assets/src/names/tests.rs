@@ -270,7 +270,23 @@ fn bad_ids_are_reported() {
 fn duplicate_ids_are_reported() {
     assert_eq!(
         errors("{\n    \"king\": \"Osgar\",\n    \"king\": \"Brun\",\n}"),
-        ["n.ron:2: name id \"king\" is listed more than once"]
+        ["n.ron:3:5: name id \"king\" is listed more than once"]
+    );
+    // Two on one line, and a space before the colon.
+    assert_eq!(
+        errors("{\"a\": \"X\", \"a\" : \"Y\"}"),
+        ["n.ron:1:12: name id \"a\" is listed more than once"]
+    );
+}
+
+#[test]
+fn a_repeated_id_is_reported_beside_the_other_problems() {
+    assert_eq!(
+        errors("{\n    \"a\": \"X\",\n    \"b\": \" \",\n    \"a\": \"Y\",\n}"),
+        [
+            "n.ron:4:5: name id \"a\" is listed more than once",
+            "n.ron:3: name \"b\" is empty",
+        ]
     );
 }
 

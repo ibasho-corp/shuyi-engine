@@ -752,7 +752,7 @@ fn generated(lists: &[(u8, bool)], rows: u8, extra: Option<(usize, u8)>) -> Part
         parts,
         kinds: BTreeMap::from([("k".to_owned(), kind)]),
     };
-    assert_eq!(check::problems(&def, "x.ron", ""), []);
+    assert_eq!(check::problems(&def, "x.ron", "", &[]), []);
     let images = ImageTable::new([("x.png", ImageInfo::new(8, 8))].into());
     def.resolve("x.ron", "", &images).unwrap()
 }

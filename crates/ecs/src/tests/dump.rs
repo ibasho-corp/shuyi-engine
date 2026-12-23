@@ -303,6 +303,30 @@ struct Uni {
     café: u8,
 }
 
+/// A component that holds a map.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct Bag {
+    items: alloc::collections::BTreeMap<u8, u8>,
+}
+
+/// A dump is the engine's own text, so a load doesn't look for a key
+/// written twice in its values, as `parse_ron` does: here the last stands.
+#[test]
+fn a_load_doesnt_look_for_repeated_keys_in_a_component() {
+    let mut saved = world();
+    saved.register::<Bag>("bag");
+    let items = [(1, 5), (2, 6)].into();
+    let entity = saved.spawn((Bag { items },));
+    let text = dump(&saved);
+    assert!(text.contains("{1: 5, 2: 6}"), "{text}");
+    let mut back = world();
+    back.register::<Bag>("bag");
+    back.load(&text.replace("{1: 5, 2: 6}", "{1: 5, 1: 6}"))
+        .unwrap_or_else(|e| panic!("{e}"));
+    let bag = back.get::<Bag>(entity).unwrap();
+    assert_eq!(bag.items.get(&1), Some(&6));
+}
+
 #[test]
 fn a_component_with_a_unicode_field_dumps_and_loads_back() {
     let mut world = world();

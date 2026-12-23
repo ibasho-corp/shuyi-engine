@@ -89,7 +89,7 @@ use crate::fnv::Hasher;
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat, join};
 use crate::image::{Image, ImageId, ImageInfo, ImageRect, ImageTable};
 use crate::palette::parse_hex;
-use crate::ron::parse_ron_implicit_some;
+use crate::ron::parse_ron_repeats_implicit_some;
 
 mod check;
 #[cfg(test)]
@@ -193,8 +193,9 @@ impl PartsDef {
     /// Parses `source`, the file shown as `file`, and checks it alone.
     /// Reports every problem, each at its line when the file shows it.
     pub fn from_source(file: &str, source: &str) -> Result<Self, Vec<ContentError>> {
-        let def: Self = parse_ron_implicit_some(file, source).map_err(|e| vec![e])?;
-        let errors = check::problems(&def, file, source);
+        let (def, repeats): (Self, _) =
+            parse_ron_repeats_implicit_some(file, source).map_err(|e| vec![e])?;
+        let errors = check::problems(&def, file, source, &repeats);
         if errors.is_empty() {
             Ok(def)
         } else {
