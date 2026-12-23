@@ -65,9 +65,9 @@ None.
 - `GameData::nine_slice`'s doc lists the boxes that wear `"panel"`: add
   these two. `Ctx::focus_row`'s doc says that a menu in the text look isn't
   handed over, since a `FocusRow` holds cells.
-- **Either order with 4116:** if 4116 is done, the new kind's look is a row
-  of its `PanelKind::engine_look`, and `run/glyph.rs` calls that. If not,
-  build it in `run/glyph.rs` as today, and 4116 moves it into its table.
+- **Either order with 4116:** if 4116 is done, the new kind's look is built
+  from its two presets; if not, build it in `run/glyph.rs` as today, and
+  4116 moves it onto its presets.
 
 **Out (do not do):**
 - A dimmed screen under the overlays, and more rows in the pause menu

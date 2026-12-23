@@ -66,6 +66,9 @@ None.
 - `docs/contract.md`: the field, and the wrong sentence about `SHUYI_PERF`.
 - `skills/shuyi-perf/SKILL.md`, step 1: read `slowest`, then play to that
   frame (`--frames`) and look at it with `frame-png`.
+- **Either order with 3788:** if 3788 is done, its `perf` default already
+  answers `slowest`, as this ticket describes it, so nothing is added
+  twice; if not, nothing to do (3788 reads it).
 
 **Out (do not do):**
 - Comparing two traces (4069 does it).

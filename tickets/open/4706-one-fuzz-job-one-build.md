@@ -59,6 +59,8 @@ None.
   corpora already kept are still read.
 - An ADR amending ADR-0172 §1; `docs/formats.md`'s *Fuzzing* where it
   says how the job runs; the `fuzz` row of `tools/ci-jobs.ron` (228 s).
+- **Either order with 2648:** if 2648 is done, its fuzz target joins the
+  list; if not, nothing to do (2648 adds it).
 
 **Out (do not do):**
 - What a target does, its limits, or the nightly.

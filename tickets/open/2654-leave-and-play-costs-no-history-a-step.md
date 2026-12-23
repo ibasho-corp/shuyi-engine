@@ -80,7 +80,8 @@ None.
   setting, and a load test that raises `per_ip` raises this.
 - **Either order with 2005:** if 2005 is done, `shuyi-net` wasn't in that
   release, and this ticket's PR says the crate may publish in the next
-  one; if not, nothing to do (2005 publishes it with the rest).
+  one; if not, 2005 publishes it with the rest
+  once this is in, and leaves it out while it isn't.
 
 **Out (do not do):**
 - The month's budget of bytes and `Director::set_open` (2640).

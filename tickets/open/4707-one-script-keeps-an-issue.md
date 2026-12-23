@@ -53,6 +53,9 @@ None.
 - `long-run` closes its issue when a later run passes. A leak that is
   fixed leaves an open issue behind today.
 - A test with a stub `gh`.
+- **Either order with 2619:** if 2619 is done, its workflow calls
+  `scripts/keep-issue.sh`, and assigns `Zafnok` after the call; if not,
+  nothing to do (2619 does it).
 
 **Out (do not do):**
 - Closing the `advisory` issue on a green run: the weekly check reads the

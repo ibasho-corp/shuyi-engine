@@ -793,7 +793,7 @@ Nick ran a sweep of the engine through Lauren Tan's four "delusional" prompts. T
 | ------ | ---- |
 | 2426 | shuyi-app's KeyCode-to-Key map and its test inverse come from one key_table! macro |
 | 2652 | ServerConfig, DirectorConfig and Proxy derive Deserialize, and the server's three RON mirror structs go |
-| 3830 | The trivial with_<field> setters of shuyi-assets, core, net, server, app, platform, sound and alloc-count come from with_fields! |
+| 3830 | The trivial with_<field> setters of shuyi-assets, core, net, server, app and platform come from with_fields! |
 | 3832 | shuyi-assets' format ceremony comes from macros: binary formats through one macro (PNG into codec_formats!), one-line TextFormats, shared impls for phantom-typed formats |
 | 3834 | One decoder conformance matrix in shuyi-sound: every Source contract check runs on WAV, Ogg, FLAC and MP3 |
 | 3835 | The sound-out probe counters are one OutputReport snapshot, not three layers of forwarding getters |
@@ -821,7 +821,7 @@ Nick ran a sweep of the engine through Lauren Tan's four "delusional" prompts. T
 | Ticket | What |
 | ------ | ---- |
 | 2195 | Every shuyi-core serde type whose JSON shape is hand-written or set by attributes conforms to its own schema |
-| 2423 | Model-test every held-input store across suspend, resume, focus loss and a keymap change, at InputState and through the Harness |
+| 2423 | A pad button let go while the game isn't listening no longer sticks: every held-input store, the pads' among them, model-tested across suspend, resume, focus loss and a keymap change |
 | 2424 | A skipped web frame never turns a press cut short by a focus loss into a click: a property over Held::take_input and every order of skipped and run polls |
 | 2425 | A model-based property of Ctx's keyboard layout across profiles, settings changes, keymap reloads and a relaunch, and a saved layout the keymap lacks no longer erased |
 | 3378 | Property and state-machine tests for shuyi-sound-out's stream rules: Quiet's pacing, the Lead of silence, the Stall watch, TellOnce, Retry and buffer_size |

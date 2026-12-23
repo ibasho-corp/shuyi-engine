@@ -23,7 +23,7 @@ Many of the engine's functions panic on a mistake of their caller and say
 so under `# Panics`. The panic's place is the engine's own line, which the
 author of a game can't edit:
 
-- `ctx.text("menu.strat")`: `crates/ui/src/ctx.rs:1075`;
+- `ctx.text("menu.begin")`: `crates/ui/src/ctx.rs:1075`;
 - `h.keys("Entre")` in a game's test: `crates/platform/src/harness.rs:492`;
 - a component never registered: `crates/ecs/src/world.rs:221`;
 - a bad story variable name: `crates/core/src/story.rs:326`.

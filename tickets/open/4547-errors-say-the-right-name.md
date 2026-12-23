@@ -35,7 +35,7 @@ spelling" (`crates/cli/src/contract/codes.rs:531`,
 Where names are listed (`keymap.rs:1399`, `crates/ui/src/text.rs:93`),
 they are in declaration order and the likely one isn't pointed out. A
 misspelt action gives two errors that don't know of each other: `unknown
-action "Confrim"` and `missing action "Confirm"`.
+action "Confirms"` and `missing action "Confirm"`.
 
 One error of another kind has the same fault. `Is("/scene/data/outcome",
 "\"Won\"")` in a `play.ron` fails with `/scene/data/outcome is "Won", not
@@ -122,7 +122,7 @@ crate; if not, change it in `crates/cli/src/`.
 
 - [ ] In a new grid game, a legend with `"wal"` fails `check` with a
       message that says `did you mean "wall"?` and lists the terrains.
-- [ ] A keymap with `"Confrim"` for `"Confirm"` names `Confirm` in the
+- [ ] A keymap with `"Confirms"` for `"Confirm"` names `Confirm` in the
       unknown action's error, in a layout and in `pad`.
 - [ ] Guard: a test fails when `codes::UNKNOWN_NAME` is given anywhere in
       the engine's crates outside the constructor and a short list of

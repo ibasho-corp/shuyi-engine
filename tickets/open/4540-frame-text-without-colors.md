@@ -83,6 +83,8 @@ None.
 - `docs/contract.md` (the frame, `verify`'s `found`), the `shuyi-test`
   skill, the schemas and `versions.json`; a `Behaviour:` line. The worker
   searches the game for tests that read colors from `run --json` first.
+- **Either order with 3788:** if 3788 is done, its changed rows are taken
+  from this text; if not, nothing to do (3788 reads it).
 
 **Out (do not do):**
 - `Harness::snapshot`, `GlyphBuffer::to_snapshot` and every golden.

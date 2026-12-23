@@ -130,6 +130,10 @@ None.
   lines apart).
 - **For the game:** no API change (ADR-0038 §6: no `Breaking:` line). No
   template file changes, so no made game changes.
+- **Either order with 2543:** if 2543 is done, `check-keys` still stands
+  in the `gates` job's list, so the test here is written on that list as
+  it is; if not, write the test on today's lists, and 2543 checks that it
+  still passes.
 
 **Out (do not do):**
 - Changing which gates a game runs.

@@ -97,10 +97,12 @@ None.
   reserves from the two parts).
 - **Either order with 4178:** if 4178 is done, the test of a cut runs with
   the cut voices still in their ramp; if not, nothing to do.
+- **Either order with 3017:** if 3017 is done, `make_room` takes the
+  smallest of `max_voices`, the target's `channels` and `MOST_COPIES`; if
+  not, nothing to do (3017 keeps the target's limit in its smaller-of).
 
 **Out (do not do):**
 
-- A limit read from the target's profile (3017 does it, parked).
 - A start refused because the command ring or the boxes are full (3373
   does it).
 - `STREAMS`, `COMMANDS`, `JOBS`, `SOUNDS`.

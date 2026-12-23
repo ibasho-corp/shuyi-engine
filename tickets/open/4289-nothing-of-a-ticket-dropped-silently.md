@@ -49,7 +49,7 @@ drop text. The done-ticket lint reads the same function, so a
   never ready, since `ready.rs:68` wants `todo`. The same goes for a blank
   `title`, `type`, `milestone`, `model`, `effort` or `nick_input`, and for
   `model: [x]`;
-- no check looks for a key it doesn't know, so `touchs:` or `rnk:` loses
+- no check looks for a key it doesn't know, so a misspelt `touches:` or `rnk:` loses
   the ticket's footprint or rank;
 - in `done/`, `completed:` takes any text (`:620`), and the changelog
   sorts and dates its entries by it (`changelog.rs:240`, `:521`).
@@ -124,7 +124,7 @@ None.
       fence and under `## Acceptance criteria`, is in no criterion's
       text. Prose at the margin (2357's "Part 1:") is not such a line.
 - [ ] **Guard:** a table test of a field and a bad value, one row each:
-      every required key blank, `model: [x]`, `touchs: []`, and in
+      every required key blank, `model: [x]`, a misspelt `touches`, and in
       `done/` `completed: yes`, `2026-13-01` and `2026-02-30`. Each fails
       with an error that names the field.
 - [ ] `completed:` left blank passes in `open/`.

@@ -21,7 +21,7 @@ Found by the audit of 2026-12-22, read in the code.
 A game made with `shuyi new` reads its text through `read_english`
 (`crates/ui/src/basic.rs:143`). That loads `en.ron` as a plain map and
 calls only `check_key_placeholders` (`crates/ui/src/text.rs:77`), which
-looks for unknown key names such as `{Confrim}`. It never asks whether a
+looks for unknown key names such as `{Confirms}`. It never asks whether a
 text is a message. So all of these load, and `shuyi check` passes:
 
 | Text in `en.ron` | What the player sees |

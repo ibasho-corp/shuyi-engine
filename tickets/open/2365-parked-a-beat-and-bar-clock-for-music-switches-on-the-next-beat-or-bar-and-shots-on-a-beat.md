@@ -230,6 +230,9 @@ None.
   `Breaking:` line in 2010's form for that one
   (`Breaking: shuyi-assets: TimedShot::at: ...`), the PR says so, and the
   game's PR that moves its pin follows it. Its files need no change.
+- **Either order with 2218:** if 2218 is done, its `--print` answers
+  `tempo` as the audio manifest writes it, so this ticket writes no writer
+  for it; if not, nothing to do (2218 prints the file's own text).
 
 **Out (do not do):**
 - follow-ups written on 2026-12-20 for what the lines below leave out

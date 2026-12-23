@@ -198,6 +198,9 @@ None.
   beside its party and battles (ADR-0033 §9).
 - **CI**: `-p shuyi-crawl` joins the wasm32 `cargo test` of the
   `determinism` job (2116).
+- **Either order with 2218:** if 2218 is done, its `--print` answers a
+  `crawl-ron` file as its text, so this ticket writes no writer for it; if
+  not, nothing to do (2218 prints the file's own text).
 
 **Out (do not do):**
 - the view (2742), the skins (2743, 2753), the automap and travel

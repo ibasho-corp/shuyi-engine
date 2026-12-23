@@ -310,6 +310,9 @@ None.
   `Breaking:` line is planned; the game's PR that moves the pin follows this one. The game's
   own manifest reads unchanged; a pack baked before is refused and
   baked again.
+- **Either order with 2218:** if 2218 is done, its `--print` answers
+  `falloff` as the audio manifest writes it, so this ticket writes no
+  writer for it; if not, nothing to do (2218 prints the file's own text).
 
 **Out (do not do):**
 - follow-ups written on 2026-12-20 for what the lines below leave out

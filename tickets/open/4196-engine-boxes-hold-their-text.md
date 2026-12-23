@@ -25,7 +25,7 @@ cells, not run. Three boxes lose text.
    larger box hang out on both sides. So the border goes first, then the
    first and last letters. Counts on a 48-cell console (the short path's
    default size):
-   - `Alle Einstellungen auf Standard zurücksetzen?`, 45 cells: a 49-cell
+   - The German question before a reset of every setting, 45 cells: a 49-cell
      box;
    - Hello, Grid's delete question with a 12-letter name is exactly 48. A
      name in full-width letters goes past it, since the name limit counts

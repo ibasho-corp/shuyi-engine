@@ -123,6 +123,9 @@ None. Cameras (1120) and map import (1124) stay tier 2 (Nick, 2026-12-01, `docs/
   teach `WorldView` and `LevelSet`. Update ADR-0128 §3's streaming
   line to point at this ticket's API, and ADR-0003 §5 to say world
   layers are culled before any painter reads them.
+- **Either order with 4312:** if 4312 is done, level loading skips the
+  layers that are off, read from the game's state and never from the
+  camera; if not, nothing to do (4312 reads what this ticket shipped).
 
 **Out (do not do):**
 - a spatial index for many entities' queries: 2708 (parked) builds the

@@ -43,7 +43,7 @@ None.
   rate for scripts, 60 by default. `play_planned_each` and `Session::idle`
   use it. Nothing changes at 60: the same frames, the same hashes.
 - **Input keeps its time, not its frame count.** A plan is still made in
-  60ths of a second. At another rate, an event is given in the first frame
+  sixtieths of a second. At another rate, an event is given in the first frame
   that reaches its time, and never in the same frame as the press it lets
   go of: a release moves to the next frame. So ten presses take the same
   game time at 144 as at 60. At 30 a press lasts one long frame, which is
@@ -86,7 +86,7 @@ None.
    it was given.
 3. `Harness::set_script_rate`, used by `play_planned_each`. The crank, a
    drop and a debug step stay one frame each.
-4. `Session::set_frame_rate`, and `idle` counting 60ths of a second.
+4. `Session::set_frame_rate`, and `idle` counting sixtieths of a second.
 5. `verify`: the second plays, the comparison, `rates: false`, the usage,
    the schemas and `versions.json`.
 

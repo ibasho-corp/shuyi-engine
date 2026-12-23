@@ -95,7 +95,7 @@ None.
   one-off is cancelled alone; if not, nothing to do (4582 does it for the
   long tools, and a cancel here stops the whole forwarded server).
 - **Either order with 4015** (a one-off answered by the session's warm
-  host): if 4015 is done, its one-off calls to the session's host go
+  host): if 4015 is done, its one-off calls to its spare host go
   through this queue, since a host answers one request at a time; if not,
   nothing to do (4015 uses the queue when it lands).
 

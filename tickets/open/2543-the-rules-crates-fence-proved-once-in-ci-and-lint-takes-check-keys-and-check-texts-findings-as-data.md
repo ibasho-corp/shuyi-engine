@@ -156,6 +156,10 @@ None.
   `ci.yml`: this ticket changes no command in that list (`check-keys`
   stays), so check that the test still passes; if not, nothing to do
   (2033 writes its test on the lists as they are).
+- **Either order with 2771:** if 2771 is done, the hex part's copy of
+  `tests/layers.rs`, and the test in `crates/xtask/src/layers.rs` that
+  keeps it equal, go with the grid part's, and its rules crate is named in
+  `rules:`; if not, nothing to do (2771 copies no `tests/layers.rs`).
 
 **Out (do not do):**
 - the list of a new game's gates, `check-keys` among them (2033 tests the

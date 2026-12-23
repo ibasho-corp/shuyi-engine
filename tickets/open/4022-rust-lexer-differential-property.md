@@ -81,6 +81,9 @@ None.
   `rust_lines` in `shuyi-cli-base`, and xtask calls it there; if not, xtask
   includes it with `#[path]`, and 4203 moves it with `rust_lines` and
   drops the include.
+- **Either order with 3911:** if 3911 is done, its `docs_rs` reader calls
+  this ticket's `rust_spans::spans`, and the differential property covers
+  it; if not, nothing to do (3911 adds its own side).
 
 **Out (do not do):**
 - `no_std.rs`'s `code_of`: one line, a cut at `//`, no lexer. On

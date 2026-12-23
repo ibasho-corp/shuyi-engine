@@ -53,7 +53,7 @@ ticket makes no agent run.
 **In:**
 - **`agent-eval.yml` gains `base`** (a commit) and **`pairs`**. With `base`,
   the workflow makes `pairs` pairs of runs of the one named `task`: one run
-  on `base`, one on `main`'s tip, in the order AB, BA, AB and so on. It is
+  on `base`, one on `main`'s tip, each pair in the other order from the last. It is
   started by hand only (`D-2026-12-14.14`).
 - **`base` must be an ancestor of `main`**, checked with `git merge-base
   --is-ancestor` in the `plan` job. The environment with the token is
@@ -106,7 +106,7 @@ ticket. The records then hold all it needs.
 2. `plan.rs`: a comparison's matrix, one entry a pair with its order, and
    the whole-pair reservation.
 3. `run.rs` and `run/process.rs`: `eval-run --base <checkout> --base-commit
-   <sha> --order <ab|ba>` makes both arms, then runs them. Take the maker
+   <sha> --order <base-first|main-first>` makes both arms, then runs them. Take the maker
    and the MCP command for each arm from its own checkout (`Tools::real`).
 4. `record.rs`: the fields, `with_lost`, and `summary` leaving them out.
 5. `compare.rs`: the numbers, with a small table of t values. No new

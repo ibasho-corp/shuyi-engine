@@ -269,6 +269,9 @@ None.
   - `pack::VERSION` goes up, so a baked pack is baked again.
   - The game's PR that moves the pin follows this one. Whether the game
     captions any cue is the game's choice.
+- **Either order with 2218:** if 2218 is done, its `--print` answers
+  `caption` as the audio manifest writes it, so this ticket writes no
+  writer for it; if not, nothing to do (2218 prints the file's own text).
 
 **Out (do not do):**
 - speech: voice lines are already text in the text box, and the visual

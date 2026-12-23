@@ -75,6 +75,9 @@ None.
   on that image.
 - The three Linux jobs share one rust-cache key (`shared-key:`), so
   `main`'s caches gain none.
+- **Either order with 3507:** if 3507 is done, its Firefox recording moves
+  to `sound-parity-browser` with the web one, and its folder joins that
+  job's artifact; if not, nothing to do (3507 puts its step there).
 
 **Out (do not do):**
 - When the sound jobs run: 3908.
