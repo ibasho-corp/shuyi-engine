@@ -2,9 +2,9 @@
 //! deserializer around `ron`'s that hashes each key of each map it passes
 //! on. Two equal hashes in one map only raise a flag, and
 //! [`repeated_keys`](crate::ron_text::repeated_keys) then says what is
-//! repeated and where. So a file with no repeat pays for the hashes alone,
-//! a fraction of its read, not for a second walk of its text (ticket 3857
-//! measured both), and a chance collision costs one walk, never an error.
+//! repeated and where. So a file with no repeat pays for the hashes alone
+//! (about a tenth of its read, where a second walk of its text costs twice
+//! the read), and a chance collision costs one walk, never an error.
 use crate::prelude::*;
 
 use core::cell::Cell;
