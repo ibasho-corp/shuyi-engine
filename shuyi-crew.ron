@@ -1,6 +1,6 @@
 // Shuyi Engine's profile for Shuyi Crew (tickets 3772 and 3775): which of the
 // engine's commands answer Shuyi Crew's questions, in the schema the release
-// `crates/xtask/Cargo.toml` pins reads (Shuyi Crew's `docs/shuyi-crew-ron.md`,
+// `tools/crew/Cargo.toml` pins reads (Shuyi Crew's `docs/shuyi-crew-ron.md`,
 // version 1). It moves with the pin (docs/crew-pins.md), and CI's `crew` job
 // runs the pinned program on it.
 (
@@ -15,6 +15,9 @@
         // The standing rules every ticket keeps, short (ticket 4046).
         charter: Some("cargo xtask-process charter"),
         checks: ["cargo xtask gates --fast"],
+        // Every open ticket, ready or not: what a course unfolds a goal
+        // through, and each ticket's model and effort (ticket 4063).
+        graph: Some("cargo xtask-process tickets graph --json"),
     ),
     land: (
         to: PullRequest,
