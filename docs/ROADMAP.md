@@ -1670,6 +1670,7 @@ already. In each table the tickets the audit valued most come first.
 | 4805 | A changed icon, name or publisher always reaches the exported Windows program, and an unchanged icon is never called out of date |
 | 4806 | shuyi-cli's export has one way to list a build's crates, one zip reader and one walk for the features it refuses |
 | 4807 | The Playdate's system menu follows the language the player picks |
+| 4808 | An exported desktop game can start without a window: it loads its pack, plays some frames, writes a report and exits |
 
 **Online play:**
 
