@@ -17,7 +17,7 @@ use serde::de::DeserializeOwned;
 use super::{Content, MAX_FIRST, PackInfo, Packed, folder, write_first};
 use crate::bundle::Bundle;
 use crate::error::{ContentError, codes};
-use crate::format::{AssetKind, Encode, Formats, RegisterError};
+use crate::format::{AssetKind, Encode, Formats, RegisterError, read_now};
 
 /// A kind that can be baked: it has a binary form (serde, both ways), and
 /// two of it can be compared, for [`Bake::check`].
@@ -529,7 +529,13 @@ impl Bake {
         let mut contents = BTreeMap::new();
         let mut files = Vec::new();
         for path in bundle.files_under("") {
-            let source = bundle.bytes(path).unwrap_or_default();
+            let source = match read_now(bundle, path) {
+                Ok(source) => source,
+                Err(e) => {
+                    errors.push(e);
+                    continue;
+                }
+            };
             let kinds = planned.get(path).map_or_default(Vec::as_slice);
             let content = if kinds.is_empty() {
                 Content::Raw(source.to_vec())

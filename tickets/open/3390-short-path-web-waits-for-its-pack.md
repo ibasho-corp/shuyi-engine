@@ -6,7 +6,7 @@ milestone: MVP
 tier: 1
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -163,3 +163,7 @@ None.
 ## Completion notes
 
 *(Filled in by the session that completes the ticket.)*
+
+## Progress
+
+- Steps 2, 3, 4 and 5 (docs) are done: `Arrivals`, `BasicGame`'s two starts, the four reads and the bake's, tests green. Next: step 1's throttled page before and after, the gates, the archive.

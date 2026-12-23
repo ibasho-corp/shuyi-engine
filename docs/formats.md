@@ -1948,10 +1948,12 @@ the Playdate's ships one in its `.pdx`. A development build (`cargo run`,
   first bytes, and gives a layer over a source of the pack's whole length
   in the program's memory, one copy. Between frames `shuyi-app` copies
   the chunks the page received into it, in order. A file whose bytes
-  haven't arrived reads as missing for now (`SourceError::NotYet`), so a
-  load in steps that needs a folder returns `Progress::Wait` until
-  `Bundle::arrived(dir)` says it has, and counts it on the card with
-  `Progress::Of`; the folders its first frame reads are the ones it lays
+  haven't arrived reads as missing for now (`SourceError::NotYet`; the
+  loaders say `file not found in asset bundle: a layer has it but can't
+  read it now`), so a load in steps polls `shuyi::platform::Arrivals` before
+  it reads: until each folder and file it names has arrived
+  (`Bundle::arrived`), it counts them on the card (`Progress::Of`) and waits
+  (`Progress::Wait`); the folders its first frame reads are the ones it lays
   first (`Bake::first`). When the fetch fails or the body ends short
   after the game started, the source is failed: a file past what arrived
   reads as missing, and `Layer::problems` lists it once, which
@@ -1963,7 +1965,11 @@ the Playdate's ships one in its `.pdx`. A development build (`cargo run`,
 - **A game on the short path** (`BasicGame`) bakes its English, palette and
   font atlas (`BasicData::bake`), with its id and version as the stamp
   (`AppInfo::pack_stamp`); its keymap, pictures and its stages' files go in
-  as their own bytes. `BasicData::formats` reads either form.
+  as their own bytes. `BasicData::formats` reads either form. On the web
+  its start waits for its whole pack (`Arrivals::whole`), since its load
+  reads every file at once, and its card counts the pack's folders and root
+  files as they arrive; where nothing arrives in time it loads in one step
+  with no count.
 
 Measured on 2026-11-11 on Nick's machine (Windows 11, x86-64), Hello, Grid's
 release builds, embedded against packed. Load is reading every baked asset
