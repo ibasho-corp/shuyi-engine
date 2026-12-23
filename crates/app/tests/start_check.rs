@@ -54,7 +54,8 @@ fn load(mut setup: Setup, kind: &str) -> Result<Game<Toy>, String> {
     if let Ok(name) = std::env::var(PACK) {
         let pack = pack_beside_program(&name, "toy 1").map_err(|e| e.to_string())?;
         let bundle = Bundle::new(vec![pack.into_layer("files")]);
-        let _ = bundle.bytes("a.ron");
+        let read = bundle.bytes("a.ron");
+        assert!(kind != "needs its file" || read.is_some(), "no a.ron");
     }
     let saved = setup.storage.read("slot").map_err(|e| e.to_string())?;
     // Written to the storage in memory alone.
@@ -85,6 +86,11 @@ fn child() {
     unreachable!("a start without a window exits");
 }
 
+/// `result`'s value, or a panic with its error.
+fn ok<T, E: std::fmt::Display>(result: Result<T, E>) -> T {
+    result.unwrap_or_else(|e| panic!("{e}"))
+}
+
 /// A run of [`child`]: a folder of its own, which is also the player's.
 struct Run {
     dir: tempfile::TempDir,
@@ -93,8 +99,8 @@ struct Run {
 
 impl Run {
     fn new(kind: &str) -> Self {
-        let dir = tempfile::tempdir().unwrap();
-        let mut command = Command::new(std::env::current_exe().unwrap());
+        let dir = ok(tempfile::tempdir());
+        let mut command = Command::new(ok(std::env::current_exe()));
         command
             .args(["--exact", "child", "--nocapture"])
             .env(CHILD, kind)
@@ -114,7 +120,7 @@ impl Run {
 
     /// The exit code and the report.
     fn run(&mut self) -> (Option<i32>, String) {
-        let output = self.command.output().unwrap();
+        let output = ok(self.command.output());
         let report = std::fs::read_to_string(self.dir.path().join("report.txt"));
         (output.status.code(), report.unwrap_or_default())
     }
@@ -130,18 +136,19 @@ impl Pack {
     /// A pack of one file, stamped `stamp`; `change` flips a byte of it.
     fn new(name: &str, stamp: &str, change: bool) -> Self {
         let mut info = PackInfo::default();
-        info.stamp = stamp.to_owned();
+        stamp.clone_into(&mut info.stamp);
         let text = format!("({IN_FILE}: 1)").into_bytes();
         let files = BTreeMap::from([("a.ron".to_owned(), Content::Raw(text))]);
         let mut bytes = write(&info, &files);
         if change {
-            let range = Index::read(&bytes, stamp).unwrap().file_range("a.ron");
-            bytes[usize::try_from(range.unwrap().start).unwrap()] ^= 1;
+            let range = ok(Index::read(&bytes, stamp)).file_range("a.ron");
+            let range = range.unwrap_or_else(|| panic!("no a.ron"));
+            bytes[ok(usize::try_from(range.start))] ^= 1;
         }
         let name = format!("start-check-{name}-{}", std::process::id());
-        let exe = std::env::current_exe().unwrap();
+        let exe = ok(std::env::current_exe());
         let path = exe.with_file_name(pack_file_name(&name));
-        std::fs::write(&path, bytes).unwrap();
+        ok(std::fs::write(&path, bytes));
         Self { name, path }
     }
 }
@@ -155,12 +162,12 @@ impl Drop for Pack {
 /// Every file under `dir` and its bytes.
 fn tree(dir: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
     let mut files = BTreeMap::new();
-    for entry in std::fs::read_dir(dir).unwrap() {
-        let path = entry.unwrap().path();
+    for entry in ok(std::fs::read_dir(dir)) {
+        let path = ok(entry).path();
         if path.is_dir() {
             files.extend(tree(&path));
         } else {
-            let bytes = std::fs::read(&path).unwrap();
+            let bytes = ok(std::fs::read(&path));
             files.insert(path, bytes);
         }
     }
@@ -210,6 +217,16 @@ fn a_pack_missing_of_another_stamp_or_changed_fails_and_the_report_says_which() 
         "{report}"
     );
     assert!(report.contains("a.ron: "), "{report}");
+
+    // A game that panics without the file: the report still says which.
+    let mut run = Run::new("needs its file").set(PACK, &changed.name);
+    let (code, report) = run.run();
+    assert_eq!(code, Some(101), "{report}");
+    assert!(report.contains("why: a panic: no a.ron"), "{report}");
+    assert!(
+        report.contains("why: 1 file(s) of the pack refused"),
+        "{report}"
+    );
 }
 
 #[test]

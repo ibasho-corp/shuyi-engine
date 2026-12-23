@@ -17,8 +17,10 @@ use std::path::{Component, Path, PathBuf};
 use std::process::{Command, ExitStatus};
 use std::time::{Duration, Instant};
 
+use super::archive;
 use super::desktop::System;
-use super::{archive, launcher};
+#[cfg(unix)]
+use super::launcher;
 use crate::contract::codes::{self, Code};
 
 /// How long the program may take.
@@ -223,26 +225,18 @@ fn unpack(package: &Path, folder: &Path) -> Result<(), String> {
             .and_then(|()| fs::write(&path, bytes));
         written.map_err(|e| format!("write {}: {e}", path.display()))?;
     }
+    // Reading an archive leaves out what is executable.
+    #[cfg(unix)]
     if let Ok((_, program)) = program_in(folder) {
-        make_runnable(&program)?;
+        use std::os::unix::fs::PermissionsExt as _;
         let beside = program.with_file_name(launcher::program_name(&file_name(&program)));
-        if beside.is_file() {
-            make_runnable(&beside)?;
+        for path in [program, beside] {
+            if path.is_file() {
+                fs::set_permissions(&path, fs::Permissions::from_mode(0o755))
+                    .map_err(|e| format!("make {} runnable: {e}", path.display()))?;
+            }
         }
     }
-    Ok(())
-}
-
-/// Marks the file at `path` executable, which reading an archive leaves
-/// out.
-fn make_runnable(path: &Path) -> Result<(), String> {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt as _;
-        fs::set_permissions(path, fs::Permissions::from_mode(0o755))
-            .map_err(|e| format!("make {} runnable: {e}", path.display()))?;
-    }
-    let _ = path;
     Ok(())
 }
 

@@ -407,6 +407,8 @@ pub(crate) fn run<G: GameData>(config: &AppConfig, start: Start<G>, asked: &Aske
             });
             let end = catch_unwind(run)
                 .unwrap_or_else(|payload| End::Panicked(panic_text(payload.as_ref())));
+            // Those the frame that panicked read: often why it did.
+            refused += pack_file::log_problems();
             (plan.frames, end)
         }
     };

@@ -250,7 +250,7 @@ not checked: the window, the graphics, the sound device and the controllers
 | 2 | the run couldn't be made: too many frames, a script or a folder that doesn't read |
 | 101 | it panicked; the report has the message |
 
-A panic before `run_app` leaves an empty report or none. A game's own work
+A file of the pack that the game reads in none of those frames is not checked. A panic before `run_app` leaves an empty report or none. A game's own work
 outside the engine, such as a server its code dials, isn't held back. CI tries Hello, Grid's
 package on each desktop system (`tools/export-check/ci.sh`).
 

@@ -99,6 +99,10 @@ None.
 - Comparing the frame with anything (4067 does reference pictures).
 - Launching packages in CI on Windows and macOS: 3336.
 - An environment variable that a shipped program reads to stop itself.
+  **From 4808 (done):** a shipped program has one start of that kind,
+  `SHUYI_START_CHECK` (ADR-0259, `cargo shuyi try-package`): headless, with
+  a report and no window or picture. This ticket's window still needs the
+  capture build, and adds nothing to that start.
 
 **Estimated size:** about 850 lines (code 350, tests 350, docs 150).
 

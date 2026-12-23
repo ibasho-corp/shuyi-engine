@@ -162,7 +162,12 @@ fn an_action_the_game_lacks_is_a_run_that_could_not_be_made() {
 #[test]
 fn a_game_that_quits_before_its_last_frame_fails_and_on_it_passes() {
     // Up from the first item wraps to the last, which quits.
-    let quits = || vec![Step::Act("CursorUp".to_owned()), Step::Act("Confirm".to_owned())];
+    let quits = || {
+        vec![
+            Step::Act("CursorUp".to_owned()),
+            Step::Act("Confirm".to_owned()),
+        ]
+    };
     let (end, early, _) = played(lobby(), &plan(60, quits()));
     assert_eq!(end, End::Quit);
     assert!(early.frames < 60);
