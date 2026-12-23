@@ -16,7 +16,11 @@
 //!    it);
 //! 5. an engine crate that depends, normally or to build, on a member that
 //!    isn't published;
-//! 6. a cycle among the engine crates' normal and build dependencies.
+//! 6. a cycle among the engine crates' normal and build dependencies;
+//! 7. an engine crate whose manifest lacks a field crates.io shows
+//!    ([`SHOWN`]), whose `readme` names no file, or whose folder doesn't
+//!    hold the root's license files ([`LICENSES`]) byte for byte: a package
+//!    holds only its own folder's files.
 //!
 //! [`order`] gives the engine crates in the order they publish, each after
 //! what it depends on. [`missing_from_index`] asks crates.io's sparse index
@@ -39,6 +43,19 @@ const ADR: &str = "ADR-0152";
 
 /// crates.io's sparse index.
 pub const INDEX: &str = "https://index.crates.io";
+
+/// The fields of `[package]` crates.io shows, which every engine crate
+/// fills.
+pub const SHOWN: [&str; 5] = [
+    "description",
+    "keywords",
+    "categories",
+    "readme",
+    "documentation",
+];
+
+/// The root's license files, each copied into every engine crate's folder.
+pub const LICENSES: [&str; 2] = ["LICENSE-MIT", "LICENSE-APACHE"];
 
 /// A manifest field that a member may inherit from the workspace.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -74,6 +91,9 @@ pub struct Manifest {
     pub publish: Field,
     /// Every dependency, on every target.
     pub deps: Vec<Dep>,
+    /// What its crates.io page or its package would lack, each a sentence's
+    /// end: `has no `keywords``.
+    pub lacks: Vec<String>,
 }
 
 /// The workspace, as the check reads it.
@@ -94,9 +114,37 @@ pub fn read(root: &Path) -> Result<Workspace, String> {
     let mut workspace = parse_root(&root_toml);
     for (name, manifest) in members {
         let table = read_toml(&manifest)?;
-        workspace.members.insert(name, parse_member(&table));
+        let mut member = parse_member(&table);
+        let folder = manifest.parent().unwrap_or(root);
+        member.lacks.extend(lacking_files(root, folder, &table));
+        workspace.members.insert(name, member);
     }
     Ok(workspace)
+}
+
+/// The files a package of the crate in `folder` would lack: a `readme` that
+/// names none, and a license file that isn't the root's.
+pub fn lacking_files(root: &Path, folder: &Path, table: &toml::Table) -> Vec<String> {
+    let mut lacks = Vec::new();
+    if let Some(readme) = readme(table)
+        && !folder.join(readme).is_file()
+    {
+        lacks.push(format!("names the `readme` {readme}, which is no file"));
+    }
+    for license in LICENSES {
+        let copy = fs::read(folder.join(license)).ok();
+        if copy.is_none() || copy != fs::read(root.join(license)).ok() {
+            lacks.push(format!(
+                "has no {license} of its own equal to the root's: copy the root's there"
+            ));
+        }
+    }
+    lacks
+}
+
+/// The file `package.readme` names.
+pub fn readme(table: &toml::Table) -> Option<&str> {
+    table.get("package")?.get("readme")?.as_str()
 }
 
 fn read_toml(path: &Path) -> Result<toml::Table, String> {
@@ -208,10 +256,20 @@ pub fn parse_member(table: &toml::Table) -> Manifest {
             }
         }
     }
+    let filled = |name: &str| match package.and_then(|p| p.get(name)) {
+        Some(toml::Value::String(s)) => !s.trim().is_empty(),
+        Some(toml::Value::Array(a)) => !a.is_empty(),
+        _ => false,
+    };
     Manifest {
         version: field("version"),
         publish: field("publish"),
         deps,
+        lacks: SHOWN
+            .into_iter()
+            .filter(|name| !filled(name))
+            .map(|name| format!("has no `{name}` in its [package], which crates.io shows"))
+            .collect(),
     }
 }
 
@@ -264,6 +322,12 @@ pub fn check(workspace: &Workspace) -> Vec<String> {
                  write `publish.workspace = true` ({ADR})"
             ));
         }
+        errors.extend(
+            manifest
+                .lacks
+                .iter()
+                .map(|lack| format!("{name} {lack} ({ADR} §6)")),
+        );
         for dep in &manifest.deps {
             let is_member = workspace.members.contains_key(&dep.name);
             if dep.kind == Kind::Dev {

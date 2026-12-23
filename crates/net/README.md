@@ -1,7 +1,10 @@
 # shuyi-net
 
-Online play for fixed-tick games and turn games, without the sockets. A game's online
-code talks through the `Transport` trait: it sends bytes to a peer on a
+Carries a game's online play, without the sockets: rooms on a server for fixed-tick games, and
+lockstep between peers for turn games. It has no rollback yet, no link between two players'
+machines, and no lobbies, accounts or matchmaking by skill.
+
+A game's online code talks through the `Transport` trait: it sends bytes to a peer on a
 reliable channel (ordered and lossless, as a WebSocket is) or an
 unreliable one, and polls for peers connected, messages and disconnects.
 `MemoryNetwork` is a whole network in memory, for tests: endpoints in one

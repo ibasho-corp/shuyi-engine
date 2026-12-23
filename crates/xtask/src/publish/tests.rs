@@ -16,6 +16,11 @@ const CORE: &str = r#"
 name = "shuyi-core"
 version.workspace = true
 publish.workspace = true
+description = "A crate"
+keywords = ["game"]
+categories = ["game-engines"]
+readme = "README.md"
+documentation = "https://docs.rs/x"
 
 [dependencies]
 serde.workspace = true
@@ -30,6 +35,11 @@ const UI: &str = r#"
 name = "shuyi-ui"
 version.workspace = true
 publish.workspace = true
+description = "A crate"
+keywords = ["game"]
+categories = ["game-engines"]
+readme = "README.md"
+documentation = "https://docs.rs/x"
 
 [dependencies]
 shuyi-core = { workspace = true, features = ["default"] }
@@ -424,4 +434,117 @@ fn a_folder_with_no_workspace_is_an_error() {
     let error = read(&root).unwrap_err();
     let _ = fs::remove_dir_all(&root);
     assert!(error.starts_with("cargo metadata failed: "), "{error}");
+}
+
+#[test]
+fn an_engine_crate_missing_what_crates_io_shows_fails() {
+    for field in SHOWN {
+        let without: String = CORE
+            .lines()
+            .filter(|line| !line.starts_with(field))
+            .flat_map(|line| [line, "\n"])
+            .collect();
+        assert_ne!(without, CORE);
+        let errors = check(&with("shuyi-core", &without));
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(
+            errors[0].starts_with(&format!("shuyi-core has no `{field}`")),
+            "{errors:?}"
+        );
+    }
+    let empty = CORE.replace("[\"game\"]", "[]");
+    let errors = check(&with("shuyi-core", &empty));
+    assert!(errors[0].contains("`keywords`"), "{errors:?}");
+}
+
+#[test]
+fn a_package_without_its_readme_or_the_roots_licenses_lacks_them() {
+    let root = std::env::temp_dir().join(format!("shuyi-publish-files-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let folder = root.join("crates/core");
+    fs::create_dir_all(&folder).unwrap();
+    for license in LICENSES {
+        fs::write(root.join(license), license).unwrap();
+        fs::write(folder.join(license), license).unwrap();
+    }
+    let table = toml(CORE);
+    let lacks = lacking_files(&root, &folder, &table);
+    assert_eq!(lacks.len(), 1, "{lacks:?}");
+    assert!(lacks[0].contains("README.md"), "{lacks:?}");
+    fs::write(folder.join("README.md"), "# core").unwrap();
+    assert_eq!(lacking_files(&root, &folder, &table), Vec::<String>::new());
+    fs::write(folder.join("LICENSE-MIT"), "another").unwrap();
+    fs::remove_file(folder.join("LICENSE-APACHE")).unwrap();
+    assert_eq!(lacking_files(&root, &folder, &table).len(), 2);
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// Words a README may not open with: a version's page can't be replaced,
+/// and these claim what a reader can't check.
+const LOUD: [&str; 7] = [
+    "revolutionary",
+    "the first",
+    "production-ready",
+    "battle-tested",
+    "community-driven",
+    "contributions welcome",
+    "faster than",
+];
+
+/// The first paragraph of a README's `text`: its first lines that are no
+/// heading, joined.
+fn first_paragraph(text: &str) -> String {
+    let lines: Vec<&str> = text
+        .lines()
+        .map(str::trim)
+        .skip_while(|line| line.is_empty() || line.starts_with('#'))
+        .take_while(|line| !line.is_empty())
+        .collect();
+    lines.join(" ")
+}
+
+/// What is wrong with a published crate's README, `text` if it names one.
+fn readme_problem(text: Option<&str>) -> Option<String> {
+    let Some(text) = text else {
+        return Some("names no README".to_owned());
+    };
+    let first = first_paragraph(text);
+    if first.is_empty() {
+        return Some("its README says nothing".to_owned());
+    }
+    let lower = first.to_lowercase();
+    LOUD.iter()
+        .find(|word| lower.contains(*word))
+        .map(|word| format!("its README opens with \"{word}\""))
+}
+
+#[test]
+fn a_readme_that_is_missing_or_loud_is_a_problem() {
+    assert!(readme_problem(None).is_some());
+    assert!(readme_problem(Some("# shuyi-x\n\n")).is_some());
+    for word in LOUD {
+        let text = format!("# shuyi-x\n\nDraws maps,\nand is {word}\nof all.\n");
+        assert!(readme_problem(Some(&text)).unwrap().contains(word));
+    }
+    let split = "# x\n\nIt is the\nfirst engine.\n";
+    assert!(readme_problem(Some(split)).is_some());
+    let later = "# x\n\nDraws maps.\n\nIt is faster than that.\n";
+    assert_eq!(readme_problem(Some(later)), None);
+}
+
+#[test]
+fn every_published_crates_readme_opens_with_what_it_does() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut seen = 0;
+    for (name, manifest) in members(&root).unwrap() {
+        if !is_shipped(&name) {
+            continue;
+        }
+        seen += 1;
+        let table = read_toml(&manifest).unwrap();
+        let text = readme(&table)
+            .map(|file| fs::read_to_string(manifest.parent().unwrap().join(file)).unwrap());
+        assert_eq!(readme_problem(text.as_deref()), None, "{name}");
+    }
+    assert!(seen >= 18, "{seen} published crates");
 }

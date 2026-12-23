@@ -26,9 +26,9 @@ pub const FILE: &str = "NOTICES.txt";
 /// The engine's repository: its crates' `repository`.
 const ENGINE_REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
 
-/// The engine's license texts, from the repository's root.
-const ENGINE_MIT: &str = include_str!("../../../LICENSE-MIT");
-const ENGINE_APACHE: &str = include_str!("../../../LICENSE-APACHE");
+/// The engine's license texts: this crate's copies of the repository's.
+const ENGINE_MIT: &str = include_str!("../LICENSE-MIT");
+const ENGINE_APACHE: &str = include_str!("../LICENSE-APACHE");
 
 /// What a license file's name starts with, in capitals.
 const LICENSE_FILES: [&str; 6] = [
@@ -141,7 +141,7 @@ pub const FILES: [EngineFile; 4] = [
         license: "Zlib",
         text: (
             "crates/app/SDL_GameControllerDB-LICENSE.txt",
-            include_str!("../../app/SDL_GameControllerDB-LICENSE.txt"),
+            include_str!(concat!(env!("OUT_DIR"), "/SDL_GameControllerDB-LICENSE.txt")),
         ),
         builds: &[Build::Native],
         within: Some("gilrs"),
@@ -154,7 +154,7 @@ pub const FILES: [EngineFile; 4] = [
         license: "Unicode-3.0",
         text: (
             "crates/assets/src/message/CLDR-LICENSE.txt",
-            include_str!("../../assets/src/message/CLDR-LICENSE.txt"),
+            include_str!(concat!(env!("OUT_DIR"), "/CLDR-LICENSE.txt")),
         ),
         builds: &[Build::Web, Build::Native],
         within: Some("shuyi-assets"),

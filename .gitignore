@@ -12,6 +12,10 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
+# What shuyi-cli's package holds from outside its folder, copied there by
+# `cargo xtask package-files` before it is packaged (ADR-0152 §6).
+/crates/cli/package/
+
 # Distribution / packaging output
 /dist/
 

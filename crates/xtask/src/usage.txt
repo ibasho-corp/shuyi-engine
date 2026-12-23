@@ -439,7 +439,16 @@ cargo xtask check-publish [--order | --index]
     member, and they make no cycle. --order prints the engine crates in
     the order they publish, one per line. --index also asks crates.io's
     sparse index for each name (needs the network and `curl`), and fails
-    a name that isn't held.
+    a name that isn't held. Each engine crate fills the fields crates.io
+    shows (description, keywords, categories, readme, documentation), and
+    its folder holds its README and the root's two license files.
+
+== package-files | engine
+cargo xtask package-files
+    Copy what shuyi-cli embeds from outside its folder (the template, the
+    skill pack, the docs' corpus) into crates/cli/package/, which git
+    ignores and shuyi-cli's package holds (ADR-0152 §6). CI and the release
+    run it before they package the crates.
 
 == check-modules | you
 cargo xtask check-modules

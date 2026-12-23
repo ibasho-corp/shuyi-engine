@@ -61,10 +61,10 @@ fn the_lobby_is_an_engine_menu_with_its_sounds() {
 /// The engine's profile `id`, from `targets/`.
 fn engine_profile(id: &str) -> TargetProfile {
     let source = match id {
-        "desktop" => include_str!("../../../../targets/desktop.ron"),
-        "web" => include_str!("../../../../targets/web.ron"),
-        "steam-deck" => include_str!("../../../../targets/steam-deck.ron"),
-        "playdate" => include_str!("../../../../targets/playdate.ron"),
+        "desktop" => include_str!("../../../assets/targets/desktop.ron"),
+        "web" => include_str!("../../../assets/targets/web.ron"),
+        "steam-deck" => include_str!("../../../assets/targets/steam-deck.ron"),
+        "playdate" => include_str!("../../../assets/targets/playdate.ron"),
         _ => panic!("no profile {id}"),
     };
     TargetProfile::from_source(id, id, source).unwrap_or_else(|e| panic!("{e:?}"))

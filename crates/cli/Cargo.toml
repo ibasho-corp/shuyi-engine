@@ -7,6 +7,24 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/shuyi-cli"
+keywords = ["game", "engine", "2d", "cli", "mcp"]
+categories = ["game-engines", "command-line-utilities", "development-tools"]
+# `package/` holds the copies of what it embeds from outside this folder,
+# which git ignores and only an `include` packages (ADR-0152 §6). The tests
+# read the repository, so they stay out.
+include = [
+    "/build.rs",
+    "/build/**",
+    "/errors/**",
+    "/package/**",
+    "/schemas/**",
+    "/src/**",
+    "/toy/**",
+    "/web/**",
+    "/examples/**",
+    "/LICENSE-*",
+]
 # The crates.io page of the crate `cargo install` gets `shuyi` from is the engine's
 # README, whose install section recommends the engine's sidecar install
 # (ADR-0248).
@@ -87,9 +105,9 @@ gif = { version = "0.14", default-features = false, features = ["std"] }
 # The contract's answers as JSON (`--json`), and their JSON schemas.
 serde_json = "1"
 schemars = { version = "1", default-features = false, features = ["derive", "std"] }
-# `new`'s template (`templates/shuyi-default` at the repository's root),
-# the skill pack it copies into a game (`skills/`) and the engine's target
-# profiles (`targets/`), embedded: `build.rs` writes their tables, and
+# `new`'s template (`templates/shuyi-default` at the repository's root), the
+# skill pack it copies into a game (`skills/`) and the corpus `docs`
+# searches, embedded: `build.rs` writes their tables, and
 # `shuyi_embed::files!` includes them.
 shuyi-embed = { workspace = true }
 # `add`: a game's `Cargo.toml` edited keeping its layout, and the

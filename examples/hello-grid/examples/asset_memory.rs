@@ -88,8 +88,8 @@ const PROPORTIONS: [(Class, u64, u64); 3] = [
 /// The targets whose budgets the synthetic packs fill, with their
 /// profiles.
 const TARGETS: [(&str, &str); 2] = [
-    ("web", include_str!("../../../targets/web.ron")),
-    ("playdate", include_str!("../../../targets/playdate.ron")),
+    ("web", include_str!("../../../crates/assets/targets/web.ron")),
+    ("playdate", include_str!("../../../crates/assets/targets/playdate.ron")),
 ];
 
 /// What one step took of the heap, in bytes asked for.

@@ -342,15 +342,24 @@ jobs:
       # The engine crates packaged together, each resolved against the
       # others' packages: a dependency with no version, or on a member
       # that isn't published, fails here, and so does one that needs a
-      # patch of the root's to resolve (ADR-0252).
-      # --no-verify: the packages build only once 4247 moves
-      # templates/, targets/ and skills/ into them.
+      # patch of the root's to resolve (ADR-0252). Each is compiled from
+      # its package alone, in a folder outside this checkout, so a file read
+      # from outside a crate fails here too (ADR-0152 §6). --allow-dirty:
+      # cargo calls the copies package-files makes dirty, as git ignores
+      # them; the first line holds the rest of the checkout to clean.
       - name: Package the engine crates together
         if: ${{ !cancelled() }}
         run: |
+          git diff --exit-code HEAD
+          cargo xtask package-files
           mapfile -t crates < <(cargo xtask check-publish --order)
-          cargo package --no-verify --locked \
+          cargo package --locked --allow-dirty \
+            --target-dir "$RUNNER_TEMP/packages" \
             "${crates[@]/#/--package=}"
+      # The `shuyi` compiled from its package, away from any checkout.
+      - name: The packaged shuyi works
+        if: ${{ !cancelled() }}
+        run: bash scripts/check-packaged-shuyi.sh "$RUNNER_TEMP/packages"
 
   # The examples built for the web, as Pages publishes them (pages.yml);
   # natively, `test` builds and plays them.

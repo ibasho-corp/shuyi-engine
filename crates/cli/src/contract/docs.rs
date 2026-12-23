@@ -160,7 +160,7 @@ pub struct DocsOutput {
 }
 
 /// The "how do I" table, `site/data/how-do-i.toml`.
-const HOW_DO_I: &str = include_str!("../../../../site/data/how-do-i.toml");
+const HOW_DO_I: &str = include_str!(concat!(env!("OUT_DIR"), "/how-do-i.toml"));
 
 /// A row of the "how do I" table, as written.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]

@@ -2,8 +2,9 @@
 //! target's display shows, how fast it runs, what the player can press,
 //! what a game may spend there, how much motion it shows
 //! ([`GraphicsTier`]), and which platform backend builds it. The
-//! engine's profiles are the files of `targets/` at the repository's root
-//! (`playdate.ron`, `steam-deck.ron`, …); a game adds one, or overrides
+//! engine's profiles are the files of this crate's `targets/`
+//! (`playdate.ron`, `steam-deck.ron`, …), embedded as [`BUILTIN`] and read
+//! by id with [`builtin`]; a game adds one, or overrides
 //! one by its id, with a file of its own. As a format (ADR-0007):
 //! [`TargetRon`]. A moving look's stills on each tier are [`Motion`].
 //!
@@ -23,6 +24,40 @@ use crate::ron::parse_ron_implicit_some;
 mod motion;
 
 pub use motion::{Drawn, Motion, Show, Still, StillsReport, check};
+
+/// The engine's own profiles, by id: each one's file in `targets/`, whole.
+/// [`builtin`] reads one.
+pub const BUILTIN: &[(&str, &str)] = &[
+    ("android", include_str!("../targets/android.ron")),
+    ("desktop", include_str!("../targets/desktop.ron")),
+    ("ios", include_str!("../targets/ios.ron")),
+    ("playdate", include_str!("../targets/playdate.ron")),
+    ("steam-deck", include_str!("../targets/steam-deck.ron")),
+    ("switch", include_str!("../targets/switch.ron")),
+    ("web", include_str!("../targets/web.ron")),
+];
+
+/// The engine's own profile `id`, read and checked, its errors shown as
+/// `targets/<id>.ron`'s. An id not in [`BUILTIN`] is an error naming those
+/// that are.
+///
+/// ```
+/// let playdate = shuyi_assets::target::builtin("playdate").unwrap();
+/// assert_eq!(playdate.id, "playdate");
+/// assert!(shuyi_assets::target::builtin("nope").is_err());
+/// ```
+pub fn builtin(id: &str) -> Result<TargetProfile, Vec<ContentError>> {
+    let file = format!("targets/{id}.ron");
+    let Some((_, source)) = BUILTIN.iter().find(|(known, _)| *known == id) else {
+        let known: Vec<&str> = BUILTIN.iter().map(|(known, _)| *known).collect();
+        let message = format!(
+            "the engine has no profile \"{id}\": it has {}",
+            known.join(", ")
+        );
+        return Err(vec![ContentError::new(file, message)]);
+    };
+    TargetProfile::from_source(&file, id, source)
+}
 
 impl AssetKind for TargetProfile {
     const NAME: &str = "target profile";
@@ -553,6 +588,38 @@ pub(crate) mod tests {
     fn read(stem: &str, source: &str) -> Result<TargetProfile, Vec<String>> {
         TargetProfile::from_source("t.ron", stem, source)
             .map_err(|e| e.iter().map(ToString::to_string).collect())
+    }
+
+    /// Every file of `targets/`, and nothing else, each reading under its id.
+    #[test]
+    fn the_built_in_profiles_are_the_files_of_targets() {
+        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("targets");
+        let mut files: Vec<String> = std::fs::read_dir(folder)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        files.sort();
+        let ids: Vec<String> = BUILTIN.iter().map(|(id, _)| format!("{id}.ron")).collect();
+        assert_eq!(files, ids);
+        for (id, source) in BUILTIN {
+            let profile = builtin(id).unwrap();
+            assert_eq!(profile.id, *id);
+            let file = format!("targets/{id}.ron");
+            assert_eq!(
+                Ok(profile),
+                TargetProfile::from_source(&file, id, source)
+            );
+        }
+    }
+
+    #[test]
+    fn an_id_the_engine_has_no_profile_of_is_an_error_naming_those_it_has() {
+        let errors = builtin("nope").unwrap_err();
+        let said: Vec<String> = errors.iter().map(ToString::to_string).collect();
+        assert_eq!(said.len(), 1);
+        assert!(said[0].contains("targets/nope.ron"), "{said:?}");
+        assert!(said[0].contains("\"nope\""), "{said:?}");
+        assert!(said[0].contains("desktop, ios, playdate"), "{said:?}");
     }
 
     #[test]

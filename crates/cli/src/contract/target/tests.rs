@@ -354,16 +354,8 @@ fn a_games_profiles_add_to_the_engines_or_replace_one() {
     let dir = std::env::temp_dir().join(format!("shuyi-target-profiles-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(dir.join("t")).unwrap();
-    let playdate = String::from_utf8(
-        TARGETS
-            .iter()
-            .find(|(path, _)| *path == "playdate.ron")
-            .unwrap()
-            .1
-            .to_vec(),
-    )
-    .unwrap()
-    .replace("min_text_px: 8", "min_text_px: 6");
+    let (_, playdate) = BUILTIN.iter().find(|(id, _)| *id == "playdate").unwrap();
+    let playdate = playdate.replace("min_text_px: 8", "min_text_px: 6");
     fs::write(dir.join("t/playdate.ron"), &playdate).unwrap();
     let kiosk = playdate
         .replace("\"playdate\"", "\"kiosk\"")

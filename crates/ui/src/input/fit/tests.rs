@@ -84,9 +84,9 @@ const SEVEN: [Act; 7] = [
 
 fn profile(id: &str) -> TargetProfile {
     let source = match id {
-        "playdate" => include_str!("../../../../../targets/playdate.ron"),
-        "steam-deck" => include_str!("../../../../../targets/steam-deck.ron"),
-        "desktop" => include_str!("../../../../../targets/desktop.ron"),
+        "playdate" => include_str!("../../../../assets/targets/playdate.ron"),
+        "steam-deck" => include_str!("../../../../assets/targets/steam-deck.ron"),
+        "desktop" => include_str!("../../../../assets/targets/desktop.ron"),
         _ => unreachable!("{id}"),
     };
     TargetProfile::from_source(id, id, source).unwrap()

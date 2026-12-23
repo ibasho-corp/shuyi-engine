@@ -262,14 +262,14 @@ fn touches_skills(path: &str) -> bool {
 /// What [`builds_a_game`] looks for, in words, for the summary's reasons.
 macro_rules! game_inputs {
     () => {
-        "crates/ outside xtask and the tests, templates/, skills/, targets/, .cargo/, docs/modules.ron, the licenses, the root's Cargo.toml, Cargo.lock and rust-toolchain.toml"
+        "crates/ outside xtask and the tests, templates/, skills/, .cargo/, docs/modules.ron, the licenses, the root's Cargo.toml, Cargo.lock and rust-toolchain.toml"
     };
 }
 
 /// The folders whose files every game the gates build reads: `shuyi new`
-/// embeds the templates and the skill pack, and the targets' profiles; the
-/// engine's crates are its dependencies.
-const GAME_FOLDERS: [&str; 4] = ["templates", "skills", "targets", ".cargo"];
+/// embeds the templates and the skill pack; the engine's crates are its
+/// dependencies.
+const GAME_FOLDERS: [&str; 3] = ["templates", "skills", ".cargo"];
 
 /// The files every game the gates build reads: the catalog (`shuyi new`'s
 /// modules), the licenses (its notices) and what builds the engine.
@@ -1930,7 +1930,7 @@ mod tests {
             "templates/grid/src/main.rs.tmpl",
             "templates/grid/tests/x.rs",
             "skills/shuyi-gates/example.ron",
-            "targets/web.ron",
+            "crates/assets/targets/web.ron",
             ".cargo/config.toml",
             "Cargo.toml",
             "Cargo.lock",

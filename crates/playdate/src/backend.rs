@@ -5,7 +5,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use shuyi_assets::keymap::ActionSet;
-use shuyi_assets::target::TargetProfile;
+use shuyi_assets::target::{TargetProfile, builtin};
 use shuyi_platform::audio::player::PlayerDevice;
 use shuyi_platform::{
     Audio, DisplayInfo, Frame, LoadSlice, Millis, Platform, Storage, SystemEvent, TextInput,
@@ -23,17 +23,14 @@ use crate::report::Measured;
 use crate::sdk::{PACK, Sdk, SdkEvent};
 use crate::storage::SdkStorage;
 
-/// The target's profile, embedded: the numbers here are its, never typed
-/// twice.
-const PROFILE: &str = include_str!("../../../targets/playdate.ron");
-
 /// The text key of a system menu item's title: this, then the name of the
 /// action on it (`system_menu.Map`). Without it, the action's name.
 pub const MENU_TITLE: &str = "system_menu.";
 
-/// The profile of the target, read once.
+/// The profile of the target, `shuyi-assets`' own: the numbers here are
+/// its, never typed twice.
 fn profile() -> TargetProfile {
-    TargetProfile::from_source("targets/playdate.ron", "playdate", PROFILE)
+    builtin("playdate")
         .unwrap_or_else(|errors| panic!("targets/playdate.ron: {errors:?}"))
 }
 
