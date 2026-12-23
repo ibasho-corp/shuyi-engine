@@ -6,10 +6,10 @@ milestone: "Engine: in-house platform"
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-23
 ---
 
 # 4261 — The sound gate's recordings run side by side
@@ -118,16 +118,16 @@ as it is, and 4271 deletes it there.
 
 ## Acceptance criteria
 
-- [ ] On the PR's own run, the four recorders start together, and only `sound-parity` waits. The notes give the longest `needs` chain before and after, queue time left out.
-- [ ] That chain is under 35 minutes, or the notes say which step held it.
-- [ ] `matrix.json` holds the same cells as before the change: every platform and check, each as mandatory as it was.
-- [ ] **What keeps it:** a test fails when a recorder of `sound-parity.yml` gets a `needs`.
-- [ ] A fixture of one failed `linux-in-house` cell, listed in the ledger, makes `flaky rerun` answer with `sound-parity-linux`'s id.
-- [ ] `check-workflows` passes, its one-macOS-runner rule included.
-- [ ] `calibrate.yml` still runs the gate: one dispatch with `count=1` on the branch, linked in the notes.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] On the PR's own run, the four recorders start together, and only `sound-parity` waits. The notes give the longest `needs` chain before and after, queue time left out.
+- [x] That chain is under 35 minutes, or the notes say which step held it.
+- [x] `matrix.json` holds the same cells as before the change: every platform and check, each as mandatory as it was.
+- [x] **What keeps it:** a test fails when a recorder of `sound-parity.yml` gets a `needs`.
+- [x] A fixture of one failed `linux-in-house` cell, listed in the ledger, makes `flaky rerun` answer with `sound-parity-linux`'s id.
+- [x] `check-workflows` passes, its one-macOS-runner rule included.
+- [x] `calibrate.yml` still runs the gate: one dispatch with `count=1` on the branch, linked in the notes.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -136,11 +136,43 @@ as it is, and 4271 deletes it there.
 - Integration: the PR's own run, which starts the matrix as it changes the
   gate.
 
-## Progress
-
-- The workflow, the ledger, the tests and the docs are written; next: the local checks, then the PR's run and the calibration dispatch.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line.)*
+`sound-parity.yml` has four recorders with no `needs` (`sound-parity-linux`,
+`-browser`, `-windows`, `-macos`) and a judge, `sound-parity`, that needs all
+four. Each recorder measures its own noisy timings again; `retry.py` and its
+test are gone. A failed cell of any platform names its recorder in the summary,
+and one that `tools/flaky.ron` lists re-runs it.
+
+**The chain, queue time left out** (jobs API, one run each):
+
+| Run | Longest recorder | The judge | The chain |
+| --- | --- | --- | --- |
+| 51211440969, before | Windows 21.1 min | 32.4 min | 53.5 min |
+| [51261992757](https://github.com/ibasho-corp/shuyi-engine/actions/runs/51261992757), `calibrate.yml` with `count=1` on this branch | Linux 18.7 min | 3.6 min | 22.3 min |
+
+In the calibration Windows took 18.1 minutes, the browser 16.1 and macOS 15.5,
+and the four started within a second of each other. Linux sets the pace now:
+2.7 minutes of its job are *The gates' own tests*, which 4271 deletes.
+
+**The cells.** The `matrix.json` of both runs holds the same 326 cells, by
+platform and check, each as mandatory as it was, and every mandatory one passed.
+
+Deviations:
+
+- The recorders don't install `vorbis-tools`: only the judge decodes, so a
+  recording's `meta.json` on Linux names no `oggdec` version (nothing reads it).
+- The judge runs no `setup-linux.sh`: xtask links no system library.
+- `sound-parity` in `tools/ci-jobs.ron` is 1,123 seconds, the calibration's
+  longest leg.
+
+What changes for a flake: listed cells of Linux and the browser failing
+together used to re-run the one job that recorded both. They have two recorders
+now, and one call re-runs one job, so such a run gets no re-run by itself, as
+with Windows and macOS before.
+
+Guard: `no_recorder_waits_for_another_job` fails when a job that runs `capture.py` gets a `needs`, or the judge waits for fewer than all of them
+Coordinated: told 3390, 3857, 4322 and 4514 before the first edit; 4514 answered no overlap, and 4247 shares only `ci.yml`, in other lines
+Book: none, CI's own jobs changed and nothing a game sees
+Skills: none, no schema, template, format or problem code changed
+Follow-ups: none
