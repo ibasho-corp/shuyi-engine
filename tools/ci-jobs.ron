@@ -48,7 +48,7 @@
         "reuse": (seconds: 60, alone: Some("waits for the earlier run it reuses, on a pull request's docs-only push (ticket 3991): it runs where the code jobs don't")),
         "site": (seconds: 148),
         "skills": (seconds: 510),
-        "sound-parity": (seconds: 1123),
+        "sound-parity": (seconds: 1221),
         "templates": (seconds: 299),
         "test": (seconds: 990),
         "tickets": (seconds: 105),

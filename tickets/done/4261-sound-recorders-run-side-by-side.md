@@ -150,12 +150,14 @@ and one that `tools/flaky.ron` lists re-runs it.
 | --- | --- | --- | --- |
 | 51211440969, before | Windows 21.1 min | 32.4 min | 53.5 min |
 | [51261992757](https://github.com/ibasho-corp/shuyi-engine/actions/runs/51261992757), `calibrate.yml` with `count=1` on this branch | Linux 18.7 min | 3.6 min | 22.3 min |
+| [51453031923](https://github.com/ibasho-corp/shuyi-engine/actions/runs/51453031923), the pull request's own (#1132) | Windows 20.4 min | 3.8 min | 24.1 min |
 
-In the calibration Windows took 18.1 minutes, the browser 16.1 and macOS 15.5,
-and the four started within a second of each other. Linux sets the pace now:
-2.7 minutes of its job are *The gates' own tests*, which 4271 deletes.
+In the pull request's run Linux took 16.3 minutes, macOS 15.7 and the browser
+15.5, and the four started within a second of each other; in the calibration
+Windows took 18.1, the browser 16.1 and macOS 15.5. The sound chain was no longer
+the run's last: `coverage` ended seven minutes after it.
 
-**The cells.** The `matrix.json` of both runs holds the same 326 cells, by
+**The cells.** The `matrix.json` of all three runs holds the same 326 cells, by
 platform and check, each as mandatory as it was, and every mandatory one passed.
 
 Deviations:
@@ -163,8 +165,8 @@ Deviations:
 - The recorders don't install `vorbis-tools`: only the judge decodes, so a
   recording's `meta.json` on Linux names no `oggdec` version (nothing reads it).
 - The judge runs no `setup-linux.sh`: xtask links no system library.
-- `sound-parity` in `tools/ci-jobs.ron` is 1,123 seconds, the calibration's
-  longest leg.
+- `sound-parity` in `tools/ci-jobs.ron` is 1,221 seconds, the longest leg of
+  the pull request's run alone, not a median of twenty.
 
 What changes for a flake: listed cells of Linux and the browser failing
 together used to re-run the one job that recorded both. They have two recorders
@@ -172,7 +174,7 @@ now, and one call re-runs one job, so such a run gets no re-run by itself, as
 with Windows and macOS before.
 
 Guard: `no_recorder_waits_for_another_job` fails when a job that runs `capture.py` gets a `needs`, or the judge waits for fewer than all of them
-Coordinated: told 3390, 3857, 4322 and 4514 before the first edit; 4514 answered no overlap, and 4247 shares only `ci.yml`, in other lines
+Coordinated: told 3390, 3857, 4322 and 4514 before the first edit; 4514 answered no overlap, 4247 shares only `ci.yml`, in other lines, and 4808 was told what changes in the sound gate's files
 Book: none, CI's own jobs changed and nothing a game sees
 Skills: none, no schema, template, format or problem code changed
 Follow-ups: none
