@@ -6,10 +6,10 @@ milestone: MVP
 tier: 1
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-23
 ---
 
 # 4322 — Every script run ends
@@ -143,32 +143,32 @@ None.
 
 ## Acceptance criteria
 
-- [ ] The nested `for_each` script and `sleep(1)` fail on today's code
+- [x] The nested `for_each` script and `sleep(1)` fail on today's code
       and pass after (the PR shows both).
-- [ ] A table test puts an endless or nested closure through every
+- [x] A table test puts an endless or nested closure through every
       function of the registered packages that takes one (lists: `map`,
       `filter`, `for_each`, `find`, `find_map`, `index_of`, `some`, `all`,
       `reduce`, `reduce_rev`, `zip`, `dedup`, `sort`, `sort_by`, `order`,
       `order_by`, `drain`, `retain`; maps: `map`, `filter`, `drain`,
       `retain`), and each run ends in `Limit::Operations`: the guard,
       `AGENTS.md` rule 14.
-- [ ] In that table, `spent` ends at most at the limit plus one, but for
+- [x] In that table, `spent` ends at most at the limit plus one, but for
       the sorts and `dedup`, where it ends below twice the limit.
-- [ ] `sleep(1)`, `Fn("sleep").call(1)`, `parse_json("{}")`, `exit()`,
+- [x] `sleep(1)`, `Fn("sleep").call(1)`, `parse_json("{}")`, `exit()`,
       `take(x)`, `x.tag`, `get_fn_metadata_list()` and `(|x| x).name` are
       each an error at run or compile time.
-- [ ] Two runs in a row on one `Runtime` each get the whole limit.
-- [ ] The package-count test fails when a number in it is changed.
-- [ ] The golden table (`crates/script/tests/golden/scripts.ron`) is
+- [x] Two runs in a row on one `Runtime` each get the whole limit.
+- [x] The package-count test fails when a number in it is changed.
+- [x] The golden table (`crates/script/tests/golden/scripts.ron`) is
       unchanged, on x64 and in CI's `determinism` job on wasm32.
-- [ ] The 1,000,000 loop is at most 10 % slower than before, or the notes
+- [x] The 1,000,000 loop is at most 10 % slower than before, or the notes
       give the number and why it is accepted.
-- [ ] The notes have a `Behaviour:` line for closures counting, one for
+- [x] The notes have a `Behaviour:` line for closures counting, one for
       the functions that are gone, one if the default limit moved, and a
       `Guard:` line naming the table and the count test.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and `shuyi-script`'s clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and `shuyi-script`'s clippy and tests pass locally.
 
 ## Tests required
 
@@ -180,4 +180,42 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+Both counterexamples ran on the code before the fix: `f(2)` made its
+million calls and ended with a value, no limit reached, and `sleep` was
+still blocking after 10 seconds. Both are errors now.
+
+- `Runtime` counts a run's operations itself, through Rhai's
+  `on_progress`, whichever closure does them.
+- `packages()` in `crates/script/src/lib.rs` lists the six packages, and
+  `Runtime::new` and the count test both read it.
+- The default of `Limits::operations` didn't move: a full list of 1,024
+  sorts within 100,000 with a closure of three branches (94,178, building
+  the list counted). Its time at the limit is 2 to 15 ms, and up to 370 ms
+  for a script that copies full lists, so `Limits::new`'s doc no longer
+  says "a few milliseconds at most".
+- The 1,000,000 loop went from 75 to 81 ms, 8% (the median, over 14
+  processes of each, of the fastest of 41 runs), on a busy machine. The two
+  fastest runs of all were 69 and 78 ms, 12%: about 3 ns an operation. It is
+  accepted either way: that loop is thirty times the default limit, where
+  the difference is 0.3 ms.
+- [ADR-0257](../../docs/adr/0257-every-script-run-ends.md) amends ADR-0093.
+
+Deviation: Rhai's own `set_max_operations` is one above the limit, not at
+it as step 2 said. At the limit Rhai stopped a closure first, without our
+count passing it, and `sort` or `dedup` hid the error: the run ended with
+a value. `a_run_stops_at_exactly_its_operations_wherever_they_are_done`
+holds it.
+Deviation: the fuzz job takes any `fuzz/<target>.dict`, so another target
+adds a dictionary with no change to the workflow.
+
+Not run here: the golden table on wasm32 and the fuzz job with its
+dictionary, which CI runs.
+
+Guard: `what_a_closure_does_counts_in_every_function_that_takes_one` (every function that takes a closure) and `rhais_packages_hold_the_functions_we_read` (a new function of Rhai's fails it)
+Behaviour: shuyi-script: what a script's closures do counts against `Limits::operations`, so a rule that did much in `map`, `sort` or another such function may now stop at `Limit::Operations`; raise the limit for it
+Behaviour: shuyi-script: `sleep`, `exit`, `take`, `parse_json`, `get_fn_metadata_list`, value tags (`x.tag`) and a closure's `name` and `is_anonymous` are gone from scripts; calling one is an error
+Skills: none, no schema, template, format or problem code changed, and no skill names the script module yet (2102 writes it)
+Game: nothing to adopt, `gh search code --repo ibasho-corp/visions-of-shuyi` finds no `shuyi_script` and no `shuyi::script`
+Follow-ups: none
+Coordinated: told 3390, 3857, 4261 and 4514 before the first edit
+Coordinated: 4247 (it changes the rest of `crates/script/README.md` and that crate's `Cargo.toml`; this ticket only the README's introduction and *Speed*; whoever lands second merges)

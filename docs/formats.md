@@ -191,7 +191,8 @@ workspace, on a dated nightly, on Linux in CI only:
   that is written, changed, its checksum made right again, and opened;
   each file of a pack that opens goes through every format;
 - `script`: each input as a script (`shuyi_script::fuzz::script`),
-  compiled, run and its `main` called in the sandbox;
+  compiled, run and its `main` called in the sandbox, with the
+  dictionary `fuzz/script.dict` of the names a script can call;
 - `net_messages`: each input as a lockstep message
   (`shuyi_net::fuzz::messages`): decoded with two commands, tic-tac-toe's
   square and one of many shapes, a message that decodes encoded and
