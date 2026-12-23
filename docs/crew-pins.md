@@ -182,3 +182,106 @@ at that release (`charter`, and `context`'s `item`, `outlines` and
 | ibasho-corp/shuyi-crew#60 | The engine's context packs come from the engine's commands | nothing for the engine: the profile named them already (tickets 4046 and 4047), and a pack of 4106 reads each |
 | ibasho-corp/shuyi-crew#61 | An item's headings nest under its section | nothing for the engine: inside `context` |
 | ibasho-corp/shuyi-crew#62 | Prepare the 0.2.0 release | nothing for the engine: the release this pin moves to |
+
+## 2026-12-22: 0.2.0 → 0.3.0 (92 Shuyi Crew PRs), #1124
+
+Shuyi Crew's `v0.3.0` (`393d6262`). The profile gains one line, `graph`,
+which 0.2.0 refuses and `course` needs. Its other optional commands stay
+out: `sessions` is for a session that looks for its peers outside the
+journal (the engine's `cargo xtask tickets peers` does that until 3778),
+`resources` as before, and `retry` keeps its default.
+
+| Shuyi Crew PR | What | Decision |
+| --- | --- | --- |
+| ibasho-corp/shuyi-crew#54 | Tickets 0064-0066 | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#63 | 0.2.0 archived | nothing for the engine: Shuyi Crew's own ticket: the pin was on 0.2.0 already |
+| ibasho-corp/shuyi-crew#64 | Ticket 0073: release 0.3.0 | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#65 | A ticket's steps are a suggested plan | nothing for the engine: Shuyi Crew's own process and skills |
+| ibasho-corp/shuyi-crew#66 | Shuyi Crew plans its own tickets | nothing for the engine: Shuyi Crew's own profile and tickets |
+| ibasho-corp/shuyi-crew#67 | A course runs a goal's tickets until nothing is ready | fixed: `shuyi-crew.ron` names `graph`, `cargo xtask-process tickets graph --json` (ticket 4063 made the command), which `course` can't run without |
+| ibasho-corp/shuyi-crew#68 | Shuyi Crew runs its own build on itself | nothing for the engine: Shuyi Crew's own checkout; the profile leaves `crew` out |
+| ibasho-corp/shuyi-crew#69 | Its sessions tell each other what they start on | nothing for the engine: Shuyi Crew's own process and skills, as the engine's do already |
+| ibasho-corp/shuyi-crew#70 | An overlapping start waits (ticket 0076) | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#71 | Its own profile names a `graph` command | nothing for the engine: Shuyi Crew's own profile; the engine's is the row of ibasho-corp/shuyi-crew#67 |
+| ibasho-corp/shuyi-crew#72 | `announce` picks the peers and writes the messages | adopt → 3778 |
+| ibasho-corp/shuyi-crew#73 | A released changelog entry stays as released | nothing for the engine: Shuyi Crew's own process and skills |
+| ibasho-corp/shuyi-crew#74 | One `hook` command for every studio hook | nothing for the engine: the hooks are Shuyi Studio's, and the profile names no `resources`, so a claim reads plain paths |
+| ibasho-corp/shuyi-crew#75 | `status --pane` answers from the store alone | nothing for the engine: the studio pane and its map, which the profile has no part in |
+| ibasho-corp/shuyi-crew#76 | Time windows of tests don't fail under load | nothing for the engine: Shuyi Crew's own CI and tests |
+| ibasho-corp/shuyi-crew#77 | A done bug names its `Guard:` | nothing for the engine: Shuyi Crew's own process and skills; the engine's ticket lint is its own |
+| ibasho-corp/shuyi-crew#78 | When merge order matters | nothing for the engine: Shuyi Crew's own process and skills |
+| ibasho-corp/shuyi-crew#79 | Either-order clauses name each other | nothing for the engine: Shuyi Crew's own process and skills; the engine's ticket lint is its own |
+| ibasho-corp/shuyi-crew#80 | `write-ticket` searches the work in flight | nothing for the engine: Shuyi Crew's own process and skills |
+| ibasho-corp/shuyi-crew#81 | `cargo xtask ticket start`, `claim` and `done` | nothing for the engine: Shuyi Crew's own commands; the engine's `work-ticket` is its own |
+| ibasho-corp/shuyi-crew#82 | `status --json` fits its schema whatever holds an item | nothing for the engine: no engine script reads it |
+| ibasho-corp/shuyi-crew#83 | A session that waits on an overlap subscribes to the other | nothing for the engine: Shuyi Crew's own process and skills |
+| ibasho-corp/shuyi-crew#84 | CI on `main` never cancels a run | nothing for the engine: Shuyi Crew's own CI and tests |
+| ibasho-corp/shuyi-crew#85 | Tickets 0078-0079 | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#86 | Stopping a command walks only its real children | nothing for the engine: inside Shuyi Crew |
+| ibasho-corp/shuyi-crew#87 | Shuyi Studio for Claude Code | nothing for the engine: a plugin each developer installs, which the engine's repository neither ships nor needs (ADR-0248) |
+| ibasho-corp/shuyi-crew#88 | A ticket another session has taken is held | nothing for the engine: Shuyi Crew's own `tickets ready` and `graph`; the engine's are its own |
+| ibasho-corp/shuyi-crew#89 | `blocked_by` may name a ticket not yet written | nothing for the engine: Shuyi Crew's own process and skills |
+| ibasho-corp/shuyi-crew#90 | The pane's snapshot names this worktree's run | nothing for the engine: the studio pane and its map, which the profile has no part in |
+| ibasho-corp/shuyi-crew#91 | Tickets 0084-0085 | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#92 | The conduct skill copied again | nothing for the engine: Shuyi Crew's own files |
+| ibasho-corp/shuyi-crew#93 | Research: opening a run's session from the map | nothing for the engine: Shuyi Crew's own research |
+| ibasho-corp/shuyi-crew#94 | No tracked file is a copy of another | nothing for the engine: Shuyi Crew's own files |
+| ibasho-corp/shuyi-crew#95 | A landed session stays done, and a red `main` has one owner | nothing for the engine: Shuyi Crew's own process and skills |
+| ibasho-corp/shuyi-crew#96 | A click on a worker opens it | nothing for the engine: the studio pane and its map, which the profile has no part in |
+| ibasho-corp/shuyi-crew#97 | A session the user started records its own handle | nothing for the engine: Shuyi Crew's journal and the studio pane |
+| ibasho-corp/shuyi-crew#98 | The conductor only starts tracks | nothing for the engine: the conductor's skill, in Shuyi Studio |
+| ibasho-corp/shuyi-crew#99 | The map opens a run the user's own session works | nothing for the engine: the studio pane and its map, which the profile has no part in |
+| ibasho-corp/shuyi-crew#100 | The conductor's turns stay short | nothing for the engine: the conductor's skill, in Shuyi Studio |
+| ibasho-corp/shuyi-crew#101 | "How much I ask you" is a slider | nothing for the engine: the studio pane and its map, which the profile has no part in |
+| ibasho-corp/shuyi-crew#102 | A worker's claims never make `main` a run | nothing for the engine: Shuyi Crew's journal, for a project that lands on its local main |
+| ibasho-corp/shuyi-crew#103 | The conductor's bookkeeping runs off its turn | nothing for the engine: `step` reads the model and effort `tickets graph` gives already |
+| ibasho-corp/shuyi-crew#104 | A studio press answers at once | nothing for the engine: the studio pane and its map, which the profile has no part in |
+| ibasho-corp/shuyi-crew#105 | Shuyi Studio's mod passes the checker | nothing for the engine: Shuyi Studio's own code |
+| ibasho-corp/shuyi-crew#106 | A commit through PowerShell is claimed first | nothing for the engine: Shuyi Studio's hooks |
+| ibasho-corp/shuyi-crew#107 | `land` refuses an item with no `report` | nothing for the engine: the conductor's brief has each worker write its report first |
+| ibasho-corp/shuyi-crew#108 | Tickets 0109 and 0110 | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#109 | The studio shows only the conductor's course | nothing for the engine: the studio pane and its map, which the profile has no part in |
+| ibasho-corp/shuyi-crew#110 | A game's work items and decisions, one file each | nothing for the engine: for a game's repository |
+| ibasho-corp/shuyi-crew#111 | Ticket 0113 | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#112 | The studio pane draws in the desktop app | nothing for the engine: the studio pane and its map, which the profile has no part in |
+| ibasho-corp/shuyi-crew#113 | `init` writes a game's profile | nothing for the engine: for a game's repository, and it refuses where a profile is |
+| ibasho-corp/shuyi-crew#114 | Ticket 0114 | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#115 | A session knows when its pull request merged | nothing for the engine: Shuyi Crew's own process and skills |
+| ibasho-corp/shuyi-crew#116 | An agreed second pull request is a draft | nothing for the engine: Shuyi Crew's own process and skills |
+| ibasho-corp/shuyi-crew#117 | Shuyi Studio installs in one step | nothing for the engine: Shuyi Studio's installer |
+| ibasho-corp/shuyi-crew#118 | `init` offers Shuyi Studio to teammates | nothing for the engine: for a game's repository |
+| ibasho-corp/shuyi-crew#119 | Teammates get only released versions of Shuyi Studio | nothing for the engine: Shuyi Studio's installer |
+| ibasho-corp/shuyi-crew#120 | The studio pane fits its width | nothing for the engine: the studio pane and its map, which the profile has no part in |
+| ibasho-corp/shuyi-crew#121 | A course's run finds its peers in the journal | adopt → 3778 |
+| ibasho-corp/shuyi-crew#122 | A speculative item's worker is told what it was scored against | nothing for the engine: Shuyi Crew's brief and `context`, from the footprints it reads already |
+| ibasho-corp/shuyi-crew#123 | The watcher sees two runs on one file before either commits | nothing for the engine: inside `watch` |
+| ibasho-corp/shuyi-crew#124 | Shuyi Studio for Codex | nothing for the engine: a plugin each developer installs (ADR-0248) |
+| ibasho-corp/shuyi-crew#125 | The watcher wakes for the course's conflicts only | nothing for the engine: inside `watch` |
+| ibasho-corp/shuyi-crew#126 | A ticket added during a course joins it in one call | nothing for the engine: inside `course`, through the same `graph` |
+| ibasho-corp/shuyi-crew#127 | The conductor's hooks, long calls and restarts | nothing for the engine: Shuyi Studio and `land` |
+| ibasho-corp/shuyi-crew#128 | `ticket start` in a conductor's worktree | nothing for the engine: Shuyi Crew's own command |
+| ibasho-corp/shuyi-crew#129 | A desk on the map keeps a size you can click | nothing for the engine: the studio pane and its map, which the profile has no part in |
+| ibasho-corp/shuyi-crew#130 | A path with a shell expansion is never claimed as written | nothing for the engine: inside `claim` and the commit hook |
+| ibasho-corp/shuyi-crew#131 | The map's legend and rooms | nothing for the engine: the studio pane and its map, which the profile has no part in |
+| ibasho-corp/shuyi-crew#132 | The conductor's unattended workers | nothing for the engine: the allowlist is for each developer's own settings |
+| ibasho-corp/shuyi-crew#133 | Shuyi Studio for Grok Build | nothing for the engine: a plugin each developer installs (ADR-0248) |
+| ibasho-corp/shuyi-crew#134 | "Up next" keeps its gap | nothing for the engine: the studio pane and its map, which the profile has no part in |
+| ibasho-corp/shuyi-crew#135 | A room's title counts its workers | nothing for the engine: the studio pane and its map, which the profile has no part in |
+| ibasho-corp/shuyi-crew#136 | The conductor keeps its context small | nothing for the engine: the conductor's skill, in Shuyi Studio |
+| ibasho-corp/shuyi-crew#137 | `work say`, `reply` and `inbox` | adopt → 3778 |
+| ibasho-corp/shuyi-crew#138 | Tickets: the 0.3.0 blockers from the engine run | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#139 | `step` starts an engine ticket | nothing for the engine: Shuyi Crew learned the model words the tickets use |
+| ibasho-corp/shuyi-crew#140 | A run whose pull request merged holds no slot | nothing for the engine: Shuyi Crew reads the merge with `gh` |
+| ibasho-corp/shuyi-crew#141 | A detached landing's result belongs to its run | nothing for the engine: inside `land` |
+| ibasho-corp/shuyi-crew#142 | `land` pushes only fast-forwards | nothing for the engine: Shuyi Crew's side of the pre-push hook's rule against a forced push, which stays |
+| ibasho-corp/shuyi-crew#143 | A landed item is never offered again | nothing for the engine: read from Shuyi Crew's journal |
+| ibasho-corp/shuyi-crew#144 | The model list knows Opus 5.6 and Sonnet 5.6 | nothing for the engine: the open tickets name them already |
+| ibasho-corp/shuyi-crew#145 | A worker's report is written outside its worktree | nothing for the engine: inside `report` and `land` |
+| ibasho-corp/shuyi-crew#146 | A click on any desk opens its worker or says why not | nothing for the engine: the studio pane and its map, which the profile has no part in |
+| ibasho-corp/shuyi-crew#147 | A watcher pass leaves the store's lock free | nothing for the engine: inside `watch` |
+| ibasho-corp/shuyi-crew#148 | Shuyi Crew asks git each thing once | nothing for the engine: inside Shuyi Crew |
+| ibasho-corp/shuyi-crew#149 | A course plans only its own tickets and what is running | nothing for the engine: the same footprint and conflict commands, run for fewer tickets |
+| ibasho-corp/shuyi-crew#150 | A course keeps the user's worker limit | nothing for the engine: Shuyi Crew's course |
+| ibasho-corp/shuyi-crew#151 | A run that only waits takes no worker slot | nothing for the engine: Shuyi Crew's planner |
+| ibasho-corp/shuyi-crew#152 | A recorded conductor run on Shuyi Engine | nothing for the engine: the record is Shuyi Crew's, and what the run found is in the rows above |
+| ibasho-corp/shuyi-crew#153 | Release 0.3.0 | nothing for the engine: the release this pin moves to |
