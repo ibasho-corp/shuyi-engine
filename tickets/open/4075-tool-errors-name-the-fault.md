@@ -53,8 +53,8 @@ None.
 - **Inputs:** a wrongly typed value names its place, in JSON's words:
   `script.steps[2].wait: a number, not the string "1"`. Over MCP the help
   points at the tool's input schema. One reader serves every operation
-  and `start`. `serde_path_to_error` (MIT OR Apache-2.0, already in
-  `Cargo.lock` through Shuyi Crew) gives the path. Check its license
+  and `start`. `serde_path_to_error` (MIT OR Apache-2.0, a new
+  package in `Cargo.lock` since 4259) gives the path. Check its license
   again when adding it.
 - **`import`:** the errors of the kind the file most likely is come
   first. Each error names its kind, none is listed twice, and a tie says

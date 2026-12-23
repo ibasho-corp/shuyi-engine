@@ -156,10 +156,10 @@ None.
   the embedded `templates/shuyi-default`.
 - The `code` arm of `scripts/ci-changes.sh` and the test of the gates'
   steps (3560 does them).
-- **From 3775 (done):** `crates/xtask/Cargo.toml` alone may name Shuyi
-  Crew's packages, as one release required exactly
-  (`crew::requirement_problems`), and `crates/xtask/src/crew.rs` names
-  the crate `shuyi_crew` (`use shuyi_crew as _;`, ADR-0232), development
+- **From 3775 and 4259 (done):** `tools/crew/Cargo.toml` alone may name
+  Shuyi Crew's packages, as one release required exactly
+  (`crew::requirement_problems`), and `tools/crew/src/lib.rs` names
+  the crate `shuyi_crew` (`use shuyi_crew as _;`, ADR-0255), development
   the guard doesn't read. The `_` fold leaves `NO_PACKAGE`'s list and
   that exception as they are.
 

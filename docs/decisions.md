@@ -4484,3 +4484,24 @@ Asked whether the ECS stops after one small step, 2108:
   2181, 2192, 2194, 2221, 2294 and 4256 wait for 2005. What is built
   already ships in 0.1.0 as it is, behind `shuyi`'s `ecs` feature, which
   is off by default.
+
+## 2026-12-22: the sound speed checks stay on every pull request that changes sound
+
+Source: Nick, in the session of 2026-12-22 that landed 3079, on 4222's Q5:
+whether the sound gate's speed checks (delay, processor and memory use) may
+run once a week on `main` instead of on every change, since they vary with
+the machine and often fail a change that did nothing:
+
+> "if we already filter to truly sound affecting changes I am ok with
+> localized flakiness and would pref they run on every truly sound affecting
+> PR"
+
+**Rules:**
+
+- **Speed is checked on every change to sound.** `D-2026-12-22.1` (sound,
+  process) No check of the sound gate moves from pull requests to a weekly
+  run. A speed check that now and then fails a change to sound that did
+  nothing is accepted.
+- **Only a change that can affect sound runs the gate.** `D-2026-12-22.2`
+  (sound, process) The first rule rests on this: 3908 narrows what starts
+  the gate, and 4222 waits for it.

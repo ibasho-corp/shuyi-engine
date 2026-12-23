@@ -73,10 +73,10 @@ in that one. So the hook never ran for the app's worktrees, and 3982's
 saving almost never happens. `.claude/settings.json` has no
 `SessionStart` hook that could do it instead.
 
-**The light build isn't as light as it could be.** `crates/xtask/Cargo.toml`
-(line 49) makes `shuyi-crew` a dependency of both builds. Its only use is
-`use shuyi_crew as _` (`crates/xtask/src/crew.rs:32`), and it brings
-`sysinfo` and `windows` into the light build.
+**From 4259 (done):** neither build of `xtask` depends on `shuyi-crew`
+any more, so neither holds `sysinfo`: the pin is a workspace of its own,
+`tools/crew` (ADR-0255), and `check-siblings` keeps it out of the
+engine's lock.
 
 **Either order with 4208:** if 4208 is done, the seed and the trim are in
 the light crate it moved them to: change them there; if not, change
@@ -117,10 +117,6 @@ None.
   session the app opens: the `SessionStart` hook or `.mcp.json`'s
   `cargo run`. If the server's build takes cargo's lock first, start both
   from one command, so the seed is there before the build.
-- **`shuyi-crew` becomes optional**, behind xtask's default `engine`
-  feature. `the_light_build_depends_on_no_engine_crate`
-  (`crates/xtask/src/usage/tests.rs:362`) also refuses `shuyi-crew`,
-  `sysinfo` and `windows`.
 - **A warning.** `gates --fast` says so when a worktree on Windows has no
   `target/.shuyi-seed`.
 - `work-ticket` §2 and `build-folders.md` say which of the two ways runs
@@ -146,7 +142,7 @@ tests 190, docs 70).
    skipping it when the donor has none; a test.
 3. The script, the `SessionStart` hook and the order check, tried in a
    session the app opens.
-4. `shuyi-crew` optional, and the test's longer list. Then the warning.
+4. The warning.
 5. The build folders' table and `work-ticket` §2. ADR-0121 says that only
    `incremental/` folders go by default: amend it for the three whole
    folders (the `write-adr` skill).
@@ -169,9 +165,6 @@ tests 190, docs 70).
 - [ ] A real session opened by the desktop app in a new worktree shows
       `seeded` in `target/.shuyi-seed` and a compressed `target/`, and
       the notes give the first build's time before and after.
-- [ ] The light build holds no `shuyi-crew`, `sysinfo` or `windows` (the
-      test above), and `cargo xtask crew`, `crew-pin --check`,
-      `check-siblings` and `cargo deny check` still pass.
 - [ ] The script run twice does the work once, and does nothing off
       Windows (a test).
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.

@@ -18,10 +18,13 @@
 //! - a `Cargo.toml` of the workspace names one of [`NO_PACKAGE`], or a
 //!   `crates/work` folder holds ADR-0187's in-engine plan. Shuyi Crew's own
 //!   packages ([`crate::crew::PACKAGES`]) are named by
-//!   [`crate::crew::MANIFEST`], `xtask`'s, alone: it pins a release of them
+//!   [`crate::crew::MANIFEST`] alone: it pins a release of them
 //!   (ticket 3775, ADR-0214 §3), required exactly
 //!   ([`crate::crew::requirement_problems`]), and any other manifest naming
-//!   them fails, the root's included.
+//!   them fails, the root's included;
+//! - the engine's `Cargo.lock` holds one of those packages, however it got
+//!   there: every CI job that resolves the engine would download it from
+//!   crates.io (ticket 4259, ADR-0255).
 //!
 //! `cargo xtask gates --fast` runs it, so the pre-push hook and CI's
 //! `tickets` job both do.
@@ -173,7 +176,33 @@ pub fn run(root: &Path) -> Vec<String> {
             }
         }
     }
+    match fs::read_to_string(root.join(ENGINE_LOCK)) {
+        Ok(lock) => errors.extend(engine_lock_problems(&lock)),
+        // A tree with no lock at its root (a test's) has nothing to hold.
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => errors.push(format!("{ENGINE_LOCK}: {e}")),
+    }
     errors
+}
+
+/// The engine's lock, from the repository's root.
+const ENGINE_LOCK: &str = "Cargo.lock";
+
+/// What's wrong with the engine's lock: Shuyi Crew's packages in it.
+fn engine_lock_problems(lock: &str) -> Vec<String> {
+    match crate::crew::packages_in(lock) {
+        Ok(held) => held
+            .iter()
+            .map(|name| {
+                format!(
+                    "{ENGINE_LOCK}: holds `{name}`, so every CI job that resolves the engine \
+                     downloads it from crates.io: the pin's own workspace is {} (ADR-0255)",
+                    crate::crew::MANIFEST
+                )
+            })
+            .collect(),
+        Err(e) => vec![format!("{ENGINE_LOCK}: {e}")],
+    }
 }
 
 /// Each line of `text` that names them as a command or by name, counted
@@ -1039,9 +1068,39 @@ mod tests {
     /// `xtask`'s manifest alone pins Shuyi Crew, a release required
     /// exactly; another crate's or the root's fails (ADR-0214 §3, 3775).
     #[test]
+    fn the_engines_lock_holds_no_package_of_shuyi_crew() {
+        let package = |name: &str| format!("[[package]]\nname = \"{name}\"\nversion = \"0.2.0\"\n");
+        let lock = |names: &[&str]| names.iter().map(|n| package(n)).collect::<String>();
+        let ours = lock(&["serde", "shuyi-core"]);
+        assert_eq!(
+            errors("lock", &[("Cargo.lock", &ours)]),
+            Vec::<String>::new()
+        );
+        let theirs = lock(&["serde", "shuyi-crew", "shuyi-crew-plan"]);
+        let found = errors("lock", &[("Cargo.lock", &theirs)]);
+        assert_eq!(found.len(), 2, "{found:?}");
+        assert!(
+            found[0].starts_with("Cargo.lock: holds `shuyi-crew`"),
+            "{found:?}"
+        );
+        assert!(found[1].contains("tools/crew/Cargo.toml"), "{found:?}");
+        // The pin's own lock holds them.
+        assert_eq!(
+            errors("lock", &[("tools/crew/Cargo.lock", &theirs)]),
+            Vec::<String>::new()
+        );
+        let broken = errors("lock", &[("Cargo.lock", "[[package")]);
+        assert!(broken[0].starts_with("Cargo.lock: "), "{broken:?}");
+        // A lock that is there and can't be read (here, a folder) fails.
+        let unread = errors("lock", &[("Cargo.lock/x", "")]);
+        assert_eq!(unread.len(), 1, "{unread:?}");
+        assert!(unread[0].starts_with("Cargo.lock: "), "{unread:?}");
+    }
+
+    #[test]
     fn only_xtasks_manifest_depends_on_them_by_a_release() {
         let pinned = "[dependencies]\nshuyi-crew = { version = \"=0.1.0\", default-features = false }\nshuyi-crew-plan = \"=0.1.0\"\n\n[package.metadata.cargo-machete]\nignored = [\"shuyi-crew\"]\n";
-        let found = errors("pin", &[("crates/xtask/Cargo.toml", pinned)]);
+        let found = errors("pin", &[("tools/crew/Cargo.toml", pinned)]);
         assert_eq!(found, Vec::<String>::new());
         // A shipped crate's manifest fails as well: `adr_0187s_crate_or_package_fails`.
         for manifest in ["Cargo.toml", "examples/x/Cargo.toml"] {
@@ -1052,10 +1111,7 @@ mod tests {
                 found[0].starts_with(&format!("{manifest}:2: names the package `shuyi-crew`")),
                 "{found:?}"
             );
-            assert!(
-                found[0].contains("only crates/xtask/Cargo.toml"),
-                "{found:?}"
-            );
+            assert!(found[0].contains("only tools/crew/Cargo.toml"), "{found:?}");
         }
         // In xtask's manifest, a requirement that isn't one exact release.
         for dependency in [
@@ -1063,16 +1119,16 @@ mod tests {
             "shuyi-crew = { git = \"https://github.com/ibasho-corp/shuyi-crew\" }",
         ] {
             let manifest = format!("[dependencies]\n{dependency}\n");
-            let found = errors("pin", &[("crates/xtask/Cargo.toml", &manifest)]);
+            let found = errors("pin", &[("tools/crew/Cargo.toml", &manifest)]);
             assert_eq!(found.len(), 1, "{dependency}: {found:?}");
             assert!(
-                found[0].starts_with("crates/xtask/Cargo.toml: [dependencies] `shuyi-crew`: "),
+                found[0].starts_with("tools/crew/Cargo.toml: [dependencies] `shuyi-crew`: "),
                 "{found:?}"
             );
         }
         // ADR-0187's package stays out of xtask's manifest too.
         let work = "[dependencies]\nshuyi-work = \"0.1\"\n";
-        let found = errors("pin", &[("crates/xtask/Cargo.toml", work)]);
+        let found = errors("pin", &[("tools/crew/Cargo.toml", work)]);
         assert_eq!(found.len(), 1, "{found:?}");
         assert!(found[0].contains("ADR-0210"), "{found:?}");
     }

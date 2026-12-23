@@ -32,6 +32,7 @@ cargo test --workspace --locked --no-fail-fast   # without --no-fail-fast cargo 
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
 cargo xtask check-doc-examples   # each entry point of tools/doc-entry-points.ron has a Rust code fence in its own doc comment (ticket 2842)
 cargo deny --all-features check   # as CI's action: the features off by default too
+cargo deny --all-features --manifest-path tools/crew/Cargo.toml --config deny.toml check   # Shuyi Crew's pin, a lock of its own (ADR-0255; CI's `crew` job)
 cargo machete
 ```
 

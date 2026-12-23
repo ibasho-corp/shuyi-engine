@@ -465,14 +465,13 @@ pub const GATES: &[Gate] = &[
         .hint("keep .cargo/config.toml's lld flags, and say them in the job's RUSTFLAGS (ticket 3980)")
         .steps(&["cargo xtask check-lld"]),
     // The Shuyi Crew pin's ledger holds the pin (tickets 3772 and 3775):
-    // locally, when the pin (xtask's manifest, the lock), its ledger or their
+    // locally, when the pin (`tools/crew/`), its ledger or their
     // reader changed.
     gate("crew pin", "tickets", Filter::Always)
         .reference("tickets.md")
         .fast(Fast::Yes)
         .local(Local::Under(&[
-            "crates/xtask/Cargo.toml",
-            "Cargo.lock",
+            "tools/crew/",
             "docs/crew-pins.md",
             "crates/xtask/src/crew",
         ]))
@@ -562,7 +561,10 @@ pub const GATES: &[Gate] = &[
     ]),
     // `--all-features`, as CI's action passes it: the features off by
     // default bring outside crates too (`net`'s TLS, ticket 2617).
-    gate("deny", "lint", CODE).reference("code.md").steps(&["cargo deny --all-features check"]),
+    gate("deny", "lint", CODE).reference("code.md").steps(&[
+        "cargo deny --all-features check",
+        "cargo deny --all-features --manifest-path tools/crew/Cargo.toml --config deny.toml check",
+    ]),
     // `cargo-machete` itself: started by cargo under `cargo xtask`, it
     // reads its subcommand's name as a folder to check.
     gate("machete", "lint", CODE).reference("code.md").steps(&["cargo-machete"]),
@@ -2067,8 +2069,8 @@ mod tests {
     #[test]
     fn the_fast_set_checks_the_crew_pin_when_it_moves() {
         for path in [
-            "crates/xtask/Cargo.toml",
-            "Cargo.lock",
+            "tools/crew/Cargo.toml",
+            "tools/crew/Cargo.lock",
             "docs/crew-pins.md",
             "crates/xtask/src/crew/ledger.rs",
         ] {

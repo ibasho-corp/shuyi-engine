@@ -37,6 +37,15 @@ jobs:
       - uses: ./.github/actions/cargo-deny
       - name: Check the advisories
         run: cargo deny --offline --all-features check advisories
+      # Shuyi Crew's pin has a lock of its own (ADR-0255), fetched after the
+      # engine's check, so a failed fetch of it can't skip that one.
+      - uses: ./.github/actions/cargo-deny
+        if: ${{ !cancelled() }}
+        with:
+          manifests: tools/crew/Cargo.toml
+      - name: Check the pinned Shuyi Crew's advisories
+        if: ${{ !cancelled() }}
+        run: cargo deny --offline --all-features --manifest-path tools/crew/Cargo.toml --config deny.toml check advisories
       # The run's URL goes in through env, never into the script itself.
       - name: Open or update the advisory issue
         if: failure()

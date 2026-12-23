@@ -11,7 +11,7 @@
 //! - `Post: …`: a post for the website's News, which changes only
 //!   `site/content/news/` and needs no ticket (ticket 2805);
 //! - `Crew pin: <from version> → <to version>`: a move of the Shuyi Crew
-//!   pin, which changes `crates/xtask/Cargo.toml` and `Cargo.lock` and adds
+//!   pin, which changes `tools/crew/`'s manifest and lock and adds
 //!   its section to `docs/crew-pins.md`, and needs no ticket (tickets 3772
 //!   and 3775);
 //! - `sonar(…)`, `[advisory #N] …`, `engine-pin…`, or a `dependabot/` branch:
@@ -40,8 +40,8 @@ const TICKET_ONLY_PATHS: &[&str] = &[
 /// the list of pictures someone else made (`AGENTS.md` rule 7).
 const POST_PATHS: &[&str] = &["site/content/news/", "THIRD_PARTY_ASSETS.md"];
 
-/// The files a Crew pin PR always changes: the pin, as `xtask`'s manifest
-/// requires it and the lock holds it, and its ledger.
+/// The files a Crew pin PR always changes: the pin, as its manifest
+/// requires it and its lock holds it, and its ledger.
 const CREW_PIN_PATHS: &[&str] = &[
     crate::crew::MANIFEST,
     crate::crew::LOCK,
@@ -411,13 +411,17 @@ mod tests {
             to: "0.2.0".to_owned(),
         };
         let all = ids(&[
-            "crates/xtask/Cargo.toml",
-            "Cargo.lock",
+            "tools/crew/Cargo.toml",
+            "tools/crew/Cargo.lock",
             "docs/crew-pins.md",
             "shuyi-crew.ron",
         ]);
         assert_eq!(check_pr(&[], &pin, &all), Vec::<String>::new());
-        let errors = check_pr(&[], &pin, &ids(&["crates/xtask/Cargo.toml", "Cargo.lock"]));
+        let errors = check_pr(
+            &[],
+            &pin,
+            &ids(&["tools/crew/Cargo.toml", "tools/crew/Cargo.lock"]),
+        );
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(errors[0].contains("`docs/crew-pins.md`"), "{errors:?}");
         let errors = check_pr(&[], &pin, &ids(&["docs/crew-pins.md"]));

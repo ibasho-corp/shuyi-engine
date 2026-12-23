@@ -138,8 +138,14 @@ jobs:
           persist-credentials: false
       - run: bash scripts/install-rust.sh
       - uses: ./.github/actions/cargo-deny
+        with:
+          manifests: |
+            Cargo.toml
+            tools/crew/Cargo.toml
       - name: Licenses, advisories, bans and sources (deny.toml)
-        run: cargo deny --offline --all-features check
+        run: |
+          cargo deny --offline --all-features check
+          cargo deny --offline --all-features --manifest-path tools/crew/Cargo.toml --config deny.toml check
       - name: The publish list, every name held
         run: |
           cargo xtask check-publish

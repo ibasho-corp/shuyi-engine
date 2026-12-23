@@ -29,7 +29,7 @@ Use Shuyi Crew's `conduct` skill at the pinned release
 Crew's repository at that tag:
 
 ```bash
-v=$(sed -n 's/^shuyi-crew = { version = "=\([^"]*\)".*/\1/p' crates/xtask/Cargo.toml)
+v=$(sed -n 's/^shuyi-crew = { version = "=\([^"]*\)".*/\1/p' tools/crew/Cargo.toml)
 gh api "repos/ibasho-corp/shuyi-crew/contents/.claude/skills/conduct/SKILL.md?ref=v$v" --jq .content | base64 -d
 ```
 

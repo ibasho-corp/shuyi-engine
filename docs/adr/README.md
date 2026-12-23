@@ -259,7 +259,7 @@ newer ADR's forward line.
 | [0229](0229-in-house-sound-speed-own-limits.md) | The in-house sound backend's speed is held by limits of its own, its CPU over a reference workload run in the same job | Accepted; extended by ADR-0240 §1 (an `own` row also holds `path_ms`, the marker's latency less its wait for the callback, on Linux first); amended by ADR-0252 §3 (no platform has an `old_new` row, so every platform's decoders and mixer are judged on its own row) |
 | [0230](0230-screen-transition-looks.md) | Screen transition looks are composed from the last frame, over a veil every painter draws, with presses dropped while one plays | Accepted |
 | [0231](0231-tiled-pictures-and-a-games-named-frames.md) | Tiled pictures are plain sprites, and a game frames every engine box by naming its frames | Accepted |
-| [0232](0232-a-tool-dependency-run-as-its-program.md) | A tool the engine's development runs is a dependency of `xtask` built from the engine's lock, pinned to one release | Accepted |
+| [0232](0232-a-tool-dependency-run-as-its-program.md) | A tool the engine's development runs is a dependency of `xtask` built from the engine's lock, pinned to one release | Accepted; amended by ADR-0255 §1 (the dependency is `tools/crew`'s, not `xtask`'s); §2 (the program is built from the pin's own lock); §3 (the pin is read in `tools/crew/`); §4 (that manifest alone names the packages, and the engine's lock holds neither) |
 | [0233](0233-coderabbit-reviews-on-request-for-big-changes.md) | CodeRabbit reviews on request, once, the PRs that add an ADR and change code | Accepted |
 | [0234](0234-a-pack-read-whole-opens-by-its-index.md) | A pack read whole opens by its index, and checks each file on its first read | Accepted |
 | [0235](0235-every-ci-run-is-a-concurrency-group-of-its-own.md) | Every CI run is a concurrency group of its own, so no push to `main` cancels another's | Accepted |
@@ -282,6 +282,7 @@ newer ADR's forward line.
 | [0252](0252-quad-snd-is-removed.md) | quad-snd is removed: one sound, a feature that keeps its name, and gates that hold the in-house sound alone | Accepted |
 | [0253](0253-a-folder-is-emptied-for-output-by-one-helper-with-proof.md) | A folder is emptied for a run's output by one helper, with the run's proof that it made it | Accepted |
 | [0254](0254-version-policy.md) | The version policy: one 0.x version, a break is a minor release with a migration entry, and only the latest release gets fixes | Accepted |
+| [0255](0255-shuyi-crews-pin-is-a-workspace-of-its-own.md) | Shuyi Crew's pin is a workspace of its own, outside the engine's lock | Accepted |
 
 <!-- /adr-index -->
 

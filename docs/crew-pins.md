@@ -2,16 +2,21 @@
 
 Developing the engine requires Shuyi Crew, at the release the engine
 pins ([ADR-0214](adr/0214-crew-develops-the-engine.md), tickets 3772 and
-3775, [ADR-0232](adr/0232-a-tool-dependency-run-as-its-program.md)). This
+3775, [ADR-0232](adr/0232-a-tool-dependency-run-as-its-program.md),
+[ADR-0255](adr/0255-shuyi-crews-pin-is-a-workspace-of-its-own.md)). This
 is the ledger of that pin: one section per move, newest last.
 
 ## The pin
 
-[`crates/xtask/Cargo.toml`](../crates/xtask/Cargo.toml) depends on
+[`tools/crew/Cargo.toml`](../tools/crew/Cargo.toml) depends on
 `shuyi-crew`, one release of crates.io required exactly
 (`shuyi-crew = { version = "=0.1.0", default-features = false }`), and
-[`Cargo.lock`](../Cargo.lock) holds that release, its `[[package]]`
-named `shuyi-crew`. The pin is the engine's alone: no project reads its
+the [`Cargo.lock`](../tools/crew/Cargo.lock) beside it holds that
+release, its `[[package]]` named `shuyi-crew`. It is a workspace of its
+own, so the engine's lock never holds Shuyi Crew and no job that resolves
+the engine downloads it from crates.io; until ticket 4259 the pin was in
+`crates/xtask/Cargo.toml` and the engine's lock, as the sections below
+say. The pin is the engine's alone: no project reads its
 Shuyi Crew from it, so where it is and its form promise nothing to
 anyone, and a change to either is no `Breaking:` line. A project that
 uses Shuyi Crew installs it itself and pins its own release
@@ -19,9 +24,10 @@ uses Shuyi Crew installs it itself and pins its own release
 [ADR-0248](adr/0248-the-engine-recommends-its-sidecar-install.md)); the
 engine only recommends it. `cargo xtask check-siblings` fails any
 other manifest naming `shuyi-crew` or `shuyi-crew-plan`, the root's
-included, and a requirement in `xtask`'s that isn't one exact release
-from crates.io. `cargo deny check` reads Shuyi Crew's dependencies and
-their licenses with the rest of the lock. Dependabot leaves both
+included, a requirement in the pin's that isn't one exact release from
+crates.io, and an engine's lock that holds either package. `cargo deny`
+reads the pin's lock, Shuyi Crew's dependencies and their licenses, in
+CI's `crew` job. Dependabot leaves both
 packages alone: a pin moves only by the PR below.
 
 Until Shuyi Crew's first release (crew#0005), the pin was a commit in a
@@ -29,8 +35,9 @@ file at the root, `shuyi-crew.rev`, which `cargo xtask crew` installed
 from; the sections before `0.1.0` name commits by their first 8 hex
 digits.
 
-- `cargo xtask crew` builds the pinned program from the engine's lock
-  (`cargo build --locked -p shuyi-crew --bin shuyi-crew`), so what runs
+- `cargo xtask crew` builds the pinned program from the pin's lock
+  (`cargo build --locked --manifest-path tools/crew/Cargo.toml -p
+  shuyi-crew --bin shuyi-crew`, into `tools/crew/target/`), so what runs
   is what `cargo deny` read, and prints its path; `cargo xtask crew
   --check` builds nothing and says whether the program built is the
   pin's version. Run it once per clone, and again after a pin moves.
@@ -57,8 +64,8 @@ reaches it. A session works the issue with the `work-ticket` skill's *A
 Crew pin PR*:
 
 1. a branch `crew-pin-<to version>` off `main`;
-2. the new version in `crates/xtask/Cargo.toml`, `cargo update -p
-   shuyi-crew` for the lock, and `shuyi-crew.ron` as the new release
+2. the new version in `tools/crew/Cargo.toml`, `cargo update
+   --manifest-path tools/crew/Cargo.toml -p shuyi-crew` for the lock, and `shuyi-crew.ron` as the new release
    reads it;
 3. a section here, with a decision for each Shuyi Crew PR the move
    passes, and the code a `fixed:` row names;

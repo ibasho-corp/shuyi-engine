@@ -58,7 +58,7 @@ the kind's name (`refs/shuyi-crew/ids/ticket-39/3973`). The moved tickets
 as no id.
 
 **The pin.** **From 3775 (done):** the engine pins a released Shuyi Crew
-(0.2.0 in `Cargo.lock` on 2026-12-21), which has crew#0034 (merged at
+(0.2.0 in `tools/crew/Cargo.lock` on 2026-12-21), which has crew#0034 (merged at
 `672e711`) and crew#0036 (`42e8d5e`); `docs/crew-pins.md`'s section for
 it adopts crew#0034 here.
 
@@ -218,7 +218,7 @@ so.
 ## Implementation steps
 
 1. Read Shuyi Crew's `docs/shuyi-crew-ron.md` at the pinned release
-   (the version `Cargo.lock` holds, which has crew#0034 and crew#0036) for the `ids`
+   (the version `tools/crew/Cargo.lock` holds, which has crew#0034 and crew#0036) for the `ids`
    section's exact fields.
 2. `cargo xtask ids-of` and `cargo xtask ids-open` (`crates/xtask/src/ids.rs`
    or a small `ids_of.rs`), with tests on paths of each kind, the moved

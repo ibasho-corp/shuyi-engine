@@ -392,7 +392,7 @@ engine recommends it as a sidecar install, [ADR-0248](adr/0248-the-engine-recomm
 [ADR-0214](adr/0214-crew-develops-the-engine.md)): the engine's gates, CI,
 hooks and `.claude/skills/` may run it, an engine ticket may wait on a
 `crew#` one, and `cargo xtask check-siblings` holds the shipped side. The
-engine pins a Shuyi Crew release, a version in `crates/xtask/Cargo.toml`
+engine pins a Shuyi Crew release, a version in `tools/crew/Cargo.toml`
 (3772, 3775). What stays engine work is the engine's own ticket tools
 (below), the commands Shuyi Crew reads (`cargo xtask tickets
 footprint|conflicts|doubt`, `cargo xtask next-id`), and any change Shuyi
@@ -631,7 +631,7 @@ tickets above and the amendments to open tickets its PR lists:
 | Ticket | What |
 | ------ | ---- |
 | 3908 | The sound matrix runs only when sound can change |
-| 4222 | After quad-snd, the sound gate checks the in-house sound alone, finishes in under 10 minutes, and keeps noisy speed checks off pull requests if Nick agrees |
+| 4222 | After quad-snd, the sound gate checks the in-house sound alone, and finishes in under 10 minutes, its speed checks still on every pull request that changes sound |
 | 4258 | The sound gate records a scenario again when the test machine itself played its steps late, instead of calling the sound wrong |
 | 3909 | Coverage runs beside web-render again: the SonarCloud scan is a short job of its own |
 | 3910 | A corrupt `.profraw` or a SonarCloud outage no longer fails coverage |

@@ -55,7 +55,7 @@ have taken the macOS leg that PR needed. The rules below end that trap, so
 
 **Either order with 4206:** if 4206 is done, the sound jobs' chain counts in its critical-path ceiling as it is; if not, nothing to do.
 
-**Either order with 4222:** if 4222 is done, narrow the filter of the sound jobs 4222 left; if not, nothing to do (4222 starts from this ticket's filter).
+**4222 waits for this ticket:** Nick keeps the noisy speed checks on every pull request that runs the gate, because only a change to sound will run it (`D-2026-12-22.2`). 4222 starts from this ticket's filter, and gives the Linux leg no `needs`.
 
 **From 3079 (done):** quad-snd is gone, with the chain that could give the in-house sound up, its `footprint.ron` and CI's `sound-give-up` job. The sound's outside crates are now `cpal` (`crates/sound-out`) and `claxon` (`crates/sound`).
 
