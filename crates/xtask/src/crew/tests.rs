@@ -193,7 +193,10 @@ fn a_manifest_or_a_lock_that_isnt_the_pins_fails() {
     let scratch = Scratch::new("pins", &[(MANIFEST, XTASK), (LOCK, &other)]);
     let why = pin(&scratch.0).unwrap_err();
     assert!(why.contains("holds 0.2.0"), "{why}");
-    assert!(why.contains("cargo update -p shuyi-crew"), "{why}");
+    assert!(
+        why.contains(&format!("--manifest-path {MANIFEST} -p shuyi-crew")),
+        "{why}"
+    );
     // `crew` stops at the pin, before any build, and so does the ledger.
     let why = run(&scratch.0, &Options { check: false }).unwrap_err();
     assert!(why.contains("holds 0.2.0"), "{why}");
@@ -213,7 +216,7 @@ fn a_manifest_or_a_lock_that_isnt_the_pins_fails() {
     assert!(number[0].contains("requires `no version`"), "{number:?}");
     let why = required_version("[dependencies]\nshuyi-crew = \"0.1\"\n").unwrap_err();
     assert!(
-        why.starts_with("crates/xtask/Cargo.toml: [dependencies] `shuyi-crew`"),
+        why.starts_with("tools/crew/Cargo.toml: [dependencies] `shuyi-crew`"),
         "{why}"
     );
 }

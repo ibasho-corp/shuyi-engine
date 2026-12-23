@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The Shuyi Crew pin's watcher (tickets 3772 and 3775), run by
 # .github/workflows/crew-watch.yml: compares Shuyi Crew's newest release with
-# the release the engine pins (the `shuyi-crew` version Cargo.lock holds,
-# which crates/xtask/Cargo.toml requires exactly), and keeps one open issue
+# the release the engine pins (the `shuyi-crew` version
+# tools/crew/Cargo.lock holds, which its Cargo.toml requires exactly), and keeps one open issue
 # labelled `crew-pin` while the pin is behind, listing the Shuyi Crew PRs
 # between their tags (`v<version>`). It closes the issue when the pin
 # reaches it.
@@ -11,7 +11,7 @@
 #   GH_TOKEN  a token that reads Shuyi Crew (public) and writes this
 #             repository's issues: the workflow's GITHUB_TOKEN
 #   GH_REPO   this repository, `owner/name`
-#   PIN       the pinned version; by default Cargo.lock's `shuyi-crew`
+#   PIN       the pinned version; by default tools/crew/Cargo.lock's `shuyi-crew`
 #   APPLY     `true` to create, edit or close the issue; otherwise a dry run
 #   CREW_SHA  the commit Shuyi Crew's release workflow sent (crew#0006), or
 #             empty
@@ -30,7 +30,7 @@ label=crew-pin
 locked() {
   awk '/^\[\[package\]\]/ { named = 0 }
     /^name = "shuyi-crew"$/ { named = 1 }
-    named && /^version = / { gsub(/"/, "", $3); print $3; exit }' Cargo.lock
+    named && /^version = / { gsub(/"/, "", $3); print $3; exit }' tools/crew/Cargo.lock
 }
 pin=${PIN:-$(locked)}
 apply=${APPLY:-false}
@@ -39,7 +39,7 @@ run_url=${RUN_URL:-}
 
 version='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
 if ! [[ $pin =~ $version ]]; then
-  echo "::error::the pin \`$pin\` is not a version (Cargo.lock's shuyi-crew)"
+  echo "::error::the pin \`$pin\` is not a version (tools/crew/Cargo.lock's shuyi-crew)"
   exit 1
 fi
 if [ -n "$crew_sha" ] && ! [[ $crew_sha =~ ^[0-9a-f]{40}$ ]]; then
@@ -137,7 +137,7 @@ plural=PRs
 title="Crew pin: $pin → $newest ($count Shuyi Crew $plural)"
 body=$(mktemp)
 {
-  echo "Shuyi Crew's $what is at \`${target:0:8}\` ($target); the engine pins $pin (\`crates/xtask/Cargo.toml\`, \`Cargo.lock\`)."
+  echo "Shuyi Crew's $what is at \`${target:0:8}\` ($target); the engine pins $pin (\`tools/crew/Cargo.toml\` and its \`Cargo.lock\`)."
   echo
   echo "Move the pin with a PR titled \`Crew pin: $pin → $newest\`, as the \`work-ticket\` skill's *A Crew pin PR* and \`docs/crew-pins.md\`'s *How a pin moves* say: its ledger section takes one decision for each PR below (\`fixed: …\`, \`adopt → NNNN\` or \`nothing for the engine: …\`)."
   echo

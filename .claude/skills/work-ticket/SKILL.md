@@ -719,23 +719,21 @@ asked of the user: `run-gates`' `reference/shared-failures.md` (ticket
 
 ## A Crew pin PR
 
-The engine pins one Shuyi Crew release (`crates/xtask/Cargo.toml`
-requires it exactly, `Cargo.lock` holds it; tickets 3772 and 3775,
-`docs/crew-pins.md`). `crew-watch.yml` keeps one issue labelled
+The engine pins one Shuyi Crew release (`tools/crew/Cargo.toml`
+requires it exactly, the lock beside it holds it; `docs/crew-pins.md`). `crew-watch.yml` keeps one issue labelled
 `crew-pin` open while the pin is behind Shuyi Crew's newest release,
 listing the Shuyi Crew PRs between their tags. Its move is one PR, with
 no ticket:
 
 1. `git switch -c crew-pin-<to version> origin/main`; tell the other
-   sessions (§2), naming `crates/xtask/Cargo.toml`, `Cargo.lock`,
-   `shuyi-crew.ron` and `docs/crew-pins.md`.
+   sessions (§2), naming `tools/crew/`, `shuyi-crew.ron` and `docs/crew-pins.md`.
 2. Read the newest release as GitHub gives it, not as the issue's text
    does: `gh api repos/ibasho-corp/shuyi-crew/releases/latest --jq
-   .tag_name` (`v<version>`). Write its version into `xtask`'s
-   `shuyi-crew = { version = "=<version>", … }`, run `cargo update -p
-   shuyi-crew --precise <version>`, then `cargo xtask crew`, then the
+   .tag_name` (`v<version>`). Write its version into
+   `tools/crew/Cargo.toml`, run `cargo update --manifest-path
+   tools/crew/Cargo.toml -p shuyi-crew --precise <version>`, then `cargo xtask crew`, then the
    program it prints with `items`, and `plan --agents 4`, as CI's `crew`
-   job does, and `cargo deny check` for the release's new dependencies.
+   job does, and the `run-gates` skill's `cargo deny` line for the pin.
 3. List the Shuyi Crew PRs between the old tag and the new one yourself,
    as the watcher does (`gh api
    repos/ibasho-corp/shuyi-crew/compare/v<old>...v<new> --paginate --jq

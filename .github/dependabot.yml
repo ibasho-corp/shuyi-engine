@@ -50,9 +50,10 @@ updates:
         update-types:
           - minor
           - patch
-    # Shuyi Crew is pinned to one release (`crates/xtask/Cargo.toml`) and
-    # moves only by a `Crew pin:` PR with its section in docs/crew-pins.md,
-    # which crew-watch.yml asks for (ticket 3775, ADR-0232).
+    # Shuyi Crew is pinned to one release (`tools/crew/Cargo.toml`, a
+    # workspace no entry here lists) and moves only by a `Crew pin:` PR with
+    # its section in docs/crew-pins.md, which crew-watch.yml asks for
+    # (tickets 3775 and 4259, ADR-0232, ADR-0255).
     ignore:
       - dependency-name: "shuyi-crew"
       - dependency-name: "shuyi-crew-plan"

@@ -2,21 +2,22 @@
 //! engine pins a Shuyi Crew release (tickets 3772 and 3775, ADR-0214 §3,
 //! ADR-0232).
 //!
-//! - The pin is `xtask`'s dependency on `shuyi-crew`, an exact requirement
-//!   (`=0.1.0`) in [`MANIFEST`], and the lock, [`LOCK`], holds that release.
-//!   Projects that pin the engine read it there to run the same Shuyi Crew,
-//!   so where it is and its form are a promise (`docs/crew-pins.md`).
-//! - `crew` builds Shuyi Crew's program from the engine's own lock (`cargo
-//!   build --locked -p shuyi-crew --bin shuyi-crew`), so what runs is what
-//!   `cargo deny` read, and prints its path on stdout, alone, for a script to
+//! - The pin is a package of its own, `tools/crew`: an exact requirement of
+//!   `shuyi-crew` (`=0.1.0`) in [`MANIFEST`], and the lock beside it,
+//!   [`LOCK`], holds that release. It is outside the engine's workspace, so
+//!   no job that resolves the engine downloads Shuyi Crew (ADR-0255).
+//! - `crew` builds Shuyi Crew's program from that lock (`cargo build
+//!   --locked --manifest-path tools/crew/Cargo.toml -p shuyi-crew --bin
+//!   shuyi-crew`), so what runs is what `cargo deny` read, and prints its path on stdout, alone, for a script to
 //!   take. `--check` builds nothing: it fails unless the program built is
 //!   there and is the pin's version.
 //! - `crew-pin --check` holds the ledger, [`LEDGER`], to the pin
 //!   ([`ledger`]).
 //!
-//! `xtask` calls nothing of Shuyi Crew's library: the dependency is there for
-//! its program. `check-siblings` holds the pin's form ([`requirement_problems`])
-//! and fails any other manifest naming Shuyi Crew's packages.
+//! Nothing calls Shuyi Crew's library: the dependency is there for its
+//! program. `check-siblings` holds the pin's form ([`requirement_problems`])
+//! and fails any other manifest naming Shuyi Crew's packages, and the
+//! engine's lock if it holds one ([`packages_in`]).
 
 pub mod ledger;
 
@@ -27,16 +28,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-// The dependency is the pin, there for its program: `xtask` calls none of
-// the library, and says so here rather than leave cargo to call it unused.
-use shuyi_crew as _;
-
 /// The manifest that pins Shuyi Crew, from the repository's root: the only
 /// one that may name its packages.
-pub const MANIFEST: &str = "crates/xtask/Cargo.toml";
+pub const MANIFEST: &str = "tools/crew/Cargo.toml";
 
 /// The lock that holds the pinned release, from the repository's root.
-pub const LOCK: &str = "Cargo.lock";
+pub const LOCK: &str = "tools/crew/Cargo.lock";
 
 /// The ledger of pin moves, from the repository's root.
 pub const LEDGER: &str = "docs/crew-pins.md";
@@ -153,7 +150,7 @@ fn requirement_problem(value: &toml::Value) -> Option<String> {
     }
 }
 
-/// The version `manifest` (`xtask`'s) requires of `shuyi-crew`, exactly.
+/// The version `manifest` ([`MANIFEST`]) requires of `shuyi-crew`, exactly.
 pub fn required_version(manifest: &str) -> Result<String, String> {
     if let Some(problem) = requirement_problems(manifest).into_iter().next() {
         return Err(format!("{MANIFEST}: {problem}"));
@@ -168,6 +165,23 @@ pub fn required_version(manifest: &str) -> Result<String, String> {
         .or_else(|| value.get("version").and_then(toml::Value::as_str))
         .unwrap_or_default();
     Ok(version.trim_start_matches('=').to_owned())
+}
+
+/// Shuyi Crew's packages that the lock `lock` holds, by name.
+pub fn packages_in(lock: &str) -> Result<Vec<&'static str>, String> {
+    let table: toml::Table = toml::from_str(lock).map_err(|e| e.to_string())?;
+    let held: Vec<&str> = table
+        .get("package")
+        .and_then(toml::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|package| package.get("name").and_then(toml::Value::as_str))
+        .collect();
+    Ok(PACKAGES
+        .iter()
+        .filter(|name| held.contains(name))
+        .copied()
+        .collect())
 }
 
 /// The version of `shuyi-crew` the lock `lock` holds: one, from crates.io.
@@ -208,7 +222,7 @@ pub fn pin(root: &Path) -> Result<String, String> {
     } else {
         Err(format!(
             "{MANIFEST} pins Shuyi Crew {required}, but {LOCK} holds {locked}: run `cargo update \
-             -p {PACKAGE}`"
+             --manifest-path {MANIFEST} -p {PACKAGE}`"
         ))
     }
 }
@@ -240,10 +254,11 @@ fn cargo() -> Command {
     Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
 }
 
-/// The workspace's build folder, as `cargo metadata` gives it.
+/// The pin's build folder, as `cargo metadata` gives it.
 fn target_dir(root: &Path) -> Result<PathBuf, String> {
     let out = cargo()
         .args(["metadata", "--format-version", "1", "--no-deps"])
+        .args(["--manifest-path", MANIFEST])
         .current_dir(root)
         .output()
         .map_err(|e| format!("cargo metadata did not run ({e})"))?;
@@ -278,11 +293,12 @@ pub fn check(root: &Path, pin: &str) -> Result<PathBuf, String> {
     Ok(program)
 }
 
-/// Builds the pinned program from the engine's lock. `--locked`: a lock that
+/// Builds the pinned program from the pin's lock. `--locked`: a lock that
 /// doesn't hold the manifest's pin fails instead of moving.
 pub fn build(root: &Path, pin: &str) -> Result<PathBuf, String> {
     let status = cargo()
-        .args(["build", "--locked", "-p", PACKAGE, "--bin", PACKAGE])
+        .args(["build", "--locked", "--manifest-path", MANIFEST])
+        .args(["-p", PACKAGE, "--bin", PACKAGE])
         .current_dir(root)
         .status()
         .map_err(|e| format!("cargo build did not run ({e})"))?;

@@ -1,0 +1,21 @@
+# The Shuyi Crew the engine's development runs: this manifest is the pin
+# (docs/crew-pins.md, ADR-0214 §3, ADR-0255). `cargo xtask crew` builds the
+# program from the lock beside it, and a `Crew pin:` PR moves both.
+#
+# A workspace of its own, so the engine's `Cargo.lock` never holds Shuyi
+# Crew: whatever resolves the engine's workspace (cargo-deny, `cargo fetch`,
+# rust-cache's save in every CI job) downloads each crate its lock holds,
+# and downloaded Shuyi Crew from crates.io over a thousand times a day
+# (ticket 4259). `cargo xtask check-siblings` keeps it out.
+[package]
+name = "crew-pin"
+description = "The engine's pin of Shuyi Crew; never shipped"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[workspace]
+
+[dependencies]
+shuyi-crew = { version = "=0.2.0", default-features = false }

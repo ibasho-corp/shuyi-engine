@@ -131,7 +131,7 @@ jobs:
   # the book's snippets too, so on any code change) checked on the
   # root Cargo.toml's `rust-version`, read here at run time so there is no
   # second copy of the number. `xtask` stays out: the repository's own tool
-  # builds only on the pin, and the Shuyi Crew release it pins needs it.
+  # builds only on the pin.
   # The host build only; the other targets build on the pin in their jobs.
   msrv:
     name: msrv
@@ -2343,8 +2343,8 @@ jobs:
             cargo xtask-process ticket-commands --check --base HEAD
           fi
       # The Shuyi Crew pin's ledger (tickets 3772 and 3775): its last section
-      # moves the pin to the release crates/xtask/Cargo.toml requires and
-      # Cargo.lock holds, and each Shuyi Crew PR a move passed has a decision.
+      # moves the pin to the release tools/crew/Cargo.toml requires and the
+      # lock beside it holds, and each Shuyi Crew PR a move passed has a decision.
       - name: Check the Shuyi Crew pin's ledger
         run: cargo xtask-process crew-pin --check
       # The charter every context pack carries stays short (ticket 4046):
@@ -2547,8 +2547,9 @@ jobs:
   # and plans a wave, as Shuyi Crew's own engine-profile job does. Red here
   # is the engine's to fix, by moving the pin or the profile
   # (docs/crew-pins.md). `cargo xtask crew` builds the release
-  # crates/xtask/Cargo.toml pins from the engine's lock, which the build
-  # cache keeps with the rest of the workspace.
+  # tools/crew/Cargo.toml pins from the lock beside it. This is the one job
+  # that downloads Shuyi Crew from crates.io, and only when `main` holds no
+  # cache of it: nothing else resolves that workspace (ADR-0255).
   crew:
     name: crew
     runs-on: ubuntu-latest
@@ -2565,7 +2566,17 @@ jobs:
       - run: bash scripts/install-rust.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          workspaces: |
+            .
+            tools/crew
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+      # The pin's own lock, which `lint`'s cargo-deny never sees. Here, not
+      # there: this job's cache holds the crates it reads.
+      - uses: ./.github/actions/cargo-deny
+        with:
+          manifests: tools/crew/Cargo.toml
+      - name: The pin's licenses, advisories, bans and sources (deny.toml)
+        run: cargo deny --offline --all-features --manifest-path tools/crew/Cargo.toml --config deny.toml check
       - name: Build the pinned Shuyi Crew
         run: |
           crew=$(cargo xtask crew)
@@ -2682,7 +2693,7 @@ jobs:
 
   # The green status back (tickets 3772 and 3775): once CI passed on main,
   # the commit of the Shuyi Crew release the engine pins (its tag
-  # `v<version>`, the version Cargo.lock holds) gets the commit status
+  # `v<version>`, the version tools/crew/Cargo.lock holds) gets the commit status
   # `shuyi-engine`, linking this run, so Shuyi Crew's repository shows
   # which of its releases the engine was green on. A record, not a gate: Shuyi Crew
   # releases without waiting for the engine to pin each release (crew#0006).
@@ -2707,7 +2718,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: Cargo.lock
+          sparse-checkout: tools/crew/Cargo.lock
           sparse-checkout-cone-mode: false
       - name: Set the shuyi-engine status on the pinned Shuyi Crew release
         env:
@@ -2719,7 +2730,7 @@ jobs:
           # its `version`.
           version=$(awk '/^\[\[package\]\]/ { named = 0 }
             /^name = "shuyi-crew"$/ { named = 1 }
-            named && /^version = / { gsub(/"/, "", $3); print $3; exit }' Cargo.lock)
+            named && /^version = / { gsub(/"/, "", $3); print $3; exit }' tools/crew/Cargo.lock)
           if [ -z "$GH_TOKEN" ]; then
             echo "::notice::No CREW_STATUS_TOKEN in the crew-status environment: Shuyi Crew $version gets no shuyi-engine status."
             exit 0

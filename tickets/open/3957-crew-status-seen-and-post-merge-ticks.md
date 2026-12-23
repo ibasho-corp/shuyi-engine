@@ -23,8 +23,8 @@ The retro of PRs #838–#941 (2026-12-14, its finding 3) found that
 `crew-status` (`.github/workflows/ci.yml:2306-2336`). Once `ci-result`
 passes on a push to `main`, it sets the commit status `shuyi-engine` on
 the commit of the Shuyi Crew release the engine pins (its tag
-`v<version>`, the version `Cargo.lock` holds: 3775 moved the pin from
-`shuyi-crew.rev` to a version), using
+`v<version>`, the version `tools/crew/Cargo.lock` holds: 3775 moved the pin
+from `shuyi-crew.rev` to a version, 4259 to that lock), using
 `CREW_STATUS_TOKEN` from the `crew-status` environment. Ticket 3953
 (#936, merged 2026-12-14 03:57 UTC) then fixed its `if:`, which had
 skipped it whenever a job before `ci-result` was skipped.

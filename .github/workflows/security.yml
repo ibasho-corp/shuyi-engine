@@ -35,8 +35,16 @@ jobs:
       - run: bash scripts/install-rust.sh
       # Fetched with retries, then checked offline (ticket 4232).
       - uses: ./.github/actions/cargo-deny
+        with:
+          manifests: |
+            Cargo.toml
+            tools/crew/Cargo.toml
       - name: Check the advisories
         run: cargo deny --offline --all-features check advisories
+      # Shuyi Crew's pin has a lock of its own (ADR-0255).
+      - name: Check the pinned Shuyi Crew's advisories
+        if: ${{ !cancelled() }}
+        run: cargo deny --offline --all-features --manifest-path tools/crew/Cargo.toml --config deny.toml check advisories
       # The run's URL goes in through env, never into the script itself.
       - name: Open or update the advisory issue
         if: failure()

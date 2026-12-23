@@ -118,7 +118,7 @@ None.
     `tools/vocabulary.ron`, `tools/moved-tickets.ron`,
     `tools/conflict-weights.ron`, `tools/conflict-precision.ron` (the
     data those commands read: `grep -rn 'tools/' crates/xtask/src/tickets*`);
-  - `crates/xtask/Cargo.toml` (the pin, with `Cargo.lock`),
+  - `tools/crew/*` (the pin and its lock, since 4259),
     `shuyi-crew.ron`;
   - `Cargo.lock`, `rust-toolchain.toml`;
   - `.github/workflows/ci.yml`, `.github/workflows/changes.yml`,
