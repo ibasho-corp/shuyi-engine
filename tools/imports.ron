@@ -377,6 +377,11 @@
             why: "a load's progress, which a game that loads in steps reports",
         ),
         (
+            path: "shuyi::platform::Arrivals",
+            in: ["examples/hello-grid", "skills/shuyi-ship/SKILL.md"],
+            why: "a load's wait for files that arrive in time, which only a game with its own load in steps names, beside `Progress`",
+        ),
+        (
             path: "shuyi::platform::OneBitLook",
             in: ["examples/hello-grid/src/lib.rs"],
             why: "the one-bit look a one-bit target's start sets",

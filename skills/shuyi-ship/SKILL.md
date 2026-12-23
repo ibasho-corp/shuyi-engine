@@ -223,6 +223,9 @@ Ship only what `check --target` passes.
    `bake --out <file> --check` proves a pack file already made. A game made
    with `shuyi new` bakes its English, palette and font atlas
    (`BasicTools::bake`), and a release export bakes it for you (step 2).
+   On the web the pack arrives while the game runs: a `BasicGame` waits for
+   all of it, and a game with its own load (`Start::in_steps`) polls
+   `shuyi::platform::Arrivals` before it reads, or a late file is an error.
    For a black-and-white target, its tools bake every picture
    as a one-bit picture (`Bake::under_as("", OneBitFile)`) from the
    bundle `Bundle::for_target` lays out, its `assets@<target>/` folder

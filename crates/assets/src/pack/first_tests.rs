@@ -13,6 +13,10 @@ use super::tests::{
 };
 use super::*;
 use crate::bundle::Bundle;
+use crate::error::{ContentError, codes};
+use crate::format::{Formats, NOT_FOUND};
+use crate::image::ImageTable;
+use crate::palette::PaletteDef;
 
 /// The pack of `files` (path → raw bytes), the folders of `first` laid
 /// first.
@@ -562,4 +566,50 @@ proptest! {
             );
         }
     }
+}
+
+#[test]
+fn a_file_that_cant_be_read_now_is_missing_by_name_never_decoded_as_empty() {
+    let paths = ["palette.ron", "tiles.png", "tiles.png.meta"];
+    let pack = first_pack(&[], &named(&paths));
+    // The index has arrived, and no file.
+    let bundle = streamed(&pack, 0..pack.len() as u64);
+    let formats = Formats::standard();
+    let missing = |path: &str| {
+        let message = format!("{NOT_FOUND}: a layer has it but can't read it now");
+        ContentError::new(format!("pack/{path}"), message).with_code(codes::MISSING_FILE)
+    };
+    // A text, alone and with its folder.
+    let palette = [missing("palette.ron")];
+    let loaded = formats.load::<PaletteDef>(&bundle, "palette.ron");
+    assert_eq!(loaded.unwrap_err(), palette);
+    let under = formats.load_under::<PaletteDef>(&bundle, "");
+    assert!(under.unwrap_err().contains(&palette[0]));
+    let versions = formats.load_versions::<PaletteDef>(&bundle, "palette.ron");
+    assert_eq!(versions.unwrap_err(), palette);
+    // A picture, by its header and by the formats.
+    let picture = [missing("tiles.png")];
+    assert_eq!(ImageTable::load(&bundle, &[]).unwrap_err(), picture);
+    let with = ImageTable::load_with(&bundle, &formats, &[]);
+    assert_eq!(with.unwrap_err(), picture);
+    // A settings file.
+    let settings = formats.check_import_settings(&bundle);
+    assert_eq!(settings, [missing("tiles.png.meta")]);
+    // A pack of them is refused, not baked of empty files.
+    let baked = Bake::new(STAMP).bake(&formats, &bundle, None);
+    let errors = baked.err().unwrap_or_default();
+    for path in paths {
+        assert!(errors.contains(&missing(path)), "{path}: {errors:?}");
+    }
+}
+
+#[test]
+fn a_late_picture_and_a_broken_one_are_both_said() {
+    let files = named(&["bad.png", "late.png"]);
+    let pack = first_pack(&["late.png"], &files);
+    let (_, late) = spans(&pack).remove(0);
+    let bundle = streamed(&pack, late);
+    let errors = ImageTable::load(&bundle, &[]).unwrap_err();
+    let named: Vec<&str> = errors.iter().map(|e| e.file.as_str()).collect();
+    assert_eq!(named, ["pack/late.png", "pack/bad.png"]);
 }
