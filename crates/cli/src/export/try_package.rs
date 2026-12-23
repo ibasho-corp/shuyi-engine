@@ -225,14 +225,15 @@ fn unpack(package: &Path, folder: &Path) -> Result<(), String> {
             .and_then(|()| fs::write(&path, bytes));
         written.map_err(|e| format!("write {}: {e}", path.display()))?;
     }
-    // Reading an archive leaves out what is executable.
+    // Reading an archive leaves out what is executable. This run alone starts
+    // it, so no one else may.
     #[cfg(unix)]
     if let Ok((_, program)) = program_in(folder) {
         use std::os::unix::fs::PermissionsExt as _;
         let beside = program.with_file_name(launcher::program_name(&file_name(&program)));
         for path in [program, beside] {
             if path.is_file() {
-                fs::set_permissions(&path, fs::Permissions::from_mode(0o755))
+                fs::set_permissions(&path, fs::Permissions::from_mode(0o700))
                     .map_err(|e| format!("make {} runnable: {e}", path.display()))?;
             }
         }
