@@ -174,6 +174,7 @@ pub const COMMANDS: &[&str] = &[
     "private-assets",
     "repos",
     "reveal",
+    "try-package",
     "bench",
     "bench-play",
     "preview",
@@ -321,6 +322,9 @@ commands:
                                      the reveal kit: the approved captures, the store page,
                                      the builds' hashes and receipts, sealed by one digest
                                      and checked anywhere (reveal --help)
+  try-package <archive or folder>    start a desktop package as players get it, with no
+                                     window: it loads its files, plays some frames and says
+                                     how it went (try-package --help)
   trim-targets [--idle-days N] [--dry-run] [--stale-hashes] [--merged]
                                      delete the incremental caches of this repository's
                                      idle worktrees' target/, never a worktree
@@ -335,7 +339,7 @@ commands:
   bench-play <file> --out <file>     the game's side of `bench`: one scenario, its frames
 
 `{command} --version` says which version this is. It runs on the project in
-the first folder from here up that holds a {file} (new, doctor, setup, voice setup, blender, sfx, explain, docs, changes, attach, crash, schema, check-skills, mcp, reveal verify
+the first folder from here up that holds a {file} (new, doctor, setup, voice setup, blender, sfx, explain, docs, changes, attach, crash, schema, check-skills, mcp, try-package, reveal verify
 and reveal open need none). An error has a problem
 code: `{command} explain <code>` says what it means. The exit code is 0
 when it passed, 1 when not, 2 for a wrong command, and 3 for a setup to fix
@@ -359,13 +363,14 @@ pub fn main_with(args: impl Iterator<Item = String>, game: Option<&dyn GameTools
 /// `help <command>` runs as `<command> --help`; `help` of any other
 /// prints the usage. Each answers it with 0, and each the usage sends to
 /// its `--help` is here (`every_command_with_help_of_its_own_answers_it`).
-const OWN_HELP: [&str; 8] = [
+const OWN_HELP: [&str; 9] = [
     "setup",
     "frame-png",
     "bench",
     "preview",
     "repos",
     "reveal",
+    "try-package",
     "trim-targets",
     "seed-target",
 ];

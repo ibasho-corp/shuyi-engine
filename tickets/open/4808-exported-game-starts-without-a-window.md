@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -83,10 +83,10 @@ None.
 
 ## Open questions
 
-- Q1 [technical] What may a start without a window do in a shipped program, so that it gives no way to cheat and shows nothing an export otherwise refuses to show (`no_debug_features`, `live_link::refuse`, ADR-0094)? | default: it is in every desktop build, behind no feature and off unless asked; it keeps nothing it played, and its report holds only what the shipped game's log and crash report already hold (the *Limits* in Scope) | open
-- Q2 [technical] (needs Q1) Does it take input? A game that opens a save from its title's Continue never reads it otherwise. | default: yes, a script's `keys`, `pad`, `act` and `wait` steps (`shuyi_platform::script::Step`), which are what a player's hands can do; no `debug` and no `drop` step | open
-- Q3 [technical] An argument or an environment variable? | default: a variable, as `SHUYI_LOG` is: a game with a command line of its own would refuse an argument it doesn't know | open
-- Q4 [technical] Which command runs it on a package? | default: a plain `cargo shuyi try-package <archive or folder>`, not an MCP tool, so the tool list's budget doesn't grow; `export --run` keeps opening the window | open
+- Q1 [technical] What may a start without a window do in a shipped program, so that it gives no way to cheat and shows nothing an export otherwise refuses to show (`no_debug_features`, `live_link::refuse`, ADR-0094)? | default: it is in every desktop build, behind no feature and off unless asked; it keeps nothing it played, and its report holds only what the shipped game's log and crash report already hold (the *Limits* in Scope) | settled by agent: ADR-0259 §1 and §2, the default
+- Q2 [technical] (needs Q1) Does it take input? A game that opens a save from its title's Continue never reads it otherwise. | default: yes, a script's `keys`, `pad`, `act` and `wait` steps (`shuyi_platform::script::Step`), which are what a player's hands can do; no `debug` and no `drop` step | settled by agent: ADR-0259 §3, the default; `crank` is refused too
+- Q3 [technical] An argument or an environment variable? | default: a variable, as `SHUYI_LOG` is: a game with a command line of its own would refuse an argument it doesn't know | settled by agent: ADR-0259 §4, the default
+- Q4 [technical] Which command runs it on a package? | default: a plain `cargo shuyi try-package <archive or folder>`, not an MCP tool, so the tool list's budget doesn't grow; `export --run` keeps opening the window | settled by agent: ADR-0259 §6, the default
 
 ## Scope
 
@@ -223,6 +223,10 @@ the variable.
   a stand-in program, with one that never ends (the time limit) and with
   one for another system.
 - CI: `ci.sh` on the three desktop packages.
+
+## Progress
+
+- Steps 1 to 7 written; the start's and the command's tests pass. Next: a real package on Windows, the gates, step 8, the notes, the PR.
 
 ## Completion notes
 

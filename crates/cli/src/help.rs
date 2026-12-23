@@ -98,6 +98,7 @@ fn text(
         "bench-play" => part("bench-play [--long] <file> [--target <id>] --out <file>"),
         "preview" => crate::preview::usage(command),
         "preview-worker" => part("preview-worker [--frames N] [--scale N] [game options]"),
+        "try-package" => crate::export::try_package::usage(command),
         "trim-targets" => crate::worktrees::command::trim_help(command),
         "seed-target" => crate::worktrees::command::seed_help(command),
         _ => crate::usage(command),

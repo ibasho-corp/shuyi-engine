@@ -999,6 +999,12 @@ log file has it too, and a panic the engine catches on purpose (a music file
 that won't decode) is logged though it makes no report. What a game's
 developer reads of it is [`crash-reports.md`](crash-reports.md).
 
+`shuyi-app` runs on the headless backend below when `SHUYI_START_CHECK` names
+a report: a shipped desktop game started with no window, for a release's
+check ([desktop.md](targets/desktop.md#a-start-without-a-window)). Its log
+goes to stderr with the default filter, and no file or crash report is
+written.
+
 ## The headless backend, as a reference
 
 `shuyi_platform::headless::HeadlessPlatform` is the smallest complete

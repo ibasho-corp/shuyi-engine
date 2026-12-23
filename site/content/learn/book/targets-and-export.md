@@ -239,7 +239,11 @@ symbols and line tables for reading crash reports, and is never shipped. A relea
 Binaryen's `wasm-opt`, which makes the `.wasm` smaller; without it the export says how to install it,
 unless the `export` part says `wasm_opt: optional`.
 `export-report.json` beside it gives the version, the sizes, the check's warnings and the signing,
-and `--run` runs the package.
+and `--run` runs the package. Before you publish a desktop package, `cargo shuyi try-package
+<archive or folder>` starts the very file players get, with no window: it loads the game's files,
+plays a second of it in memory, prints a short report and exits 0 when all went well. `--saves
+<folder>` checks that an old save still opens ([more
+options](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/targets/desktop.md#a-start-without-a-window)).
 
 A release build of the desktop or the web also ships the game's files as one *pack* beside the
 program, `<package>.pack`: every file of `files/`, its text read and stored in a binary form, so the

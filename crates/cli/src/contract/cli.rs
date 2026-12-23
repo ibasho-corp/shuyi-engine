@@ -87,7 +87,7 @@ pub fn no_game(name: &str, args: &[String]) -> u8 {
 
 /// Runs `name` with `args` if it is a command that needs no project and is
 /// no op (`mcp`, which finds a project per call, `setup`, `voice setup`,
-/// `reveal` and `schema`), in the working folder `cwd`; `None` if it isn't.
+/// `reveal`, `schema` and `try-package`), in the working folder `cwd`; `None` if it isn't.
 pub fn without_project(name: &str, args: &[String], cwd: &Path, command: &str) -> Option<u8> {
     match name {
         "mcp" => Some(crate::mcp::main(args, cwd)),
@@ -101,6 +101,8 @@ pub fn without_project(name: &str, args: &[String], cwd: &Path, command: &str) -
         // others find it from `cwd`.
         "reveal" => Some(crate::reveal::main(cwd, args)),
         "schema" => Some(schema(args, cwd, command)),
+        // Starts a package wherever it is.
+        "try-package" => Some(crate::export::try_package::main(cwd, args, command)),
         _ => None,
     }
 }

@@ -87,6 +87,12 @@ Ship only what `check --target` passes.
    - `export-report.json` beside it gives the version, the sizes, the
      check's warnings and the signing; `--run` runs the package, on its
      own system.
+   - Before a desktop package goes out, start it with no window:
+     `cargo shuyi try-package dist/export/windows/<package>.zip`, on its own
+     system. It loads the real pack, plays 60 frames in memory and prints a
+     report; exit code 0 is a pass. `--saves <folder>` gives it an old save
+     to read, and `--script <file.ron>` the steps to reach it
+     (`(steps: [act("Confirm")])`). It sees no picture and hears no sound.
    - `exposure-report.json` beside it lists what the final package holds:
      each file with its source and SHA-256, each file of each pack, the
      debug file and the features. Before a public demo, add a `disclosure`

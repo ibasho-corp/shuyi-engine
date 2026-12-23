@@ -135,6 +135,11 @@
 //! A build without debug tools logs why and writes nothing; a file that
 //! can't be written is one warning, and the game goes on.
 //!
+//! `SHUYI_START_CHECK=<report file>` starts any desktop build, a shipped one
+//! too, without a window: it loads its files, plays a second of frames with
+//! its storage in memory, writes a short report and exits. `cargo shuyi
+//! try-package` runs a package that way.
+//!
 //! A panic writes a crash report through the game's storage, beside its
 //! saves (the [`crash`] module, ADR-0079): `crash-<when>.ron` in its data
 //! folder on native, and in `localStorage` on the web. At its next start
@@ -224,6 +229,8 @@ mod readback;
 mod recipient;
 pub mod render;
 mod sessions;
+#[cfg(not(target_arch = "wasm32"))]
+mod start_check;
 pub mod storage;
 #[cfg(not(target_arch = "wasm32"))]
 mod watch;
@@ -591,7 +598,17 @@ pub fn open_window(window: &Window, main: impl Future<Output = ()> + 'static) {
 /// game's record of its play to the report and ends the process with exit
 /// code 101; the game's system hook isn't called, so a broken game never
 /// saves.
+///
+/// On a desktop, with `SHUYI_START_CHECK=<report file>` set, no window opens:
+/// the game loads, plays a second of frames on the headless backend with its
+/// storage in memory, writes the report and the process exits
+/// (`docs/targets/desktop.md`, *A start without a window*).
 pub fn run_app<G: GameData>(config: AppConfig, start: Start<G>) {
+    // Before the player's folder is looked for: finding it may move it.
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(asked) = start_check::asked() {
+        std::process::exit(start_check::run(&config, start, &asked));
+    }
     let storage_at = storage::StorageAt::find(config.storage_name, config.desktop_folder);
     let (conf, opened) = window_conf(&config.window, &storage_at);
     // What `#[macroquad::main]` expands to (macroquad_macro 0.1.8).
