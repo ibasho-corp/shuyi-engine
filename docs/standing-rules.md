@@ -319,8 +319,10 @@ Online play, servers and their hosting.
 - [`D-2026-11-28.21`](decisions.md#2026-11-28-after-trails-a-first-person-online-dungeon-world-signed-in-through-github-or-discord-with-free-text-chat): No personal data comes of it.
 - [`D-2026-11-28.23`](decisions.md#2026-11-28-after-trails-a-first-person-online-dungeon-world-signed-in-through-github-or-discord-with-free-text-chat): A check by address is not airtight.
 - [`D-2026-11-28.24`](decisions.md#2026-11-28-after-trails-a-first-person-online-dungeon-world-signed-in-through-github-or-discord-with-free-text-chat): The legal flag stays as it is, for the US.
-- [`D-2026-11-28.50`](decisions.md#2026-11-28-a-green-main-only-at-a-release-nicks-own-order-and-shuyi-net-in-01): `shuyi-net` may publish in 0.1
+- [`D-2026-11-28.50`](decisions.md#2026-11-28-a-green-main-only-at-a-release-nicks-own-order-and-shuyi-net-in-01): `shuyi-net` may publish in 0.1 (narrowed by [`D-2026-12-23.3`](decisions.md#2026-12-23-four-bugs-of-the-audit-join-010-and-online-play-ships-with-its-servers-bug-named))
 - [`D-2026-12-21.7`](decisions.md#2026-12-21-delve-waits-for-trails-online-and-the-ecs-waits-for-020): Delve waits for trails online.
+- [`D-2026-12-23.2`](decisions.md#2026-12-23-four-bugs-of-the-audit-join-010-and-online-play-ships-with-its-servers-bug-named): 2654 isn't for 0.1.0.
+- [`D-2026-12-23.3`](decisions.md#2026-12-23-four-bugs-of-the-audit-join-010-and-online-play-ships-with-its-servers-bug-named): `shuyi-net` ships in 0.1.0 with that bug named.
 
 ## tools
 
@@ -542,7 +544,7 @@ What a release waits for, and how it publishes.
 - [`D-2026-11-28.38`](decisions.md#2026-11-28-the-north-star-a-studio-for-games-in-one-pane): The engine-repository pieces that fix major problems join the MVP
 - [`D-2026-11-28.47`](decisions.md#2026-11-28-a-green-main-only-at-a-release-nicks-own-order-and-shuyi-net-in-01): No required checks day to day.
 - [`D-2026-11-28.48`](decisions.md#2026-11-28-a-green-main-only-at-a-release-nicks-own-order-and-shuyi-net-in-01): A release needs a green `main`.
-- [`D-2026-11-28.50`](decisions.md#2026-11-28-a-green-main-only-at-a-release-nicks-own-order-and-shuyi-net-in-01): `shuyi-net` may publish in 0.1
+- [`D-2026-11-28.50`](decisions.md#2026-11-28-a-green-main-only-at-a-release-nicks-own-order-and-shuyi-net-in-01): `shuyi-net` may publish in 0.1 (narrowed by [`D-2026-12-23.3`](decisions.md#2026-12-23-four-bugs-of-the-audit-join-010-and-online-play-ships-with-its-servers-bug-named))
 - [`D-2026-12-01.1`](decisions.md#2026-12-01-what-10-is-for): 1.0 ships soon, and breaks are fine after it.
 - [`D-2026-12-01.2`](decisions.md#2026-12-01-what-10-is-for): Draw order is in 1.0
 - [`D-2026-12-01.3`](decisions.md#2026-12-01-what-10-is-for): Cameras, scrolling and zoom wait (narrowed by [`D-2026-12-14.6`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished))
@@ -560,6 +562,9 @@ What a release waits for, and how it publishes.
 - [`D-2026-12-19.7`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): The community files stay as decided on 2026-11-01.
 - [`D-2026-12-21.2`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): quad-snd goes before 0.1.0.
 - [`D-2026-12-21.8`](decisions.md#2026-12-21-delve-waits-for-trails-online-and-the-ecs-waits-for-020): The ECS is for 0.2.0.
+- [`D-2026-12-23.1`](decisions.md#2026-12-23-four-bugs-of-the-audit-join-010-and-online-play-ships-with-its-servers-bug-named): Four bugs join the first release.
+- [`D-2026-12-23.2`](decisions.md#2026-12-23-four-bugs-of-the-audit-join-010-and-online-play-ships-with-its-servers-bug-named): 2654 isn't for 0.1.0.
+- [`D-2026-12-23.3`](decisions.md#2026-12-23-four-bugs-of-the-audit-join-010-and-online-play-ships-with-its-servers-bug-named): `shuyi-net` ships in 0.1.0 with that bug named.
 
 ## security
 

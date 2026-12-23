@@ -42,12 +42,16 @@ Nick's Chapter 1 playtest (game ticket 0804):
 ## Phase 2: the MVP, parity with the game
 
 <!-- Left before the release: written on main by the adr-index bot (cargo xtask roadmap) from tickets/; no PR edits it. -->
-*2 tickets are left before the first release (2005).*
+*6 tickets are left before the first release (2005).*
 
 | Ticket | What | Ready |
 | --- | --- | --- |
+| 3390 | A short-path game's web release waits for its streamed pack before it loads, instead of failing for good when the pack is late | ready |
+| 3857 | A key written twice in a RON map is an error at its second place in every data file, not a value silently lost | ready |
 | 4247 | Every published crate builds from its own package, and CI proves it | ready |
 | 4249 | A game on an engine from crates.io: new names the released version, and modules and add work without a checkout | ready |
+| 4322 | Every script run ends: what a closure does counts against the operation limit, and a script can't sleep | ready |
+| 4514 | `shuyi changes` works for a game on a released engine: the change feed learns a release's tag after the fact, and refuses a build older than its newest entry | ready |
 <!-- End of the list. -->
 
 The engine does everything the game needs today, from this repository,
