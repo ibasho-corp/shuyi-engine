@@ -135,7 +135,11 @@ fn fake_git(want: Vec<String>, log: String) -> impl Fn(&[&str]) -> Result<String
     }
 }
 
-fn range_git(from: &str, to: &str, log: String) -> impl Fn(&[&str]) -> Result<String, String> + use<> {
+fn range_git(
+    from: &str,
+    to: &str,
+    log: String,
+) -> impl Fn(&[&str]) -> Result<String, String> + use<> {
     tagged_git(from, to, log, String::new())
 }
 

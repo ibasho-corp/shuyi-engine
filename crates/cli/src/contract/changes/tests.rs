@@ -941,8 +941,10 @@ fn a_curl_without_compression_is_asked_again_without_it() {
     let run = |args: &[String], _: Option<&str>| {
         asked.borrow_mut().push(args.to_vec());
         if args.iter().any(|a| a == "--compressed") {
-            Err("curl: option --compressed: the installed libcurl version doesn't support this"
-                .to_owned())
+            Err(
+                "curl: option --compressed: the installed libcurl version doesn't support this"
+                    .to_owned(),
+            )
         } else {
             Ok("feed".to_owned())
         }
