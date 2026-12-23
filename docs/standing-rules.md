@@ -291,6 +291,8 @@ The engine's sound and its replacement of quad-snd.
 - [`D-2026-12-03.5`](decisions.md#2026-12-03-a-linux-game-needs-alsas-library-and-tells-the-player-when-its-missing): A Linux package needs `libasound.so.2` to start.
 - [`D-2026-12-16.7`](decisions.md#2026-12-16-windows-sound-takes-a-buffer-of-about-32-ms-so-the-audio-engines-early-pulls-never-cut-it): The in-house Windows output asks for a buffer of about 32 ms, enough for the audio engine to take three periods of 10 ms at once, rather than the system's…
 - [`D-2026-12-21.2`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): quad-snd goes before 0.1.0.
+- [`D-2026-12-22.1`](decisions.md#2026-12-22-the-sound-speed-checks-stay-on-every-pull-request-that-changes-sound): Speed is checked on every change to sound.
+- [`D-2026-12-22.2`](decisions.md#2026-12-22-the-sound-speed-checks-stay-on-every-pull-request-that-changes-sound): Only a change that can affect sound runs the gate.
 
 ## networking
 
@@ -646,6 +648,8 @@ How the engine is developed: tickets, pull requests, CI, reviews.
 - [`D-2026-12-16.5`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): Follow-ups still join on their own, and sessions pick as before.
 - [`D-2026-12-19.4`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): Agent-written code gets a one-page policy and a check.
 - [`D-2026-12-21.1`](decisions.md#2026-12-21-open-tickets-name-opus-56-or-sonnet-56): An open ticket names Opus 5.6 or Sonnet 5.6.
+- [`D-2026-12-22.1`](decisions.md#2026-12-22-the-sound-speed-checks-stay-on-every-pull-request-that-changes-sound): Speed is checked on every change to sound.
+- [`D-2026-12-22.2`](decisions.md#2026-12-22-the-sound-speed-checks-stay-on-every-pull-request-that-changes-sound): Only a change that can affect sound runs the gate.
 
 ## crew
 
