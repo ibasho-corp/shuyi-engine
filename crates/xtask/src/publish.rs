@@ -91,8 +91,8 @@ pub struct Manifest {
     pub publish: Field,
     /// Every dependency, on every target.
     pub deps: Vec<Dep>,
-    /// What its crates.io page or its package would lack, each a sentence's
-    /// end: `has no `keywords``.
+    /// What its crates.io page or its package would lack, each the end of a
+    /// sentence that opens with its name.
     pub lacks: Vec<String>,
 }
 

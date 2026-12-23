@@ -216,7 +216,10 @@ the choices, `docs/releasing.md` the use.
   modules from a temporary folder (`scripts/check-packaged-shuyi.sh`, a
   step of CI's `checks`). `modules` was asked on a game whose engine is the
   checkout: on one from crates.io it is 4249's.
-- **The time this adds to `checks`:** @@MINUTES@@
+- **The time this adds to `checks`:** known once the pull request's first `checks` run
+  ends, and written here then. On Nick's machine, with six other builds
+  running, the step took 16 minutes from nothing and 2.5 with its folder
+  warm.
 - **Not run:** `release.yml`. A rehearsal makes a draft release and public
   attestations, so it is 2005's, as step 4 says. The new parts of its
   `package` job are CI's own commands, but `publish`'s download of the
@@ -240,6 +243,7 @@ Deviations:
   shows: a folder with a `Cargo.toml` is left out of a package.
 - `shuyi-procgen`'s README says what it doesn't do yet too.
 
+Size: 5,206 counted lines, 3,546 of them the two license files in 18 folders; the rest can't land apart, since CI's step only passes once every crate builds from its package
 Guard: CI's step *Package the engine crates together* compiles every package outside the checkout, and `crates/xtask/src/workflows/packages.rs` fails a workflow that stops doing so
 Follow-ups: none
 Game: nothing to adopt, the engine's public API only gains `target::BUILTIN` and `target::builtin`, and the game names no file of `targets/` (searched `targets/desktop.ron`, `shuyi-engine/targets`, `include_str targets` and `engine_profiles` in its code: one call of `engine_profiles`, which is as it was)
