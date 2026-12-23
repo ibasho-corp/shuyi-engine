@@ -856,14 +856,18 @@ fn raw_entry(entry: &Entry) -> Result<Box<RawValue>, String> {
     RawValue::from_string(pretty.replace('\n', "\n    ")).map_err(at)
 }
 
-/// Makes the feed's files from the checkout at `root`, `options`' folders
-/// and the history through `git`.
-pub fn run(
-    root: &Path,
-    options: &Options,
-    git: &dyn Fn(&[&str]) -> Result<String, String>,
-) -> Result<Written, String> {
-    let previous_feed = match read_optional(&options.previous, "changes.json")? {
+/// What the live site holds of the feed.
+struct Previous {
+    /// `changes.json`'s entries as written, and as read.
+    raw: Vec<Box<RawValue>>,
+    entries: Vec<Entry>,
+    listing: Option<Listings>,
+}
+
+/// Reads the live feed's two files from `dir`, either missing: two of
+/// different builds are an error.
+fn read_previous(dir: &Path) -> Result<Previous, String> {
+    let raw = match read_optional(dir, "changes.json")? {
         Some(text) => {
             let feed: FeedIn =
                 serde_json::from_str(&text).map_err(|e| format!("changes.json: {e}"))?;
@@ -878,12 +882,12 @@ pub fn run(
         }
         None => Vec::new(),
     };
-    let previous = read_optional(&options.previous, "listing.json")?
+    let listing = read_optional(dir, "listing.json")?
         .map(|text| {
             serde_json::from_str::<Listings>(&text).map_err(|e| format!("listing.json: {e}"))
         })
         .transpose()?;
-    let mut kept: Vec<Entry> = previous_feed
+    let entries: Vec<Entry> = raw
         .iter()
         .enumerate()
         .map(|(at, raw)| {
@@ -892,7 +896,7 @@ pub fn run(
         })
         .collect::<Result<_, String>>()?;
     // One file missing is a restart; two of different builds are not.
-    if let (Some(newest), Some(listing)) = (kept.first(), &previous)
+    if let (Some(newest), Some(listing)) = (entries.first(), &listing)
         && newest.to != listing.commit
     {
         return Err(format!(
@@ -902,6 +906,25 @@ pub fn run(
             short(&listing.commit)
         ));
     }
+    Ok(Previous {
+        raw,
+        entries,
+        listing,
+    })
+}
+
+/// Makes the feed's files from the checkout at `root`, `options`' folders
+/// and the history through `git`.
+pub fn run(
+    root: &Path,
+    options: &Options,
+    git: &dyn Fn(&[&str]) -> Result<String, String>,
+) -> Result<Written, String> {
+    let Previous {
+        raw: mut previous_raw,
+        mut entries,
+        listing: previous,
+    } = read_previous(&options.previous)?;
     let listings = read_listings(&options.listings)?;
     let manifest =
         fs::read_to_string(root.join("Cargo.toml")).map_err(|e| format!("Cargo.toml: {e}"))?;
@@ -920,15 +943,14 @@ pub fn run(
     )?;
 
     // A release is tagged after its commit's build, so look again.
-    let filled = if kept.is_empty() {
+    let filled = if entries.is_empty() {
         Vec::new()
     } else {
         let tags = parse_tags(&git(&["for-each-ref", TAG_FORMAT, "refs/tags"])?)?;
-        fill_tags(&mut kept, &tags)
+        fill_tags(&mut entries, &tags)
     };
-    let mut previous_raw = previous_feed;
     for &at in &filled {
-        previous_raw[at] = raw_entry(&kept[at])?;
+        previous_raw[at] = raw_entry(&entries[at])?;
     }
     let new_raw = entry.as_ref().map(raw_entry).transpose()?;
     let raws: Vec<&RawValue> = new_raw
@@ -936,7 +958,7 @@ pub fn run(
         .into_iter()
         .chain(previous_raw.iter().map(AsRef::as_ref))
         .collect();
-    let entries: Vec<Entry> = entry.clone().into_iter().chain(kept).collect();
+    let entries: Vec<Entry> = entry.clone().into_iter().chain(entries).collect();
     let feed = serde_json::to_string_pretty(&FeedOut {
         schema: SCHEMA,
         repo: REPO_URL,
