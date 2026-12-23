@@ -58,6 +58,9 @@ What changes from 2527's soak:
 - **A failure is a record.** Commands are timed, so a failure carries a
   `CommandRecord` cut after its step, not a bare list of commands.
 
+Amended 2026-12-22 (audit): the shrinking calls 2527's public `ddmin`, and
+the record check passes `replay_commands` the record's `made`.
+
 ## Nick input
 
 None.
@@ -81,12 +84,10 @@ beside 2527's soak of turn games. No new dependency.
   through the codec). The others ask `check`, `legal_commands` or
   `outcome`, which a `CommandSim` doesn't have. Each variant's docs say
   which soak gives it; these five add command sims.
-  - **Either order with 2549:** if 2549 is done, `Check::Record` and
-    the shared ddmin are there: use both, and add command sims to
-    `Record`'s docs. If not, add `Check::Record` (`record`) here as
-    2549 writes it, with its name, its place in `ALL` and its docs,
-    and share the ddmin as implementation step 2 says; 2549 then uses
-    both.
+  - **Either order with 2549:** if 2549 is done, `Check::Record` is
+    there: use it, and add command sims to `Record`'s docs. If not, add
+    `Check::Record` (`record`) here as 2549 writes it, with its name,
+    its place in `ALL` and its docs; 2549 then uses it.
 - **A `Failure` and a `Shrunk` of their own.** 2527's `Failure` counts
   commands in a `u32` and holds a bare list of them. A command sim
   counts steps in a `u64`, and a failure must keep the steps after the
@@ -113,9 +114,9 @@ beside 2527's soak of turn games. No new dependency.
   `record.seed`, as it does for `replay_commands`.
 - `shrink(start: &S, failure: Failure<S::Command>, checks, runs: u32)
   -> Shrunk<S::Command>`: delta debugging (ddmin) over the timed
-  commands of `failure.record`, with the ddmin 2527's `shrink` uses
-  (implementation step 2). A candidate is that record with some
-  commands dropped; its `steps` stays. It counts only if `run` fails it
+  commands of `failure.record`, by `shuyi_core::shrink::ddmin` (2527),
+  its closure keeping the best `Failure`. A candidate is that record
+  with some commands dropped; its `steps` stays. It counts only if `run` fails it
   with the same `Check`, and then its own `Failure`, cut at its own
   step, is the one kept. Commands are only dropped: never moved to
   another step or player, never changed. At most `runs` candidates are
@@ -145,9 +146,9 @@ and B start as clones of `start`. For each step `s`:
 
 After the last step, 1 and 2 run once more on the last state. Then the
 record goes through the codec, and `replay_commands` over a clone of
-`start` and the record read back must give A's list (`record`). If
-`replay_commands` also takes a `Made`, pass the record's own `made`:
-the soak tests the state, not the stamp.
+`start` and the record read back must give A's list (`record`).
+`replay_commands` takes a `Made` (2706): pass the record's own `made`,
+since the soak tests the state, not the stamp.
 
 Why `state_hash` beside the sim's own `hash()`: a game's `hash()` may
 leave fields out to be fast, and two copies that differ only there
@@ -194,13 +195,9 @@ in its type, a longer one is a break: write the `Breaking:` line
    command sims in `crates/core/src/tick.rs` (or `tick/command.rs`):
    `Timed`, `CommandSim`, `CommandRecord` and `replay_commands`; and
    `crates/core/src/hash.rs`.
-2. **In `soak.rs`.** Share the ddmin: if `soak` already has a generic
-   one that 2527's `shrink` calls, use it. If 2527 wrote it inside
-   `shrink`, move it out to a private `fn ddmin<T: Clone>(items:
-   Vec<T>, runs: u32, fails: impl FnMut(&[T]) -> bool) -> (Vec<T>,
-   bool)` and make 2527's `shrink` call it. Don't copy it. Move any
-   `TurnRules` bound off `Checks`, and add `Check::Record` unless it is
-   there (the clause with 2549). Run 2527's tests: they pass unchanged.
+2. **In `soak.rs`.** Move any `TurnRules` bound off `Checks`, and add
+   `Check::Record` unless it is there (the clause with 2549). Run 2527's
+   tests: they pass unchanged.
 3. Write `soak/command.rs`: `Failure`, `Shrunk`, and a private `Pair`
    holding A, B and A's hashes, with `step(s, due)` and `finish()`.
    Then `run` and `shrink` over it. Add `pub mod command;` to
@@ -236,8 +233,8 @@ sims.
       single command can go); a shrunk record has no more commands and
       no more steps than its input; and with `runs` 0 a failure comes
       back whole with `complete: false`.
-- [ ] 2527's soak tests pass unchanged with the shared ddmin, and
-      `Check::ALL` lists `record` once.
+- [ ] 2527's soak tests pass unchanged, and `Check::ALL` lists `record`
+      once.
 - [ ] `shuyi-core` still builds for `thumbv7em-none-eabihf`, its tests
       pass without `std` (CI's `no-std` job), and it has no float
       arithmetic outside tests (`clippy::float_arithmetic`).

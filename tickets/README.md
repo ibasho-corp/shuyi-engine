@@ -41,18 +41,23 @@ reserved for the PR's head (`<owner>/<repo>:<branch>`), naming the fix,
 | `29xx` | Research |
 | `30xx` | Export targets: platforms, devices, stores and performance budgets (ADR-0008, ADR-0012) |
 | `31xx` | 3D and HD-2D: the fixed-point 3D space, meshes, the 3D view, cameras, the diorama skin, and their examples (ADR-0011) |
-| `32xx` | Frame, screens and skins, continued: `23xx` filled up on 2026-11-03, so new tickets of that area start here |
-| `33xx` | Export targets, continued: `30xx` filled up on 2026-11-08, so new tickets of that area start here |
-| `34xx` | Tools and AI support, continued: `25xx` filled up on 2026-11-14, so new tickets of that area start here |
-| `35xx` | Repository and foundation, continued: `20xx` filled up on 2026-11-17, so new tickets of that area start here |
-| `36xx` | Game styles and examples, continued: `27xx` filled up on 2026-11-28, so new tickets of that area start here |
-| `37xx` | Tools and AI support, continued: `34xx` filled up on 2026-11-28, so new tickets of that area start here |
-| `38xx` | Assets and formats, continued: `22xx` filled up on 2026-11-28, so new tickets of that area start here |
-| `39xx` | Repository and foundation, continued: `35xx` filled up on 2026-12-03, so new tickets of that area start here |
-| `40xx` | Tools and AI support, continued: `37xx` filled up on 2026-12-14, so new tickets of that area start here |
-| `41xx` | Frame, screens and skins, continued: `32xx` filled up on 2026-12-14, so new tickets of that area start here |
-| `42xx` | Repository and foundation, continued: `39xx` filled up on 2026-12-16, so new tickets of that area start here |
+| `32xx` | Frame, screens and skins, continued: `23xx` filled up on 2026-11-03 |
+| `33xx` | Export targets, continued: `30xx` filled up on 2026-11-08 |
+| `34xx` | Tools and AI support, continued: `25xx` filled up on 2026-11-14 |
+| `35xx` | Repository and foundation, continued: `20xx` filled up on 2026-11-17 |
+| `36xx` | Game styles and examples, continued: `27xx` filled up on 2026-11-28 |
+| `37xx` | Tools and AI support, continued: `34xx` filled up on 2026-11-28 |
+| `38xx` | Assets and formats, continued: `22xx` filled up on 2026-11-28 |
+| `39xx` | Repository and foundation, continued: `35xx` filled up on 2026-12-03 |
+| `40xx` | Tools and AI support, continued: `37xx` filled up on 2026-12-14 |
+| `41xx` | Frame, screens and skins, continued: `32xx` filled up on 2026-12-14 |
+| `42xx` | Repository and foundation, continued: `39xx` filled up on 2026-12-16 |
 | `43xx` | Core and simulation, continued: `21xx` filled up on 2026-12-20 |
+| `44xx` | Docs and community, continued from `28xx` since 2026-12-22 |
+| `45xx` | Tools and AI support, continued from `40xx` since 2026-12-22 |
+| `46xx` | Frame, screens and skins, continued from `41xx` since 2026-12-22 |
+| `47xx` | Repository and foundation, continued from `42xx` since 2026-12-22 |
+| `48xx` | Export targets, continued from `33xx` since 2026-12-22 |
 | `37xx` in `tools/moved-tickets.ron` | Moved to Shuyi Crew on 2026-12-12 (3758), keeping their numbers: written `crew#NNNN` here (3702, listed `retired`, was deleted as replaced) |
 
 Any other four-digit id in a ticket's text is the **game repository's**

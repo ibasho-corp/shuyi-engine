@@ -69,21 +69,31 @@ Existing pieces this uses:
   `{base}/capture/frames.ron`, and `macos.txt` lists
   `{base}/Hello, Grid.app/Contents/Resources/capture/frames.ron` (the
   `.app` is named after `app.name` since 3049).
-- `shuyi export --with <feature>` turns on a feature of the game's
-  package for one build (`ExportInput::with`,
-  `crates/cli/src/contract/export.rs`).
 - `calibrate.yml` runs a job N times, once that job lives in a reusable
   workflow that `ci.yml` calls.
 
 The capture mode is never on in a shipped build (ADR-0052 §3). So this
-ticket launches a second package of the same target, exported with
-`--with capture`, from its unzipped archive. It has the same file list
-as the shipped package. It is not the shipped program, and the ticket
-says so in the ADR.
+ticket launches a second package of the same target, a *capture build*,
+from its unzipped archive. It has the same file list as the shipped
+package. It is not the shipped program, and the ticket says so in the
+ADR. `export --with capture` can't make it: an export refuses every debug
+feature, `capture` among them (`no_debug_features` and
+`live_link::refuse`, ADR-0094 §2), so it needs the switch of the clause
+with 3388 below.
 
 The audit behind this (2026-11-23, findings 51 and 77) proposed both
 the launch and the comparison. They are one job here: a launch that
 runs the plan is a smoke run and a picture check at once.
+
+Most pull requests with code (a contract command, a kit) can't change how
+a packaged window opens. The existing `export (windows)` job, whose work
+this cell partly repeats, took up to 15.5 minutes (the audit's job times
+of 2026-12-22, a maximum). `ci_classify` (`scripts/ci-changes.sh`) already
+sorts paths this way for the macOS test leg (its output `macos`, 4202),
+and `main`'s runs are never cancelled (3905), so they catch what a skipped
+cell lets through.
+
+Amended 2026-12-22 (audit): the Windows cell runs on the pull requests that can break it and on `main`, the capture build needs a switch as `--with capture` is refused, and the job's row and reuse list are named.
 
 ## Nick input
 
@@ -94,8 +104,8 @@ runs the plan is a smoke run and a picture check at once.
 **In:**
 - A reusable workflow `.github/workflows/launch.yml` with two cells,
   `launch (windows)` and `launch (macos)`. Each one:
-  - exports Hello, Grid with
-    `cargo shuyi export <target> --release --with capture --out dist/export-launch/<target>`;
+  - exports a release capture build of Hello, Grid into
+    `dist/export-launch/<target>`, through the switch below;
   - unzips the package into a fresh folder under `$RUNNER_TEMP` (`ditto
     -x -k` on macOS, so the mode and the ad-hoc signature stay);
   - runs the packaged program from there, with `SHUYI_CAPTURE` naming
@@ -123,16 +133,33 @@ runs the plan is a smoke run and a picture check at once.
 - A script `tools/export-check/launch.sh <target> <game folder>` holds
   the unzip, the run and the checks, so the workflow stays short and
   the script runs by hand on a Mac.
-- `check.sh` runs on the capture package too, so its file list is
-  proved the same as the shipped one's. If one of `check.sh`'s other
-  checks refuses the capture build for a reason only a capture build
-  has, add a switch that runs the file list alone. Never loosen a
-  check of the shipped package.
+- **Either order with 3388:** if 3388 is done, make the capture build with
+  its switch on `ExportCx`; if not, add that switch here as 3388's Scope
+  describes it (one that only the engine's own code can set, which lets
+  `shuyi-app/capture` alone past the two checks), and 3388 uses it. No
+  flag of `export` reaches it, so the script calls it through a small
+  engine-side program (an xtask command, or an example of `shuyi-cli`:
+  decide).
+- `check.sh`'s file list runs on the capture package, so it is proved the
+  same as the shipped one's, through a switch that runs the list alone:
+  the `export` job already ran the other checks on the shipped package.
+  Never loosen a check of the shipped package.
 - `ci.yml` calls `launch.yml`:
-  - `windows` on every PR, under `needs.changes.outputs.code`;
+  - `windows` on pushes to `main`, and on a PR when a new output of
+    `ci_classify`, `launch`, is true: `crates/app`, `crates/platform`,
+    `crates/sound-out`, `crates/ui/src/frame*`, `crates/cli/src/export*`,
+    `examples/hello-grid`, `tools/export-check`, the root manifests,
+    `.cargo`, `rust-toolchain.toml`, `launch.yml` and `ci.yml`. It is an
+    output of its own: `macos` keeps its name and its paths, which the
+    `test` matrix and a test of xtask's hold;
   - `macos` on pushes to `main`, as the `export` job's `macos` leg does
     (the same `exclude` rule), since the macOS build is the slowest
-    leg.
+    leg. `macos_per_pr` in `tools/ci-jobs.ron` stays 1;
+  - its `if:` keeps the term `needs.changes.outputs.code == 'true'` on the
+    PR's branch of the condition, which `check-workflows` rule 5 reads
+    (`SKIPS_ON_REUSE`), and the `reuse` job's `JOBS` lists `launch`;
+  - `tools/ci-jobs.ron` gets the job's row, which `cargo xtask ci-jobs
+    --check` requires.
 - `calibrate.yml` offers `launch` as a job, and its runs measure the
   flake rate and the pixel numbers.
 - Each new job has `timeout-minutes` (Xvfb-free GUI runs can hang).
@@ -178,8 +205,8 @@ runs the plan is a smoke run and a picture check at once.
 - Measured frame times on devices: 3340.
 - Signing and notarization: 3051.
 
-**Estimated size:** about 900 lines (code 80, CI workflows and scripts
-400, tests 120, docs 300).
+**Estimated size:** about 1,050 lines (code 160, CI workflows and scripts
+420, tests 170, docs 300; estimated, with the switch).
 
 **Split:** past 800 lines, split off the Windows cell (the Mesa set-up
 and its half of the ADR's table) into a new ticket, leaving the macOS
@@ -195,8 +222,9 @@ cell.
    write it first in `capture.txt` (from `get_internal_gl()`'s
    context's `info()`). Add the line to the `render` job's expectations
    if any step reads `capture.txt`.
-3. Write `tools/export-check/launch.sh`: export with
-   `--with capture`, run `check.sh` on that package, unzip it to a
+3. Settle the clause with 3388: the capture build's switch and the
+   program that sets it. Write `tools/export-check/launch.sh`: export the
+   capture build, run `check.sh`'s file list on that package, unzip it to a
    fresh folder, run the program with the shipped plan, print
    `capture.txt`, and fail on a nonzero exit. On Windows, copy the Mesa
    DLLs beside the unzipped program first.
@@ -205,8 +233,10 @@ cell.
    GNU target on Windows; both Mac targets), then Mesa on Windows, then
    `launch.sh`, then the render card, then the summary and the upload.
    Set `timeout-minutes` on the job.
-5. Call it from `ci.yml` with the matrix rule above. Add a `launch`
-   block to `calibrate.yml` and add it to `runs`' list.
+5. Add the `launch` output to `ci_classify` and in `changes.yml` where
+   `macos` is, and call `launch.yml` from `ci.yml` with the rules above,
+   the `JOBS` entry and the ledger's row with it. Add a `launch` block to
+   `calibrate.yml` and add it to `runs`' list.
 6. Push and read the first runs. Get a window on each cell (the
    Windows fallbacks in order). Then run `calibrate.yml` with
    `job=launch`, `count=10` on each cell, and take the numbers.
@@ -215,9 +245,14 @@ cell.
 
 ## Acceptance criteria
 
-- [ ] `launch (windows)` runs on a PR, and `launch (macos)` on a push to
-      `main`. Each exports Hello, Grid with `--with capture`, unzips it,
-      runs the packaged program, and passes every capture of its plan.
+- [ ] `launch (windows)` runs on a PR that changes `crates/app` and on a
+      push to `main`, and is skipped on a PR that changes only
+      `crates/cli/src/contract/`. `launch (macos)` runs on a push to
+      `main` alone. Each exports a capture build of Hello, Grid, unzips
+      it, runs the packaged program, and passes every capture of its plan.
+- [ ] `export --with capture` is still refused.
+- [ ] `cargo xtask ci-jobs --check` and `cargo xtask check-workflows` pass
+      with the new job.
 - [ ] Each cell also runs the render card and passes it.
 - [ ] The package each cell launches has exactly the files of
       `tools/export-check/<target>.txt`.
@@ -241,7 +276,8 @@ cell.
 ## Tests required
 
 - Unit: the renderer line's text in `capture.txt` (the report's writer,
-  in `crates/app/src/capture/tests.rs`).
+  in `crates/app/src/capture/tests.rs`); the paths that set `launch`, and
+  two that don't (beside `gates.rs`' tests of `macos`).
 - Integration: the two `launch` cells themselves, and their 10
   calibrate runs each.
 - Manual, once: the missing-pack failure, and the shifted-rect failure,

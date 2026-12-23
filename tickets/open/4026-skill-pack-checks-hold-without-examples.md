@@ -48,6 +48,11 @@ None.
 - A metamorphic property: a clean `check(pack)` implies a clean
   `check(pack.without_examples())`.
 - The fix of the two cases.
+- **Either order with 2567:** if 2567 is done, `unlinked_examples` finds
+  its links with a Markdown parser: make this fix in its rule for which
+  targets are examples, and draw titled and reference links in the
+  generator too; if not, nothing to do (2567 keeps this rule and property
+  when it changes the reader).
 
 **Out (do not do):**
 - Start options (2568): no counterexample, and `check_start`'s examples

@@ -34,6 +34,18 @@ controls: an online party (delve), local co-op where each player has a
 member (a couch crawler), a hot-seat game with a turn clock, and a
 single-player game with a "time to choose" option for pressure.
 
+**Time, joins and leaves are commands.** `BattleRules` is a `TurnRules`,
+whose contract says a game is rebuilt by replaying its commands
+(`crates/core/src/turn.rs`), and `History` keeps the first state and the
+commands alone (`crates/core/src/history.rs`). A call beside `apply` that
+counts time down and resolves a round would be missing from the record: a
+hot-seat or single-player battle with a clock would replay to another
+state. Delve would not break either way, since its world's own steps are
+recorded, but it sends the same commands.
+
+Amended 2026-12-22 (audit): the time to choose, joining and leaving are
+battle commands in place of calls outside the record.
+
 ## Nick input
 
 None.
@@ -52,26 +64,35 @@ None.
   once, in any order; the phase is `Choosing { picked: Vec<bool> }`.
 - **The time to choose:** `choose_steps: Option<u32>` in `battle.ron`
   (default `None`: no limit). The battle counts it down through a new
-  call `BattleRules::tick(&mut self) -> Vec<BattleEvent>` the game makes
-  once per step of its own clock (a world's step, 2631; a tick game's
-  step; never a wall clock). When it runs out, every member without a
-  pick takes `Defend` (`BattleEvent::TimedOut { member }`) and the round
-  resolves.
+  command, `Advance { steps: u32 }`, accepted while members choose and a
+  limit is set. The game or its server sends it, from the steps of its own
+  clock (a world's step, a tick game's step; never a wall clock). When the
+  time runs out, every member without a pick takes `Defend`
+  (`BattleEvent::TimedOut { member }`) and the round resolves. Steps left
+  over count against the next round's `choose_steps`, so one
+  `Advance { steps: 50 }` ends as two of 25 do, and a game may merge them
+  in its record.
 - **Commands carry their member:** `Pick { member, action }` replaces
   picking "the current member" when `Together`; a command for a member
   whose `MemberControl` isn't the sender is refused `NotYourMember`. The
   game passes the sender (`BattleRules::check_from(sender, command)`).
-  `Back` undoes only the sender's own pick.
+  `Back` undoes only the sender's own pick. `check_from` refuses
+  `Advance`, `Join` and `Leave` from a player: they are the game's to
+  send.
 - **Resolving early:** when every able member has picked, the round
   resolves at once (or on `Next`, as 2748's setting says).
-- **Joining and leaving mid-battle:**
-  - `leave(member)`: the member stays in the battle as `Auto`, which
+- **Joining and leaving mid-battle**, commands too:
+  - `Leave { member }`: the member stays in the battle as `Auto`, which
     defends (a game may give it a mind: `trait MemberMind`, default
-    `Defend`); 
-  - `join(sheet, controller)`: a member arrives in the back row at the
+    `Defend`);
+  - `Join { sheet, controller }`: a member arrives in the back row at the
     start of the next round, if the party has room (`PartyConfig`'s
     `max`, 2745);
   - events `Joined`, `Left`.
+- **`legal_commands` leaves out `Advance`, `Join` and `Leave`**, and its
+  doc says so, as `TurnRules`' contract allows: a bot would pick them as
+  moves. 2748's property test that `legal_commands` equals what `check`
+  accepts gets that one stated exception.
 - **Who hears what** stays the game's (2631's `Audience`); the battle's
   events name members, and the game maps them to players.
 - `BattleState`'s hash and text dump cover the new fields; 2748's golden
@@ -91,7 +112,7 @@ None.
 ## Implementation steps
 
 1. Read `shuyi_rpg::battle` (2748) whole, its tests and goldens.
-2. `MemberControl`, `ChoosingMode`, `choose_steps`, `tick`.
+2. `MemberControl`, `ChoosingMode`, `choose_steps`, `Advance`.
 3. `Pick`, `check_from`, `Back` per sender.
 4. Join and leave.
 5. Tests: each case at party sizes one, three and six; bots.
@@ -100,8 +121,15 @@ None.
 
 - [ ] In `Together` mode, three players' members pick in any order and
       the round resolves when the last picks.
-- [ ] With `choose_steps: 40`, a member with no pick after 40 `tick`s
-      defends, a `TimedOut` event names it, and the round resolves.
+- [ ] With `choose_steps: 40`, a member with no pick after 40
+      `Advance { steps: 1 }` defends, a `TimedOut` event names it, and the
+      round resolves; one `Advance { steps: 40 }` gives the same hash.
+- [ ] An `Advance` that crosses a round's end gives the same hash as the
+      same steps sent one at a time.
+- [ ] A `History` of a battle with a timeout, a join and a leave replays
+      to the live battle's hash.
+- [ ] `Advance`, `Join` and `Leave` from a player are refused and change
+      no state.
 - [ ] A player's `Pick` for another player's member is refused
       `NotYourMember` and changes no state.
 - [ ] A member who leaves defends every later round; one who joins acts
@@ -119,7 +147,8 @@ None.
 
 - Unit: each case above.
 - Property: `legal_commands` agrees with `check_from` for every sender in
-  every phase.
+  every phase, the three commands it leaves out aside; any split of the
+  same steps into `Advance`s gives the same hash.
 - Golden: a `Together` battle of three players with timeouts, a new row
   in the crate's table.
 

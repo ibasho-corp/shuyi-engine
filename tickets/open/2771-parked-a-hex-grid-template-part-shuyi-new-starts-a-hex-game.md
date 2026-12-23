@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
-blocked_by: ["2740", "2501"]
+blocked_by: ["2740", "2501", "3762"]
 nick_input: none
 completed:
 ---
@@ -48,7 +48,13 @@ What it builds on:
   (`BasicGame`, `BasicData`, `run_game`, `BasicTools`);
 - the grid part's rules crate and its fence (2015,
   [ADR-0032](../../docs/adr/0032-the-layers-as-data-checked-over-cargo-metadata-a-float-ban-in-the-simulations-and-a-new-games-rules-crate-kept-pure.md)
-  §4), which 2501 moved into `stage-top-down-grid`.
+  §4), which 2501 moved into `stage-top-down-grid`;
+- 3762 (before this): `BasicTools`' builder for a turn game
+  (`with_turn_replay`, `with_check`, `with_playtest`). Every stage module
+  must give a `Tools` (`docs/templates.md`, *Stages*), and with the
+  builder the hex stage's is short: Snake's is 52 code lines and Trails'
+  77 lines with the same builder (3762's counts), where the grid part's
+  own `GameTools` is 316 lines.
 
 Why it matters:
 
@@ -58,7 +64,13 @@ Why it matters:
   game starts from a part that builds and passes its gates, as a grid
   game does.
 - **The end goal** (2026-10-19): an agent asked for a hex game runs
-  `shuyi new`, and gets the hex stage, its fenced rules and the guide.
+  `shuyi new`, and gets the hex stage, its fenced rules and the guide,
+  and can playtest, replay and check it as a grid game.
+
+Amended 2026-12-22 (audit): the part follows the composer as 2503 and 2086
+left it, its stage gets tools (replay, playtest, a win proof, scenarios)
+through 3762's builder, and its copy of the layers test depends on whether
+the template still has one.
 
 ## Nick input
 
@@ -67,11 +79,14 @@ None.
 ## Scope
 
 **In:**
-- **The part `stage-hex-grid`** in `templates/shuyi-default/`, written
+- **The part `stage-hex-grid`** in
+  `templates/shuyi-default/stages/hex-grid/`, written
   in `template.ron` beside `stage-top-down-grid` and in its form:
   - `when: Picked("perspective", "hex-grid")`, no `requires` and no
     `conflicts`;
-  - `stage: "hex"`, its screen being `HexScreen` (below);
+  - `stage: Some("hex-grid")`, so its module is
+    `crates/game/src/stages/hex_grid.rs` and its screen `HexScreen`
+    (below);
   - no modules (hex maps are in the default kits, 2121's ADR) and no
     targets of its own (base's).
 - **How it adds to base's files.** 2501 (done) decided how a stage part
@@ -84,10 +99,10 @@ None.
   So it composes alone, and beside `stage-top-down-grid` with no
   `ComposeError::SameFile` (2501's `--set` takes several answers, and
   2502's wizard lets several perspectives be picked):
-  - its map is read from the bundle (`BasicData::bundle`) when the
-    stage is made, not as the game's own part
-    (`BasicGame::with_own`): the grid part holds that, and a game has
-    only one;
+  - its module's `Own`, reached as `own.hex_grid`, holds the map, the
+    map's shown name (for the win proof below) and the next stage's seed.
+    `own(&Bundle)` reads it, and names the file with
+    `bundle.display_path`;
   - its text is under `hex.` keys in the game's language file;
   - it reads the same six moves as the grid part's stage (the four
     directions, Confirm and Cancel) from the game's action set, as
@@ -101,11 +116,11 @@ None.
   adds `rules`. Its `src/lib.rs` is Hello, Hex's rules, copied, with
   the names the grid part's rules use where they mean the same
   (`Stage`, `Command`, `Outcome`, `parse_map`), so the two read side by
-  side, and nothing named after the example. **Either order with
-  2773:** if 2773 is done, the hex part's `parse_map` returns the
-  `Vec<ContentError>` the grid part's does, and its stage's `own` names
-  the file as the registry does, with the codes 2773 gives; if not,
-  nothing to do (2773 changes the grid part only):
+  side, and nothing named after the example. Its `parse_map` returns
+  `Vec<ContentError>`, as the grid part's does. **Either order with
+  2773:** if 2773 is done, the hex part's `own` and its win proof give
+  the codes and the file name the grid part's do by then; if not,
+  nothing to do (2773 doesn't touch this part):
   - the map parsed from text with `shuyi_assets::grid_map` (no I/O):
     open ground, water that costs 2 to enter, walls and a goal tile,
     with the piece's start and the two foes;
@@ -122,7 +137,11 @@ None.
   - `crates/hex-rules/clippy.toml` and
     `crates/hex-rules/tests/layers.rs` are copies of the grid part's
     `crates/rules/clippy.toml` and `crates/rules/tests/layers.rs`, and
-    `src/lib.rs` starts with the float ban as the grid part's does;
+    `src/lib.rs` starts with the float ban as the grid part's does.
+    **Either order with 2543:** if 2543 is done, there is no
+    `tests/layers.rs` to copy: name the hex rules crate in
+    `shuyi.ron`'s `rules:` and `lint` checks its layers; if not, copy
+    it as written, and 2543 deletes both copies;
   - a test in `crates/xtask/src/layers.rs`, beside
     `a_new_games_rules_test_keeps_a_copy_of_the_devices`, keeps both
     copies equal to the grid part's. So one proof in CI covers both:
@@ -142,8 +161,8 @@ None.
   map, the rows of a pointy-top, odd-r layout. It leaves a winning
   line. It joins the `credits` part's `own` list through the merged
   `shuyi.ron`, as the grid part's `stage.map` does.
-- **The screen**, `crates/game/src/hex.rs`: `HexScreen`, Hello, Hex's
-  stage screen on the short path:
+- **The screen**, in `crates/game/src/stages/hex_grid.rs`: `HexScreen`,
+  Hello, Hex's stage screen on the short path:
   - it shows the piece's range; the player steers a path with the
     cursor (`steer`, the cheapest path from the range's
     `Reach::path_to`) and moves along it with Confirm; then the foes
@@ -153,6 +172,19 @@ None.
   - it builds a `MapScene` and paints it with the glyph skin
     `with_hex_rows(Some(Offset::Odd))`, on base's console. Tests of
     what happened read the state or the scene (`AGENTS.md` rule 9).
+- **The stage's tools**, in the form the grid part has after 3762: its
+  map scene and state, its events, `--seed`, `replay` of the stage's
+  record, a `playtest` by the engine's random bot, and `with_check` with
+  a proof that the shipped map can be won.
+- **`play.ron`**: `win`, `lose` and three scenarios as the grid part's:
+  the stage starts, one move ends the turn, and a winning line.
+- **A game with both grid parts.** Its tools are the first picked
+  stage's (ADR-0186 §2), and `docs/templates.md` says so of the hex part.
+  The two parts' `play.ron` merge into one, where a field both have must
+  be equal (`docs/templates.md`, *Merged files*), and scenarios that open
+  the stage with `Confirm` open the first one. Settle this first (step
+  4): same `win`, `lose` and `ship` paths in both, and what the second
+  stage's scenarios do.
 - **The short name `hex`**: `shuyi new demo --template hex` and
   `shuyi new hex <dir>` pick `perspective=hex-grid`, as `grid` and
   `blank` name their answers. Every list of the built-in short names
@@ -160,7 +192,8 @@ None.
   `new`'s help and schema, and the MCP `new` tool's description
   (search `crates/cli` for `"blank"`).
 - **CI and the gates:** the `templates` job's matrix in
-  `.github/workflows/ci.yml` gains `hex`, so a hex game is made and
+  `.github/workflows/ci.yml` gains `hex`, with its `scenarios` count (the
+  base's one and the hex part's three), so a hex game is made and
   runs its gates (fmt, clippy, tests, `check`, `check --target all`,
   `check-keys` and `lint`) and the long-name fmt step. The `run-gates`
   skill's *A new game from each template* names `hex` beside `grid`
@@ -184,15 +217,13 @@ None.
   game for every pair of ready perspectives, so the pairs with
   `hex-grid` must build and pass their generated `tests/moves.rs`
   through the base part's door: check that they do.
-- **What changes for the game:** nothing, unless `Project::rules`
-  changes type (above). The PR says which.
+- **What changes for the game:** nothing.
 
 **Out (do not do):**
 - the projection, the skin, the example, the guide's first version and
   the catalog's answer (2740), and the hex maths and searches (2121);
-- a `GameTools` of the part's own. Base's `BasicTools` serves the hex
-  stage, so the contract's `playtest` and `replay` stay unsupported on a
-  new hex game; the rules' own tests play the bots;
+- an `impl GameTools` of the part's own, and a bot better than the
+  random one;
 - `frame-png` pictures of the part's game: Hello, Hex's pictures cover
   the skin;
 - a hex sprite skin, flat-top maps and hex tile layers (2740's *Out*);
@@ -207,18 +238,17 @@ None.
    `stage-top-down-grid`), `docs/templates.md` and the `templates`
    job; how the grid part adds to base's files and carries its fence;
    `examples/hello-hex` and `docs/guides/hex-grid.md` (2740); and
-   `Project::rules` and `lint` in `crates/cli`. Check whether 2502 and
-   2503 are done.
+   3762's completion notes with the grid part's `Tools`.
 2. Write `crates/hex-rules` from Hello, Hex's rules, with its fence
    copies and its tests.
-3. Write the map and `HexScreen`, and the part's pieces of base's
-   files, the way the grid part adds its own.
+3. Write the map, `HexScreen`, the stage's `Own` and its tools, and the
+   part's pieces of base's files, the way the grid part adds its own.
 4. Add the part to `template.ron`, the short name `hex`, the compose
-   tests in `crates/cli` and the copy test in `crates/xtask`.
+   tests in `crates/cli` and the copy test in `crates/xtask`. Compose
+   both perspectives now, and write `play.ron` so the two merge.
 5. Add `hex` to the `templates` job and the `run-gates` skill, make a
    game with it, and run its gates.
-6. Compose both perspectives and build that game once. Make
-   `Project::rules` take a list if it has to. Do the 2502 and 2503
+6. Build the game with both perspectives once. Do the 2502 and 2503
    items and the docs, and run the gates.
 
 ## Acceptance criteria
@@ -230,6 +260,10 @@ None.
       actions only, and a line of moves that lets a foe reach the piece
       ends the stage as a loss.
 - [ ] The rules' bot plays 20 seeds with no rules error.
+- [ ] In that game, `cargo shuyi playtest --tries 5` writes records that
+      `cargo shuyi replay` agrees with at every step, `cargo shuyi check`
+      fails on a map whose piece is walled in, and `cargo shuyi verify`
+      passes its scenarios.
 - [ ] `--set perspective=hex-grid` makes the same plan as `--template
       hex`, and its answer has no `limits` entry saying that `hex-grid`
       has no part.
@@ -237,10 +271,10 @@ None.
       `ComposeError`, its plan has both stages, and the game it makes
       builds and passes `cargo test` (said in the PR; 2503's
       `perspectives` job runs it).
-- [ ] The hex rules crate's `clippy.toml` and `tests/layers.rs` equal
-      the grid part's (a test), and `cargo shuyi lint` on a hex game
-      fences the hex rules crate (no limit saying it names no rules
-      package).
+- [ ] The hex rules crate's `clippy.toml`, and `tests/layers.rs` if
+      2543 isn't done, equal the grid part's (a test), and `cargo shuyi
+      lint` on a hex game fences the hex rules crate (no limit saying it
+      names no rules package).
 - [ ] `docs/templates.md` lists the part and the short name, and
       `docs/guides/hex-grid.md`'s *what starts it* names them.
 - [ ] All gates in the `run-gates` skill pass.
@@ -252,7 +286,7 @@ None.
   as 2; a path out of range is not among the legal commands; each foe
   steps one tile along `find_path`; the goal wins and a foe on the
   piece loses; `bots::play` over 20 seeds.
-- Integration (`crates/game/tests/hex.rs`, in the made game): the
+- Integration (`crates/game/tests/hex_grid.rs`, in the made game): the
   playthrough to the goal through `Harness::act`; the loss; Confirm
   starts again after the end and Cancel leaves.
 - Engine (`crates/cli`): `compose` with `hex` has the part's files,

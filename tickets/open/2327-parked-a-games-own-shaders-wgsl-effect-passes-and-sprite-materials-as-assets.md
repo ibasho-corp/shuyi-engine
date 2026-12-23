@@ -84,14 +84,15 @@ None.
   `Custom` pass runs as a node of its `RenderGraph`, as 2326's passes
   do, and the frame's node draws sprites with their materials; if not,
   nothing to do (2331 moves them into nodes).
-- **Either order with 3237:** if 3237 is done, sprites already carry
-  `material: Option<MaterialRef>`, `MaterialSet` holds a built-in
-  `PaletteSwap` with its CPU reference in the raster, and the snapshot
-  reserves ` (not drawn on cpu)`, so this ticket adds shader materials
-  to `MaterialSet`, a `Custom` pass to `EffectChain`, and their wgpu
-  side, and writes a game shader's snapshot words in 3237's form
-  (` material=<id> (not drawn on cpu)`); if not, nothing to do (this
-  ticket builds `MaterialRef` and `palette_swap` as written).
+- **From 3237** (it comes first, through 2326): `EffectChain` is there and
+  the snapshot reserves ` (not drawn on cpu)`. This ticket adds a `Custom`
+  pass to `EffectChain`, shader materials, the wgpu side of both, and a game
+  shader's snapshot words in 3237's form (` material=<id> (not drawn on
+  cpu)`). 3237's step 1 files a ticket for the built-in `palette_swap`
+  (`MaterialSet`, `Sprite::material`, its CPU reference in the raster);
+  look for it in `tickets/`. If it is done, add the shader materials to its
+  `MaterialSet` and the wgpu side of `PaletteSwap`; if not, build
+  `MaterialRef`, `MaterialSet` and `palette_swap` as written here.
 
 **Out (do not do):**
 - compute shaders;
@@ -113,7 +114,7 @@ None.
 
 - [ ] A shader with a syntax error fails with its file and line; one
       with wrong bindings fails naming the binding.
-- [ ] `palette_swap` on the GPU matches its CPU reference within 2326's
+- [ ] `palette_swap` on the GPU matches its CPU reference within 3237's
       tolerance.
 - [ ] The toy game's wave and outline are reviewed with `frame-png
       --gpu` where an adapter exists, and the CPU snapshot says what was

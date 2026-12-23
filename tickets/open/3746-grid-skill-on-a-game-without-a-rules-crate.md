@@ -66,8 +66,10 @@ skill. `shuyi-stage-field` and `shuyi-test` also start with
   `shuyi-test` (step 1) and `shuyi-gates` (*The rules crate's fence*).
 - `docs/contract.md`'s `add`, its MCP tool, and the base `AGENTS.md`.
 - **Either order with 2543:** if 2543 is done, its finding for a rules
-  crate with no fence names this command; if not, nothing to do (2543
-  writes that finding when it lands).
+  crate with no fence names this command, and the grid part has no
+  `tests/layers.rs`, so this command writes none (`lint` checks the
+  layers); if not, write that file too, and 2543 takes it out when it
+  lands.
 - The book's box pusher keeps its rules in the game crate; the skill
   says why the book does (a teaching order) and that a game's
   `AGENTS.md` asks for the crate, so the two don't read as a conflict.

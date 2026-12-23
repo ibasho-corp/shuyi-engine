@@ -43,7 +43,9 @@ completed:
      bytes), keeps its SHA-256, and sends the token to the waiting
      connection: `SignedIn { token, account, created }`. The browser
      page says, in the game's words from its config, that the player can
-     go back to the game.
+     go back to the game. When `find_or_create` answers `Banned`, no
+     session is made and the waiting connection gets
+     `SignInFailed(Banned)`.
   7. Next time, the game sends `Resume { token }` first.
 - **The redirect address.** It is a setting, because an IP certificate
   (2618) may not be accepted by every provider as a redirect address
@@ -153,6 +155,8 @@ provider.
 - [ ] A wrong PKCE verifier, a reused ticket and an expired ticket each
       fail the sign-in with a `400` page and `SignInFailed`, and create
       no account.
+- [ ] A banned account that signs in again through `FakeProvider` gets
+      `SignInFailed(Banned)`, and no session is added.
 - [ ] Both ways back work: `/auth/callback`, and `/auth/finish` with the
       allowed origin; another origin gets no CORS header.
 - [ ] The saved accounts' bytes hold no provider user id (a test

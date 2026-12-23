@@ -10,7 +10,7 @@ status: todo
 blocked_by: []
 nick_input: none
 completed:
-touches: ["crates/net/src"]
+touches: ["crates/net/src", "crates/ui/src"]
 ---
 
 # 2653 — A quick-play client in shuyi-net
@@ -31,6 +31,22 @@ ended. `RoomClient`'s doc leaves `Welcome` and `Refused` to the game
 plans a `QuickPlay` backend for the same job. Each online game would
 write it again. Lockstep already has its one session type in this crate.
 
+**A screen has no step at the room's rate.** `RoomClient::advance` and
+`alive` count calls at `RoomGame::STEPS_PER_SECOND`, 15 in Trails
+(`examples/trails/src/room.rs:103`), and `input` takes a `SeatInput`.
+`FrameInput::ticks` counts 60 a second, and the only code in
+`crates/ui/src` that makes a `SeatInput` of a frame is
+`TickDriver::update`, which needs a `TickSim` and keeps its `Latch`
+private. `RoomClient`'s doc (`room/client.rs:67-68`) and the crate's
+README say to call `advance` once a step of the game's own tick. Done at
+60 calls a second against 15 steps, the buffer fills to 2, both steps
+play in two ticks, and it runs dry: riders jump two cells about every
+133 ms (read from the code, not run). Trails divides the rate by hand
+offline (`Offline`, `examples/trails/src/rules.rs:598-666`).
+
+Amended 2026-12-22 (audit): the engine gives a screen its seat's input at
+the room's rate, and the client says it is stepped at that rate.
+
 ## Nick input
 
 None.
@@ -38,10 +54,26 @@ None.
 ## Scope
 
 **In:**
-- **One type, generic over `RoomGame`,** with no socket and no clock of
-  its own. The caller hands it a `Transport` and the seat's input once a
-  step. It holds the `RoomClient`, and sends `Hello`, `Play`, `Input` when
-  it changes, `Alive`, the resync and `Leave` itself.
+- **`shuyi_ui::tick::InputSteps<A>`,** a seat's input at any whole rate,
+  without a sim:
+  - `new(steps_per_second)`, `update(&FrameInput<A>) -> Vec<SeatInput>`,
+    one for each step due, and `clear()`;
+  - it counts the frame's ticks in integers (add the rate for each tick,
+    a step is due each time the sum reaches 60), so a rate that doesn't
+    divide 60 works;
+  - it is built on `TickDriver`'s `Latch`, shared, not copied. Presses
+    and releases on ticks with no step due are kept for the next one, and
+    a resumed frame clears them, as in `TickDriver`. A screen calls
+    `clear` from `Screen::covered`.
+- **One client type, generic over `RoomGame`,** with no socket and no
+  clock of its own. The caller hands it a `Transport` and the seat's input
+  once a step of the room, `STEPS_PER_SECOND` times a second: once for
+  each `SeatInput` that `InputSteps` gives. `shuyi-net` still takes a plain
+  `SeatInput` and doesn't depend on `shuyi-ui`. The type holds the
+  `RoomClient`, and sends `Hello`, `Play`, `Input` when it changes,
+  `Alive`, the resync and `Leave` itself.
+- `RoomClient`'s doc and `crates/net/README.md` say `advance` is called at
+  the room's rate, not once a step of the game's tick.
 - **Its state, for a screen to draw:** connecting, finding a room, riding
   (which seat), watching until the next round, busy (with the wait left),
   refused (with why), lost (with why). Busy asks again by itself when the
@@ -53,8 +85,10 @@ None.
 - Every wait is counted in steps, so a test needs no time.
 - **Either order with 1145:** if 1145 is done, its `QuickPlay` backend
   drops its own hello, retry and wait for this type; if not, 1145 wraps it.
-- **Either order with 2855:** if 2855 is done, the `shuyi-net` skill and
-  its worked example join a room with this type; if not, 2855 teaches it.
+- **Either order with 2656:** if 2656 is done, the state becomes lost at
+  `Advance::Silent` too, not only when the transport closes, and also when
+  a `Hello` or a `Play` has had no answer for as long (`PAUSE_STEPS` plus
+  5 seconds of steps); if not, nothing to do (2656 adds it to this type).
 - Public types follow ADR-0039.
 - A doc example takes the crate's test game `Dots` online over
   `MemoryNetwork` in about 30 lines.
@@ -64,18 +98,32 @@ None.
 - Names, friends and rankings, and the lobby (1145).
 - Predicting the player's own move (1147).
 - A change to the wire or to the director.
+- Trails' offline rate: `Offline` stays as it is.
+- The `shuyi-net` skill and its worked example (2855 does it, and is
+  blocked by this ticket).
 
-**Estimated size:** about 400 lines (code 180, tests 170, docs 50).
+**Estimated size:** about 650 lines (code 280, tests 290, docs 80).
 
 ## Implementation steps
 
 1. Read 2790's Context: what 2615 and 2621 left to the client, and the
    five silent seconds after which the server lets a waiting client go.
-2. Write the state changes as a test over `MemoryNetwork`, then the type.
-3. The doc example, then the crate's module docs.
+2. Write `InputSteps` in `crates/ui/src/tick.rs` with its property tests.
+3. Write the client's state changes as a test over `MemoryNetwork`, then
+   the type.
+4. The doc examples, the crates' module docs, `RoomClient`'s doc and the
+   README.
 
 ## Acceptance criteria
 
+- [ ] However the ticks fall into frames, N ticks at rate R give
+      `N * R / 60` inputs, rounded down, and each press and release of an
+      action, given ticks enough after it, reaches one input, in order
+      (property test, rates 7, 15 and 60 among them).
+- [ ] After `clear`, or in a resumed frame, a press no step had never
+      comes out (unit test).
+- [ ] Stepped at the room's rate over a `MemoryNetwork` with no faults,
+      the client applies one step on every call after its buffer fills.
 - [ ] A `Director<Dots>` and three of these clients over a
       `MemoryNetwork` with seeded loss and delay play in one room, and
       each client's hash equals the server's at every checked step.
@@ -85,6 +133,9 @@ None.
       nothing more.
 - [ ] When the transport closes, the state is lost and the last sim is
       still there to draw.
+- [ ] When 2656 is done: when the server's way stalls and the transport
+      never closes, the state is lost within `PAUSE_STEPS` plus 5 seconds
+      of steps.
 - [ ] `last_winner` is right for a win, a draw and a round that ran out of
       steps.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
@@ -94,6 +145,7 @@ None.
 
 ## Tests required
 
+- Property: `InputSteps`, its count and its presses and releases.
 - Integration over `MemoryNetwork`: each state reached and left, with
   faults seeded, and the same seed giving the same run twice.
 - Unit: the wait counted in steps, and an input sent only when it changes.

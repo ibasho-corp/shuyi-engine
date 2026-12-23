@@ -24,9 +24,13 @@ Screen-Space Reflections (SSR), Hi-Z SSR, Stochastic SSR, Hybrid
 Reflections (SSR + RT Fallback) (the fall back to probes), Glossy
 Reflections, Specular Anti-Aliasing.
 
-3121 adds a `Reflections` effect and names no method. A plain linear
-march is slow, mirror-sharp on rough floors, and leaves holes where the
-ray leaves the screen.
+3121 leaves screen-space reflections to this ticket, which adds the
+`Reflections` effect whole, following the growth rule of 3121's ADR. A
+plain linear march is slow, mirror-sharp on rough floors, and leaves
+holes where the ray leaves the screen.
+
+Amended 2026-12-22 (audit): the `Reflections` effect itself is added here,
+no longer by 3121.
 
 ## Nick input
 

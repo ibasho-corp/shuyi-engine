@@ -36,6 +36,10 @@ every device. It must not come from the target profile (3009's
 `units_per_frame`): a field ready at a different step on a slower
 device would change the game, and replays and lockstep would break.
 
+Amended 2026-12-22 (audit): a field is stale by the versions of the
+sectors it covers and still steers until it is replaced, the save holds
+the fields, and each direction is recorded by the search.
+
 ## Nick input
 
 None.
@@ -44,7 +48,11 @@ None.
 
 **In:**
 - **`shuyi_rts::paths::FlowField`:**
-  - its key: `(goal: CellPos, class, map_version)`;
+  - its key: `(goal: CellPos, class)`. It holds the version (2709's
+    `sector_version`) of each sector it covers, and is stale when one of
+    them has changed. A change in a sector it doesn't cover leaves it as
+    it is, so a wall removed there gives no better route before the field
+    is next built;
   - the sectors it covers, from a `Route` (2709);
   - an **integration field**: per covered cell, the cost to the goal
     (`u32`, `u32::MAX` unreached), by Dijkstra from the goal over the
@@ -63,10 +71,17 @@ None.
     end, so there is still one Dijkstra. The builder below holds that
     state. Additive in `shuyi-core`, with a test that a field built in
     slices equals `flow_field_on`'s;
-  - a **direction field**: per covered cell, one of 8 directions toward
-    the cheapest neighbour, or none at the goal and on walls. Ties go in
-    a fixed order (N, NE, E, SE, S, SW, W, NW). No diagonal cuts a
-    corner (2709's rule).
+  - a **direction field**: per covered cell, the next cell of a cheapest
+    walk to the goal, or none at the goal and on walls. The search
+    records it as it expands, so no second scan looks for the cheapest
+    neighbour, which is wrong where cells cost different amounts. Ties go
+    to the first in `Dir8::ALL`. No diagonal cuts a corner (2709's rule).
+    **Either order with 4318:** if 4318 is done, this is its `FlowSteps`,
+    and the resumable search yields the steps too, with `flow_steps_on`
+    run to the end over it; if not, record the steps in the resumable
+    search in the same tie order, and 4318 builds `flow_steps_on` on
+    that. A finished field keeps one direction byte per covered cell and
+    drops its costs.
 - **Requests and extensions:**
   - a move order (`Move`, `AttackMove`, `Patrol`, and `Attack` toward a
     far target) asks for the field of its goal cell and each unit's
@@ -85,13 +100,21 @@ None.
   starts in the same step with the units left. 3009's `Progress::Done`
   carries no count, so the builder counts the cells it expanded in the
   step (a `used()` on the builder), and `RtsSim` gives the next request
-  `flow_cells_per_step` minus that.
+  `flow_cells_per_step` minus that. A search under way starts again when
+  the costs of a sector it covers change.
 - **The cache, `FlowCache`:**
   - limits in fields and in cells (both settings);
   - least recently used out first. "Used" is the step a unit last read
     it; ties go to the lower key;
-  - a field whose `map_version` is old is dropped when looked up, and
-    asked for again.
+  - a stale field keeps steering its units, and the first unit that reads
+    it asks for a new one, which replaces it. No unit steps into a wall
+    cell of its class, whether it follows a stale field or heads straight
+    for the goal: it stops at the edge;
+- **The save:** `RtsSim` saves each cached field's key, sectors, versions,
+  last use and direction bytes (a stale field can't be built again from
+  today's costs), the queue, and the search under way as its key, its
+  sectors and the number of cells it has expanded, which a load runs
+  again.
 - **Moving units:**
   - a unit whose field is ready reads its cell's direction and moves
     that way at its kind's speed. In the goal cell, it heads straight to
@@ -125,7 +148,7 @@ None.
 ## Acceptance criteria
 
 - [ ] Building one field in slices of 1, 7 and unlimited units gives the
-      same field, equal to `flow_field_on`'s over the same covered cells
+      same costs and directions, equal to `flow_field_on`'s over the same covered cells
       (property test with random maps and random slice sizes).
 - [ ] `shuyi_rts::paths` has no Dijkstra of its own for fields
       (`flow_field_on` and the resumable search are the only ones), and
@@ -133,8 +156,15 @@ None.
 - [ ] From every reachable covered cell, following the directions
       reaches the goal in at most the number of covered cells, and never
       enters a wall (property test on random maps).
-- [ ] The cache drops the least recently used field first, and drops
-      fields with an old `map_version` (unit tests).
+- [ ] The cache drops the least recently used field first, and a field
+      one of whose sectors changed is built again, once (unit tests).
+- [ ] A building placed in a sector no field covers causes no rebuild
+      (unit test).
+- [ ] No unit's centre is ever in a wall cell of its class, over random
+      orders and placements (property test).
+- [ ] An `RtsSim` saved and loaded in the middle of a field's build, with
+      a stale field in use, gives the same hashes as one never saved
+      (integration test).
 - [ ] A unit heads straight while its field is queued, then follows the
       field from the step it is ready (unit test).
 - [ ] 300 units of one class ordered to one cell make one field

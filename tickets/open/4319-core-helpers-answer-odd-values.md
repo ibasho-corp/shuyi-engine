@@ -62,6 +62,9 @@ None.
 - **Either order with 4315:** if 4315 is done, its texts of `Countdown`
   and `Every` still read and write the same; if not, nothing to do (4315
   pins them as they are).
+- **Either order with 4314:** if 4314 is done, its lockstep helper for
+  tick games passes a failed hash on with its message; if not, nothing to
+  do (4314 writes the helper over the new signature).
 
 **Out (do not do):**
 - Fields a state skips when it is written (2188).

@@ -35,6 +35,19 @@ it "needs no crate of its own in the tree of every new game
 helper to reuse; the wrapper keeps the same functions, so they still
 hold.
 
+The export's exposure check also hashes each shipped byte more often than
+it needs (counted from `crates/cli/src/export/disclosure.rs` on
+2026-12-22, not timed). A file of an archived package is hashed in
+`Inspector::file` through `hash_of` (`:709`), again in `inspect` for
+`hashes` (`:802`), then its archive copy in `read_archive` for `listing`
+(`:895`) and once more to compare (`:898`). `listing` is used only when
+`shipped.varying` isn't empty (`:921-927`). A package that is its own
+folder has no archive (`export/desktop.rs:214`), so it takes two passes
+already.
+
+Amended 2026-12-22 (audit): the exposure check's repeated hashing joins
+this ticket.
+
 ## Nick input
 
 None.
@@ -49,6 +62,13 @@ None.
   `reveal/commitment.rs:109` use `lower_hex` instead of their own hex
   loops.
 - The NIST-vector and boundary tests stay unchanged.
+- **The exposure check hashes each shipped byte twice, not four times**
+  (*Context*). `Inspector::file`, through `file_at`, returns the plain
+  hash it made and `inspect` keeps that (a varying file needs its plain
+  hash apart). `read_archive` hashes each inner file once (a varying one
+  also without its varying lines, for `listing`), and builds `listing`
+  only when `varying` isn't empty. The hashes of files beside the package
+  stay as they are: ADR-0070 section 2 wants them in every report.
 - **Behaviour:** none. The module is private: the `api` job sees
   nothing. Every hash is the same.
 
@@ -79,7 +99,9 @@ About 230 lines go.
    and signature.
 2. Point the three hex loops at `lower_hex`.
 3. Update the module's header: why `sha2` (already in the tree).
-4. Add the guard.
+4. In `export/disclosure.rs`, return and keep the hashes as the Scope
+   says.
+5. Add the guard.
 
 ## Acceptance criteria
 
@@ -87,6 +109,8 @@ About 230 lines go.
       `compress`.
 - [ ] The NIST and boundary-vector tests, and the reveal and export hash
       fixtures, pass unchanged.
+- [ ] The exposure report of the export fixtures is byte for byte the
+      same, for a package with a varying file and for one without.
 - [ ] Guard (AGENTS.md rule 14): a `shuyi-cli` unit test (or an
       engine-lint rule) fails if SHA-256's first round constant
       `0x428a_2f98` (or `0x428a2f98`) appears in any source under

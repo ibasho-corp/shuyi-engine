@@ -29,6 +29,9 @@ Anisotropy, Sheen, Thin-Film Iridescence, Transmission, Translucency.
 reflectance model. Car paint, brushed metal, cloth, soap bubbles and
 glass each need one.
 
+Amended 2026-12-22 (audit): the model is 3116's, to which this ticket adds
+multi-scatter compensation, and the new fields are of its `Pbr` variant.
+
 ## Nick input
 
 None.
@@ -36,14 +39,17 @@ None.
 ## Scope
 
 **In:**
-- 3116's docs and reference state the model: GGX with a
-  height-correlated visibility term and a multi-scatter compensation
-  lookup, tested by a white furnace.
+- 3116's model gains a multi-scatter compensation lookup, tested by a
+  white furnace. 3116's docs and reference state the model, GGX with a
+  height-correlated visibility term; where 3116 shipped without naming
+  it, this ticket does.
 - `Pbr` gains optional `clear_coat`, `anisotropy`, `sheen`,
   `iridescence` and `transmission` (with `ior` and `volume`), read from
   `KHR_materials_clearcoat`, `_anisotropy`, `_sheen`, `_iridescence`,
-  `_transmission`, `_ior` and `_volume`. The type is `#[non_exhaustive]`
-  (ADR-0039), so the fields are additive.
+  `_transmission`, `_ior` and `_volume`. 3116's `Pbr` variant is
+  `#[non_exhaustive]` (ADR-0039 §6), so the fields are additive; step 1
+  checks it shipped so, and without it they are a break with a
+  `Breaking:` line.
 - Transmission samples the opaque scene behind, blurred by roughness.
 - A profile lists the lobes it lacks in `limits`, and the material falls
   back to plain `Pbr`.

@@ -56,6 +56,10 @@ This ticket builds them on the widget contract of 3230, so layout
 description (2322, parked) see each one. A screen places them from Rust.
 2330's `.ui.ron` gets a node for each, whichever ticket lands second.
 
+Amended 2026-12-22 (audit): the look file (3235) and the `.ui.ron`
+bindings, a ticket 3235 files, are now two things, and 4154's knob page
+uses this `Slider`.
+
 ## Nick input
 
 None.
@@ -135,11 +139,15 @@ None.
   from the `Slider`'s click as 4134 does from `OptionsScreen::point`;
   if not, nothing to do (4134 builds that on the `Slider` when it
   lands).
-- **Either order with 3235:** if 3235 is done, the toggle, slider and
-  choice nodes take a `value` binding from `UiValues` (`Flag` for a
-  toggle, `Number` for a slider and a choice, declared in the doc's
-  `binds`), and the image node takes `shown`; if not, nothing to do
-  (3235 binds them). Either way `DocScreen::set_value` stays.
+- **Either order with 3235:** if 3235 is done, each new widget's painter
+  takes its look from the look file through its `WidgetLook`, with a
+  snapshot under a test look; if not, nothing to do (3235 covers them in
+  the look file). Binding the toggle, slider and choice nodes to a
+  game's values is the ticket 3235 files. Either way
+  `DocScreen::set_value` stays.
+- **Either order with 4154:** if 4154 is done, the rows of its knob page
+  become this ticket's `Slider`; if not, nothing to do (4154 uses the
+  `Slider` when it lands).
 - **Either order with 2371:** if 2371 is done, each new widget's painter
   takes a `WidgetLook` and has a one-bit snapshot; if not, 2371 gives
   them their one-bit look with the other widgets.
@@ -156,7 +164,7 @@ None.
 - The widget contract itself: 3230.
 - Dragging and drop targets: 3233 (see the clause above).
 - Bindings to game data, visibility rules and repeated rows in a
-  `.ui.ron`, and the theme file: 3235.
+  `.ui.ron`: the ticket 3235 files; the look file: 3235.
 - Text fields and the shared editing core: 3232.
 - The options screen's typed number box (`NumberBox`): it stays as it
   is.

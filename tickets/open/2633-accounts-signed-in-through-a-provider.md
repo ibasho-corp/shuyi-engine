@@ -37,6 +37,10 @@ server: a shared world (delve), an online card game's collection, a
 leaderboard that wants one entry per person (3054, parked), a slow
 strategy game where you come back tomorrow.
 
+Amended 2026-12-22 (audit): a ban now also stops a new sign-in and
+outlasts a `delete`, the next id is saved, and one connection holds one
+pending sign-in.
+
 ## Nick input
 
 None. (Nick registers the OAuth apps in 3609.)
@@ -53,7 +57,9 @@ made by the caller, 2634), no crypto (the caller hashes).
   provider's user id: the caller computes a keyed hash of
   `(provider, user id)` with the server's secret (2634). The store never
   sees the id itself.
-- **`AccountId(u64)`**, handed out in order, never reused.
+- **`AccountId(u64)`**, handed out in order, never reused: the next id
+  is part of the saved bytes, so deleting the newest account and loading
+  the table again doesn't give its id out twice.
 - **`Accounts`**, the table:
   - `Account { id, provider: Provider, key: ProviderKey, created: u64,
     last_seen: u64, banned: Option<Ban>, sessions: Vec<Session> }`
@@ -62,15 +68,24 @@ made by the caller, 2634), no crypto (the caller hashes).
     (default 90) in `AccountsConfig`, renewed on each sign-in with the
     token (a rolling expiry); at most `sessions_max` (default 4) per
     account, the oldest dropped;
-  - `find_or_create(provider, key, now) -> (AccountId, Created)`;
+  - `find_or_create(provider, key, now) -> Result<(AccountId, Created),
+    Banned>`: a banned player who signs in again through the provider is
+    refused here, as `by_session` refuses their old token;
   - `by_session(token_hash, now) -> Result<AccountId, SessionError>`
     (`Unknown`, `Expired`, `Banned`);
   - `add_session`, `revoke_session`, `revoke_all`;
   - `ban(id, reason_key, until: Option<u64>)`, `unban(id)`;
-  - `delete(id) -> Deleted`: removes the account, its key and every
-    session; the caller removes what else it kept for that id (the
-    world's player, 2636; the chat lists, 2635). A deleted account that
-    signs in again is a new account with a new id.
+  - `delete(id, now) -> Result<Deleted, Banned>`: removes the account,
+    its key and every session; the caller removes what else it kept for
+    that id (the world's player, 2636; the chat lists, 2635). A deleted
+    account that signs in again is a new account with a new id. **While
+    a ban runs** it changes nothing and answers `Banned`: the row stays,
+    so a deletion never lifts a ban. Only an operator can ask for it
+    then, since a banned player can't sign in; the caller may still
+    remove the character and the chat lists. A ban with no end keeps the
+    row until `unban`. The module's docs say so, and say that a player
+    who deletes their account before being banned comes back as a new
+    one.
 - **`SignIns`**, sign-ins under way:
   - `begin(ticket: [u8; 16], waiting: PeerId, provider, verifier: [u8;
     32], now)`: a client asked to sign in; the ticket is the OAuth
@@ -78,7 +93,9 @@ made by the caller, 2634), no crypto (the caller hashes).
   - `take(ticket, now) -> Option<Pending>`: the provider came back;
     a ticket is taken at most once and expires after `ticket_secs`
     (default 600);
-  - at most `pending_max` (default 64) at once; the oldest is dropped.
+  - at most `pending_max` (default 64) at once; the oldest is dropped. A
+    `PeerId` has at most one: a second `begin` replaces its first, so
+    one connection can't push out everyone else's.
 - **Saving:** `Accounts` serializes with 2631's byte form, with a version
   byte, so 2637 can write it. `SignIns` is never saved.
 - **`accounts.ron` is not a thing:** no account data in any text file a
@@ -108,16 +125,19 @@ made by the caller, 2634), no crypto (the caller hashes).
 ## Acceptance criteria
 
 - [ ] A sign-in's ticket can be taken once; a second `take` and a take
-      after 600 seconds both give `None`.
+      after 600 seconds both give `None`. After 65 `begin`s from one
+      peer, another peer's earlier ticket can still be taken.
 - [ ] The same provider and key give the same `AccountId`; another
       provider with the same key bytes gives another account.
 - [ ] A session works until `expires`, is renewed by use, and gives
       `Expired` after; a fifth session drops the oldest.
-- [ ] A banned account's sessions give `Banned` until `until`, then work
+- [ ] A banned account's sessions, a `find_or_create` with its provider
+      and key, and a `delete` all give `Banned` until `until`, then work
       again; `unban` ends it at once.
-- [ ] After `delete`, nothing of the account is in the saved bytes (a
-      test searches them for the key and the token hashes), and the
-      same key signs in as a new id.
+- [ ] After a `delete` that answers `Deleted`, nothing of the account is
+      in the saved bytes (a test searches them for the key and the token
+      hashes), and the same key signs in as a new id, after a save and a
+      load too.
 - [ ] Saved and loaded `Accounts` are equal; a newer version byte is an
       error, not a panic.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not (2871).
@@ -130,6 +150,7 @@ made by the caller, 2634), no crypto (the caller hashes).
 - Unit: `account/tests.rs` (every case above).
 - Property (proptest): random sequences of create, session, ban, delete
   and save-load keep the table consistent (no session points at a
-  deleted account; ids never repeat).
+  deleted account; ids never repeat; no key under a running ban gets a
+  session).
 
 ## Completion notes

@@ -23,8 +23,8 @@ class of bug fixed one member at a time.
 calling back (a device waking, the output held) happens once it calls
 back, in the order asked, and is never refused for want of room.
 
-The game plays on this backend: its `Cargo.toml` (lines 39–40) turns
-`in-house-sound` on, since game#1241 (game PR #1016, 2026-12-13). So
+The game plays on this backend since game#1241 (game PR #1016,
+2026-12-13), and since 3079 (done) it is the only one `shuyi-app` has. So
 this ticket changes what the game gets (tier 0).
 
 The in-house backend (`crates/app/src/audio/in_house.rs`) talks to the
@@ -41,7 +41,7 @@ Windows laptop quiet for a minute.
   command ring refused (`kept.rs`, `Engine::send`). It fixed the commands
   to a voice only, and it added a new member of the class: a play while
   a command is kept is refused, and said ("the sound queue is full: a
-  sound was skipped", `QUEUE_FULL`, `Engine::may_play`, line 732).
+  sound was skipped", `QUEUE_FULL`, `Engine::may_play`).
 - **3372** (#937), found by CodeRabbit on #926, kept a job that empties
   a place (`Job::Take`, `Job::Unsound`) while every box is away
   (`Engine::empty`, `emptying`). It fixed those two jobs only.
@@ -50,9 +50,9 @@ Neither fix held for the class, for two reasons. Each fixed the members
 its report named. And each guard is a grep of the source that lists the
 members it knew, so a new route passes it:
 `every_command_to_a_voice_goes_through_what_keeps_it`
-(`in_house/tests.rs`, line 1011, `include_str!`) counts `remote.stop(`,
+(`in_house/tests.rs`, `include_str!`) counts `remote.stop(`,
 `remote.pause(` and four others; `every_job_that_empties_a_place_goes_through_what_keeps_it`
-(line 1208) reads the lines naming `Job::Take(` and `Job::Unsound(`.
+reads the lines naming `Job::Take(` and `Job::Unsound(`.
 
 What the class still holds today:
 
@@ -61,9 +61,9 @@ What the class still holds today:
   into an error, "the sound queue is full", and the sound isn't loaded.
 - `start_stream` (lines 1000–1043): a `Job::Stream` refused the same way
   is "the sound queue is full", and the track doesn't play. A
-  `play_stream` the full ring refused is said as "no voice is free"
-  (line 1030), as `Remote::play_stream` answers `Full` for both.
-- `play` of an effect (lines 1290–1309): refused while anything is kept
+  `play_stream` the full ring refused is said as "no voice is free", as
+  `Remote::play_stream` answers `Full` for both.
+- `play` of an effect (lines 1335–1355): refused while anything is kept
   (`may_play`), and a play the full ring refuses is said as "no voice
   is free: a sound was skipped".
 - `seat` (lines 797–804) sends `Job::Start`, the mixer itself, straight
@@ -83,6 +83,9 @@ whatever is sent after it, waits in one queue, in order.
 
 A command a later ticket adds goes the same way: 3238 plans `Remote`
 commands for the buses' effects, sent from this backend.
+
+Amended 2026-12-22 (audit): the model test over the outbox is 3379's alone,
+and step 1's example tests are the class guard this ticket leaves.
 
 ## Nick input
 
@@ -146,7 +149,7 @@ None.
 - **The frame's hold.** What the outbox sends goes into the ring as any
   command does, so inside `frame(true)`'s hold it is held with the
   frame's own plays, and `frame(false)` flushes the outbox before
-  `remote.publish()`, as it flushes `kept` now (line 1455).
+  `remote.publish()`, as it flushes `kept` now.
 - **Boxes away** (`Engine::away`) move into the outbox, which sends the
   boxes; `Engine::collect` (line 778) tells it each box that came back.
 - The probe's `output` line keeps `kept` and `kept_most`, now counting
@@ -160,18 +163,25 @@ None.
   audio thread: the outbox is on the game's side, and the callback still
   allocates and frees nothing.
 - The game's pin: the game moves it past this on its own.
-- quad-snd's backend (`crates/app/src/audio.rs`, `native_music.rs`).
+- The model test that generates sequences of hand-offs against an
+  unbounded queue (3379 does it, over the outbox's `send` and `flush`).
+  Without it, step 1's tests and the outbox's privacy are the class's
+  guard, so step 1 covers every `Backend` call and every full hand-over.
 
 **Either order with 3374:** if 3374 is done, remove the `known: "3373"`
 mark from `budget.ron`'s `device_check` section, so its real-device
 check fails on the track changes again; if not, nothing to do (3374
 judges them in full).
 
-**Either order with 3379:** if 3379 is done, its model proptests over
-the kept commands and `Engine`'s places stay green over the outbox, and
-they are the class guard that replaces the two `include_str!` scans;
-if not, nothing to do (3379 writes them against the outbox's send and
-flush surface).
+**Either order with 4177:** if 4177 is done, `reserve_voice` takes which
+part of the voices it reserves from (a sound's or a stream's), and the
+outbox's bound counts both parts; if not, nothing to do (4177 splits the
+voices, and gives `reserve_voice` its part).
+
+**Either order with 4178:** if 4178 is done, the outbox sends the ramped
+`stop_over`, `pause_over` and `resume_over` by the same replacing rules, and
+a sound's `Unsound` job follows the end of its voices; if not, nothing to do
+(4178 changes what the outbox sends).
 
 **Estimated size:** about 1,200 lines (code 500, tests 600, docs 100).
 
@@ -214,8 +224,8 @@ stream-slot case moves with it.
    8–16) says what the outbox does. The texts "the sound queue is full"
    and "a sound was skipped" appear only in `in_house.rs` and
    `in_house/tests.rs` (and done tickets): the tests that assert them
-   (`a_play_is_refused_while_a_command_sent_before_it_is_kept`, line
-   1029) are rewritten to the new behaviour; no doc or skill names them.
+   (`a_play_is_refused_while_a_command_sent_before_it_is_kept`) are
+   rewritten to the new behaviour; no doc or skill names them.
 5. **A track start waiting for a slot** (Scope). The engine knows which
    slots are coming back from `live` and the outbox's takes.
 6. **Delete the two grep guards**
@@ -260,7 +270,7 @@ stream-slot case moves with it.
 
 *(Filled in by the session that completes the ticket. A `Guard:` line
 names step 1's tests and the outbox's privacy. `Behaviour:` lines for
-shuyi-app (`in-house-sound`): a load or a play while the output isn't
+shuyi-app: a load or a play while the output isn't
 calling back is kept instead of refused; "the sound queue is full" and
 its "a sound was skipped" are no longer said. `shuyi-sound`'s new
 `Remote` methods are additive: no `Breaking:` line.)*

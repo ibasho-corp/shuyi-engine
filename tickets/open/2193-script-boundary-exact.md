@@ -23,7 +23,10 @@ From Nick's sweep of Lauren Tan's four delusional prompts (find all implicit inv
   `serialize_i128` checks only the upper bound before `v as INT`.
   **The counterexample:** a view with an `i128` field of `i128::MIN`
   reaches the script as a different `i64` (the finder read the code), a
-  silently wrong number.
+  silently wrong number. In the build this crate uses (`no_float`, no
+  `decimal`), Rhai 1.27 already refuses floats, and a `u64`, `u128` or
+  `i128` above `i64::MAX` (its `src/serde/ser.rs:157-277`). Only an `i128`
+  below `i64::MIN` is cut.
 - **Display.** `Value`'s `Display` (`crates/script/src/value.rs:121-128`)
   claims "the script's own form" but writes `Text` as `{text:?}`, Rust's
   `Debug` escaping. **The counterexample:** `Value::Text("\0".into())`
@@ -33,6 +36,9 @@ The impact is narrow today: views with `i128` fields are rare, and
 nothing outside `crates/script` reads `Value`'s `Display` yet. 2144 plans
 to build trace lines on it.
 
+Amended 2026-12-22 (audit): only an `i128` below `i64::MIN` needs a new
+check; the other refusals are Rhai's and are kept by tests.
+
 ## Nick input
 
 None.
@@ -40,9 +46,9 @@ None.
 ## Scope
 
 **In:**
-- `Script::view` refuses an integer outside `i64` (`i128`, `u128`, a
-  `u64` above `i64::MAX`) and any float, with `ErrorKind::View` naming the
-  field.
+- `Script::view` refuses an `i128` below `i64::MIN` with
+  `ErrorKind::View`. The cases Rhai refuses already are kept as tests, so
+  a Rhai bump or a feature that brings floats back fails them.
 - `Value::Text` and map keys printed with Rhai's escapes.
 - **Either order with 2189:** if 2189 is done, put the range check in
   the same pass that walks the view; if not, write it as its own
@@ -60,8 +66,7 @@ None.
 
 1. In `crates/script/src/lib.rs`, before `to_dynamic`, serialize the
    view through a small checking `Serializer` (or a pre-pass) that
-   refuses `serialize_i128`, `serialize_u128`, `serialize_u64` above
-   `i64::MAX`, `serialize_f32` and `serialize_f64` with `ErrorKind::View`.
+   refuses a `serialize_i128` below `i64::MIN` with `ErrorKind::View`.
 2. In `crates/script/src/value.rs`, write `Text` and map keys with
    Rhai's escapes: `\t`, `\n`, `\r`, `\\`, `\"`, and `\uXXXX` or
    `\UXXXXXXXX` for other control characters.
@@ -71,7 +76,8 @@ None.
 
 - [ ] A view with `i128::MIN`, `i128::MAX`, `u128::MAX` or `u64::MAX`
       gives `Err` with `ErrorKind::View`; `i64::MIN` and `i64::MAX`
-      reach the script unchanged (fixed tests).
+      reach the script unchanged; a view with a float gives
+      `ErrorKind::View` (fixed tests).
 - [ ] A proptest over `i128` and `u128` edge values gives `Ok` with the
       same number or `Err(View)`, never another number (the guard,
       `AGENTS.md` rule 14).

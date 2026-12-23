@@ -45,12 +45,16 @@ any `TickInput`, so this soak needs no list of legal moves. Random
 presses, holds and releases of the game's actions are all legal input.
 
 It is cheap. It reuses 2527's `Codec`, `Checks`, `Check`, `Failure`,
-`Shrunk` and delta debugging, and 2137's `TickInput`, `TickRecord` and
-`replay`.
+`Shrunk` and `shuyi_core::shrink::ddmin`, and 2137's `TickInput`,
+`TickRecord` (with its `push` and `inputs`) and `replay`.
 
 Why it matters: the end goal of 2026-10-19 (`docs/decisions.md`) names
 tick games. An agent that writes a tick game's rules should get the
 same short failing record that 2527 gives the author of a turn game.
+
+Amended 2026-12-22 (audit): it calls the shared `ddmin` 2527 writes
+instead of moving one out of `soak.rs`, and clamps the seats to
+`MAX_SEATS`, which is 8.
 
 ## Nick input
 
@@ -72,8 +76,8 @@ soak. No new dependency, and no float.
 - `RandomInputs`, the random player:
   - `RandomInputs::new(seed: u64, actions: &[ActionId], seats: u8)`,
     `ActionId` being the action id type `TickInput` holds. `seats` is
-    clamped to 1 to 4 (`TickInput`'s most, `MAX_SEATS`), and the docs
-    say so.
+    clamped to 1 to `shuyi_core::tick::MAX_SEATS`, and the docs say
+    so.
   - It draws from its own `SimRng::new(seed)`, in a fixed order: each
     step, each seat from 0, each action in list order. So a seed gives
     the same inputs on every platform. It never sees the state, so it
@@ -106,10 +110,9 @@ soak. No new dependency, and no float.
     `Check::ALL` lists `record`. If `ALL` is an array with its length
     in its type, the longer array is a break: write the `Breaking:`
     line (ADR-0038).
-    - **Either order with 2772:** if 2772 is done, `Check::Record`
-      and the shared ddmin are there: use both, add the tick soak to
-      `Record`'s docs, and add nothing to `ALL`. If not, add them as
-      written here, and 2772 uses them.
+    - **Either order with 2772:** if 2772 is done, `Check::Record` is
+      there: use it, add the tick soak to its docs, and add nothing to
+      `ALL`. If not, add it as written here, and 2772 uses it.
   - `Failure<TickInput>`: `commands` holds one `TickInput` per step,
     from the first step through the failing one, so replaying it
     reproduces the failure. `step` counts as 2527's does: 0 is the
@@ -133,17 +136,13 @@ soak. No new dependency, and no float.
   encoded as the driver writes it); `TickRecord::inputs` gives each
   step's input back.
 - `shrink<S, C>(start: &S, blank: &TickRecord, failure:
-  Failure<TickInput>, checks, runs: u32) -> Shrunk<TickInput>`: 2527's
-  delta debugging over the steps. A step is kept or dropped whole. A
+  Failure<TickInput>, checks, runs: u32) -> Shrunk<TickInput>`:
+  `shrink::ddmin` (2527) over the steps, its callback returning the
+  failure's `commands`. A step is kept or dropped whole. A
   candidate counts only if `inputs` fails it with the same `Check`. A
   candidate may be a list the latch never makes (a release with no
   press before it); it still plays, and that is fine. At most `runs`
   candidates are run, and the shrink keeps the play's seed.
-  - Share the delta debugging with 2527's `shrink`: move it into one
-    private generic function, such as `fn ddmin<T: Clone>(items:
-    Vec<T>, runs: u32, fails: impl FnMut(&[T]) -> bool) -> (Vec<T>,
-    bool)`, which both shrinks call, unless 2527 already did. 2527's
-    shrink tests pass unchanged.
 - Bounds: `S: TickSim + Clone + Serialize + DeserializeOwned`, and
   `S::Event: PartialEq + Debug`. `TickInput` and `TickRecord` have
   serde already (2137). If `TickInput` or `TickRecord` take a type
@@ -218,20 +217,19 @@ for `Check::ALL`, as above.
 
 ## Implementation steps
 
-1. Read 2527's `crates/core/src/soak.rs` and its tests, and 2137's
-   `crates/core/src/tick.rs` (`TickSim`, `TickInput`, `TickRecord`,
-   `replay`) and its example sim.
-2. In `soak.rs`: share the delta debugging between the shrinks, move
-   any `TurnRules` bound off `Checks`, and add `Check::Record` with its
-   name, its place in `ALL` and its docs. Run 2527's tests.
-3. Add `TickRecord::push` and `TickRecord::inputs` if they are missing.
-4. Write `soak/tick.rs` and add `pub mod tick;` in `soak.rs`:
+1. Read 2527's `crates/core/src/soak.rs`, its tests and `shrink.rs`, and
+   2137's `crates/core/src/tick.rs` (`TickSim`, `TickInput`,
+   `TickRecord`, `replay`) and its example sim.
+2. In `soak.rs`: move any `TurnRules` bound off `Checks`, and add
+   `Check::Record` with its name, its place in `ALL` and its docs. Run
+   2527's tests.
+3. Write `soak/tick.rs` and add `pub mod tick;` in `soak.rs`:
    `Inputs`, `RandomInputs`, and one private `Run` holding A, B, the
    hashes so far and the inputs so far, with `step(input)` and
    `finish()`. Then `play`, `inputs`, `record` and `shrink` over it.
-5. Write the fixture sims and the tests below. The tests' codec is RON
+4. Write the fixture sims and the tests below. The tests' codec is RON
    (the core's dev-dependency).
-6. Soak 2137's example sim, write the docs and the `shuyi-test`
+5. Soak 2137's example sim, write the docs and the `shuyi-test`
    paragraph, and run the gates.
 
 Size: about 250 lines in the core and 300 in tests. The fixture sims
@@ -259,7 +257,7 @@ count in the tests.
       next step, no press of an action already held).
 - [ ] Shrinking is deterministic, a complete shrink is 1-minimal (no
       single step can go), and with `runs` 0 a failure comes back whole
-      with `complete: false`. 2527's shrink tests still pass.
+      with `complete: false`.
 - [ ] 2137's example sim passes 50 seeds of 600 steps.
 - [ ] `skills/shuyi-test/SKILL.md` shows the tick soak, and
       `check-skills` passes.

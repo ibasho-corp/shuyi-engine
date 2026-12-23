@@ -23,17 +23,15 @@ short list of the project's accounts should be written now, he said:
 > have Sonar, we have Crates, we have GitHub, etc but do not mention
 > anything beyond that"
 
-Before that answer, three tickets planned a richer `docs/continuity.md`:
+Before that answer, tickets planned a richer `docs/continuity.md`, a table
+with holders, second holders and recovery. That table is planned nowhere
+now. Some open tickets still add more to the file than Nick allows: 2806
+(who holds Sponsors and Ko-fi, and their settings pages), 3051 (parked: a
+row for each signing secret) and 3986 (a line for Codex's secret).
 
-- 2016 (parked): a table with holders, second holders and recovery;
-- 2849 (since merged into 2887): a first version of that table;
-- and several tickets that add a row to it: 2525 (the eval's provider),
-  2806 (Sponsors and Ko-fi), 2807 (parked, the domain), 3051 (parked,
-  signing) and 2005 (the crates.io trusted publisher).
+This ticket writes the file, and brings those clauses to the same limit.
 
-3528 took the file out of it, and narrowed 2016 to Nick's limit. This
-ticket writes it first, and brings the other tickets' clauses to the same
-limit.
+Amended 2026-12-22 (audit): no line names a secret, the domain and CodeRabbit are listed as services in use, and 3986 joins the clauses to rewrite.
 
 ## Nick input
 
@@ -51,8 +49,10 @@ says whether even the few words of what each service is for are too much
     uses it for. Read what exists on the day, from the workflows
     (`.github/workflows/`), `sonar-project.properties`, `site/` and the
     crates' metadata. Today at least: GitHub (the repository, Actions,
-    Pages), crates.io (the crates), SonarCloud (code scanning). Add
-    others that exist on the day;
+    Pages), crates.io (the crates), SonarCloud (code scanning), CodeRabbit
+    (reviews of some pull requests, `.coderabbit.yaml`), Claude Code (the
+    agent eval's runs) and the domain's registrar (the website's address,
+    2807). Add others that exist on the day;
   - **never** a username, an email, a login, an organization or project
     name, a holder, a secret's name or value, a settings URL that names
     an account, a phone number or anything about recovery;
@@ -60,20 +60,16 @@ says whether even the few words of what each service is for are too much
 - **The rule, at the top of the file, as a comment for agents:** a
   ticket that adds a service adds one line here, by the same limit.
 - **The other tickets' clauses**, rewritten to that one-line rule (each a
-  short edit, keeping the rest of the ticket): 2806's rows for Sponsors and Ko-fi;
-  2807's domain row (parked: only the clause changes); 3051's rows
-  (parked: only the clause).
+  short edit, keeping the rest of the ticket): 2806's rows for Sponsors
+  and Ko-fi, in its scope and its criterion; 3051's rows (parked: only the
+  clause); 3986's line for its new secret.
   Each now says "a line in `docs/continuity.md` (2869) naming the
-  service", with no holder, settings page or recovery.
+  service", with no holder, secret, settings page or recovery.
 - **Either order with 2005:** if 2005 is done, the crates.io line says
   what the release uses it for; if not, write the line as it stands
   (2005 checks it on the day).
-- **From 2525 (done):** the file didn't exist when 2525 landed, so this
-  ticket adds its line: the agent eval runs Claude Code on
-  Nick's Claude subscription, its token the secret
-  `CLAUDE_CODE_OAUTH_TOKEN` of the `agent-eval` environment (only `main`
-  may use it), made with `claude setup-token` and renewed the same way
-  within the year it lasts (`evals/README.md`).
+- **From 2525 (done):** the agent eval's line names Claude Code and what it
+  is for. Its token's name and how it is made stay in `evals/README.md`.
 - The docs map (`docs/README.md`): a row for the file (the `document`
   skill).
 
@@ -96,8 +92,11 @@ says whether even the few words of what each service is for are too much
 - [ ] `docs/continuity.md` exists, names each service in use with what
       it is for, and has no username, email, login, organization,
       holder, secret or recovery detail.
-- [ ] No open ticket plans a holder, a settings page or recovery in
-      `docs/continuity.md` (`grep -rn "continuity" tickets/open`).
+- [ ] The file holds none of the secrets' names that
+      `.github/workflows/` reads (`grep -rhoE "secrets\.[A-Z_]+"`).
+- [ ] No open ticket plans a holder, a secret, a settings page or
+      recovery in `docs/continuity.md` (`grep -rn "continuity"
+      tickets/open`).
 - [ ] Nick signed off on the file's wording.
 - [ ] The book's chapter is updated (2802), or the completion notes have
       a `Book:` line saying why not.

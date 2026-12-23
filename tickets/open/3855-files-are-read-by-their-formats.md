@@ -67,9 +67,10 @@ None.
   but the game does (`crates/content/src/image.rs`), so write the
   `Breaking:` line with the new call. Fix the text and the error in
   `font/table.rs:84,111`, and `docs/formats.md`.
-- **Either order with 3845** (a packed start reads heads): if 3845 is
-  done, the size comes from its `Bundle::head`, and an unreadable head is
-  the same error. If not, 3845 moves the new call to heads.
+- **Either order with 3845** (a pack's index holds each picture's size):
+  if 3845 is done, the new `DecodeCx` call asks its `Bundle::image_size`
+  first and reads the file otherwise; if not, nothing to do (3845 makes
+  the call ask it).
 - `Behaviour:` lines: a broken pack is an error at start, and a set over a
   WebP picture loads.
 

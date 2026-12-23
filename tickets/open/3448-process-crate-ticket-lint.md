@@ -30,8 +30,8 @@ done):
 They share about 40 functions with the engine's copies, by name and by
 body: `check_enum`, `scalar_string`, `string_list`, `parse_ticket`,
 `check_unique_ids` and `check_blocked_by_exists` in the lint, and
-`numstat`, `untracked_lines`, `hook_json` and `runs_a_pr_step` in
-pr-size. The engine's `crates/xtask/src/tickets.rs` says it was ported
+`numstat`, `untracked_lines` and `hook_json` in pr-size (the engine's
+`runs_a_pr_step` became `pr_step` in `pr_size/command.rs`, ticket 3950). The engine's `crates/xtask/src/tickets.rs` says it was ported
 from the game's lint, and `pr_size.rs` from the game's ADR-0101 tool.
 They have drifted apart since.
 
@@ -89,7 +89,9 @@ out of its xtask (game#0188) so that the commit hooks build in seconds.
 `shuyi-cli` is too heavy for it. So the shared code goes in a new crate
 whose only dependencies are `serde`, `serde_norway` and `serde_json`.
 
-**Either order with 4203:** if 4203 is done, `shuyi-lint` (the engine lint) stays a separate light crate from `shuyi-process`; if not, nothing to do.
+**Either order with 4203:** if 4203 is done, `shuyi-cli-base` (the engine lint and the other engine-free modules of `shuyi-cli`) stays a separate light crate from `shuyi-process`; if not, nothing to do.
+
+Amended 2026-12-22 (audit): the names of pr-size's function and 4203's crate follow the code and that ticket.
 
 ## Nick input
 

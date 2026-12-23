@@ -6,7 +6,7 @@ milestone: After MVP
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
-blocked_by: []
+blocked_by: ["2144"]
 nick_input: none
 completed:
 ---
@@ -62,6 +62,10 @@ game compiles that text with its own runtime, and a small `HotScript`
 does that again after each reload. This keeps ADR-0093's rule that a
 script runs on the runtime that compiled it.
 
+Amended 2026-12-22 (audit): 2144 comes first, so this ticket builds on its
+`assets` feature, its `shuyi-assets` edge and its script codes. What the
+text above says of the crate today is from before 2144.
+
 ## Nick input
 
 None.
@@ -69,13 +73,17 @@ None.
 ## Scope
 
 **In:**
-- An optional cargo feature `assets` on `shuyi-script`. It depends on
-  `shuyi-assets` with `std` and adds a module `shuyi_script::asset`.
-  The `shuyi` facade's `script` feature turns it on
-  (`crates/shuyi/Cargo.toml`: `script = ["std", "dep:shuyi-script",
-  "shuyi-script/assets"]`).
-- `tools/layers.ron`: `"shuyi-script"`'s `engine` list gains
-  `"shuyi-assets"`, and its comment says why (`AGENTS.md` rule 5). The
+- **On 2144's work:** use its `assets` feature, its `shuyi-assets` line
+  in `tools/layers.ron` and `ScriptError::to_content_error`; keep
+  `check::bundle`. `RhaiFormat::decode` reads each script an `import`
+  names through `DecodeCx` and hands it in with `Runtime::add_module`, so
+  editing an imported script reloads the script that imports it, and the
+  game's helpers (`Runtime::register`) are registered on the format's
+  runtime too. If 2144 split off imports and helpers, that ticket does
+  this last part.
+- A module `shuyi_script::asset` behind `assets`. The `shuyi` facade's
+  `script` feature turns the feature on (`crates/shuyi/Cargo.toml`:
+  `script = ["std", "dep:shuyi-script", "shuyi-script/assets"]`). The
   crate stays pure: no I/O, no clock, no floats.
 - `ScriptFile`, an `AssetKind` with `NAME = "script"`. It holds the
   file's display path and its source text, with `name()`, `source()`,
@@ -90,8 +98,9 @@ None.
     text, not the compiled script.
   - Bytes that aren't UTF-8 give `codes::NOT_TEXT`. A compile error,
     or the expression-depth limit, gives one `ContentError` at the
-    script's line and column, with `codes::PARSE`, and its message is
-    the `ScriptError`'s. It never panics.
+    script's line and column, made by `to_content_error`: `SH2011`
+    (`script-compile`) for a compile error, `SH2012` for the limit. It
+    never panics.
   - It is not in `Formats::standard()`. A game that uses scripts
     registers it with `Formats::register`, as it registers its own
     data tables.
@@ -107,11 +116,9 @@ None.
   - A game's module calls it from `Module::reloaded` and passes the
     answer to `Ctx::note_reload`, as `hot_palette.rs` does with
     `Hot<PaletteDef>`.
-- A `From<&ScriptError> for ContentError`, or a named function, that
-  turns a script's error into a content error with its file, line and
-  column. Release builds load scripts the same way. They just never
-  refresh: `tell_changed` in `crates/platform/src/app.rs` asks only with
-  debug tools on, or when the platform watches files.
+- Release builds load scripts the same way. They just never refresh:
+  `tell_changed` in `crates/platform/src/app.rs` asks only with debug
+  tools on, or when the platform watches files.
 - Docs:
   - `crates/script/README.md` gets a section, *Scripts from the
     bundle, reloaded*, with a module like `hot_palette.rs`. Its
@@ -119,8 +126,7 @@ None.
   - `docs/formats.md` gets the format's row or section.
   - The `shuyi-script` skill, if 2102 has written it, gets one step.
 - ADR-0093 is amended (the `write-adr` skill picks an amendment or a
-  new ADR): the crate's new edge to `shuyi-assets` behind `assets`, and
-  why the format keeps the text and the game compiles it.
+  new ADR): why the format keeps the text and the game compiles it.
 - **From 2905 (done):** ADR-0177 §7 keeps scripts reloading as files,
   as this ticket builds them: a script reloads through `HotScript`, with
   no rebuild and no replay. Nothing more to follow. 2905 answered its
@@ -136,33 +142,14 @@ None.
   next move follows the new rule. A broken edit keeps the old rule and
   shows the error in `Ctx::reload_errors`. If not, nothing in the
   example: 2102 loads its script this way and writes that test.
-- **Either order with 2144:** if 2144 is done, `shuyi-script` already
-  has its `assets` feature and the `shuyi-assets` dependency (with its
-  line in `tools/layers.ron`), `ScriptError::to_content_error` and
-  `check::bundle`: build the asset kind on them, and let
-  `check::bundle` compile through the new loader if that is simpler.
-  Use the rest of what it built too:
-  - `RhaiFormat::decode` reads each script an `import` names through
-    `DecodeCx` and hands it in with `Runtime::add_module`, so editing
-    an imported script reloads the script that imports it;
-  - the game's helpers (`Runtime::register`) are registered on the
-    format's runtime too;
-  - the format's errors go through `to_content_error`, so its script
-    codes (`SH2011` and on) replace `codes::PARSE`.
-
-  If not, add the `shuyi-assets` dependency here; 2144 then puts
-  `to_content_error` and `check::bundle` beside the asset kind.
-  `import` stays off here and errors take `codes::PARSE`; when 2144
-  turns `import` on, it has the format read imports through
-  `DecodeCx` as above, and gives the format its codes.
 
 **Out (do not do):**
 - Keeping a script's own variables across a reload. A script holds no
   state between runs (ADR-0093 §4), so there is nothing to keep.
 - Reloading Rust code: ADR-0177 (2905), built by 3724.
 - A whole game's rules written as a script (`ScriptedTurnRules`,
-  `ScriptedTickSim`): that is 2146, parked. Its adapters take a
-  compiled `Script`, so a reload builds a new adapter.
+  `ScriptedTickSim`): that is 2146. Its adapters take a compiled
+  `Script`, so a reload builds a new adapter.
 - Making `BasicGame` reload scripts with no game code. A game keeps its
   own small module, as Hello, Grid keeps `hot_palette.rs`.
 - Changing what a script may do (ADR-0093 §1–§3).
@@ -174,13 +161,12 @@ None.
 1. Read `crates/assets/src/format.rs` (`AssetKind`, `Format`,
    `DecodeCx`, `Formats::register`, `codes`), `crates/assets/src/hot.rs`
    and `examples/hello-grid/src/hot_palette.rs`.
-2. In `crates/script/Cargo.toml`, add the optional `shuyi-assets`
-   dependency (`default-features = false, features = ["std"]`) and the
-   `assets` feature. In `tools/layers.ron`, add the edge. In
-   `crates/shuyi/Cargo.toml`, turn it on from `script`.
-3. Write `crates/script/src/asset.rs` with `ScriptFile`, `RhaiFormat`,
-   `HotScript` and the error conversion. Re-export them from `lib.rs`
-   behind `#[cfg(feature = "assets")]`.
+2. Read what 2144 built. In `crates/script/Cargo.toml`, check that the
+   `assets` feature gives `shuyi-assets` what `Hot` needs (`std`). In
+   `crates/shuyi/Cargo.toml`, turn the feature on from `script`.
+3. Write `crates/script/src/asset.rs` with `ScriptFile`, `RhaiFormat`
+   and `HotScript`. Re-export them from `lib.rs` behind
+   `#[cfg(feature = "assets")]`.
 4. Write the tests (below), and a row in the golden table
    `crates/script/tests/golden/scripts.ron`. Bless it with
    `cargo xtask golden --bless`. The `asset` module is behind
@@ -188,8 +174,8 @@ None.
    crate's tests with it on (`-p shuyi-script --features assets`, or
    `required-features` on the test target). Otherwise the new row is
    never checked.
-5. Write the docs and the ADR amendment. Apply the either-order clauses
-   for 2102 and 2144, and time the reload (2905's note).
+5. Write the docs and the ADR amendment. Apply the either-order clause
+   for 2102, and time the reload (2905's note).
 
 ## Acceptance criteria
 
@@ -197,7 +183,7 @@ None.
       `Formats::load` once `RhaiFormat` is registered, and its
       `compile` gives a `Script` that `Runtime::call` runs.
 - [ ] A script that doesn't compile gives a `ContentError` naming its
-      file, line and column, with code `SH2001` (`codes::PARSE`). Bytes
+      file, line and column, with code `SH2011` (`script-compile`). Bytes
       that aren't UTF-8 give `SH2002`. A file over 4 MiB is refused
       before decoding.
 - [ ] A `HotScript` whose file is replaced with a new rule answers
@@ -210,8 +196,11 @@ None.
       `Reload::Failed`, and keeps the old `Script`.
 - [ ] A change to a file the script didn't read answers
       `Reload::Unchanged` and compiles nothing.
-- [ ] `cargo xtask check-layers` passes with the new edge, and
-      `shuyi-script` without `assets` still builds with no engine crate.
+- [ ] `cargo xtask check-layers` passes, and `shuyi-script` without
+      `assets` still builds with no engine crate.
+- [ ] If 2144 kept imports here: a `HotScript` whose imported script is
+      replaced answers `Reload::Reloaded`, and the next call follows the
+      new import.
 - [ ] The golden table has a row `script: rhai`: what a fixture loaded
       through the format gives on a fixed view. CI's `determinism` job
       checks it on wasm32.

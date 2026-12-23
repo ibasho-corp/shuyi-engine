@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["3124", "3119", "4313"]
+blocked_by: ["3124", "3119", "4313", "3145"]
 nick_input: none
 completed:
 ---
@@ -26,6 +26,9 @@ Grass Interaction, Wind System (in 3D), Ground Cover.
 3123's Out excludes the vertex stage and 2370's Out excludes wind that
 bends grass. 3119 draws `MeshInstances` that never move.
 
+Amended 2026-12-22 (audit): 3145 is a blocker, and the pivots are asked for
+in the mesh's import settings, not by a bake flag.
+
 ## Nick input
 
 None.
@@ -35,8 +38,9 @@ None.
 **In:**
 - `Material::Foliage` (3145) gains `wind: { trunk, branch, leaf }`: the
   vertex stage bends by 4313's wind, using per-vertex pivots and weights
-  baked by `shuyi bake --pivots` (from the mesh's hierarchy or from
-  vertex colour), the idea Unreal calls pivot painter.
+  baked by a plain `shuyi bake` from a `pivots` import settings section
+  beside the mesh (ADR-0057, as 3149's `lods`; from the mesh's hierarchy or
+  from vertex colour), the idea Unreal calls pivot painter.
 - `GrassField { density, blade, area, seed }`: blades made in the vertex
   stage from 3119's instances, culled by distance with a dithered fade.
 - `Benders`: up to a fixed count of spheres a game gives each frame;
@@ -58,7 +62,7 @@ ticket.
 1. Read 3124's ADR, 3119, 3145 and 4313 and what they shipped (types,
    files, ADRs) before writing anything; where a name below differs from
    the shipped one, the shipped one wins.
-2. Add the pivot bake.
+2. Add the `pivots` section and its bake.
 3. Add the wind in the vertex stage.
 4. Add the grass field and the benders.
 5. Write the docs page.
@@ -66,6 +70,8 @@ ticket.
 ## Acceptance criteria
 
 - [ ] With the wind at zero no vertex moves.
+- [ ] A mesh changed after its bake fails `shuyi bake --check`, naming the
+  file.
 - [ ] A tree's trunk sways less than its leaves, and a leaf turns about
   its own pivot in the golden pair.
 - [ ] Grass within a bender's radius leans away from its centre.

@@ -37,6 +37,15 @@ These events stay inside the state. `TickSim::step`'s `Vec<Event>` and
 queue's events into them, and that copy is the game's (2108's
 `EcsTickSim` does it for one message type, ADR-0189 §8).
 
+One thing changes from the sketch. Its `turn` is `self.last_step =
+core::mem::take(&mut self.this_step)`, which frees one buffer and leaves
+the other with no capacity, so a queue written every step frees a `Vec`
+and grows another from empty each time (read from the code, not
+measured).
+
+Amended 2026-12-22 (audit): `turn` keeps both buffers' capacity, and
+`read` moves the cursor event by event, as the sketch's does.
+
 ## Nick input
 
 None.
@@ -52,11 +61,14 @@ None.
   - `turn(&mut self)`: the one clear point. The last step's events go,
     and this step's become the last step's. A stage calls it first in
     each step (tick games) or first in each command (turn games), never
-    at the end;
+    at the end. It swaps the buffers and clears this step's, so a warm
+    queue makes no heap call; the docs say each buffer keeps the most
+    it ever held;
   - `Reader`: one reader's cursor, a `u64` newtype, `Copy`, `Default`;
   - `read(&self, reader: &mut Reader) -> impl Iterator<Item = &E>`: the
     events the reader hasn't seen, oldest first, across both buffers;
-    it moves the cursor past them. A reader after the writer in the
+    it moves the cursor past each one as it is yielded, so a read
+    stopped early leaves the rest unread. A reader after the writer in the
     step sees an event in the same step; a reader before it, in the
     next. A reader that skips a whole step misses that step's events,
     and the docs say so;
@@ -89,14 +101,15 @@ None.
 - observers, triggers and hooks (2154);
 - a stage's state machine: 2167.
 
-**Estimated size:** about 350 lines (code 90, tests 160, docs 100).
+**Estimated size:** about 400 lines (code 90, tests 210, docs 100).
 
 ## Implementation steps
 
 1. Read ADR-0189 §4 and §7, and the sketch
    `research/ecs/src/sketches/events.rs` with its tests.
-2. Write `crates/core/src/events.rs` from the sketch, with doc examples:
-   a writer, a reader after it, a reader before it.
+2. Write `crates/core/src/events.rs` from the sketch, `turn` as a swap
+   and a clear, with doc examples: a writer, a reader after it, a reader
+   before it.
 3. Add it to `crates/core/src/lib.rs` and to `shuyi_core::prelude` if the
    prelude's rule (its doc comment) takes it.
 4. Write the tests below, and add the module to the `no-std` gate's
@@ -110,6 +123,11 @@ None.
       one placed after it, in the same step.
 - [ ] `turn` called first in each step drops the events of two steps
       ago and keeps the last step's.
+- [ ] After two warm-up steps on the same queue, 100 steps that each
+      write and read the same number of events make no heap call
+      (`crates/core/tests/events_alloc.rs`, with `shuyi-alloc-count`, as
+      `crates/sound/tests/mix_alloc.rs` counts).
+- [ ] A read stopped after one event leaves the rest for the next read.
 - [ ] A stage with a queue and two cursors, saved to RON between steps
       and read back, steps on with the same `state_hash` each step as
       the stage that never saved.

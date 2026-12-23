@@ -43,6 +43,9 @@ builds on it:
   systemd unit; 2856 is the book's page on hosting. A relay runs the same
   way, at no cost.
 
+Amended 2026-12-22 (audit): the relay's limits must carry a lockstep
+catch-up, and it keeps versions and builds apart from its first release.
+
 ## Nick input
 
 None to build it. Running it publicly is a decision for when a game ships
@@ -58,10 +61,26 @@ online with friend rooms (0053, or a later example).
   - rooms by a short invite code;
   - a cap on players per room;
   - messages forwarded with the sender's peer id;
-  - rate and size limits (2616's, reused);
+  - rate and size limits (2616's, reused, with the values the next bullet
+    needs);
   - rooms close when empty;
   - no game logic and no message storage;
   - 2616's `/healthz` and `/stats`, with relay counts.
+- **Limits that fit lockstep**, not a room's. 2616's defaults cap a
+  message at 512 bytes (`crates/server/src/config.rs:66`), a player's
+  queue at 64 frames (cut when full, `crates/server/src/hub.rs:129-148`)
+  and a client at 30 messages a second
+  (`crates/net/src/director.rs:144`). A transport that carries lockstep
+  must take `MAX_TURN`, 16 KiB, a message (ADR-0215 §2). `Exchange::greet`
+  sends a returning peer one `Past` message for each missed turn, all in
+  one call (`crates/net/src/lockstep/exchange.rs:400-405`), so on those
+  defaults a peer that lacks more than about 30 to 60 turns would get
+  itself or its friend cut. Either the relay's limits allow that burst,
+  or `Past` carries a list of turns (at most `MAX_AHEAD`, 1,024, and
+  16 KiB a message), which raises lockstep's `PROTOCOL` to 3 and is
+  cheapest before this ticket ships. A page can't ping, so a lockstep
+  peer in a browser needs a small message of its own to notice a dead
+  relay.
 - The client is 2617's `WsClient` through `shuyi::net::connect` (and
   1142's on the web). The reliable channel is the socket. The unreliable
   channel is also the socket, documented as "reliable in practice on this
@@ -74,12 +93,17 @@ online with friend rooms (0053, or a later example).
   toy lockstep game (1140). Abuse tests cover oversize messages, flooding
   and a bad room code.
 
-**Either order with 2606:** if 2606 is done, the relay's handshake
-opens with `RELAY_PROTOCOL: u16`, a room keeps its creator's `Made`,
-the relay starts with an `Accepts` list, and it refuses with
-`Refused::Protocol`, `OtherBuild` and `UpdateRequired` before
-forwarding anything, with tests; if not, nothing to do (2606 adds them
-to the relay and `RelaySession`).
+**Versions, from the first release** (moved from 2606 by the audit of
+2026-12-22): the relay's first message from a client carries a protocol
+number of the relay's own wire and the client's `Made`, in the byte
+layout of `ClientMsg::Hello` and `Frame::Refused` in
+`shuyi_net::room::wire`, which every version keeps. Each wire has its own
+protocol constant, as `room::wire::PROTOCOL` and `lockstep::PROTOCOL`
+are. A client of another protocol is refused with the reason. A room
+keeps its creator's `Made`, and a join from another build is refused
+before anything is forwarded: lockstep peers refuse it already
+(`Setup::check`), and this says so earlier. A relay that games have
+deployed can't gain the number cheaply later.
 
 **Out (do not do):**
 - quick play, seating a stranger in a room with a free seat: 2615;
@@ -106,6 +130,12 @@ to the relay and `RelaySession`).
 ## Acceptance criteria
 
 - [ ] The integration and abuse tests pass in CI.
+- [ ] A peer that reloads at turn 200 of a match over the relay, with the
+      relay's default limits, is caught up and plays on, and nobody is
+      cut.
+- [ ] A client of another protocol and one of another build are each
+      refused with the reason, and rooms of two builds live side by side
+      on one relay.
 - [ ] `cargo deny check` passes. TLS uses `rustls` with `ring`, never
       `aws-lc-rs`, because aws-lc-rs needs NASM on the GNU toolchain.
       Root certificates come from the system's store

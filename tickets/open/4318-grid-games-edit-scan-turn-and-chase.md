@@ -30,12 +30,18 @@ has are missing from `shuyi-core`, so each game and example writes them.
   (`examples/hello-grid/src/rules.rs:456`) takes the neighbour with the
   least distance, and 2735 plans the same. That is wrong where ground
   has a cost. A neighbour at distance 1 that costs 10 to enter loses to
-  one at distance 2 that costs 1.
+  one at distance 2 that costs 1. The search already knows the answer: it
+  runs outward from the goals, and `dijkstra`'s `prev` holds the tile each
+  tile was reached from, which is a walker's next tile. `flow_field_on`
+  throws it away (`crates/core/src/path.rs:225-228`).
 - **Turning.** Trails turns by finding a direction's index in `Dir::ALL`
   (`examples/trails/src/bots.rs:15`). `Dir8` has no `opposite`.
 - **Scanning.** `Grid::positions()` gives tiles and `cells()` gives cells.
   A loop that wants both reads each cell again by its tile, as the grid
   template's `Stage::new` and Snake's `place_food` do.
+
+Amended 2026-12-22 (audit): the next step comes from the search that
+measures the field, not from a second look with the cost function.
 
 ## Nick input
 
@@ -48,13 +54,23 @@ None.
   constructor from a size and tiles, and serde with a JSON Schema. A
   save with a wrong size or a bit outside the map is refused. The
   prelude has it.
-- **The next step down a field:** a call that takes the field, a
-  `Topology` and the cost function the field was made with, and gives the
-  neighbour a cheapest walk goes to. A tie goes to the first in the
-  direction list's order. It gives nothing at the goal, or where no walk
-  exists. Two tiles that cost 0 to enter can be equally far and send a
-  walker back and forth: a neighbour nearer to the goal wins such a tie,
-  and the docs say what is left.
+- **The next step to a goal:** `flow_steps_on(topology, width, height,
+  goals, cost) -> FlowSteps` in `path.rs`, with `cost(pos)`, the distance
+  `flow_field_on` gives, and `next(pos)`, the neighbour a cheapest walk
+  goes to. Its fields are private, as `Reach`'s are, and it keeps one
+  `Option<Dir8>` a tile.
+  - The one `dijkstra` records the step, so a caller never passes the cost
+    function twice. `flow_field` and `flow_field_on` keep their answers.
+  - **Ties.** Among equal offers to a tile not yet expanded, the first
+    direction in `Dir8::ALL` wins: the walker's direction, from the tile
+    to the one being expanded, not the search's. Only this variant looks
+    at equal offers, so `Reach`'s paths don't move.
+  - A goal has no step, not even when a goal beside it offers it a cost of
+    0. Neither has a tile with no walk to a goal, nor a walker on a tile
+    the cost function refuses: the docs say so, since a game that refuses
+    occupied tiles must let the walker's own through.
+  - Each step goes to a tile expanded earlier, so a walk arrives over
+    tiles that cost 0 too.
 - **Directions:** `Dir` and `Dir8` turn left and right, `Dir8` gets
   `opposite`, and a call gives the direction from one tile toward
   another.
@@ -69,6 +85,12 @@ None.
 - **Either order with 2735 and 2776:** if one is done, its chasers and its
   tile sets use these calls, with their records and golden tables written
   again only where a step changes; if not, nothing to do (each uses them).
+- **Either order with 2198:** if 2198 is done, the steps are a third thing
+  its search may record, with each bucket popped in `(y, x)` order; if
+  not, 2198 keeps the steps the same under its queue.
+- **Either order with 2710:** if 2710 is done, its direction field takes
+  its steps from the search here, in this tie order, and its own scan of
+  the neighbours goes; if not, 2710 builds its direction field on this.
 
 **Out (do not do):**
 - Hex grids (2121) and eight-way movement in the template (2374).
@@ -83,14 +105,20 @@ a new ticket, and keep the step and the turns.
 ## Implementation steps
 
 1. The tile set, test first, with the refusals.
-2. The step down a field, with the property test before the examples.
+2. `FlowSteps` and `flow_steps_on` over `dijkstra`, with the property test
+   before the examples.
 3. Directions and `Grid::iter`.
 4. The examples and the template, one commit each.
 
 ## Acceptance criteria
 
-- [ ] On ground where every tile costs 1 or more, following the step from
-      any tile costs exactly what the field says, and arrives.
+- [ ] Following `next` from any tile with a distance costs exactly what
+      `flow_field_on` says, and arrives, on ground with tiles that cost 0
+      too.
+- [ ] Where every tile costs 1 or more, `next` is the first in
+      `Dir8::ALL` of the neighbours on a cheapest walk.
+- [ ] `path.rs` still has one Dijkstra, and its existing tests pass
+      unchanged.
 - [ ] A tile set saved and read back is equal, and one with a stray bit or
       a size that doesn't match is an error, not a panic.
 - [ ] Four left turns, and eight for `Dir8`, give the direction back.
@@ -105,8 +133,11 @@ a new ticket, and keep the step and the turns.
 
 ## Tests required
 
-- Property: the step over random weighted maps, both topologies and each
-  corner rule, against the field's own distances.
+- Property: the steps over random weighted maps (costs from 0, walls,
+  several goals), both topologies and each corner rule, against
+  `flow_field_on`'s distances; the tie rule on maps with costs from 1.
+- Unit: two goals side by side on ground that costs 0 have no step; a
+  walker on a refused tile has none.
 - Property: a `TileSet` against a `BTreeSet<Pos>` over random inserts and
   removes.
 - Unit: the refusals, the turns, the direction toward a tile straight,

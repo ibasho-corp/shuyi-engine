@@ -22,9 +22,13 @@ It runs `cargo semver-checks` with `--release-type minor`, because
 every crate has the same version on both sides of a PR (§4). It left a
 baseline on crates.io to 2005 (§9, and its last alternative).
 
-**From 2040 (done):** `API_CRATES` in `api.rs` holds all nine engine
-crates, `shuyi-playdate` and `shuyi-alloc-count` among them, each with its
-`Features`, and a run fails on an engine workspace member left out. This
+**From 2040 (done):** `API_CRATES` in `api.rs` holds every engine
+crate (18 on 2026-12-22), each with its
+`Features`, and a run fails on an engine workspace member left out. One,
+`shuyi-embed-macros`, is also in `UNCHECKED` (3506, done): it is a
+proc-macro crate, and `cargo-semver-checks` reads library targets only.
+This command leaves it out of the semver check too, or it would refuse
+every release. This
 release command consumes that catalog and those configurations
 (`Features::semver_args`) rather than keeping another list or reverting to
 default-only checks.
@@ -62,6 +66,8 @@ What a release check sees that the PR check doesn't:
 lints the working tree against it. release-plz runs it before each
 release (2010's Context).
 
+Amended 2026-12-22 (audit): proc-macro crates are left out, the index and version readers that exist are reused, and the check runs before the draft is made.
+
 ## Nick input
 
 None.
@@ -76,24 +82,31 @@ None.
   `main.rs`'s `match` and its entry in `usage.txt`):
   - **The release's version:** `--version`, or by default `version` in
     the root `Cargo.toml`'s `[workspace.package]`, read with
-    `toolchain.rs`'s `value_of` (made `pub(crate)`). It must be a plain
+    `changelog::workspace_version`. It must be a plain
     `X.Y.Z`. `--version` asks "would this tree pass as X.Y.Z?" before
     the version is raised and tagged.
   - **The crates:** the shared API catalog from `api.rs`, corrected by
-    2040, including `shuyi-playdate` and `shuyi-alloc-count`, with each
-    crate's checked configuration. After 2005 these are the crates
-    `release.yml` publishes; a test keeps the two the same. Do not copy
-    the old seven-crate list into this command.
+    2040, with each
+    crate's checked configuration. These are the crates
+    `release.yml` publishes, which reads them from `cargo xtask
+    check-publish --order`; a test holds that list to `API_CRATES`
+    already (`publish/tests.rs`,
+    `the_repository_passes_and_publishes_the_api_crates`).
+  - **A crate of `UNCHECKED`** gets no semver check and never fails the
+    command. The summary lists it with its reason (`api::unchecked`), as
+    the `api` job's does. Each PR's `listing_line_removed` finding holds
+    its breaks.
   - **The baseline** of each crate: the newest version in crates.io's
     index that is below the release's version, not yanked, not a
     pre-release, and not 0.0.0 (the name holders,
     [`docs/decisions.md`](../../docs/decisions.md), 2026-10-21 and
     2026-10-22).
-    - The index is `https://index.crates.io/<path>`, lowercase, with
-      the path rule of the Cargo book's *Registry index* (`shuyi-core`
-      is `sh/uy/shuyi-core`).
-    - It is fetched through `api.rs`'s `Runner` with `curl --silent
-      --show-error --write-out "\n%{http_code}" <url>`. A 200 is the
+    - The index's address is `publish::INDEX` and `publish::index_path`
+      (3510, done).
+    - One function in `publish.rs` fetches it and gives the body:
+      `on_index` asks `curl` the same question today and throws the body
+      away, so it calls the new function too. It runs `curl` through
+      `api.rs`'s `Runner`, so a test needs no network. A 200 is the
       index: one JSON object per line, read with `serde_json` (`vers`,
       `yanked`). A 404 is a crate crates.io doesn't have. Any other
       code, or curl not starting, is an error.
@@ -149,12 +162,13 @@ None.
     split so this command asks for that one tool, with the same install
     line.
 - **A job `release-api` in `.github/workflows/release.yml`** (4250's
-  workflow), on the tag's run:
-  - `runs-on: ubuntu-latest`, `permissions: contents: read`, checkout
-    with `persist-credentials: false`;
-  - `rustup show`, and the macroquad system libraries the way
-    `release.yml`'s other jobs install them: the tool builds the
-    rustdoc of `shuyi-app` and of its baseline, which need them;
+  workflow), on every run, a rehearsal's too:
+  - `needs: plan`, `runs-on: ubuntu-latest`, `permissions: contents:
+    read`, checkout with `persist-credentials: false`;
+  - `bash scripts/install-rust.sh`, and `bash scripts/setup-linux.sh` as
+    `ci.yml`'s `api` job does: the tool builds the
+    rustdoc of `shuyi-app` and of its baseline, which need its
+    libraries;
   - `cargo-semver-checks` at `SEMVER_CHECKS` through `bash
     scripts/install-tool.sh cargo-semver-checks@<SEMVER_CHECKS>`, as in
     `ci.yml`, never `taiki-e/install-action`, whose downloads give up
@@ -167,8 +181,12 @@ None.
   - `cargo xtask release-api --summary "$GITHUB_STEP_SUMMARY"`, with
     `RUSTFLAGS: ""` in the step's `env`, as in the `api` job
     (ADR-0038 §8);
-  - the job that runs `cargo publish` adds `release-api` to its
-    `needs`, so a refused release publishes nothing.
+  - `draft` adds `release-api` to its `needs`, so a refused release
+    attests and uploads nothing. `publish` needs `draft`, so it needs no
+    line of its own;
+  - no `if:` on the job: `draft` would be skipped with it on a
+    rehearsal. A rehearsal's refusal is a `::warning::` instead, and the
+    job passes, as `plan` does with `game-green`.
 - **An ADR** (the next free number; the `write-adr` skill), "Each
   release checked against the last version on crates.io":
   - what is checked (`API_CRATES`) and the baseline rule;
@@ -239,14 +257,16 @@ None.
    output with its `Summary` line changed.
 3. Write `release_api.rs`:
    - `Version` (a plain `X.Y.Z`, ordered) and its parser;
-   - `index_path`, the fetch and the index reader, and `baseline`;
+   - the index's reader and `baseline`, over a fetch in `publish.rs`
+     that `on_index` calls too;
    - `release_type` and `needed`;
-   - the run over `API_CRATES`, the verdict and the summary.
+   - the run over `API_CRATES` less `UNCHECKED`, the verdict and the
+     summary.
 
    In `api.rs`, extend `parse_semver` with the bump and split
-   `missing_tools`. Make `value_of` in `toolchain.rs` `pub(crate)`.
+   `missing_tools`.
 4. Add the command to `main.rs`, the `release-api` job to
-   `release.yml`, and `release-api` to the publish job's `needs`.
+   `release.yml`, and `release-api` to `draft`'s `needs`.
 5. Write the ADR, its row, and the skills' and docs' lines.
 6. Prove it locally against the real crates.io, on a scratch tree
    that is never committed, with `--version` one patch above the last
@@ -256,16 +276,19 @@ None.
      crate, the lint, the function and the next minor;
    - the same tree, with `--version` at that next minor: it passes.
 
-   Write the three verdicts in the completion notes. If 2005's
-   `release.yml` has a dry run that stops before `cargo publish`, run
-   the job through it too and link the run.
+   Write the three verdicts in the completion notes. Then run the job in
+   a rehearsal (`gh workflow run release.yml --ref <branch>`, which
+   stops before `cargo publish`) and link the run.
 7. Run the gates.
 
 ## Acceptance criteria
 
-- [ ] `cargo xtask release-api` checks each of `API_CRATES` against its
+- [ ] `cargo xtask release-api` checks each of `API_CRATES` but those of
+      `UNCHECKED` against its
       newest version on crates.io below the release's (not yanked, not
       a pre-release, not 0.0.0) and prints a summary table.
+- [ ] A run over the real catalog passes with `shuyi-embed-macros`
+      listed as not checked, and why.
 - [ ] The checked catalog and configurations are the PR gate's after
       2040, including `shuyi-playdate` and the allocator's `global`
       module; their release-baseline fixture checks cannot be omitted.
@@ -281,8 +304,9 @@ None.
 - [ ] Without `cargo-semver-checks` at `SEMVER_CHECKS`, the command
       prints its install line and fails; it doesn't ask for the nightly
       or `cargo-public-api`.
-- [ ] `release.yml` runs the `release-api` job on the tag, without a
-      cache, and its publish job needs it.
+- [ ] `release.yml` runs the `release-api` job without a cache, and its
+      `draft` job needs it. On a rehearsal a refusal is a warning and the
+      draft is still made.
 - [ ] The three local runs of step 6 are in the completion notes.
 - [ ] `cargo xtask api` behaves as before: its tests pass on the old
       fixtures.
@@ -294,8 +318,6 @@ None.
 ## Tests required
 
 - Unit, `release_api/tests.rs`, with fake runners:
-  - `index_path` for names of one, two, three and more characters, and
-    a name in capitals;
   - `baseline`: the newest below the release; a yanked newest skipped;
     0.0.0 skipped; a pre-release skipped; a version equal to the
     release's or above it skipped; none left (new); a line that isn't
@@ -304,7 +326,8 @@ None.
     error);
   - `release_type`: each row of the Scope's table;
   - `needed`: the Scope's three cases, and the largest over two crates;
-  - the run: every crate passes; one crate new; a major ask on one
+  - the run: every crate passes; an `UNCHECKED` crate listed and never
+    given to the tool; one crate new; a major ask on one
     crate (the message names it and the version); a semver build error
     (an error); the version read from a made-up `Cargo.toml`; a
     `--version` that isn't `X.Y.Z` (an error);
@@ -314,8 +337,8 @@ None.
   fixtures, and gives what it gave before on the old ones.
 - Unit: `release.yml`, read with `serde_norway`, installs
   `cargo-semver-checks@{SEMVER_CHECKS}`, runs `cargo xtask
-  release-api`, names each of `API_CRATES`, has no `rust-cache`, and
-  its publish job needs `release-api` (as
+  release-api`, has no `rust-cache`, and
+  its `draft` job needs `release-api` (as
   `ci_installs_the_pinned_tools_and_nightly` reads `ci.yml`).
 - Local: the three runs of step 6, against crates.io.
 

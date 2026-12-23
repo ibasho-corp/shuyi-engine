@@ -70,6 +70,14 @@ it).
 `cargo xtask eval-lines --check` names it; if not, nothing to do (3464
 counts over whichever template `evals/tasks/snake.ron` names).
 
+**Either order with 4071:** if 4071 is done, step 2 of
+`skills/shuyi-new-game/SKILL.md` starts a real-time grid from `blank`:
+change it to `--template arcade`, and replace the guide's section, which
+no longer says planned; if not, write both, and 4071 finds them right.
+
+Amended 2026-12-22 (audit): the part also has a playtest, as Snake's
+(2164, done), and a crash record, as the grid part does.
+
 ## Nick input
 
 None.
@@ -100,7 +108,15 @@ None.
   - Its stage steps the rules through `TickDriver` once for each of
     `input.ticks()`, records a `TickRecord`, and draws through `MapScene`
     and the glyph skin as the grid part does; its tools give the scene
-    and `replay` through `replay::ticks`; `playtest` stays unsupported.
+    and `replay` through `replay::ticks`, and a `playtest` as Snake's
+    (2164, done): a random and a lookahead pilot, and a `playtest.ron`
+    whose check is that looking ahead reaches the goal more often. The
+    part carries the grid part's `.github/workflows/playtest.yml`.
+    **Either order with 4042:** if 4042 is done, build the entrants from
+    its parts; if not, write them as Snake does (4042 moves them).
+  - It gives `crash_record(game)`, the open stage's `TickRecord` as RON,
+    through the generated `stages::crash_record`, as the grid part does
+    (`docs/templates.md`, *Stages*).
   - Its `Background` is `Background::KEEP_RUNNING.paused()`, set with
     `BasicGame::background` (3245), as `examples/snake` sets it; snake's
     `on_system` hook, which opens its pause menu on `FocusLost`, is the
@@ -128,15 +144,14 @@ None.
   and its prompt says so.
 
 **Out (do not do):**
-- A bot trait for tick games, and `playtest` on a tick game: a ticket of
-  its own if a game asks.
 - Changing `examples/snake`, beyond what the eval needs.
 - Free movement, collision and cameras (1120–1123).
 
-**Estimated size:** about 1,800 lines (code 1,000, tests 400, docs 400).
+**Estimated size:** about 1,900 lines (code 1,050, tests 450, docs 400).
 
 **Split:** past 1,200 lines, split off the guide section and the skill
-(steps 5 and 6) into a new ticket.
+(steps 5 and 6) into a new ticket. The playtest stays with the rules and
+tools.
 
 ## Implementation steps
 
@@ -146,7 +161,8 @@ None.
 2. Add the question `time`, the `when` on `stage-top-down-grid`, and
    the short name `arcade`; the wizard's test of the question's order.
 3. Write `stages/arcade-grid/`: the rules crate as a `TickSim`, the
-   stage, its tools and its tests, from the grid part's files.
+   stage, its tools and its tests, from the grid part's files, with the
+   `playtest`, `playtest.ron`, its workflow and the crash record.
 4. Add `arcade` to the `templates` job's matrix and the gates.
 5. Write the guide's *In real time*.
 6. Write the skill and its worked example.
@@ -160,6 +176,11 @@ None.
       in the `templates` job, and its test passes at 30 and 60 frames a
       second.
 - [ ] `--template grid` still makes the turn game.
+- [ ] `cargo shuyi playtest` passes on the made game in the
+      `templates (arcade)` job.
+- [ ] A test of the made game: `crash_record` gives none on the title,
+      and with the stage open a text that reads back as the stage's
+      record.
 - [ ] The guide's *In real time* is written and its `Tickets:` line drops
       2787.
 - [ ] The skill passes `check-skills`, and CI's `skills` job runs its
@@ -174,7 +195,8 @@ None.
   16, the goal and the catch.
 - Integration: the game the part makes, its hero at 30 and 60 frames a
   second; the wizard lists `time`; the composer picks the part for
-  `ticks` and the grid part for `turns`.
+  `ticks` and the grid part for `turns`; the crash record, none on the
+  title and the stage's record with the stage open.
 
 ## Completion notes
 

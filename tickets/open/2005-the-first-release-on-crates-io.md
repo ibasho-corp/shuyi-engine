@@ -169,6 +169,9 @@ which join `blocked_by` as splits (`D-2026-12-14.3`):
 3747 joined the same day: it holds the small failures the release's smoke
 test (3459) found in a new agent's first hour.
 
+Amended 2026-12-22 (audit): the texts that freeze at the tag change before
+it, with a guard, and `shuyi-net` publishes only with 2654's fix.
+
 ## Nick input
 
 **Sign-off:** before `cargo publish` runs, Nick says go. Publishing can't
@@ -216,6 +219,13 @@ The sign-off also:
   repos/ibasho-corp/shuyi-engine/private-vulnerability-reporting`), so check
   it only.
 
+  One click more, optional: in the repository's settings, limit who may
+  open pull requests to collaborators, if GitHub offers it on the day (the
+  session checks the setting's current name first). Issues stay open. It
+  enforces `D-2026-11-01.12`, which only one line of `CONTRIBUTING.md`
+  says today. If it is set, the completion notes say that unparking 1132
+  means turning it back.
+
 ## Scope
 
 **In:**
@@ -232,8 +242,17 @@ The sign-off also:
     release commit.
 - **The tag and the publish,** once Nick says go. A run that stops part
   way follows [`docs/releasing.md`](../../docs/releasing.md).
-  `shuyi-net` publishes with the rest: 2623 (done) bounds what a peer can
-  make its rooms send.
+  `shuyi-net` publishes with the rest only if its rooms bound what a
+  peer can make them send (`D-2026-11-28.50`). 2623 (done) bounded
+  resyncs and not joins.
+  - **Either order with 2654:** if 2654 is done, `shuyi-net` publishes;
+    if not, `shuyi-net` stays unpublished in this release, and 2654's PR
+    says that it may publish in the next one.
+  - Before leaving it out, check what else in the release depends on it:
+    `shuyi-server`, and the front door's `net` feature
+    (`crates/shuyi/Cargo.toml`, an optional dependency). A crate can't be
+    published over a dependency that isn't on crates.io, so if one of
+    them is on the publish list, ask Nick (`ask-nick`).
   - crates.io lets a crate trust a workflow only once the crate exists.
     They exist since the 0.0.0 placeholders, so the first real version
     goes out through the workflow too, with no publish by hand. Check
@@ -257,20 +276,61 @@ The sign-off also:
 - **From 4248 (done):** the version policy is ADR-0254. Check that the
   repository's Security tab shows `SECURITY.md` as its policy, which
   4248 couldn't see before its merge.
-- **After the release, for a reader:** the README's status block no
-  longer says "not yet released", and the News post's introduction says
-  what 0.1 promises in the words 4248 put there. The post is Nick's
-  (`write-post`).
+- **The texts, before the tag.** Three copies are fixed at the tag: the
+  crates.io pages of `shuyi` and `shuyi-cli` (both manifests have `readme
+  = "../../README.md"`, and a version there is never replaced), the Learn
+  pages inside the 0.1.0 program (`crates/cli/build.rs`), and the
+  Release's `llms-full.txt`, which `/v0.1/` serves. So one PR changes
+  them, the last before the release commit (the quick start's crates.io
+  line fails between it and the publish). Its words hold on both sides of
+  the tag ("Early: 0.1", `cargo install --locked shuyi-cli`, no date):
+  - `README.md`'s status block (line 6);
+  - `site/content/learn/book/quick-start.md` (lines 63-65 and 105-112):
+    the install line becomes the crates.io one. Keep the section *Build
+    the tools from source*, which the `release-smoke-test` skill names,
+    or change the skill with it;
+  - `site/content/learn/book/before-you-start.md:109`;
+  - `skills/shuyi-new-game/SKILL.md` (from line 72), copied into every new
+    game;
+  - `templates/shuyi-default/base/Cargo.toml.tmpl` (from line 13), written
+    into every new game;
+  - `docs/repository.md:63`;
+  - in the same PR, though nothing freezes them: `site/content/_index.md`,
+    `site/llms-header.md` and `CONTRIBUTING.md`;
   - **Either order with 2887:** if 2887 is done, take out the sentence it
-    put beside the install line in the README and
-    `site/llms-header.md` ("until a release exists, build from source");
-    if not, nothing to do (2887 writes it only while there is no
-    release).
-- **The book after the release (2802, done):** the quick start's
-  install line (`site/content/learn/book/quick-start.md`) becomes `cargo
-  install --locked shuyi-cli` from crates.io (the `--git` form goes),
-  and Learn adds each crate's docs.rs link beside its `/api/` link
-  (`site/templates/learn.html`, over `site/data/api.toml`).
+    put beside the install line in the README and `site/llms-header.md`
+    ("until a release exists, build from source"); if not, nothing to do
+    (2887 writes it only while there is no release).
+- **A guard at the tag:** `cargo xtask check-install --release`
+  (`crates/xtask/src/install_lines.rs`; the flag is new) fails when
+  `README.md`, `site/content/learn`, `site/content/_index.md`,
+  `site/llms-header.md`, `skills/` or `templates/` say "not yet
+  released", "isn't on crates.io", "hold the names" or "first release" of
+  the engine, or install `shuyi-cli` with `--git` outside the kept section.
+  "First release" of a game's own is right and stays
+  (`site/content/learn/book/targets-and-export.md:758`,
+  `skills/shuyi-ship/SKILL.md:309`). `release.yml`'s `plan` job runs it:
+  an error on a tag, a warning in a rehearsal, as `game-green` is.
+- **The install scripts, after the publish.** `site/static/install.sh`
+  and `install.ps1` print their `--git` line while there is no release,
+  and `cargo install --locked shuyi-cli` would reach the empty 0.0.0
+  placeholder. Don't change them before the tag, and leave them out of
+  the guard. They are served by the site, so change them afterwards, and
+  keep the `--git` line in the no-release branch only.
+- **After the release, for a reader:** the News post's introduction says
+  what 0.1 promises in the words 4248 put there. The post is Nick's
+  (`write-post`). The introduction is `site/content/news/intro/v0.1.0.md`,
+  written before the tag, and the site's post takes it. The GitHub
+  Release's text is what the workflow writes: today the first 120,000
+  bytes of the changelog's section, a list of ticket titles, and the
+  monthly News posts (`changes-2026-10` and later) stop being written at
+  the first tag (4704 does both). If the Release the tag made lacks the
+  introduction, edit its text by hand (`gh release edit v0.1.0
+  --notes-file <file>`).
+- **The book after the release (2802, done):** Learn adds each crate's
+  docs.rs link beside its `/api/` link (`site/templates/learn.html`, over
+  `site/data/api.toml`). The released version may be read from
+  `site/data/release.toml`, if 4407 has added it.
 - **2544 is done** (`bots` folded into `playtest`, which removed the
   `bots` operation and `GameTools::bots`): its break landed before the
   first release, so nothing is left here.
@@ -339,12 +399,15 @@ The sign-off also:
    rule covers `v*`. `main`'s CI on the release commit is read by 3551's
    `cargo xtask game-green`, not by a ruleset. Anything else goes to Nick
    with its click.
-4. The smoke test and the eval at the release commit
+4. Merge the texts' PR and its guard (Scope, *The texts, before the
+   tag*), the last before the release commit.
+5. The smoke test and the eval at the release commit
    (`docs/releasing.md`, *Before a release*).
-5. Ask Nick for the sign-off, then tag and publish.
-6. Read what came out: crates.io, docs.rs, the GitHub Release, the
+6. Ask Nick for the sign-off, then tag and publish.
+7. Read what came out: crates.io, docs.rs, the GitHub Release, the
    install scripts, the site.
-7. The book, the README and the game's ticket for moving to versions.
+8. The install scripts, the docs.rs links and the game's ticket for
+   moving to versions.
 
 ## Acceptance criteria
 
@@ -356,6 +419,10 @@ The sign-off also:
       eval run with each ready task once.
 - [ ] No page still says that the engine isn't released, or that `shuyi`
       must be built from the repository.
+- [ ] The crates.io pages of `shuyi` and `shuyi-cli`, `shuyi docs` in
+      0.1.0 and `/v0.1/llms-full.txt` say none of it, and `cargo xtask
+      check-install --release` passes on the release commit, with a unit
+      test that fails it on each phrase.
 - [ ] The game's follow-up ticket exists.
 - [ ] Private vulnerability reporting and immutable releases are on, a
       tag rule covers `v*`, and `cargo xtask game-green` passes on the release commit (the game's

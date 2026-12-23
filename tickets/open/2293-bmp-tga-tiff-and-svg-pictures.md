@@ -41,6 +41,11 @@ None.
   still picture (separate from 2248's flipbook kind). Each decoder is
   scalar and permissively licensed (the `image` crate's own decoders or
   small dedicated crates), checked with `cargo deny` (ADR-0002 §8).
+- A bake picks a kind's files by extension alone. If 2248's flipbook kind is
+  there, it claims `.gif` too, and a one-bit game that bakes stills and
+  flipbooks over one folder would have a `.gif` refused as two kinds. Settle
+  which bake takes a `.gif` here (a GIF of one frame is a still, one of
+  several a flipbook), with a test of a folder holding both.
 - **SVG:** a picture format over `resvg` and `tiny-skia`. Rasterising
   uses floats, so it runs only at import and bake: `shuyi bake` stores
   pixels at the size the image's `.meta` import settings give (or the

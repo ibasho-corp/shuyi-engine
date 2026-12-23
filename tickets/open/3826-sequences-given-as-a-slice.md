@@ -72,6 +72,15 @@ ticket plans a change to these signatures (`grep -rln
 "EventSequence\|SequenceRunner" tickets/open`: only 3824, which leaves
 this to this ticket).
 
+**A quest whose objectives are all optional** is done in the call that
+starts it: `Entry::update` (`crates/core/src/quest.rs`, about line 431)
+ends it and hands out its `sequence`, and an objective not done in that call
+can never be done. `quest::check` refuses an empty list of objectives
+(`crates/assets/src/quest.rs:491-497`), not this one.
+
+Amended 2026-12-22 (audit): `quest::check` also refuses a quest whose
+objectives are all optional.
+
 ## Nick input
 
 None.
@@ -96,6 +105,16 @@ None.
 - The users listed in the Context, and the book's chapter
   (`site/content/learn/book/rules-as-commands.md`, around :351 and :412)
   if a line shows the map.
+- **`quest::check` refuses a quest whose objectives are all optional.** In
+  `Checker::quest`, beside the empty-list check, report at the `objectives`
+  line, when the list is not empty and every objective is optional: "a quest
+  needs at least one objective that isn't optional: as written it is done as
+  soon as it starts". The core rule stays for quests built in code
+  (`crates/core/src/quest/tests.rs:208-209` pins it for an empty list); add
+  one sentence to `QuestLog::update`'s doc. Docs: the list in `check`'s doc
+  (`crates/assets/src/quest.rs:355-372`), `docs/formats.md:1197-1205`, the
+  book's `rules-as-commands.md` (about line 419) and
+  `skills/shuyi-dialogue/SKILL.md:392-398`.
 
 **Out (do not do):**
 - Sorting or deduplicating inside `run` (one id read, the first, is
@@ -104,7 +123,7 @@ None.
   note): not this ticket.
 - Anything of 3824 (`compare`'s address, `ron_text`'s edits).
 
-**Estimated size:** about 300 lines (code 60, tests 180, docs 60).
+**Estimated size:** about 350 lines (code 70, tests 200, docs 80).
 
 ## Implementation steps
 
@@ -119,6 +138,7 @@ None.
 4. `docs/formats.md`, the skill and the snippet; then `grep -rn
    "EventSequence" crates site skills docs templates` for any user this
    list missed.
+5. The check in `Checker::quest`, its tests and its docs.
 
 ## Acceptance criteria
 
@@ -130,6 +150,10 @@ None.
       `SequenceError::Unknown`, as before.
 - [ ] `grep -rn "BTreeMap<String, EventSequence" crates site skills docs`
       finds nothing.
+- [ ] A quest with two optional objectives fails with its file and the line
+      of `objectives`; one with one required and one optional passes.
+- [ ] The completion notes have a `Behaviour:` line: a quest file that
+      loaded before is refused.
 - [ ] The completion notes have `Breaking: shuyi-core: SequenceRunner::run,
       SequenceRunner::pending: take &[EventSequence<A>], not a map keyed by
       id` and `Breaking: shuyi-assets: sequence::check: returns
@@ -141,8 +165,8 @@ None.
 
 ## Tests required
 
-- Unit: the two cases above; the existing runner and `check` tests,
-  their helpers moved to slices.
+- Unit: the two runner cases above; the existing runner and `check` tests,
+  their helpers moved to slices; the two quest cases.
 - Snapshot / integration: the book's snippet still builds and its test
   passes (`site/snippets`).
 

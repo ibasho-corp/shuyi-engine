@@ -20,6 +20,9 @@ completed:
 Spine is the most used 2D bone tool. 2105 builds rigs in our own RON,
 and 2216 imports DragonBones. This ticket brings in Spine's exports.
 
+Amended 2026-12-22 (audit): path B reads IK constraints if the engine has
+a type for them when this starts.
+
 `docs/decisions.md` has three 2026-10-20 entries on Spine; read all
 three. In short:
 
@@ -141,6 +144,9 @@ a Spine viewer tool; Visions of Shuyi (it never turns the module on).
   - floats rounded to `Fx` once, at load, by one tested function;
   - everything 2105 doesn't support (scale, shear, meshes, clipping,
     constraints, physics, deform) is an error naming the JSON path.
+  - IK constraints are read into 4301's `IkConstraint` if that type
+    exists when this starts; otherwise they are an error like the other
+    constraints.
 - **`SpineAtlas`**, a format of the `Atlas` kind (2222's, which 1123 imports into) for the text
   `.atlas` file.
 - **`shuyi-cli import --print`** gives the RON, and import, print and

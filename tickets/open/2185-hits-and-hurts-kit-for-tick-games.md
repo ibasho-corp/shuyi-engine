@@ -22,14 +22,23 @@ Part of the sprint of 2026-12-15 (`docs/ROADMAP.md`, *The sprint of 2026-12-15*;
 
 Every action game needs damage. The ticket for it, 2756 (the
 shuyi-action module: "hits and hurts in real time, hitboxes and
-hurtboxes by team, harm through …"), waits on 1119, 1122, 2124 and
-2745 (the shuyi-rpg module), and 2745 waits on 2142 (stats). That is
-four xhigh tickets before a shooter can hurt anything.
+hurtboxes by team, harm through …"), is a whole module over 1122, 2124
+and 2142's stats: too much to stand between a shooter and its first hit.
 
 This is 2756's pure core, split out: plain values and one resolve
 function over 1122's boxes, with no stats, no module and no RPG maths.
-2756 then builds its module on it, and keeps 2745 for its pools (the
-sprint's ticket PR added 2185 to 2756's `blocked_by`).
+2756 then builds its module on it, with 2142's pools: it calls `resolve`,
+keeps round hitboxes on top, and puts its own `ActionMath` in place of
+`damage`, `knock` and `Health`.
+
+A sword's box is out for several steps. If the kit remembers nothing
+between steps, a 10-step swing over a target with no invulnerable steps
+hurts it 10 times, and each game writes the same memory to stop that. So
+the kit keeps it: a swing or a shot is one *strike*, and a strike hits a
+target once.
+
+Amended 2026-12-22 (audit): a strike hits a target once, however many steps
+they overlap, and 2756 builds on this kit without `shuyi-rpg`.
 
 ## Nick input
 
@@ -38,11 +47,21 @@ sprint's ticket PR added 2185 to 2756's `blocked_by`).
 ## Scope
 
 **In:**
-- `crates/core/src/hits.rs`: `Hitbox { rect, team, damage, knock }`,
-  `Hurtbox { rect, team, invulnerable_steps }`, `Health { now, max }`,
-  a `TeamMask` that meets the way 1122's `CollisionLayers` do, and a
-  pure `resolve(hits, hurts) -> Vec<HitEvent>`: each pair at most once
-  a step, events in (hurt id, hit id) order.
+- `crates/core/src/hits.rs`: `Hitbox { strike, rect, team, damage,
+  knock }`, `Hurtbox { id, rect, team, invulnerable_steps }`, `Health {
+  now, max }`, and a `TeamMask` that meets the way 1122's
+  `CollisionLayers` do. The game gives the ids: a `StrikeId` for each
+  swing or shot, and a `HurtId` that stays the target's from step to
+  step.
+- `resolve(hits, hurts, &mut struck) -> Vec<HitEvent>`: a strike hits a
+  target once, even with two boxes on it in one step (the first in the
+  slice counts). Events come in (`HurtId`, `StrikeId`) order, and each
+  names both.
+- `Struck`, the memory: a plain, serde, ordered set of (`StrikeId`,
+  `HurtId`) in the game's state. `Struck::end(strike)` forgets a finished
+  strike, so the state doesn't grow. A target that was invulnerable when
+  a strike touched it isn't remembered: the strike can still hit it later.
+  A hazard that hurts again and again gives a new strike each time.
 - Invulnerable steps counted with `shuyi_core::timer` (2115).
 - Knockback as a vector on the `HitEvent`. 1122's `Mover` has no
   velocity of its own (it moves by what it is given), so the game's
@@ -56,21 +75,26 @@ sprint's ticket PR added 2185 to 2756's `blocked_by`).
 
 **Out (do not do):**
 - Stats, modifiers and pools (2142). Skills and cooldowns (2757).
-- Projectiles (2186). The HUD (4102). Sounds and shakes on a hit (the
+- Projectiles, and ending a shot on what it hits (2186). The HUD (4102). Sounds and shakes on a hit (the
   game plays them from events; 4104's juice).
 
-**Estimated size:** about 900 lines (code 350, tests 400, docs 150).
+**Estimated size:** about 1,000 lines (code 400, tests 450, docs 150).
 
 ## Implementation steps
 
 1. Write the module doc with ADR-0004 §4's kit notes; add `crates/core/src/hits.rs` and export it.
-2. Write `resolve` with team masks, the once-a-step rule and the event order.
+2. Write `resolve` with team masks, `Struck` and the event order.
 3. Add invulnerable steps and knockback, with unit tests.
 4. Use it in 1119's tick example: a dot that hurts a second dot, with a replay golden.
 
 ## Acceptance criteria
 
 - [ ] A hurtbox in its invulnerable steps gets no event (property test, 10,000 cases).
+- [ ] A hitbox over one hurtbox for 10 steps, with 0 invulnerable steps,
+      gives one event; a second strike gives a second one, and so does the
+      same id after `Struck::end`.
+- [ ] A strike that first touches an invulnerable target hits it on the
+      first step it isn't.
 - [ ] The same inputs give the same events and health on desktop and wasm32 (replay golden in CI's determinism job).
 - [ ] `cargo xtask check-layers` passes: no float in the kit.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.

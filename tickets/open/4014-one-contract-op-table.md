@@ -1,6 +1,6 @@
 ---
 id: "4014"
-title: "One op table in shuyi-cli: a row per contract op instead of nine parallel per-Op matches"
+title: "One op table in shuyi-cli: a row per contract op instead of a dozen parallel per-Op matches"
 type: infra
 milestone: After MVP
 tier: 2
@@ -18,21 +18,30 @@ completed:
 
 From Nick's sweep of Lauren Tan's four delusional prompts (delete half the codebase without breaking anything: find the fluff (same behaviour, far fewer lines)).
 
-What the engine knows about one contract op is spread over nine
-parallel `match op` functions. `Op::Autobalance` alone appears in
+What the engine knows about one contract op is spread over a dozen
+parallel functions that match on it. `Op::Autobalance` alone appears in
 non-test code at:
 
-- `crates/cli/src/contract.rs:198` (`ALL`), `:243` (`name`), `:537`
-  (`op_schemas`);
-- `crates/cli/src/mcp.rs:918` (`access`), `:1028` (`group`), `:1380`
-  (`description`), `:1445` (`tasked`);
+- `crates/cli/src/contract.rs:201` (`ALL`), `:246` (`name`), `:288`
+  (`runs_the_game`), `:562` (`op_schemas`);
+- `crates/cli/src/mcp.rs:922` (`access`), `:1036` (`group`), `:1388`
+  (`description`), `:1453` (`tasked`);
+- `crates/cli/src/mcp/outputs.rs:152` (`path_fields`) and `:265`
+  (`more_fields`);
 - `crates/cli/src/contract/flags.rs:205` (`usage`);
-- `crates/cli/src/contract/cli.rs:465` and `crates/cli/src/mcp/host.rs:232`.
+- `crates/cli/src/contract/cli.rs:264` (`usage_of`) and `:396` (the flags'
+  parser);
+- `crates/cli/src/contract/dispatch.rs:164`, which stays.
 
-`contract.rs:104` already derives the names with
-`#[serde(rename_all = "kebab-case")]`, while `name()` (:228) writes them
-again by hand. `mcp.rs` also has `takes_project` (:1451), and the list of
-ops that need no project is kept by hand in 5 places.
+`contract.rs:107` already derives the names with
+`#[serde(rename_all = "kebab-case")]`, while `name()` (:231) writes them
+again by hand. `mcp.rs` also has `takes_project` (:1459), and the list of
+ops that need no project is kept by hand in 5 places. `more_fields` ends
+with an arm of 19 ops: 15 are there only because `path_fields` handled them
+already, and 4 (`frame_png`, `perf`, `reset`, `stop`) have no text field.
+
+Amended 2026-12-22 (audit): the path fields join the table, and a test over
+every kind of `match` arm replaces a grep that `dispatch` itself failed.
 
 ## Nick input
 
@@ -42,11 +51,13 @@ None.
 
 **In:**
 - `OpRow { op, name, group, needs, tasked, access, description, usage,
-  schemas }` and one `static OPS`, written by a small `macro_rules!`
+  schemas, paths }` and one `static OPS`, written by a small `macro_rules!`
   that also yields the generic `pair::<I, O>` fn pointer.
 - `Op::name`, `Op::named`, `mcp::tool`, `access`, `group`, `tasked`,
-  `takes_project`, `runs_the_game`, `flags::usage` and `op_schemas`
-  become one-line lookups.
+  `takes_project`, `runs_the_game`, `flags::usage`, `cli::usage_of`,
+  `op_schemas` and `outputs::path_fields` become one-line lookups.
+- `paths` holds the op's rows of `path_fields`, moved with their comments;
+  an op with no text field has an empty one. `more_fields` goes.
 - The session's second rows (`scene`) stay a short table of their own.
 - The pub signatures (`Op::ALL`, `SESSION`, `name`, `named`,
   `op_schemas`) and `Op::ALL`'s order stay.
@@ -63,24 +74,25 @@ None.
 
 ### Before and after
 
-Before (one op, ten places):
+Before (one op, a place in each function above; shortened):
 
 ```rust
-Op::Autobalance => "autobalance",          // contract.rs:243
-Op::Autobalance => Access::ReadOnly,       // mcp.rs:918
-Op::Autobalance => Group::Play,            // mcp.rs:1028
-Op::Autobalance => "Balance a game ...",   // mcp.rs:1380
+Op::Autobalance => "autobalance",                        // contract.rs:246
+(Op::Autobalance, _) => Access::loses("Balance a ...", false), // mcp.rs:922
+| Op::Autobalance                                        // mcp.rs:1036
+(Op::Autobalance, _) => { "Change a `stage` with ..." }  // mcp.rs:1388
 ...
 ```
 
 After (one row):
 
 ```rust
-op!(Autobalance, "autobalance", Play, Project, tasked, ReadOnly,
-    "Balance a game ...", AutobalanceInput => AutobalanceOutput),
+op!(Autobalance, "autobalance", Test, Project, tasked,
+    loses("Balance a stage with its knobs", false), "Change a `stage` ...",
+    AutobalanceInput => AutobalanceOutput, paths![...]),
 ```
 
-About 200 lines go.
+About 230 lines go (estimated by reading): 200, and 30 of `more_fields`.
 
 ## Implementation steps
 
@@ -93,8 +105,12 @@ About 200 lines go.
 
 ## Acceptance criteria
 
-- [ ] `grep -rn "Op::Autobalance =>" crates/cli/src`, outside tests,
-      finds nothing: no per-op `match` arm is left.
+- [ ] Guard: a unit test reads the crate's sources without their tests and
+      counts the lines that name `Op::Autobalance`, an op every per-op
+      `match` had to name. It allows one in the table, one in
+      `contract/dispatch.rs`, one in `contract/flags.rs` (its row of the
+      renamed flags) and `autobalance.rs`'s own two; one anywhere else, a
+      tuple arm or an or-pattern too, fails.
 - [ ] Guard (AGENTS.md rule 14): a unit test with an exhaustive `match`
       over `Op` (no `_` arm) maps each variant to its row, so a new
       variant fails to compile until it has one.
@@ -102,7 +118,8 @@ About 200 lines go.
       the mcp `tools/list` tests (annotations, `TOOLS_LIST_BUDGET` of
       155,648 bytes, descriptions) and `contract::flags`' test pass
       unchanged.
-- [ ] The completion notes count the lines removed (about 200 expected).
+- [ ] `every_text_field_of_every_tool_is_classed` passes unchanged.
+- [ ] The completion notes count the lines removed (about 230 expected).
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).

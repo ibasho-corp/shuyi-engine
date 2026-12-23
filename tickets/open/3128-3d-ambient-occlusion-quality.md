@@ -23,10 +23,12 @@ need all of this ticketed", after the MVP. This ticket takes its terms:
 Ambient Occlusion (AO), SSAO, HBAO+, GTAO, Horizon-Based Occlusion, Bent
 Normals, Specular Occlusion, Micro-Shadowing, Skylight Occlusion.
 
-3121 adds `AmbientOcclusion` to the effect list and names no method, and
-none of its acceptance boxes tests it. HBAO+ is NVIDIA's own library and
-is not used; the published horizon-based and GTAO methods are
-implemented here.
+3121 leaves ambient occlusion to this ticket, which adds the effect and
+its method. HBAO+ is NVIDIA's own library and is not used; the published
+horizon-based and GTAO methods are implemented here.
+
+Amended 2026-12-22 (audit): the `AmbientOcclusion` effect itself is added
+here, no longer by 3121.
 
 ## Nick input
 
@@ -35,8 +37,9 @@ None.
 ## Scope
 
 **In:**
-- `AmbientOcclusion { method: Ssao | Gtao, radius, strength }`: 3121's
-  effect gains a method, `Gtao` the default where the profile allows.
+- `AmbientOcclusion { method: Ssao | Gtao, radius, strength }`: a new
+  effect of ADR-0011 §7's list, following the growth rule of 3121's ADR,
+  with `Gtao` the default where the profile allows.
 - The pass also writes a bent normal, and image-based and sky light
   (3118, 3131) are sampled along it and scaled by the occlusion
   (skylight occlusion).

@@ -13,7 +13,7 @@ completed:
 
 # 2379 — Cue pitch: a pitch range in the cue rules
 
-> **Parked** (Nick, 2026-10-19, chose "Park until MVP" for the in-house platform layer, `docs/decisions.md`): a follow-up of parked work is parked. A pitch plays through the in-house mixer (3030) and its sound output (3031, 3032), so this starts after the engine reaches parity with the game (the MVP in `docs/ROADMAP.md`), once those three are unparked and done. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title. 2902 kept the integer mixer and selected library decoder adapters plus CPAL native output. Its replacement stages are gated by 2573; 3079 alone removes the old backend.
+> **Parked** (Nick, 2026-10-19, chose "Park until MVP" for the in-house platform layer, `docs/decisions.md`): a follow-up of parked work is parked. A pitch plays through the in-house mixer (3030) and its sound output (3031, 3032), so this starts after the engine reaches parity with the game (the MVP in `docs/ROADMAP.md`), once those three are unparked and done. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title. 2902 kept the integer mixer and selected library decoder adapters plus CPAL native output. Its replacement stages are gated by 2573; 3079 alone removes the old backend. 3030, 3031 and 3032 are done, so this condition has been met; what is missing is Nick's answer (the `ask-nick` skill).
 
 ## Context
 
@@ -59,6 +59,9 @@ point here too.
 - **Outside tactics:** a platformer's footsteps and coins, a shooter's
   shots, a farming game's hoe, a puzzle game's clicks.
 
+Amended 2026-12-22 (audit): `RATE_ONE` already exists, 2218 no longer
+writes the audio manifest, and the blockers on the in-house sound are done.
+
 ## Nick input
 
 None.
@@ -95,7 +98,8 @@ None.
     (`crates/assets/src/pack.rs`) becomes the next number and the
     pinned snapshot in `crates/assets/src/pack/tests.rs` is accepted.
 - **The rate** (`crates/platform/src/audio.rs`):
-  - `pub const RATE_ONE: u32 = 0x1_0000` (1.0 in 16.16) and
+  - `RATE_ONE` exists (`crates/platform/src/audio/player.rs`): use it,
+    and add
     `pub const fn rate_from_percent(percent: u16) -> u32`, which is
     `(u32::from(percent) << 16) / 100`, so 100 gives exactly
     `RATE_ONE`;
@@ -144,11 +148,6 @@ None.
     clause with 3029), with a test against its fake SDK. Where
     `set_rate` gave `Unsupported`, the copy plays at 1.0 and is kept
     for its length.
-- **Either order with 2218** (writers of the text formats): if 2218 is
-  done, its `AudioManifestRon` writer writes `pitch_min` and
-  `pitch_max`, each only when it isn't 100, and its round trip covers a
-  cue with a pitch range; if not, nothing to do (2218 writes them, its
-  clause says so).
 - **Docs:** `docs/formats.md` (the two fields in the audio manifest's
   cue rules, `PITCH_PERCENT`, and the percents for semitones: 89 is
   about two down, 94 one down, 106 one up, 112 two up);
@@ -200,11 +199,10 @@ None.
    then `crates/assets/src/audio.rs` (`CueRules`, `RawSound`,
    `Check::sound`, the tests' `FULL`), `crates/platform/src/audio.rs`,
    `crates/platform/src/audio/cues.rs` (`VariantRng`, the copies), and
-   the shared player with its helper and its fake backend. Check
-   whether 2218 is done (the either-order clause).
+   the shared player with its helper and its fake backend.
 2. The data: the two fields, their defaults, `PITCH_PERCENT`, the
    check, `CueRules::DEFAULT`, the pack version and its snapshot.
-3. `RATE_ONE`, `rate_from_percent`, and `rate` on `Sound` and `Start`.
+3. `rate_from_percent`, and `rate` on `Sound` and `Start`.
    The constructors `SoundRequest::sound` and `SoundRequest::start` set
    `RATE_ONE`; fix the literals left inside `shuyi-platform`.
 4. The pick in `Cues` and the copies' ends, with their tests.

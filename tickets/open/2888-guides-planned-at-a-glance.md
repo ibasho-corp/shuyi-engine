@@ -94,6 +94,10 @@ None.
   `write_site` paragraph) and the `site-data` entry of
   `crates/xtask/src/usage.txt` (about line 712) say that the status is
   copied and how it shows.
+- **Either order with 4402:** if 4402 is done, `guides::write_site`'s
+  caller is `site_data::write_all`, which `site-data` and `book-pad` both
+  run: return the new error through it; if not, the caller is `main.rs`'
+  `site_data`, and 4402 moves it.
 
 **Out (do not do):**
 - Changing which guides exist, their text or their statuses.

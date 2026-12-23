@@ -65,6 +65,9 @@ told as turn rules. A game that plays `.dlg` scenes through
 - **Either order with 2725:** if 2725 is done, its "auto waits for the
   voice" uses `auto::VoiceClip`; if not, nothing to do (2725 uses it).
 
+Amended 2026-12-22 (audit): says how `coming_lines` and a kept player
+meet 4335's dialogue cursor, in either order.
+
 ## Nick input
 
 None.
@@ -91,6 +94,12 @@ None.
   - at a choice, the first line of each reply's reaction, then no
     further;
   - the line a choice answers, already on screen, is left out.
+- **Either order with 4335:** if 4335 is done, `coming_lines` walks a
+  copy of the scene's cursor, and a player kept in the backlog shares its
+  scene. If not, write `coming_lines` over the player, and 4335 moves it
+  onto the cursor. Without that cursor, `take_part`
+  (`crates/ui/src/dialogue/player.rs`, line 607) copies the whole scene
+  at each `@if <test>` passed while the backlog holds a clone.
 - `auto::VoiceClip` (`#[non_exhaustive]`, `VoiceClip::asked()`):
   `ended_s(sounding: bool, dt) -> Option<f32>`, the seconds since the
   clip ended. `None` while it sounds, or while it might still start: a

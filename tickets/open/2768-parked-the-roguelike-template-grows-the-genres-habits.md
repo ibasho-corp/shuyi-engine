@@ -40,6 +40,9 @@ It builds on 2735 (the example and the `kind-roguelike` part), 2765,
 2766, 2767 and 2746 (items with unknown names, used by a hero alone:
 `shuyi-rpg` with `max: 1`).
 
+Amended 2026-12-22 (audit): a recorded run keeps what it started with, so an
+unlock doesn't break its replay.
+
 ## Nick input
 
 None.
@@ -62,6 +65,9 @@ same in `examples/roguelike`):
   it.
 - **Progress between runs**: one unlock (a third foe kind joins the
   tables after the first win), recorded runs on 2767's runs screen.
+  The run's record stores the `MetaStart` it began with (2767), so a run
+  recorded before the first win still replays after the third foe kind
+  joined the tables (a test).
 - The example's tests updated: its Harness run, replay and `frame-png`
   pictures, with the run save and the shuffled looks covered.
 - The roguelike guide (`docs/guides/roguelike.md`, 2735) says which of

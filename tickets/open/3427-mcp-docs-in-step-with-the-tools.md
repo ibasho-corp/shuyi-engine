@@ -22,7 +22,7 @@ right `project`. What drifted is the words around it, and two lists no
 test reads.
 
 - **Who takes `project`.** `docs/contract.md`, *The MCP server* (about
-  lines 509–512): "The tools that run the game, and `lint`, take
+  lines 2089–2092): "The tools that run the game, and `lint`, take
   `project` … `lint` runs in the server". `modules` and `add` take it
   too and also run in the server (`takes_project` in
   `crates/cli/src/mcp.rs`, its test in `mcp/tests.rs`; `one_off` in
@@ -35,7 +35,7 @@ test reads.
   `playdate`, and names neither `edition` nor `with`; `doctor` doesn't
   name its optional `gh` and `ssh-keygen` checks. (`new`'s is 3426's.)
 - **What isn't a tool.** contract.md says "Each operation is a tool"
-  (about line 504), yet `schema` is a row of *The operations* (about
+  (about line 2085), yet `schema` is a row of *The operations* (about
   line 36) and no tool, and only `repos`, `reveal`, `trim-targets` and
   `seed-target` are said to be the CLI's alone (about lines 72–76).
   `bench`, `web`, `preview`, `frame-png` (one-off, to a file),
@@ -57,6 +57,18 @@ test reads.
   new `Op` variant is in `ALL` or `SESSION`, so a new op could miss the
   MCP server with every test passing. `tests/it/docs.rs` (about lines
   82–118) already checks contract.md's table and the README's row.
+- **Three more lists have drifted from the code's tables** (`access`,
+  `group` and `tasked` in `crates/cli/src/mcp.rs`):
+  - contract.md's annotations table (about line 2101) names neither
+    `verify` (reads) nor `voice` (`destructiveHint: true`);
+  - its groups table (about line 2146) leaves `verify` out of `test`. The
+    book's groups (about line 295) have it, and leave `blender` out of
+    `make`;
+  - the *Tasks* paragraph (about line 2185) and the book (about line 229)
+    name five long tools, without `verify` and `voice`.
+
+  An agent that starts the server with `--tools` reads there that
+  `verify`, which says a game is finished, is in no group.
 - **No docs rule names the MCP server.** `tools/docs-rules.ron`'s
   contract rules (about lines 28–54) send a schema change to the skill
   pack, the book and `docs/contract.md`, but none to the tools'
@@ -69,6 +81,8 @@ with a `### ` section per op under `## Each operation`, and `schema` has
 a row and a section there: settle `schema` in that shape, and keep
 2873's 30-word cap passing (`operations_index_problems` in
 `tests/it/docs.rs`).
+
+Amended 2026-12-22 (audit): the annotations, groups and tasks lists are fixed too, with one test that reads them against the code.
 
 ## Nick input
 
@@ -90,6 +104,9 @@ None.
 - Chapter 10: `export`, `crash` and `blender` in the list, and any other
   that `Op::ALL` holds on the day; `every` and `count` in
   `frame_png`'s row.
+- The annotations and groups tables and the *Tasks* sentence of
+  contract.md, and the book's groups and long tools: each names what the
+  code's tables hold.
 - **A `contract-mcp` docs rule** in `tools/docs-rules.ron`: changes "An
   operation or a field of the contract", triggers
   `crates/cli/schemas/**`, home `crates/cli/src/mcp.rs` ("the MCP
@@ -108,7 +125,16 @@ None.
     contract.md's table is checked;
   - both session tables list exactly `Op::SESSION`'s tool names;
   - each tool's description names every required property of its input
-    schema (the optional ones are left to judgment).
+    schema (the optional ones are left to judgment);
+  - for each op of `Op::ALL` and `Op::SESSION`, contract.md's annotations
+    table has the tool in the row of its effect (read-only, writes or
+    destructive), both groups lists have it in its group, and both tasks
+    lists name exactly the `tasked` ops. It calls `access`, `group` and
+    `tasked`, so it lives in the crate (two are `pub(crate)`) and holds
+    however those are written. It leaves out the one-off `scene`, which is
+    no tool, reads "the session's tools" as `Op::SESSION` and "`start`
+    (without `link`)" as `start`, and leaves the `idempotentHint` and
+    `openWorldHint` rows, which are prose with exceptions, alone.
 
 **Either order with 2882:** if 2882 is done, `INSTRUCTIONS` names
 `verify`'s `guide` and `patch`, and a test in
@@ -152,13 +178,15 @@ checks it against its table.
 - [ ] A PR that changes a schema and not `crates/cli/src/mcp.rs` fails
       `cargo xtask docs-rules` under `contract-mcp` without its mark's
       line (a test).
-- [ ] The four tests exist and pass, and each fails when its list loses
+- [ ] contract.md and the book name `verify`, `voice` and `blender` in
+      every list of the Context they are missing from.
+- [ ] The five tests exist and pass, and each fails when its list loses
       a name (shown in the completion notes).
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
-- The four tests above.
+- The five tests above.
 - The `contract-mcp` rule's case in `crates/xtask/src/docs_rules/tests.rs`.
 
 ## Completion notes

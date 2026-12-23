@@ -44,6 +44,24 @@ that trims a page fails too.
 The warning alone doesn't work (2886's notes): inside the margin it showed
 on every PR alike for two days, and nobody acted on it.
 
+**A raise's comment is asked for once per page, then never again.** `raises`
+(`crates/xtask/src/book/budget.rs:158`) passes a raise when any `//` stands
+on the row or the line above it. It doesn't look at the base's text, so an
+old comment answers for every later raise. Four pages are in that state:
+`actions.md`, `frame-and-skins.md`, `games-and-screens.md` and
+`quick-start.md`. A page over its cap still fails until someone edits its
+row, so what is lost is the written reason. `check-context`'s message asks
+for a comment too, and nothing checks for one.
+
+**A book cap leaves almost no room.** It is the page's count rounded up to
+the next 100 (`lower_to`, `budget.rs:77`), so the next paragraph goes over.
+The comment of `actions.md` in `tools/book-budget.ron` tells of four raises
+since 2026-12-16. The caps of `check-context` leave 5 % (`cap_for`,
+`context.rs:122`).
+
+Amended 2026-12-22 (audit): a raise needs a comment line the base lacks, and
+a book cap leaves the same 5 % as the other files' caps.
+
 ## Nick input
 
 None.
@@ -66,7 +84,15 @@ None.
 - **A text over its cap that the PR shrank** passes with the warning, even
   if it is still over: trimming is never refused.
 - **Under a cap is no error.** `check-book` prints the lower number, as a
-  note, and a cap still can't be raised without a comment.
+  note.
+- **A raise needs a new reason**, in both `.ron` files. A row's comment is
+  the `//` lines right above it with no other line between, and one at the
+  row's end. A row, a `default` or a total raised above the base's fails
+  when its comment has no line that the base's comment for it lacks. A
+  reworded old line passes: a reviewer sees it in the diff.
+- **A book cap leaves 5 %:** the number `check-book` names, to raise a cap
+  to or to lower it to, is `context::cap_for` of the page's count. The caps
+  in the file stay as they are.
 - A new ADR amends ADR-0197 and ADR-0220 with the rule. The headers of the
   two `.ron` files and `site/README.md` say it.
 
@@ -79,7 +105,7 @@ None.
 `check-context` run in `--fast` and use this rule with no change; if not,
 nothing to do.
 
-**Estimated size:** about 300 lines (code 130, tests 130, docs 40).
+**Estimated size:** about 380 lines (code 160, tests 180, docs 40).
 
 ## Implementation steps
 
@@ -89,8 +115,12 @@ nothing to do.
    what a branch touched (`touched`): reuse it.
 2. `check_cap`, `budget::check` and `llms.rs` call it. `llms` takes a
    `--base <ref>` and sums the Learn sources' blobs at both ends.
-3. CI passes the base on a PR, and none on `main`.
-4. The ADR, the two headers and `site/README.md`.
+3. The raise rule beside it, given both files' texts and both caps:
+   `raises` and `check-context` call it. `Changes` in `context.rs` keeps the
+   base's text beside its parsed budget. `lower_to` goes; `cap_for` stands
+   in its place.
+4. CI passes the base on a PR, and none on `main`.
+5. The ADR, the two headers and `site/README.md`.
 
 ## Acceptance criteria
 
@@ -104,6 +134,11 @@ nothing to do.
       and `llms-full.txt` 954 bytes over. `main` passes with a warning, and
       the next PR that grows the file fails.
 - [ ] A page 10 % under its cap passes, and the lower number is printed.
+- [ ] A row with a comment at 100 in the base, raised to 160 with the same
+      comment, fails; with a second comment line it passes (a test for each
+      `.ron` file, and one for `default`).
+- [ ] A page of 2,310 words over its cap of 2,300 fails with a message that
+      names 2,500, its count plus 5 % rounded up to the next 100.
 - [ ] No text of an ADR, a skill or a budget file still says that over the
       budget fails every PR.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
@@ -112,8 +147,9 @@ nothing to do.
 
 ## Tests required
 
-- Unit: the rule at each edge, and the two races. They are this ticket's
-  guard: they cover the one function every text budget goes through.
+- Unit: the rule at each edge, the two races, and the raise rule with an old
+  comment, a new one and none. They are this ticket's guard: they cover the
+  functions every text budget goes through.
 
 ## Completion notes
 

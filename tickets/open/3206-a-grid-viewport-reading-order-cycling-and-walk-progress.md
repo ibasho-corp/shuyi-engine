@@ -46,6 +46,15 @@ A request from the game.
    what is in sight; a board game's token walking its squares, with a
    step sound per square entered.
 
+Hello, Grid's `StageScreen::point` (`screens/stage.rs:291`) builds a whole
+`MapScene`, and in the Tiles look a new `SpriteSkin`, to turn the
+pointer's pixel into a tile, on every frame the pointer is over the
+window, still or not. It is cheap on a 12 × 10 map, but new grid games
+copy it.
+
+Amended 2026-12-22 (audit): Hello, Grid looks for the tile under the
+pointer only on a frame the pointer moved or was let go.
+
 ## Nick input
 
 None.
@@ -91,6 +100,12 @@ None.
   and `UiAction::dir` (**from 2096 (done)** it is `#[non_exhaustive]`,
   built with `Field::new` or `Field::glyphs`). Hello, Grid uses `tile_at`, `arrived` and
   `UiAction::dir`; its camera stays centred on its hero (its own look).
+- Hello, Grid's `point` returns before it calls `tile_at` unless
+  `pointer.moved` or `pointer.released` (about three lines). No new
+  method: a caller that needs only the tile can already hand
+  `GridSkin::tile_at` a bare `MapScene::new(origin, view)`, since the
+  engine's skins read only a scene's origin and size for it. The skill's
+  line says so.
 - `skills/shuyi-stage-grid/SKILL.md`: a line on `Viewport`, `cycle` and
   the walk helpers beside its `Camera::centered_on` line; `check-skills`
   passes.
@@ -152,6 +167,9 @@ use it and add nothing; if not, add it here, and 2787 uses it.
       `Dir`: `turns_of`, `dir_of` and `action_of` are gone.
 - [ ] The toy's `Field` holds a `Viewport`; neither the toy nor Hello,
       Grid calls `walk::steps` or matches `UiAction` onto `Dir` itself.
+- [ ] With the pointer resting over the map, Hello, Grid's `update` builds
+      no scene (by the code); its pointer tests
+      (`examples/hello-grid/tests/it/pointer.rs`) pass unchanged.
 - [ ] Every existing test and snapshot passes unchanged.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] All gates in the `run-gates` skill pass.

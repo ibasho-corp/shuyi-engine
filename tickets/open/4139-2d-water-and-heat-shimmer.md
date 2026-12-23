@@ -28,6 +28,9 @@ Water Color (a 2D gradient), Underwater Fog (a 2D tint below the line).
 tiles exist. 2370's Out leaves puddles and wet sprites to the game, and
 heat shimmer is possible only as a pass a game writes itself (2327).
 
+Amended 2026-12-22 (audit): the strip's flipped copy needs a render
+target of its own, since 3264's view gives no picture to sample.
+
 ## Nick input
 
 None.
@@ -36,9 +39,12 @@ None.
 
 **In:**
 - `WaterStrip { rect, tint, depth_tint, wave, foam_line }`: the frame
-  above the line drawn flipped below it through 3264's picture,
+  above the line drawn flipped below it,
   displaced by a moving wave, tinted deeper with distance from the line;
-  things below the line get the tint.
+  things below the line get the tint. 3264 draws a view as items through
+  the backdrop's path and gives no picture to sample or flip, so the
+  flipped, displaced copy needs a render target and a raster reference of
+  its own.
 - `Distort { rect or mask, strength, speed, kind: Refraction | Heat }`
   as a 3237 pass, with a CPU reference.
 - `Wet { amount }` on a ground layer: a darker tint and a faint

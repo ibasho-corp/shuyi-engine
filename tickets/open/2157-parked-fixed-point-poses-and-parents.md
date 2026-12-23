@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
-blocked_by: ["2139", "2335"]
+blocked_by: ["2139", "2005"]
 nick_input: none
 completed:
 ---
@@ -45,6 +45,14 @@ child reads its parent's pose of this step even when the parent was
 spawned after it. The sketch is `research/ecs/src/sketches/transforms.rs`
 (53 code lines for the kit, with tests).
 
+The angles are done: `shuyi_core::Angle`, with its sine table and
+`rotate`, is in `crates/core/src/angle.rs`, written by 2139. The roadmap
+puts this ticket after 0.1.0 (`docs/ROADMAP.md`, the platformers row of
+*Bevy's game coverage*), so 2005 blocks it.
+
+Amended 2026-12-22 (audit): 2005 replaces rotated sprites as the blocker,
+and the inverse's test names its range and tolerance.
+
 ## Nick input
 
 None.
@@ -55,8 +63,18 @@ None.
 - `Pose2 { pos: FxVec2, angle: Angle, scale: Fx }` in `shuyi_core`,
   beside 2139's numbers, with `then`, `inverse`, `apply(FxVec2)` and
   `apply_inverse`, worked in `i64` inside so composition never
-  overflows within the documented range; angles through 2335's
-  `Angle` and sine table.
+  overflows within the documented range; angles through
+  `shuyi_core::Angle` and its `rotate`.
+  - `parent.then(local)` is `local` placed in `parent`, as the sketch's
+    is: a point goes through `local` first.
+  - `scale` is above 0. `inverse` rounds `1 / scale` to the nearest
+    1/256, and divides the position by the scale itself, not by that
+    rounded inverse.
+  - The docs give the limits of an inverse in 1/256: the scale 7 has the
+    inverse 37/256, and 7 × 37/256 is 259/256. `a.inverse().then(a)`
+    multiplies the position by the rounded inverse and can miss by up to
+    1/512 of it (about 2 px at 1,000 px). So going from the world to a
+    pose's own space uses `apply_inverse`, which divides by the scale.
 - `Parents<K>`, generic over the id (`K: Ord + Copy`): a plain table of
   (child, parent, local `Pose2`), checked acyclic and sorted when built,
   by (depth, id), so the order never depends on the order the game
@@ -77,15 +95,22 @@ None.
 
 ## Implementation steps
 
-1. Read 2139's and 2335's code.
+1. Read `crates/core/src/fx.rs`, `fx/vec2.rs` and `angle.rs`, and the
+   sketch.
 2. Write `Pose2` and its operations with doc examples.
 3. Write `Parents` with its build check and `resolve`.
 4. Write the docs page: a turret on a tank.
 
 ## Acceptance criteria
 
-- [ ] `a.then(a.inverse())` is the identity within one unit, for any
-  pose in the documented range (property test).
+- [ ] For a scale from 1/4 to 4 and a position within 16,384 px of the
+  origin on each axis, `a.then(a.inverse())` has the angle `ZERO`, a
+  position within one pixel of the origin and a scale within 2/256 of 1
+  (property test). The bounds were worked out by hand from the rounding,
+  not run: if the test disproves one, the docs and this box give the
+  true bound.
+- [ ] In the same range, `a.inverse().then(a)`'s miss is within the bound
+  its docs give (property test).
 - [ ] `resolve` equals a brute-force fold of each chain.
 - [ ] A cycle fails the build with `ParentsError`; a child listed
   before its parent is sorted after it, and a child of a parent not in

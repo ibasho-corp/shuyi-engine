@@ -49,8 +49,8 @@ None.
   `at`, and the model hands that back; if not, it is the three fields, and
   3788 changes the model when it lands.
 - **Either order with 3469:** if 3469 is done, generate its other
-  conditions, `checks` and `watch` too; if not, nothing to do (3469 adds its
-  step kinds to this generator).
+  conditions and `checks` too; if not, nothing to do (3469 adds them to
+  this generator).
 - **Either order with 3472:** if 3472 is done, generate its hold,
   release, pointer and wheel steps too; if not, nothing to do (3472 adds
   its step kinds to this generator).

@@ -37,9 +37,9 @@ Which kept lock is audited depends on three lists, and none of them is
 
 | Lock | On a PR | On a schedule |
 | ---- | ------- | ------------- |
-| the root's | `ci.yml`'s `lint` (`cargo-deny-action`, every check) | `security.yml`, weekly |
+| the root's | `ci.yml`'s `lint` (`cargo deny --offline --all-features check`, every check) | `security.yml`, weekly |
 | `fuzz/` | `fuzz.yml`, only when `changes.yml`'s `assets` output is true | `fuzz.yml`, Sundays |
-| `site/tutorial/*/` | `lint`'s *Tutorial steps' advisories*: a `for step in site/tutorial/*/` glob (`ci.yml:79`, 3921) | none |
+| `site/tutorial/*/` | `lint`'s *Tutorial steps' advisories*: a `for step in site/tutorial/*/` glob (`ci.yml:96-109`, 3921) | none |
 | `research/ecs/`, `tools/export-check/lune-cafe/` | none | none |
 
 Two kept locks are audited by nothing. The tutorial steps' locks and
@@ -47,6 +47,14 @@ Two kept locks are audited by nothing. The tutorial steps' locks and
 as a third list, beside `kept_locks`, instead of reading `kept_locks`.
 That is how the last two locks were left out (`AGENTS.md` rule 14: fix
 the class, leave a guard).
+
+The audit of 2026-12-22 proposes to close 3919 and give this ticket its
+skill step.
+
+Amended 2026-12-22 (audit): the skill's step for an advisory with no
+issue came in from 3919, and the checks follow 4232: the
+`./.github/actions/cargo-deny` action fetches, and every check runs
+`--offline`.
 
 ## Nick input
 
@@ -67,8 +75,8 @@ None.
   failed.
 - `ci.yml`'s `lint` job: its *Tutorial steps' advisories* step becomes
   *Every kept lock's advisories* and runs the script. The glob goes.
-  The `cargo-deny-action` step stays: it checks the root's licenses,
-  bans and sources too. `lint` keeps its `if:` on `changes.yml`'s
+  The root's full check stays: it covers licenses, bans and sources
+  too. `lint` keeps its `if:` on `changes.yml`'s
   `code` output, which every PR that can change a kept lock sets: a
   `Cargo.lock`, a `Cargo.toml`, `deny.toml` or anything under `fuzz/`,
   `research/`, `tools/` or `site/tutorial/` falls to its `code` arms
@@ -76,10 +84,15 @@ None.
   PR" in the title means every PR that can change one. Auditing a
   ticket-only PR would only turn it red on an advisory it didn't bring;
   the daily run finds that one and files it.
-- `security.yml` runs the script instead of `cargo-deny-action`'s
-  root-only check. It installs `cargo-deny` with
-  `./.github/actions/cargo-deny`, as step `lint` does (4232; **from 4233
-  (done):** `cargo xtask check-workflows` rule 9 fails
+- **The script passes `--offline`**, and `ci.yml` and `security.yml`
+  give `./.github/actions/cargo-deny` its `manifests` from
+  `scripts/audit-locks.sh --list` (a step before the action turns the
+  folders into `<folder>/Cargo.toml` lines), so each lock's index is
+  fetched and there is one list. The root's full check stays as `lint`'s
+  `run: cargo deny --offline --all-features check`.
+- `security.yml` runs the script instead of its root-only
+  `cargo deny --offline --all-features check advisories` step (**from
+  4233 (done):** `cargo xtask check-workflows` rule 9 fails
   `taiki-e/install-action`). Its schedule becomes daily (`0 6 * * *`). Its
   header comment, its label's description ("found by the weekly
   check") and its issue body ("The weekly advisory check failed") say
@@ -89,11 +102,18 @@ None.
   exactly `kept_locks`' folders. It runs `bash` and fails, never skips,
   when `bash` can't start (Git Bash on Windows, as `book_pad.rs` runs
   scripts). A second test reads `ci.yml` and `security.yml` and
-  asserts that each runs `scripts/audit-locks.sh` and that neither
-  runs `cargo deny` itself in a `run:` step (the root's
-  `cargo-deny-action`, a `uses:`, stays). The glob alone is no test:
-  `ci.yml:877`'s tutorial job keeps its own `site/tutorial/*/` loop. `fuzz.yml`'s full `cargo-deny-action`
-  check of `fuzz/` stays, and the test doesn't read it.
+  asserts that each runs `scripts/audit-locks.sh`, that the only
+  `cargo deny` in a `run:` step of `ci.yml` is the root's full `check`,
+  and that `security.yml` has none. The glob alone is no test: the
+  tutorial job keeps its own `site/tutorial/*/` loop. `fuzz.yml`'s full
+  `cargo deny … check` of `fuzz/` stays, and the test doesn't read it.
+- **The skill's step** (takes 3919's work): the `dependency-upkeep`
+  skill's *An `advisory` issue* gains a first step for an advisory a
+  local or CI run found with no open issue: `gh workflow run
+  security.yml --ref main`, wait for that run to end, read the issue it
+  filed with `gh issue list --label advisory --state open`, and work it,
+  its comments too. It lands in the same PR as the script, since the
+  workflow reads only the root's lock today.
 - A short new ADR (the `write-adr` skill): `- **Amends:** ADR-0037 §3
   (the advisory check runs daily, over every kept lock, on PRs and on
   schedule)`, `- **Governs:** `.github/workflows/security.yml`,
@@ -117,15 +137,22 @@ None.
 
 **Either order with 3919:** if 3919 is done, the issue's title and body
 live in `tools/advisory-issue.md` and the label's description beside
-them (3919's steps say where): change "weekly" there too, and add
-`tools` to the grep; if not, nothing to do (3919 carries this ticket's
-text into the file when it moves it).
+them (3919's steps say where): change "weekly" there too, add `tools`
+to the grep, and keep the skill's first step 3919 wrote (`cargo xtask
+advisory-issue`) in place of the one above; if not, nothing to do (3919
+carries this ticket's text into the file when it moves it).
 
 **Either order with 3920:** if 3920 is done, `cargo xtask preflight`
 says which job fails for each lock. Every kept lock now fails `lint`'s
 *Every kept lock's advisories*, and none is checked by "no job": update
 its report and its test. If not, nothing to do (3920 reads this
 ticket's step when it writes the report).
+
+**Either order with 4296:** if 4296 is done, the kept locks are 4 (the
+root, `fuzz/`, `research/ecs/`, `tools/export-check/lune-cafe/`) and
+`ci.yml` has no *Tutorial steps' advisories* step: add the script's step
+to `lint` and expect 4 folders from `--list`; if not, they are 14 as
+written, and 4296 lowers the number with no change to the script.
 
 **Either order with 3959:** if 3959 is done, `locks.rs` is plain text
 and the tests go in as they are; if not, `locks.rs` still holds a raw
@@ -165,8 +192,9 @@ ADR and docs 130).
 
 ## Acceptance criteria
 
-- [ ] `bash scripts/audit-locks.sh --list` prints the 14 kept locks' folders, `research/ecs` and `tools/export-check/lune-cafe` among them, and a test holds it equal to `kept_locks`.
-- [ ] `ci.yml`'s `lint` and `security.yml` both run the script, neither runs `cargo deny` in a `run:` step of its own, and a test fails if one comes back.
+- [ ] `bash scripts/audit-locks.sh --list` prints every kept lock's folder (14, or 4 with 4296 done), `tools/export-check/lune-cafe` among them, and a test holds it equal to `kept_locks`.
+- [ ] `ci.yml`'s `lint` and `security.yml` both run the script, the only `cargo deny` in a `run:` step of `ci.yml` is the root's full `check`, `security.yml` has none, and a test fails if one comes back.
+- [ ] The `dependency-upkeep` skill has the step for an advisory with no issue, and `sync-agent-skills.ps1 -Check` passes.
 - [ ] `security.yml` runs daily at 06:00 UTC.
 - [ ] A kept lock holding a crate under an advisory fails `lint` and names the lock (shown once on a scratch branch, its run linked in the completion notes).
 - [ ] No page calls the advisory check weekly (`grep` above, the matches listed in the completion notes), apart from the records Scope keeps: ADR-0037 and its generated `docs/adr/README.md` row.
@@ -177,7 +205,8 @@ ADR and docs 130).
 ## Tests required
 
 - Integration (`locks.rs`): the script's `--list` equals `kept_locks`;
-  the workflows run the script and run no `cargo deny` of their own.
+  the workflows run the script and run no `cargo deny` of their own but
+  `lint`'s full check of the root.
 - The schedule itself: none beyond the gates (zizmor and `check-docs`
   read the workflow and the ADR).
 

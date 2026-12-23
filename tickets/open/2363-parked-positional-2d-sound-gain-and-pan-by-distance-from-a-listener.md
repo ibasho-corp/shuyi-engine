@@ -44,15 +44,20 @@ What Shuyi has today:
 - `SoundRequest::Sound { cue, volume }` (`crates/platform/src/audio.rs`):
   the same at the platform boundary, built by
   `SoundRequest::from_request`.
-- `shuyi-app`'s player (`crates/app/src/audio.rs`): its `Backend` trait
-  is `pub(crate)`, and `Backend::play(sound, volume, looped)` has no
-  pan. Its device, `Macroquad`, is macroquad 0.4.16 over quad-snd 0.2.8,
-  whose `PlaySoundParams` holds only `looped` and `volume`. It can't
-  pan.
+- The player every backend shares (`crates/platform/src/audio/player.rs`,
+  3029): `Backend::play(sound, volume, looped)` has no pan. Both shipped
+  devices could pan, and neither is asked to. The in-house one
+  (`crates/app/src/audio/in_house.rs`, the only device in `shuyi-app`)
+  builds each voice's `Params`, which have a `balance`. The Playdate's
+  sample player takes a left and a right volume, but our C shim
+  (`crates/playdate/shim/shim.c`) and `Sdk` trait hand it one volume for
+  both.
+- `Backend::set_rate(sound, rate)` is the pattern to follow: it sets how
+  the sound plays from its next `play`, kept in a `Cell` on the clip.
 - `SoundCue { files, volume, credit }` in the audio manifest
   (`crates/assets/src/audio.rs`): no falloff. The pack pins the
-  manifest's binary form in a snapshot (`crates/assets/src/pack/tests.rs`;
-  `pack::VERSION` is 2 today).
+  manifest's binary form in a snapshot (`crates/assets/src/pack/tests.rs`)
+  under `pack::VERSION`.
 - `shuyi_ui::grid::Camera` (`crates/ui/src/grid/camera.rs`): the tile
   camera, the top-left tile of the view. With the view's size in tiles
   (`GridSkin::view_tiles`, `crates/ui/src/grid/skin.rs`) it says what is
@@ -62,30 +67,27 @@ What Shuyi has today:
 - [ADR-0004](../../docs/adr/0004-assets-standard-files-in-the-engines-own-data-out-and-a-deterministic-movement-kit.md)
   §6 promised that positional sound, "pan and volume from the distance
   to the camera", is added to the cue request when a tick example needs
-  it. No other ticket carries it: 3030's mixer gives each voice a left
-  and a right volume (`Params::balance`) and leaves panning by position
-  to this ticket.
+  it. No other ticket carries it: 3030's mixer (done) gives each voice a
+  left and a right volume (`Params::balance`) and leaves panning by
+  position to this ticket.
 
 Planned around it:
 
 - 1120 (parked): the world camera of free-moving games;
-- 2109 (After MVP): integer ease curves in `shuyi_core::ease` (`ONE`
+- 2109 (done): integer ease curves in `shuyi_core::ease` (`ONE`
   is 65536, and `Ease` names the curves), which this ticket's falloff
-  uses. It is the one ticket this waits for;
+  uses;
 - 2342 (sound groups), 2344 (looped sounds with handles) and 2345 (cue
-  rules as data), all After MVP. 2345's rules run in `App`
+  rules as data), the last two done. 2345's rules run in `App`
   (`shuyi_platform::audio::cues::Cues`) on what `Game::collect_audio`
   hands out;
-- 2218 (After MVP): writers of the engine's text formats, the audio
-  manifest's among them;
 - 2010 and 2013 (both done): a `Breaking:` line on a PR that breaks
   the API, and ADR-0039's rules for public types that can grow;
-- 3029 (After MVP): the player's rules shared by every backend, and the
+- 3029 (done): the player's rules shared by every backend, and the
   Playdate's audio, whose SDK sample player has a left and a right
   volume;
-- 2902 (done) selected the integer mixer with stereo output (3030,
-  parked), library decoders and CPAL native output. 2573 gates the
-  replacement stages; 3079 alone removes the old backend.
+- 3030, 3031, 3032 and 3079 (done): the in-house mixer and its stereo
+  output, on every desktop and the web, with quad-snd removed.
 
 Why it matters:
 
@@ -100,6 +102,9 @@ Why it matters:
 - **The end goal** (2026-10-19, an agent makes a small game in few
   lines): a sound at a thing's place is one call, and how it fades is
   data in the manifest, not code each game writes.
+
+Amended 2026-12-22 (audit): the sound backend described is today's, and
+the pan has one design, set before `play` as the rate is.
 
 ## Nick input
 
@@ -181,10 +186,7 @@ None.
     again. The manifest in those tests gets a cue with a falloff, so the
     pack's round trip covers it;
   - `docs/formats.md`'s paragraph on the audio manifest says a sound
-    cue may carry a falloff;
-  - **either order with 2218:** if it is done, its `AudioManifestRon`
-    writer writes `falloff` for a cue that has one, and its round trip
-    covers such a cue. If not, 2218 does it.
+    cue may carry a falloff.
 - **The requests** (`crates/ui/src/audio.rs`):
   - `AudioQueue::play_sound_from(cue, at: SoundAt)` pushes a new
     `AudioRequest::PlaySoundFrom { cue, at }`. `play_sound_at(cue,
@@ -224,25 +226,39 @@ None.
 - **The player. From 3029 (done):** this goes in the shared backend trait
   (`shuyi_platform::audio::player::Backend`), by ADR-0063's rule for a
   feature some backends lack:
-  - a provided method, `set_pan(playing, pan)`, whose default says
-    `Err(Unsupported)`, so that no backend breaks;
-  - a backend that can't pan plays the gain alone, centred. The player
-    calls it through its one helper (`Provided`), so the first
-    `Unsupported` is one warning through `take_warnings`: "this sound
-    device can't pan: positioned sounds play centred";
-  - the `Macroquad` device can't pan (quad-snd has no pan);
-  - the Playdate backend can pan: it sets the sample player's left and
-    right volumes from `pan_gains`, tested with its fake SDK
-    (`crates/playdate/src/fake.rs`);
+  - a provided method beside `set_rate`, `set_pan(&mut self, sound:
+    &Self::Sound, pan: i32) -> Result<(), Unsupported>`: `sound` plays
+    at `pan` (in 1/65536) from its next `play`, and a copy already
+    playing keeps its own. Its default says `Err(Unsupported)`, so that
+    no backend breaks;
+  - the player keeps the last pan it set for each decoded sound (a cue's
+    each variant, and each sound added at run time), 0 at first, and
+    calls `set_pan` just before `play` when the play's pan differs. So a
+    plain play after a positioned one is centred again, and a game with
+    no positioned sound never calls it. Music and voice stay centred;
+  - a backend that can't pan plays the gain alone, centred. A new
+    `Feature::Pan` in the player's `Provided` gives the one warning
+    through `take_warnings`: "this backend can't pan: positioned sounds
+    play centred". Both shipped backends pan, so this is for a game's
+    own backend and the GBA's;
+  - the Playdate backend pans: the pan is a `Cell` on `Clip::Sample`
+    beside `rate`, and `Sdk::sample_player_play` and
+    `sample_player_set_volume` take a left and a right volume made with
+    `pan_gains`: in `src/sdk.rs`, `shim/shim.c`, `src/device/mod.rs`
+    and `src/fake.rs`. The slot keeps the pan its play had, since a
+    later volume change (`set_volume`, `set_playing_volume`) sets both
+    sides again and must not centre the sound;
   - **either order with 3027 (parked, GBA audio):** if 3027 is done,
     its GBA backend can pan too: each mixer voice's pan comes from
     `pan_gains`, tested with 3027's host mixer. If not, 3027 fills in
     the pan when it lands, as its own clause says;
-  - **from 3031 (done):** its `in-house-sound` backend can pan too: it starts each
-    voice with 3030's `Params::balance` set from `pan_gains` divided by
-    16 (1/65536 to 1/4096), with a test on the side its tests call
-    (`crates/app/src/audio/in_house/tests.rs`) that a full-right pan sounds only
-    on the right;
+  - the in-house backend pans: the pan is a `Cell` on `Clip::Effect`
+    beside `rate`, and `play` starts the voice with
+    `Params::with_balance`, from `pan_gains` divided by 16 (1/65536 to
+    1/4096). It never uses `Remote::set_balance` on a playing voice,
+    which `every_command_to_a_voice_goes_through_what_keeps_it`
+    (`crates/app/src/audio/in_house/tests.rs`) pins at no use. A test
+    there shows that a full-right pan sounds only on the right;
   - **either order with 3017 (parked, target capabilities):** if 3017
     is done, add `Pan` to the audio `features` of each profile whose
     backend now pans (`targets/playdate.ron`, and
@@ -300,9 +316,8 @@ None.
   (`docs/ROADMAP.md`, *A game-vocabulary list*): 4145 (Doppler, a filter
   by distance), 4146 (reverb zones), 3167 (3D sound), 2933 (head-related
   filters, research);
-- a looped sound that moves with a thing (a waterfall, an engine's hum):
-  it needs 2344's handles. A follow-up ticket after 2344, written when a
-  game asks;
+- a looped sound that moves with a thing (a waterfall, an engine's hum),
+  and moving the pan of a sound that is already playing: 4145;
 - several listeners at once (split screen: 2387, a listener per view
   of 2386's): one listener a frame here;
 - Doppler, HRTF, occlusion, reverb zones and filters by distance
@@ -310,8 +325,6 @@ None.
   proximity voice over this falloff: 2910);
 - 3D sound: none of the 3D tickets (3101–3109) has it. A follow-up
   there if a 3D game asks;
-- stereo on quad-snd, or replacing it (3030–3032, then 3079). The mixer's
-  per-voice left and right volumes are 3030's;
 - music and voices by position: they stay centred;
 - showing where a sound came from, in captions (2381, blocked
   by 2366 and this ticket) or in the debug view (2315's channels);
@@ -327,21 +340,21 @@ None.
    the player (`crates/platform/src/audio/player.rs`),
    `crates/ui/tests/it/audio.rs`, 2109's `shuyi_core::ease` and
    ADR-0039 (2013's), and 2345's `Cues` (`crates/platform/src/audio/cues.rs`).
-   If they are done, read 2218's `AudioManifestRon` writer and 1120's
-   `Camera`.
+   If 1120 is done, read its `Camera`.
 2. Add `Falloff` to the manifest with its checks and tests. Update
    `SoundCue::new` and literals, `docs/formats.md`, the pack tests' cue,
-   `pack::VERSION` and its snapshot, and 2218's writer if 2218 is done.
+   and `pack::VERSION` and its snapshot.
 3. Write `spatial.rs`: the types, `spatial_mix`, `pan_gains` and
    `SoundAt::tile`, with the unit, property and exhaustive tests.
 4. Add `play_sound_from`, the listener, `PlaySoundFrom` and `pan`, and
    the resolution in `Game`. Move the engine's own tests that build
    `PlaySound` to the new field. Add the toy's `door` cue and the
    Harness test.
-5. Add `pan` to `SoundRequest::Sound`, and to 2345's `Cues`. Then add it to the player's backend as a provided method with
-   its warning, to the Playdate backend, to the GBA's if
-   3027 is done, to the in-house one (3031's), and `Pan` to
-   their profiles if 3017 is done.
+5. Add `pan` to `SoundRequest::Sound`, and to 2345's `Cues`. Then add
+   `Backend::set_pan`, `Feature::Pan` and the player's call before
+   `play`. Then the in-house device, the Playdate's (its SDK trait, C
+   shim, device binding and fake), the GBA's if 3027 is done, and `Pan`
+   to their profiles if 3017 is done.
 6. Add the grid listener, and 1120's if 1120 is done.
 7. Add `volume` and `pan` to the contract's `Sound`, regenerate the
    schemas, add their line to `versions.json` and update
@@ -382,16 +395,19 @@ None.
       its cue's line. A manifest with no falloff reads as before. The
       pack's round trip reads the cue with a falloff back equal, under
       the next `pack::VERSION`.
-- [ ] With the player's fake backend, a positioned sound's pan reaches
-      `play` on a backend that can pan; on one that can't, the volume
-      does and the warning comes once in a run of several such sounds.
+- [ ] With the player's fake backend, `set_pan` comes before the `play`
+      of a positioned sound. Two plays of one file in one frame, at
+      `-ONE` and `ONE`, each keep their side, and a plain play after them
+      is centred. On a backend that can't pan, the volume reaches `play`
+      and the warning comes once in a run of several such sounds.
 - [ ] `shuyi run`'s answer lists each sound's volume and pan, the
       schemas have their line in `versions.json`, and
       `cargo xtask contract` passes.
 - [ ] `Cues` passes a positioned sound's pan into
       `SoundRequest::Sound`, and a sound past `silent` starts no gap.
 - [ ] The Playdate backend's fake SDK gets the left and right volumes
-      `pan_gains` gives.
+      `pan_gains` gives, and a volume change while the sound plays keeps
+      its side.
 - [ ] The in-house backend (3031's), and 3027's if 3027 is done, gets the balance
       `pan_gains` gives, and a full-right pan sounds only on the right.
       If 3017 is done: each profile whose backend pans lists `Pan`.

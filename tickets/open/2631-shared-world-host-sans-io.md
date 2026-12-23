@@ -72,6 +72,10 @@ pixel-canvas game, a slow strategy game played over weeks (a move a
 day), an online card shop or trading board. None of them fits rooms of
 eight that restart.
 
+Amended 2026-12-22 (audit): the world keeps its absent players, saves and
+restores itself whole, and journals each join's key, because 2637's crash
+recovery needs all three and works in `crates/server` alone.
+
 ## Nick input
 
 None.
@@ -118,12 +122,13 @@ None.
   floats):
   - **`pub trait WorldRules`**, what a game gives:
     - `type Command`, `type Event`, `type Player` (the game's per-player
-      state, kept by the world), each with the chosen byte form;
+      state, kept by the world), each with the chosen byte form; the
+      rules type itself has it too, so a world can be saved;
     - `const STEPS_PER_SECOND: u32` (delve: 4);
     - `fn arrive(&mut self, id: PlayerId, player: Option<Self::Player>)
       -> Self::Player`: a player joins; `None` is a first visit, which
-      makes a new player's state; `Some` brings the state kept while
-      they were away (2637 keeps it);
+      makes a new player's state; `Some` brings the state the world
+      kept while they were away;
     - `fn depart(&mut self, id: PlayerId) -> Self::Player`: a player
       leaves (or goes silent); the game takes them out of the world and
       hands back what to keep;
@@ -141,14 +146,23 @@ None.
     hidden event never leaves the server for the wrong player.
   - **`PlayerId(u32)`**, handed out by the host, never reused within a
     world's life; a returning account (2633) gets its old id back from
-    the host's table.
+    the world's table of keys.
   - **`World<R: WorldRules>`**, the host side, without I/O:
     - `World::new(rules: R, seed: u64)`: the world's own `SimRng` from
       `seed`, passed to `apply` and `step`;
-    - `join(&mut self, key: JoinKey, kept: Option<R::Player>) ->
-      PlayerId` and `leave(&mut self, id)`. `JoinKey` is opaque bytes
-      the host is given (2636 passes the `AccountId` of 2633), so this
-      module knows nothing of accounts;
+    - `join(&mut self, key: JoinKey) -> PlayerId` and `leave(&mut self,
+      id)`. `JoinKey` is opaque bytes the host is given (2636 passes the
+      `AccountId` of 2633), so this module knows nothing of accounts.
+      The world holds the table from `JoinKey` to `PlayerId` and the
+      state `depart` handed back for each player who is away;
+    - `forget(&mut self, key: &JoinKey)`: the player departs if they are
+      in the world, and their key and kept state are dropped (a deleted
+      account); `keys()` lists every key it knows, in the world or away;
+    - `save(&self) -> Vec<u8>` and `restore(bytes, config) -> Result<Self,
+      …>`: the rules, the `SimRng`, the step number, the key table, the
+      next `PlayerId` and the kept players, the rules' bytes in a field
+      of their own (2637's `upgrade` reads them alone). Saving is
+      between two `advance`s. Bad bytes are an error, never a panic;
     - `command(&mut self, id, bytes: &[u8])`: decoded and queued; a
       bad decode is dropped and counted, never a panic;
     - `advance(&mut self) -> Outbox`: applies the queued commands in the
@@ -162,10 +176,13 @@ None.
     - `stats() -> WorldStats` (players, commands applied, refused,
       dropped, the last step's number).
   - **`Journal`**: every `advance` appends one entry: the step number,
-    and the joins, leaves and commands in the order applied, each with
-    its `PlayerId`. `World::replay(rules, seed, kept, &[Entry])` rebuilds
-    the world; its hash equals the original's at every step. 2637 writes
-    entries to disk; here they are values.
+    and the joins, leaves, `forget`s and commands in the order applied,
+    each with its `PlayerId`, and a join with its `JoinKey` too: without
+    the key a replay couldn't say whose player it rebuilt.
+    `World::replay(&mut self, &[Entry])` runs the entries on a world just
+    made from its rules and seed, or on one just restored; its hash
+    equals the original's at every step. 2637 writes entries to disk;
+    here they are values.
   - **`Outbox`**: events addressed to players, already split per
     player. 2632 adds each player's view patch to it; until then, an
     `Outbox` holds events and refusals only.
@@ -186,11 +203,12 @@ The new public types: `WorldConfig` and `WorldStats` are
 `#[non_exhaustive]` (ADR-0039); `Audience` and `PlayerId` are left
 exhaustive, listed in `tools/exhaustive.ron` as `closed` and `plain`.
 
-**Estimated size:** about 1,500 lines (code 650, tests 550, the ADR, the
+**Estimated size:** about 1,700 lines (code 750, tests 650, the ADR, the
 measurement and docs 300).
 
-**Split:** past 1,000 lines, split off the `Journal` and `replay` (step
-5 and its tests) into a new ticket that 2637 then also waits for.
+**Split:** past 1,000 lines, split off the `Journal`, `replay`, `save`
+and `restore` (step 5 and its tests) into a new ticket that 2637 then
+also waits for.
 
 ## Implementation steps
 
@@ -203,9 +221,10 @@ measurement and docs 300).
    `postcard` joins `shuyi-net`).
 3. `world.rs`: `WorldRules`, `PlayerId`, `Audience`, `Addressed`,
    `Refused`, `WorldConfig`, `WorldStats`.
-4. `world/host.rs`: `World`, `join`, `leave`, `command`, `advance`,
-   `Outbox`; the limits.
-5. `world/journal.rs`: `Journal`, `Entry`, `World::replay`.
+4. `world/host.rs`: `World`, its key table and kept players, `join`,
+   `leave`, `forget`, `command`, `advance`, `Outbox`; the limits.
+5. `world/journal.rs`: `Journal`, `Entry`, `World::replay`, `save` and
+   `restore`.
 6. `world/testing.rs`: `Tag`.
 7. Docs: the module's doc comment with a worked example over
    `MemoryNetwork`, `docs/modules.md`'s `shuyi-net` row if its answers
@@ -232,8 +251,12 @@ measurement and docs 300).
 - [ ] A player's fifth command in one step (default limit 4) is dropped
       and counted; a command of 513 bytes is dropped and counted; bad
       bytes are dropped and counted; none panics.
-- [ ] A player who leaves and joins again with the kept state gets the
-      same `PlayerId` back (the host's table) and the same state.
+- [ ] A player who leaves and joins again with the same `JoinKey` gets
+      the same `PlayerId` and the same state back; after `forget`, the
+      key gets a new `PlayerId` and a new player.
+- [ ] A world saved at step 1,000, restored, and replayed to step 2,000
+      has the original's hash at every step, and the same keys, ids and
+      kept players at the end.
 - [ ] `cargo xtask check-layers` passes; the module denies float
       arithmetic.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not (2871 writes delve's chapter).
@@ -246,8 +269,10 @@ measurement and docs 300).
 - Unit: `world/host/tests.rs` (order of application, refusals, limits,
   join and leave, audiences), `world/journal/tests.rs` (replay equals
   at every step; an entry out of order is an error, not a panic).
-- Property (proptest): random joins, leaves and command bytes from up to
-  64 players over 500 steps never panic, and replay always matches.
+- Property (proptest): random joins, leaves, `forget`s and command bytes
+  from up to 64 players over 500 steps never panic, and a replay from the
+  seed and one from a save at a random step both match; random bytes
+  never panic `restore`.
 - Determinism: `shuyi-net` has no golden table yet (no `golden` in
   `crates/net` on this commit). Add `crates/net/tests/golden.rs` with
   `Tag`'s hash after 1,000 seeded steps, and a step for it in CI's

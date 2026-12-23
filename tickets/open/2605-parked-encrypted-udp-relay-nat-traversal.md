@@ -95,6 +95,10 @@ same $4–6 a month VPS runs it.
   - the nonce is the packet's sequence number per direction, and a
     replay window of 256 refuses a repeated or stale packet;
   - a packet that fails to decrypt is dropped and counted in `stats()`.
+  - The packet layer is pure, as 1143's `shuyi_net::reliable` is: bytes
+    and the time go in as arguments. `RelayTransport`'s socket and clock
+    are in `shuyi_app::net`, native only, and `crates/shuyi` joins them,
+    as for `UdpTransport`.
 - **`RelayTransport`** (native) implements 2613's `Transport`. Its
   constructor takes the relay's URL, the room code and a `RelayPaths`
   value (`#[non_exhaustive]`, with a constructor and builder methods,
@@ -130,10 +134,8 @@ same $4–6 a month VPS runs it.
   native transport of its rollback ticket, name `RelayTransport`
   there. If not, measure here, and 1147 weighs its browser options
   against this row.
-- **Either order with 2606:** if 2606 is done, the UDP handshake carries
-  the relay's protocol version and refuses an old one the same way the
-  WebSocket does. If not, nothing to do (2606 adds the version to both
-  handshakes).
+- The UDP handshake carries the relay's protocol version (1141) and
+  refuses another one the same way the WebSocket does.
 - **Either order with 2920:** if 2920 is done, link its comparison of
   EOS's P2P and relays with this UDP path from the ADR. If not, nothing
   to do (2920 compares them when it runs and writes a section this

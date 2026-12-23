@@ -103,9 +103,10 @@ About 400 production lines go.
 ## Acceptance criteria
 
 - [ ] CI's `api` job's listing is unchanged: no `Breaking:` line.
-- [ ] Guard (AGENTS.md rule 14): a test walks `Formats::standard()`
-      with all features against a literal table of ids, so a format
-      dropped from a macro arm fails.
+- [ ] Guard (AGENTS.md rule 14): a test walks `Formats::full()` if the
+      code has it, else `Formats::standard()`, with all features against
+      a literal table of ids, so a format dropped from a macro arm
+      fails.
 - [ ] `format/builtin_tests.rs`' `named(format, id, extensions,
       max_bytes)` for every built-in, the golden and codec tests, and
       the fuzz replay pass unchanged.

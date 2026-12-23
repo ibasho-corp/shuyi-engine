@@ -110,6 +110,12 @@ None.
 - **Either order with 4159:** if 4159 is done, a game says its pause menu's
   own rows in one place, and the pause that opens on focus loss has them:
   keep that when it opens by type. If not, nothing to do (4159 adds it).
+- **Either order with 4114:** if 4114 is done, every `Screen` is `Any` and
+  a screen that holds another says so with `held`: compare the type of the
+  top screen, and of each screen down its `held` chain, with the named
+  types, and add no method that tells a screen's type (`Flow` and 3294's
+  holder then need nothing for it); if not, add the method as written here
+  (4114 replaces it with the chain).
 - **The pause menu itself** is never paused over, as today
   (`app.rs:1248`).
 - **Callers moved:** snake (`examples/snake/src/lib.rs:116`), trails

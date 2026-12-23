@@ -69,6 +69,10 @@ Any game made from a template is credited and checked from its first
 commit. For the end goal (2026-10-19), an agent that pulls an art pack
 into a new game is stopped by `shuyi check` until it credits the pack.
 
+Amended 2026-12-22 (audit): the bought files in a build are read from the
+disk by this ticket's own walk, and the clause about writers of the text
+formats is gone.
+
 Unity's generators tag every asset they make as AI-made (`docs/research/2924-agentic-engines.md` (Part 4, Mainstream engines), item 25). Steam's content survey and itch.io's quality guidelines (2864) ask a game to disclose AI-generated content. Shuyi's own recipes make files too: `.sfx.ron` (2225), corner recipes (2259) and part sets (2260). So a credit should say how its file was made, not only who holds it.
 
 ## Nick input
@@ -184,10 +188,12 @@ ships (rule 7, `deny.toml`) don't change.
     reads the manifest and checks only its credits, so it needs no
     sound files.
   - A bought work is listed when one of its `private` files is in the
-    build, as `merge` does. The build's bought files are the ones
-    `private_assets.rs` walks for `--pin`: each of
-    `private_assets.credits.folders` in the checkout. With no checkout
-    or no such part, there are none.
+    build, as `merge` does. The build's bought files are the files on
+    disk below each of `private_assets.credits.folders` in the checkout,
+    since the build lays over what is on disk. Walk them with this
+    module's own walk of a folder: `--pin` asks another question (which
+    files the commit holds), so don't share its list. With no checkout or
+    no such part, there are none.
   - A game that also credits the web shell's scripts (as Visions of
     Shuyi does) sees them twice in the file. That is harmless: don't
     try to merge them.
@@ -240,10 +246,6 @@ ships (rule 7, `deny.toml`) don't change.
   check that the `web` and `linux` packages' `NOTICES.txt` show its
   section "Works the game credits" (in `check.sh`, or in a test in
   `crates/cli/src/export/tests.rs`).
-- **2218** (writers of the text formats): if it is done, the writers of
-  `CreditsRon` and `AudioManifestRon` write `licenses` and `files`, and
-  their round trips cover them. If not, 2218 writes the files as they
-  are then.
 - **2501** (templates as data, done): the credits file and the
   `credits` part go in the `base` part of `templates/shuyi-default/`.
   The grid stage part's `stage.map` joins the `credits` part's `own`

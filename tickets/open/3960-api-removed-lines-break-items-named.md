@@ -77,6 +77,16 @@ process blockers and the cookbook from it on 2026-12-16
 ([`decisions.md`](../../docs/decisions.md), D-2026-12-16.4). It stays
 open, `After MVP`.
 
+A third gap: a removed crate is never compared. `compare_crates`
+(`api.rs:799-825`) walks the head's `API_CRATES` and only looks names up
+in the base's packages, so a crate the PR deletes or renames is never
+visited, and `check_catalog` makes the PR take its entry out. A crate the
+umbrella doesn't re-export (`shuyi-server`, `shuyi-embed`,
+`shuyi-alloc-count`) then goes with `api: none`; a re-exported one shows
+only as lost lines of `shuyi`.
+
+Amended 2026-12-22 (audit): a removed crate is a break too.
+
 ## Nick input
 
 None.
@@ -92,6 +102,13 @@ None.
   sits under it (a finding on `struct shuyi_core::Foo` covers the
   removed `pub fn shuyi_core::Foo::new(…)` line). The finding for a
   contract schema break (`contract_schema_break`) covers no lines.
+- **A removed crate is a break.** After `compare_crates`' loop, each
+  package of the base that `is_shipped` accepts and the head lacks gets a
+  `CrateApi` with one finding, `crate_removed`, whose item is the crate's
+  name. A `Breaking:` line that names the crate names it. A crate that
+  becomes a repository tool counts too. `exhaustive::check` must still
+  ask to take a removed crate's rows out of `tools/exhaustive.ron`. The
+  new ADR says all this.
 - **The label:** `verdict` says `Breaking` for any finding, this kind
   included. `lost_lines` and its warning go: the lines are breaks now,
   listed in *The breaks*.
@@ -135,7 +152,7 @@ None.
 - Checking old done tickets' `Breaking:` lines: the rule reads only the
   PR's own ticket.
 
-**Estimated size:** about 900 lines (code 350, tests 400, docs and ADR 150).
+**Estimated size:** about 980 lines (code 380, tests 450, docs and ADR 150).
 
 **Split:** past 1,000 lines, split off the per-item matching (steps 3–4)
 into a new ticket, keeping the removed lines as breaks matched by crate.
@@ -174,6 +191,7 @@ into a new ticket, keeping the removed lines as breaks matched by crate.
    Delete `lost_lines` and its `warnings` plumbing if nothing else uses
    them (grep `api.rs`, `api_text.rs` and `.github/workflows/`). Update
    the summary's table if a column's meaning changed.
+   After the loop, add the `crate_removed` entries the Scope describes.
 3. **Names in a `Breaking:` line's `<item>` field.** The field is the
    text after the crate list's `:` and up to the next `: ` (a colon
    followed by a space, so a path's `::` doesn't end it), trimmed. When
@@ -210,6 +228,10 @@ there. `rule` and `compare_crates` call them.
 - [ ] A name never covers two unrelated breaks: with `Pos` and `grid::Pos` both removed, a line naming `Pos` leaves `grid::Pos` unnamed, and with `audio::Config` and `ui::Config` both removed, a line naming `Config` names neither and the failure asks for a qualified name.
 - [ ] A `contract_schema_break` is still named by a line naming `shuyi-cli`.
 - [ ] A PR with only added lines is `api: added`, as before.
+- [ ] A base package the head lacks is labelled `breaking`, fails without
+      a `Breaking:` line naming the crate and passes with one (the twin of
+      `an_added_crate_missing_from_the_base_is_added`,
+      `api/tests.rs:2273`).
 - [ ] The new ADR amends ADR-0038 §5, §6 and *The verdict as a label*, and `cargo xtask check-docs` passes.
 - [ ] The `work-ticket` skill says one `Breaking:` line names each item, and `sync-agent-skills.ps1 -Check` passes.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.

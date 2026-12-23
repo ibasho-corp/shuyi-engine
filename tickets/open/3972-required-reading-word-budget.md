@@ -35,6 +35,14 @@ Shuyi Crew puts the same output in each worker's starting pack
 first and decisions last (Crew's `pack.rs`, v0.2.0), so the ADR list pushes
 out the outlines 4047 added.
 
+A worker the conductor started reads the same things twice. Its prompt
+already holds the pack: the ticket as `tickets show` prints it, the charter
+and the ADR list. Then `.claude/skills/work-ticket/reference/conducted.md`
+tells it to work §0 "as any session does". The pack is not the whole of §0:
+`tickets show` leaves out the front matter, `## Nick input` and
+`## Completion notes`, the charter carries only the topics
+`tools/charter.ron` names, and Crew cuts a pack over its budget.
+
 The skill itself is 42,313 bytes, under a cap of 42,900. Two of its parts
 are for few tickets: *A Crew pin PR*, and most of *Tell the other sessions*.
 
@@ -42,6 +50,9 @@ are for few tickets: *A Crew pin PR*, and most of *Tell the other sessions*.
 sizes: `tools/context-budget.ron` and `cargo xtask check-context` (ADR-0220,
 in bytes). So this ticket adds no second budget, no command and no line in
 the completion notes. It makes the texts smaller and lowers the cap.
+
+Amended 2026-12-22 (audit): a conducted worker reads only what its pack
+lacks, and `cargo xtask outline` stays whatever the packs' room.
 
 ## Nick input
 
@@ -62,6 +73,13 @@ None.
   it left out and the command that prints them.
 - **`shuyi-crew.ron`** and `work-ticket` §0.2 use `--brief`. §0.2 requires
   running it, and opening an ADR only when the change touches its decision.
+- **`conducted.md`:** in §0, a worker with a pack reads only what the pack
+  lacks: the ticket's parts named above, the standing rules of the ticket's
+  topics that the charter doesn't carry, and any section Crew cut. It runs
+  `adrs-for` again only for a path the pack's list wasn't given.
+- **Large files in part:** §0.2 gains one line: for a file over about 500
+  lines, run `cargo xtask outline <path>` and read the ranges you need. No
+  step of the skill names the command today.
 - **The skill, at most 32,000 bytes:** *A Crew pin PR* and the detail of
   *Tell the other sessions* move to files of its `reference/` folder, each
   with one line that says when to read it. §5's marker forms (`~~…~~ (not
@@ -70,8 +88,8 @@ None.
   size, by its own 5 % rule.
 - **A measurement:** the packs of ten ready tickets, before and after: the
   bytes of the decisions, and whether an outline fits. If most packs still
-  have no room for one, write a ticket that removes
-  `crates/xtask/src/outline.rs`.
+  have no room for one, drop `outlines` from `shuyi-crew.ron`'s `context`
+  here. The command stays, for the line in §0.2.
 
 **Out (do not do):**
 - Folding chains of ADRs into one.
@@ -86,7 +104,8 @@ None.
 1. `crates/xtask/src/adrs.rs`: the two groups, the binding lines and
    `--brief`. An ADR whose Decision has no numbered item gives its first
    sentence.
-2. `usage.txt`, `shuyi-crew.ron`, `work-ticket` §0.2.
+2. `usage.txt`, `shuyi-crew.ron`, `work-ticket` §0.2 (`--brief` and the
+   outline line) and `reference/conducted.md`.
 3. Move the two parts of the skill, make the table, lower the cap, and run
    `pwsh -File scripts/sync-agent-skills.ps1`.
 4. Measure, and write the numbers in the notes.
@@ -102,7 +121,10 @@ None.
       `check-context` holds the lower cap.
 - [ ] Each rule that left `SKILL.md` is in a file it names, and the notes
       list what moved where.
-- [ ] The notes give the ten packs' sizes before and after.
+- [ ] `conducted.md` names what a pack lacks, and no longer sends its worker
+      through the whole of §0.
+- [ ] The notes give the ten packs' sizes before and after, and say whether
+      `outlines` stayed in `shuyi-crew.ron`.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] `gates --fast` and the touched crates' clippy and tests pass locally.

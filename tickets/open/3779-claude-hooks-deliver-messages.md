@@ -37,6 +37,9 @@ is held. 3776 planned a git hook of the engine's own for it. Shuyi Crew
 does it with a hook of its own now: `PreToolUse` on a `git commit`
 (its `docs/studio-hooks.md`). So the engine runs that one, and writes none.
 
+Amended 2026-12-22 (audit): the hooks also record landed branches, in
+place of 3780's git hook, and no hook starts cargo.
+
 ## Nick input
 
 None.
@@ -45,9 +48,20 @@ None.
 
 **In:**
 - `.claude/settings.json`'s `hooks`: the hooks crew#3731 defines, each
-  running the pinned `shuyi-crew` (the path `cargo xtask crew` prints)
-  through a script in `scripts/`, as the command guard runs through
-  `scripts/guard-hook.sh`.
+  running the pinned `shuyi-crew` through a script in `scripts/`, as the
+  command guard runs through `scripts/guard-hook.sh`.
+- **No cargo call in a hook.** `cargo xtask crew` builds the program and
+  prints its path, so no hook runs it. The script finds the built program
+  itself (`debug/shuyi-crew` in the build folder, as `program_in` in
+  `crates/xtask/src/crew.rs` has it), and exits 0 when it isn't there, as
+  in a worktree that never built it. The worker settles what happens when
+  the one there isn't the pin, and says it in the completion notes and in
+  `reference/hooks.md`.
+- **The landed event (from 3780, merged here by the audit of
+  2026-12-22):** the hook at a prompt and at a stop also runs the command
+  that records landed branches, when the pinned Shuyi Crew has it
+  (crew#3752) and its own hooks don't record it already. No git
+  `reference-transaction` hook.
 - **The claim at a commit** is one of them: Shuyi Crew's `PreToolUse` hook
   on `git commit`, as crew#0151 and crew#0145 leave it (what an exclusive
   claim holds back, and what a merge of `main` claims). It covers an
@@ -83,6 +97,11 @@ docs 30).
 - [ ] An agent's `git commit` claims the staged files through Shuyi Crew's
       own hook (by hand, in the completion notes).
 - [ ] With Shuyi Studio's plugin enabled too, each hook runs once.
+- [ ] No hook starts cargo (a test with a stand-in `CARGO` that records
+      its calls), and the notes give the median time a hook adds to one
+      Edit, measured on Nick's machine.
+- [ ] A fetch that brings a branch's merge, then one prompt, records the
+      landed event once.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] All gates in the `run-gates` skill pass.

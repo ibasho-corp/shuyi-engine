@@ -32,19 +32,22 @@ it changes here.
 The retro's hot spots, checked against the code of `main` at `5a1b6e29`:
 
 - **`GlyphBuffer::clear_styles`** (`crates/ui/src/frame/glyph_buffer.rs`,
-  about line 642) runs `BTreeMap::retain` over the whole `styles` map
-  once for each row of the rect. `print_from` calls it once for each
-  character it prints (about line 1103), and `fill_rect` (about line
-  1137) and `blit` (about line 1243) once each. Once a key cap is on the
-  buffer, every character printed after it visits every styled cell: a
-  frame costs characters × styled cells. No allocation, but time.
-  **Confirmed.**
-- **The styles map itself** allocates each frame. Each frame starts
-  with `fill_rect` over the whole buffer (`Game::redraw`,
-  `crates/ui/src/game.rs` about line 743), which empties the map and so
-  frees its nodes; the caps drawn after it insert their cells again
-  (`set_glyph_style`), which allocates the nodes again. **Found while
-  checking.**
+  line 1094) returns at once while no cell is styled, and otherwise runs
+  `BTreeMap::retain` over the whole map once for each row of the rect.
+  `print_from` calls it once for each character it prints (line 1751),
+  and `fill_rect` (line 1787) and `blit` (line 1919) once each. Once a
+  key cap is on the buffer, every character printed after it visits every
+  styled cell: a frame costs characters × styled cells (150 styled cells
+  and 1,000 later characters are 150,000 visits). No allocation, but
+  time. **Confirmed**, again on 2026-12-22.
+- **The styles map itself** (`Styles(Option<Box<StyleMap>>)` since 4119,
+  boxed to keep the buffer small) allocates each frame once it is big.
+  Each frame starts with `fill_rect` over the whole buffer
+  (`Game::redraw`), which empties the map. An emptied `BTreeMap` keeps
+  its last leaf, room for 11 cells, and frees its other nodes, so the
+  caps drawn after it allocate those again. The doc comment of `Styles`
+  says a frame drawn again sets its styles without allocating: true up to
+  11 styled cells only. **Found while checking.**
 - **`print_cap`** (`crates/ui/src/frame/glyph_buffer/caps.rs`, about
   line 42) makes a `String` of spaces (`" ".repeat(layout.extra)`) for
   each cap, each frame; `print_arrows` (about line 71) does the same for
@@ -151,6 +154,39 @@ checked against `main` at `b5f697ce`:
   `frame_alloc.rs` counts `Game::frame`, which builds the buffer and
   draws nothing.
 
+**Widened by the audit of 2026-12-22**, by reading the code; every count
+here is read, none measured:
+
+- **Each key's name in a hint** (`GameData::key_text_styled`'s default,
+  `crates/ui/src/ctx.rs:201`) builds the whole styled cursor name
+  (`cursor_keys_styled`) and joins it with `.plain()`, only to see whether
+  the key's name was the cursor's. With the cursor on letters that is
+  about 18 allocations thrown away for each placeholder: 4 lists cloned by
+  `Keymap::primary` (`chords_for` clones the action's list, `keymap.rs:267`
+  and 348), 4 chord names, 7 spans, the span list and the join. With the
+  arrow keys it is about 7. `{Cursor}` builds the name twice.
+- **Every label looks up three words for keys**
+  (`keys.not_mapped`, `keys.arrows`, `keys.chord_join`): `text_with`,
+  `text_styled` and `fill_text` call `help_keys()` before they look at the
+  text, a text with no key in it too. Time, no allocation.
+- **The glyph skin's ranges.** `GlyphStyle::draw_tiles_shown`
+  (`crates/ui/src/grid/glyph/style.rs:205`) builds the same
+  `MapScene::tints` each frame as the sprite skin. `Tints` is a
+  `Vec<Vec<RangeName>>`: one list for the view and one for each tile in a
+  range, so 101 for a range of 100 tiles. `GlyphSkin` is `Copy` and built
+  in `const` items, so it can't keep a list between frames.
+- **`RangeShow::overlays`** (`crates/ui/src/grid/ranges.rs:240`) returns a
+  new `Vec` for each tile it is asked about, in both skins. It allocates
+  only for a look with an outline or a relief. `RangeShow::TINT`, which
+  Hello, Grid uses, pushes nothing.
+- **Music.** The platform calls `Game::set_music_playing`
+  (`crates/ui/src/game.rs:490`) every frame, and while music sounds it
+  makes a new `MusicClock` with `cue.to_owned()`: one `String` a frame.
+  A test that only calls `Game::frame` never sees it.
+- **Text runs.** `fill_rect` over the whole buffer sets `self.runs =
+  None`, which frees the box and its list, under a comment that says "the
+  lists keep their room". That is true of `items` and false of `runs`.
+
 Parked 3020 sets a budget of zero allocations in a steady frame on the
 GBA and the DS, measured by `shuyi bench`, and says that each frame
 which allocates gets a ticket of its own. This ticket is the first such,
@@ -159,7 +195,22 @@ before 3020 exists.
 
 **From 4118 (done):** `shuyi-ui` already dev-depends on `shuyi-alloc-count` (with `global`), and `crates/ui/tests/fill.rs` is a test program of its own on the counter: a whole-buffer clear and a fill over 1,000 sprites allocate nothing once warm.
 
-**From 4119 (done):** run the `frame_alloc` test also with `IdleMotion::On`: `GlyphBuffer::clone_from` now keeps the debug frame's copy of the screens' drawing in its own memory, and `crates/ui/tests/stack_frame_alloc.rs` pins that for the toy's lobby.
+**From 4119 (done):** run the frame test also with `IdleMotion::On`: `GlyphBuffer::clone_from` now keeps the debug frame's copy of the screens' drawing in its own memory, and `crates/ui/tests/stack_frame_alloc.rs` pins that for the toy's lobby.
+
+**From 3929 (done):** a test never reads the whole process's counts:
+`crates/xtask/src/heap_counts.rs` fails any test file that names
+`global::reading`. `global::thread_reading` counts the calling thread's
+calls only, so an allocation test no longer needs a test program of its
+own, and a new one is one more link of the crate for nothing.
+
+Line numbers above the audit's part are of the day each was written: find
+the code by its name.
+
+Amended 2026-12-22 (audit): the work is in four parts, of which A is this
+ticket's and B, C and D are split off first; the tests count their own
+thread in `tests/it/`; key names, range tints, music and text runs are
+counted too; parts B and C also drop work done twice, a test's copy of the
+old fill, and a gap in `parses.rs`.
 
 ## Nick input
 
@@ -167,17 +218,22 @@ None.
 
 ## Scope
 
-**In:**
-- **A test,** `examples/hello-grid/tests/frame_alloc.rs`, its own test
-  binary with one `#[test]` (the counter is the whole process's, as
-  `mix_alloc.rs` says), skipped in a release build as `mix_alloc.rs` is.
+Four parts, each able to land alone. **Part A is this ticket.** B, C and D
+become tickets of their own before any code (*Split*, below).
+
+**In, part A: the frame test, the styles store, the caps, slow motion,
+music and text runs.**
+- **A test,** `examples/hello-grid/tests/it/frame_alloc.rs`, a module of
+  Hello, Grid's `it` test program, skipped in a release build as
+  `crates/sound/tests/mix_alloc.rs` is.
   It drives `shuyi_ui::Game<Hello>` directly with `Game::frame`, not the
   Harness: the Harness's `note_frame` builds a list of the screens'
   names every frame, which would count. With key caps on, it measures
   the title (its menu and its hints) and the stage (the map, its labels
-  and its help bar), each 60 frames to warm up and then 120 frames
-  counted, each frame read from `shuyi_alloc_count::global::reading()`
-  before and after `Game::frame`. It asserts:
+  and its help bar, idle and with a piece picked up, so a range is open),
+  each 60 frames to warm up and then 120 frames counted, each frame's
+  calls taken with `shuyi_alloc_count::global::thread_reading()` before
+  and after `Game::frame`. It asserts:
   - the most allocations in one counted frame of each screen equal the
     count pinned for it, a `const` in the test: lowering a pin is how a
     later fix records itself, and the test fails when the count drops,
@@ -186,7 +242,17 @@ None.
   - with caps on, a stage frame allocates no more than with caps off:
     a cap costs no allocation;
   - live bytes after the 120 counted frames equal those before them:
-    a steady frame keeps nothing.
+    a steady frame keeps nothing. They are read from `global::rows()`
+    under a tag of the test's own (`tags::tag`, `tags::enter`), as
+    `mix_alloc.rs` reads its peak. (Allocations equal to frees is no
+    substitute: a grown list counts as an allocation and no free.)
+- **The ui's allocation tests in one module,**
+  `crates/ui/tests/it/alloc.rs`: `tests/fill.rs` and
+  `tests/stack_frame_alloc.rs` move there with one `allocs()` helper in
+  place of two, and the comment in `crates/ui/Cargo.toml` follows. That
+  is two test programs fewer to link. The command in the doc of `fill.rs`'
+  `timing` becomes `--test it`, and what names the old path follows:
+  `cut_tests/timing_tests.rs:12`, and the open tickets a grep finds.
 - **Key caps in Hello, Grid, off by default:** a field
   `pub key_caps: Option<KeyCapStyle>` on `Hello`, `None` from
   `Hello::load`, and `GameData::key_caps` returning it. The game looks as
@@ -197,9 +263,12 @@ None.
   `crates/platform/src/app.rs` does), so the caps are placed by the
   font's ink.
 - **The styles store without a scan and without allocating a frame:**
-  replace `GlyphBuffer`'s private
-  `styles: BTreeMap<usize, GlyphStyle>` with a list sorted by cell index
-  that keeps its capacity (`Vec<(usize, GlyphStyle)>`). `clear_styles`
+  replace the `BTreeMap` in the private `StyleMap` with a list sorted by
+  cell index that keeps its capacity (`Vec<(usize, GlyphStyle)>`). It
+  stays behind the one box of `Styles`, whose size 4119 chose, and
+  `StyleMap::clone_from` refills the list in its own capacity, so
+  `stack_frame_alloc.rs`' check still passes. The doc comments of
+  `Styles` and `StyleMap` say what is then true. `clear_styles`
   finds each row's span with `partition_point` and removes it with
   `drain`; `fill_rect` over the whole buffer calls `clear`, which keeps
   the capacity. `glyph_style` is a binary search, and `set_glyph_style`
@@ -219,6 +288,25 @@ None.
     `KeyCaps::shown` stays public and as it is. A private sibling returns
     the capital as a `char`, and the cap encodes it into a `[u8; 4]`
     (`char::encode_utf8`) for `print_from`, `text_width` and `layout`.
+- **Slow motion that keeps its list:** `Game::paced` fills
+  `slow_events` and hands back a slice of it, keeping its capacity
+  frame to frame (clear it after the update, never `mem::take` it). The
+  stage's count in `frame_alloc.rs` is taken over frames that each have
+  one input event (a pointer move, through `FrameInput`), as well as
+  over frames with none, so a list made per event is counted.
+- **Music that keeps its cue:** `Game::set_music_playing` updates
+  `ctx.music_clock` in place when the cue is the one it holds, keeping its
+  `String`. `MusicClock::from_elapsed` stays as it is; the two share a
+  private function for the position and the length. A case in `alloc.rs`
+  calls it with the toy's `theme` before each frame, as the platform does.
+- **Text runs that keep their list:** a whole `fill_rect` clears `Runs`
+  and keeps its box, and an empty one equals `None` (an equality by
+  content, as `Styles` has), so two frames with no runs are still equal.
+  `clone_tests.rs:126`, which asks for `None`, asks for no runs instead.
+  Each run's own text is still one `String` a frame: the pin says so. A
+  case in `alloc.rs` draws one run a frame.
+
+**In, part C: the text fills and the key names.**
 - **The text fill's lists and joins, which 3219 (done in #485) left:**
   - **No list per label:** `Ctx::label` and `Ctx::label_styled`
     (`crates/ui/src/ctx.rs`) collect a `Vec` of values on every call.
@@ -234,8 +322,8 @@ None.
     return, through a private sink that a `StyledText` also takes.
 
   Public signatures don't change, and every text fills byte for byte as
-  before: 3219's equivalence tests in `crates/ui/src/text/plain_tests.rs`
-  still pass. The select's comparison and an argument written once are
+  before: 3219's plain-against-message and form-against-text tests in
+  `crates/ui/src/text/plain_tests.rs` still pass. The select's comparison and an argument written once are
   2268's (done: its walk borrows its values). The counts are pinned on
   top of 3219, of 2266 (done: no frame parses a text) and of 2268.
   - **Data text by key, parsed at load only:** a new
@@ -248,9 +336,64 @@ None.
     and points at `data_text_with` for data text; the free `text::fill`,
     `fill_values` and `fill_styled` say the same of themselves. A new
     public method, additive: no break.
+- **The copy of the fill from before 2268 goes, after the plain fill is
+  rewritten.** `filled_before` (`crates/ui/src/text/plain_tests.rs`, about
+  lines 235-282) calls the same `message.walk`, `split_tokens`, `value_of`
+  and `StyledText` pushes as the code under test, so it is no independent
+  oracle. It is the only check with argument-filling code of its own, so it
+  stays until the plain fill's new sink passes against it. Then delete it
+  with `Coins` and its two users: the corpus test
+  `every_text_of_the_toy_and_hello_grid_fills_with_lent_values_as_it_did_with_copies`
+  and the proptest `a_text_fills_with_lent_values_as_it_did_with_copies`
+  (about lines 284-347). In the same PR add one table to
+  `crates/ui/src/text/styled_tests.rs` with the expected text written by
+  hand: a game's own `ToArg` value, `u128::MAX`, a `String` of two words
+  (plain as a value, joined with a no-break space as a key), a `char`, a
+  numeric `device` choosing a select's branch `7`, and an unknown name
+  written back. `crates/assets/src/message/lent_tests.rs` already covers
+  the lending itself. 3219's plain-against-message tests and the
+  form-against-text tests stay: they are the safety net. About 95 test
+  lines fewer, net (estimated), and one 256-case proptest and one corpus
+  sweep fewer a run.
+- **A key's name costs no throwaway strings:** a private
+  `is_cursor_name(keys, &text)` in `crates/ui/src/input/help_keys.rs`
+  compares the cursor's name with `text` piece by piece, and
+  `GameData::key_text_styled` builds the styled cursor only on a match.
+  `Keymap::primary` and `primary_button` read the first entry without
+  cloning the list; without that the comparison still allocates four
+  lists. A game whose `key_text` gives the cursor's name for a word of its
+  own gets what it gets today. On a controller `cursor_buttons_name` still
+  builds its lists: left as it is, and named in the notes.
+- **The words for keys are looked up when a key is named:** `Ctx::text_with`,
+  `text_styled` and `fill_text` (`crates/ui/src/ctx.rs`, about lines 1090,
+  1139 and 1099) pass `self.help_keys()` eagerly, and it looks up three
+  texts (about lines 1300-1307) for every label. That is 5 searches where 2
+  are used in the source language, and 14 where 5 are used with a pack
+  (counted from the code). The callers that pass the active keys build their
+  `HelpKeys` inside `fill_styled`'s lookup, lazily and once per fill (a
+  `core::cell::OnceCell` in the private `fill_styled`), never once per
+  placeholder: a help line naming four keys would then do 12 lookups. A text
+  with no key in it asks the language for one text. `text_with_keys` and
+  `text_styled_with_keys` keep their signatures.
+  The two key bullets save about 36 heap calls a help line with the arrows
+  and about 80 with WASD (counted by reading), 1 to 3 % of Hello, Grid's
+  frame and under 0.1 % of the desktop's 20 M instruction budget
+  (estimated): take a bench number before and after.
 - **After 2268 (done):** pin the counts the test measures, which take
-  2268's borrowed walk.
-- **The sprite skin's ground allocates nothing a steady frame**
+  2268's borrowed walk. Pin a help line with the cursor on letters and
+  one with it on the arrows.
+
+**In, part B: the grid skins and banded sprites.**
+- **`Tints` in two flat lists,** the start of each tile's ranges and the
+  names, filled by counting and then placing: two allocations a frame in
+  either skin however many tiles are in a range. Its fields are private
+  and `at` still returns `&[RangeName]`, so nothing breaks. A tile a layer
+  lists twice is in it twice, as today. `tints_at` reads `self.ranges`
+  directly, and still answers nothing for a tile the scene lacks.
+- **A range's lines without a list a tile:** `RangeShow` gains a
+  crate-private `each_overlay(.., f: impl FnMut(Overlay))` which both
+  skins draw through; the public `overlays` collects from it.
+- **The sprite skin's ground allocates nothing else a steady frame**
   (`crates/ui/src/grid/sprite/ground.rs`):
   - `parts` hands each part to a closure instead of a `Vec`, and says
     whether the picture is whole first (a pass that only checks, then
@@ -262,29 +405,48 @@ None.
     a sort: row by row from the top, then across, by a `BTreeMap` range
     per row or a kept order the skin rebuilds only when
     `scene.look.props` changes;
-  - `Shown::of` and `MapScene::tints` keep their lists in the skin
-    between frames (a `RefCell` or a `&mut` state the skin holds),
-    refilled in place. If one can't without a change to a public
-    signature, leave it and name it in the completion notes.
+  - what stays is pinned: the two lists of `Tints` and the one of
+    `Shown::of`.
   Every sprite-skin snapshot and test passes unchanged: the same
   sprites, clips and overlays in the same order.
-- **A test of the sprite skin's steady frame:**
-  `crates/ui/tests/sprite_alloc.rs`, its own test binary with one
-  `#[test]`, shaped as `frame_alloc.rs` (warm up 60 frames, count 120,
-  skipped in a release build). It paints the toy's map under the sprite
-  skin (`shuyi_ui::toy::grid::sprite`) with its corner layer (the
-  shore, `toy/grid.rs`, about line 191) and with props: the test gives
+- **Work the ground does twice** (read from the code on 2026-12-22, not
+  measured; part B rewrites the same functions):
+  - `Ground::paint_tints` (`grid/sprite/ground.rs`, about lines 312-328)
+    calls `show.strength` and `self.own(dx, dy)` for every tile before it
+    knows whether anything tints it. With no range and no flash,
+    `paint_tinted` draws nothing and `RangeShow::overlays` returns an empty
+    list, so `continue` when `self.tints.at(dx, dy)` and `tile.flashes` are
+    both empty: 880 `own` calls in place of 1,760 on a 40 x 22 view.
+  - `tints` (about lines 336-343) looks up the terrain's `fg` colour by name
+    for every tile without `becomes`, even with no flash: look it up only
+    when `flashes` isn't empty.
+  - `Shown::of` (`grid/corners.rs`, about lines 46-60) evaluates `raw` for
+    each place twice: fill the list first, and work out the bounds only if
+    an entry is `None` (1,008 reads in place of 2,016 on the same view).
+  - `TileMotion::picture` (`grid/motion.rs`, about lines 152-171) sums a
+    `ByTile` clip's `cycle_ms` in `offset` and again in `frame_at`: keep
+    each clip's cycle from `insert`. Keep the position hash, which the test
+    constant `BY_TILE_AT_0` pins.
+  - The glyph skin's `draw_terrain` (`grid/glyph.rs`, about lines 246-252)
+    does two palette lookups by name per tile, 2,100 on a 35 x 30 view for
+    a handful of terrains. Measure first: take `idle-map`'s and
+    `idle-map-tiles`' instruction counts from CI's `bench` job before and
+    after. Add a small per-paint table from `TerrainId` to its two colours
+    only if it takes at least 3% off `idle-map`; otherwise leave it out and
+    say so.
+  State counts, never a factor for the whole frame: Hello, Grid's heaviest
+  frame is 394,501 instructions of a 20,000,000 budget
+  (`docs/targets/desktop.md`, about line 309).
+- **A test of the sprite skin's steady frame** in
+  `crates/ui/tests/it/alloc.rs`, shaped as `frame_alloc.rs` (warm up 60
+  frames, count 120, skipped in a release build). It paints the toy's map
+  under the sprite skin (`shuyi_ui::toy::grid::sprite`) with its corner
+  layer (the shore, `toy/grid.rs`) and with props: the test gives
   the toy's look a prop picture (`Look::props`) and the map two props
   (`MapLook::props`), one of them at the view's edge so its picture is
-  cut. It pins the most allocations in one counted frame, and that live
-  bytes after equal those before. `shuyi-ui`'s `[dev-dependencies]` gain
-  `shuyi-alloc-count` with `global`, as `shuyi-sound`'s have.
-- **Slow motion that keeps its list:** `Game::paced` fills
-  `slow_events` and hands back a slice of it, keeping its capacity
-  frame to frame (clear it after the update, never `mem::take` it). The
-  stage's count in `frame_alloc.rs` is taken over frames that each have
-  one input event (a pointer move, through `FrameInput`), as well as
-  over frames with none, so a list made per event is counted.
+  cut. It pins the most allocations in one counted frame, once with no
+  range and once with an outlined range open, and that live bytes after
+  equal those before.
 - **A banded sprite drawn without a list** (from the retro of
   2026-12-04): a new public `Sprite::each_on_screen(&self, scale: u32,
   mut f: impl FnMut(Sprite))` hands each screen part to `f` as
@@ -301,6 +463,8 @@ None.
   gizmo without comparing any (`sort::Tails`; the test
   `keyed_items_after_the_gizmos_compare_with_none_of_them` counts it for
   1,000 items after 100 gizmos). Nothing to do here for the walk.
+
+**In, part D: the log sink.**
 - **The log sink: no allocation a record, one write a frame:** the sink
   keeps one line buffer under its `Mutex`, cleared and written into
   with `write!` for each record (the message, the line and its end),
@@ -312,7 +476,9 @@ None.
   `crates/app/tests/log_sink.rs` counts the allocations of 100 warnings
   logged in one frame (`shuyi-app` already has `shuyi-alloc-count`) and
   checks the file holds them after the frame's flush.
-- **The game:** pinned at engine `230080db`; `gh search code --repo
+
+**For the game, every part:**
+- Pinned at engine `230080db`; `gh search code --repo
   ibasho-corp/visions-of-shuyi 'data_form_in'` finds only its pin ledger
   and game#1299, which can then fill its tips by key through
   `data_text_with` where it has a `Ctx`. It needs nothing else.
@@ -320,8 +486,8 @@ None.
 No public API changes but `Ctx::data_text_with` and
 `Sprite::each_on_screen` (added), and nothing a
 game sees changes: every frame draws the same cells, styles and items
-as before, so no `Breaking:` line. `Behaviour:` line: shuyi-app: the
-log file is written once a frame (an error at once), so a native crash
+as before, so no `Breaking:` line. Part D has a `Behaviour:` line:
+shuyi-app: the log file is written once a frame (an error at once), so a native crash
 loses at most its last frame's warnings and lower. The game's next pin
 move needs nothing for it.
 
@@ -360,26 +526,29 @@ move needs nothing for it.
   the ground's painting; if it is unparked first, this ticket's pins are
   taken on its painter.
 
-**Estimated size:** about 2,450 lines (code 900, tests 1,350, docs 200):
-the frame test, styles store and caps (about 900), the sprite skin and
-its test and slow motion (about 650), `each_on_screen` (about 150), the
-text fills and data text by key (about 450), the log sink (about 300).
+**Estimated size:** about 2,750 lines (code 1,050, tests 1,450, docs 250):
+part A about 1,000, part B (the grid skins and `each_on_screen`) about
+850, part C (the text fills, data text by key, key names) about 600,
+part D (the log sink) about 300.
 
-**Split:** past 1,000 lines, split off (1) the text fills (the labels'
-lookup, the plain fill's sink and `data_text_with`, with `parses.rs`'s
-tip) and (2) the log sink into a new ticket each, and keep the frame
-test, the styles store, the caps, the sprite skin, slow motion and
-`each_on_screen` here.
+**Split:** past 1,000 lines, split off part B, part C and part D into a
+new ticket each. The total is far past that, so do it first: file the
+three (`write-ticket`), move their bullets, steps and boxes there, and
+work part A here under a title that names only it. Each of the three is
+in either order with this one: whichever lands later lowers the pins it
+moves, and says so in the pin's comment.
 
 ## Implementation steps
 
+0. Split off parts B, C and D (*Split*). Steps 5, 6, 8 and 9 go with
+   them: C has 5, B has 6 and 8, D has 9.
 1. Add `key_caps: Option<KeyCapStyle>` to `Hello`
    (`examples/hello-grid/src/lib.rs`), `None` from `Hello::load`,
    `load_on` and `load_from`,
    and `fn key_caps(&self) -> Option<KeyCapStyle> { self.key_caps }` in
    its `GameData` impl.
-2. Write `examples/hello-grid/tests/frame_alloc.rs` from
-   `crates/sound/tests/mix_alloc.rs`'s shape: a `counts()` helper, the
+2. Write `examples/hello-grid/tests/it/frame_alloc.rs` from
+   `crates/sound/tests/mix_alloc.rs`'s shape: a `calls()` helper, the
    `cfg_attr(not(debug_assertions), ignore = …)`, one test. Build the
    title with `hello_grid::game(ctx)` and the stage as `Start`'s
    `harness_of` does (`StageScreen::new(&mut ctx).briefed()` in
@@ -394,8 +563,9 @@ test, the styles store, the caps, the sprite skin, slow motion and
    from outside, `glyph_styles` row by row as today.
 4. Make `print_cap`, `print_arrows` and `add_cap_box` allocate nothing
    (*Scope*).
-5. Move `Ctx::label`, `label_styled` and the plain fills onto the
-   label's lookup and a private sink (*Scope*). 3219's equivalence tests
+5. (Part C.) Make a key's name and its words cost nothing they don't show
+   (*Scope*), then move `Ctx::label`, `label_styled` and the plain fills
+   onto the label's lookup and a private sink. 3219's equivalence tests
    must still pass. Add `Ctx::data_text_with`, its docs, and a line of
    `crates/ui/tests/it/parses.rs`'s `Texts` screen that fills a tip, a
    plural data text, by key through it. The toy's language has no data
@@ -404,19 +574,34 @@ test, the styles store, the caps, the sprite skin, slow motion and
    `a_data_text_has_its_form_along_the_chain`. Then
    `no_frame_of_the_toys_screens_parses_a_text` covers it (and fails
    with `fill_text` in its place, checked once by hand).
-6. Write `crates/ui/tests/sprite_alloc.rs` and run it before any fix;
-   write the counts down. Then make the ground allocate nothing
-   (*Scope*), and keep `crates/ui/src/grid/sprite/tests.rs` passing
-   unchanged.
-7. `Game::paced` keeps `slow_events`; `frame_alloc.rs` counts frames
-   with one event too.
-8. `Sprite::each_on_screen`, and the renderer and the one-bit painter
-   drawing through it. In `sprite_alloc.rs`, a second count: a buffer
+   Fix the second half of that test while there. It says it plays 'a talk'
+   but never opens one: its keys `f Down Down d Down f d d Down Down f f f f
+   d` (about line 64) leave the lobby's focus on 3, Quit
+   (`crates/ui/tests/it/screens.rs`, about lines 48-53, pins that `f` there
+   quits), and only `parse_count` is asserted, which a script that shows
+   nothing also passes. Split the script and assert `h.screens()` at each
+   stop: `f` gives `[lobby, options]`, `Down Down d` `[lobby]`, `Down f`
+   `[lobby, key_bindings]`, `d Down f` `[lobby, talk]`. Then wait until the
+   text is shown, read on to the scene's end, and assert
+   `!h.quit_requested()`. Hello, Grid's twin
+   (`examples/hello-grid/tests/it/parses.rs`) asserts its screens already.
+   About 12 lines.
+6. (Part B.) Write the sprite skin's count in `alloc.rs` and run it
+   before any fix; write the counts down. Then `Tints`, `each_overlay` and
+   the ground (*Scope*). `crates/ui/src/grid/sprite/tests.rs` and the
+   tests of `tints` and `tints_at` in `grid/scene.rs` pass unchanged.
+   Then the work done twice (*Scope*).
+7. `Game::paced` keeps `slow_events`, and `frame_alloc.rs` counts frames
+   with one event too. Then the music clock and the text runs, with their
+   cases in `crates/ui/tests/it/alloc.rs`, where `fill.rs` and
+   `stack_frame_alloc.rs` move.
+8. (Part B.) `Sprite::each_on_screen`, and the renderer and the one-bit
+   painter drawing through it. In `alloc.rs`, another count: a buffer
    holding a half-step nine-slice panel (built as
    `crates/ui/src/frame/onebit/speed_tests.rs`, about line 1399, builds
    one) drawn 120 times through `onebit::render` after 60 to warm up,
    pinned like the others. Its banded parts allocate nothing.
-9. The log sink's buffer and flush; its allocation test.
+9. (Part D.) The log sink's buffer and flush; its allocation test.
 10. Run the tests and pin the counts they measure.
 11. List in the completion notes what still allocates in a steady frame
    and where (read with a breakpoint or a backtrace in the counter, or
@@ -424,11 +609,18 @@ test, the styles store, the caps, the sprite skin, slow motion and
 
 ## Acceptance criteria
 
-- [ ] `examples/hello-grid/tests/frame_alloc.rs` runs in `cargo test -p
-      hello-grid` in a debug build, its own test binary with one test,
-      and fails when a change adds an allocation to a steady frame of
-      the title or the stage (checked once by hand with a `Vec::new`
-      pushed in `Game::redraw`, then removed).
+Part A:
+
+- [ ] `examples/hello-grid/tests/it/frame_alloc.rs` runs in `cargo test
+      -p hello-grid` in a debug build, counts only its own thread's calls
+      (`no_test_counts_every_threads_calls` in `xtask` passes), and fails
+      when a change adds an allocation to a steady frame of the title or
+      the stage (checked once by hand with a box made in `Game::redraw`,
+      then removed).
+- [ ] `shuyi-ui` has one integration test program, `it`.
+- [ ] A steady frame with music playing allocates no more than one
+      without, and a frame with one text run makes no new box or list for
+      its runs.
 - [ ] With caps on, a counted stage frame allocates no more than one with
       caps off.
 - [ ] Live bytes after the 120 counted frames equal those before them,
@@ -438,24 +630,52 @@ test, the styles store, the caps, the sprite skin, slow motion and
       the whole store).
 - [ ] `print_cap`, `print_arrows`, `add_cap_box` and the one-letter
       capital make no `String` or `Vec`.
-- [ ] `Ctx::label` and `label_styled` build no `Vec`, and a plain fill
-      builds no `StyledText` to join. Checked by the code, and by 3219's
-      equivalence tests still passing.
-- [ ] `parses.rs` fills a tip through `Ctx::data_text_with` and counts no
-      parse; with `fill_text` in its place it counts one (checked once).
-- [ ] `crates/ui/tests/sprite_alloc.rs` pins the toy's sprite map's
-      steady frame with its corner layer and two props, and fails when a
-      `Vec` is pushed in `paint_corners` (checked once, then removed).
 - [ ] A stage frame with one input event allocates no more than one with
       none.
-- [ ] `sprite_alloc.rs` pins the one-bit painter's frame of a half-step
+
+Part C:
+
+- [ ] A help line's key names build no cursor name they don't show, with
+      the cursor on letters and on the arrows (pinned), and a label with
+      no key in it looks up no word for keys.
+- [ ] A counting test beside `crates/ui/tests/it/parses.rs`: a plain label
+  looks up no key word, and a text with four key placeholders looks up at
+  most three.
+- [ ] `rg -n 'fn filled_before' crates/ui/src` finds nothing, and the table
+  in `styled_tests.rs` has a row for each value in *Scope*.
+- [ ] `no_frame_of_the_toys_screens_parses_a_text` asserts the screens at
+  each stop and opens a talk; it fails with a `Message::parse` put in the
+  Talk's drawing (checked once, then removed).
+- [ ] `Ctx::label` and `label_styled` build no `Vec`, and a plain fill
+      builds no `StyledText` to join. Checked by the code, and by 3219's
+      plain-against-message and form-against-text tests still passing.
+- [ ] `parses.rs` fills a tip through `Ctx::data_text_with` and counts no
+      parse; with `fill_text` in its place it counts one (checked once).
+
+Part B:
+
+- [ ] `crates/ui/tests/it/alloc.rs` pins the toy's sprite map's
+      steady frame with its corner layer and two props, and fails when a
+      `Vec` is pushed in `paint_corners` (checked once, then removed).
+- [ ] A frame with an outlined range open allocates the same for a range
+      of 10 tiles as for one of 100, in both skins.
+- [ ] `alloc.rs` pins the one-bit painter's frame of a half-step
       nine-slice panel, and fails when `onebit.rs` draws through
       `on_screen` again (checked once, then put back).
+- [ ] A property over `any_scene`: the tiles `paint_tints` skips draw exactly
+  what the unskipped path draws, and every sprite and glyph skin snapshot is
+  unchanged.
 - [ ] `each_on_screen` gives the same parts in the same order as
       `on_screen` for every case of `crates/ui/src/frame/slice/tests.rs`.
+
+Part D:
+
 - [ ] 100 warnings in one frame make no allocation but the crash notes'
       lines, and the log file holds them after the frame's flush; an
       error line is in the file before the frame ends.
+
+Every part:
+
 - [ ] Every existing frame, cap and snapshot test passes unchanged.
 - [ ] Hello, Grid looks as before: no snapshot of it changes.
 - [ ] The PR states each screen's count per frame before and after the
@@ -466,8 +686,8 @@ test, the styles store, the caps, the sprite skin, slow motion and
 
 ## Tests required
 
-- Integration: `examples/hello-grid/tests/frame_alloc.rs`,
-  `crates/ui/tests/sprite_alloc.rs` and the log sink's count in
+- Integration: `examples/hello-grid/tests/it/frame_alloc.rs`,
+  `crates/ui/tests/it/alloc.rs` and the log sink's count in
   `crates/app/tests/log_sink.rs`, as in *Scope*; the tip in
   `crates/ui/tests/it/parses.rs`.
 - Unit: `Ctx::data_text_with` fills as `fill_text` does on the same text

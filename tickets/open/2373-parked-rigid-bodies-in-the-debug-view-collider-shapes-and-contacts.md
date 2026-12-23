@@ -19,8 +19,11 @@ completed:
 ## Context
 
 2317 draws the collision kit on a `collision` channel of the debug
-view: solid tiles, `Aabb` boxes, triggers and what each mover hit. It
+view: solid tiles, `FxRect` boxes, triggers and what each mover hit. It
 leaves the rigid bodies of 1128 to this ticket.
+
+Amended 2026-12-22 (audit): the collision boxes are `FxRect`
+(`shuyi_core::FxRect`, 2139, done), the box type 1122 and 2317 use.
 
 1128 adds `shuyi-physics`, a module over `rapier2d`: a `PhysicsWorld`
 of bodies and colliders, stepped from a `TickSim::step`. When a crate
@@ -58,7 +61,7 @@ None.
   - `collider_gizmos(&PhysicsWorld, view, to_px, &mut Gizmos)`: each
     collider's outline:
     - a box: a `Rect` when it isn't rotated, the same one 2317's
-      `box_gizmos` gives for an `Aabb` in the same place; four
+      `box_gizmos` gives for an `FxRect` in the same place; four
       `Line`s between its corners when it is;
     - a ball: a `Circle` of its radius;
     - a capsule: a `Circle` at each end and a `Line` along each side;
@@ -147,7 +150,7 @@ None.
       slope as `Solid`, each box as `Bounds`, and a `Note` cross where
       a resting box touches the slope.
 - [ ] With the channel off, the helpers push nothing.
-- [ ] An unrotated box collider and an `Aabb` of the same place give
+- [ ] An unrotated box collider and an `FxRect` of the same place give
       the same `Rect`.
 - [ ] The test scene's hash per step matches its golden table
       (`crates/physics/tests/golden/scene.ron`) with the channel on
@@ -167,7 +170,7 @@ None.
     triangle (three `Line`s) and a compound of two boxes;
   - the roles: a collider on a fixed, a dynamic and a kinematic body
     (`Solid`, `Bounds`, `Bounds`), and a sensor (`Trigger`);
-  - the box against 2317's `box_gizmos` for an `Aabb` of the same
+  - the box against 2317's `box_gizmos` for an `FxRect` of the same
     place;
   - contacts: none before two colliders touch, at least one cross
     after, and the same list in the same order over two runs;

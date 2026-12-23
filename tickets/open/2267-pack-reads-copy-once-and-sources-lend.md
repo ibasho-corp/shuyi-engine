@@ -56,7 +56,8 @@ item T21). Checked in the code on 2026-11-17:
 
 **From 3842 (done):** a pack read whole opens by its index (`Pack::open_lazy`, `LazyPack`, its layer `Files::Pack`, ADR-0234) and lends every file from the pack's bytes or its once-set slot, with no `Source`: this ticket's single copy applies to the file-by-file path only (`SourceFiles`).
 
-**Either order with 3845:** if 3845 is done, keep its `Bundle::head` working over the single-copy `SourceFiles`; if not, 3845 adds `head` to the `SourceFiles` this ticket leaves.
+Amended 2026-12-22 (audit): the clause about a `Bundle::head` is gone,
+since the lazy start of a pack no longer adds one.
 
 ## Nick input
 

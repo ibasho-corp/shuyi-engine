@@ -66,6 +66,12 @@ process blockers and the cookbook from it on 2026-12-16
 ([`decisions.md`](../../docs/decisions.md), D-2026-12-16.4). It stays
 open, `After MVP`.
 
+**Either order with 3934:** if 3934 is done, a reason is its group's `why`
+field in `tools/exhaustive.ron`, not a `//` comment: put each type argued
+out of `open` into a group with a `why`, and only the `open` lists' reader
+is left to remove; if not, write the `//` comment as below, and 3934 turns
+it into a `why`.
+
 ## Nick input
 
 None. Nick decided on 2026-11-14 that a release brings no run of

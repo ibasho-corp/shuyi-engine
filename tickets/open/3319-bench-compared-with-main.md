@@ -22,9 +22,9 @@ its Playdate target, and its cursor sweep went over budget (2,050,631
 against 2,000,000; game PR #732). The engine's CI passed it: the fix is
 3219.
 
-What CI does today, checked on 2026-11-17 (`main` at `5a1b6e29`):
+What CI does today:
 
-- The `bench` job (`.github/workflows/ci.yml`, lines 987–1058; ticket
+- The `bench` job (`.github/workflows/ci.yml`, the job `bench`; ticket
   3008, ADR-0081) runs `cargo shuyi bench` on Hello, Grid under
   Valgrind's Callgrind. It fails a frame over a target's
   `frame_instructions` budget, a heap peak or a package over budget,
@@ -33,9 +33,11 @@ What CI does today, checked on 2026-11-17 (`main` at `5a1b6e29`):
   passes, however large.
 - It runs on `pull_request` and on `push` to `main`, when
   `needs.changes.outputs.code` is true. It uploads `bench-report.json`
-  and `.md` as the artifact `bench-report`, kept 7 days. The workflow's
-  `concurrency` cancels an older run on `main` when a newer push comes,
-  so not every commit of `main` has a report.
+  and `.md` as the artifact `bench-report`, kept 7 days. On a push to
+  `main`, `code` is always true and no run is cancelled (3905, done), so
+  every pushed commit of `main` gets a bench. A report is missing only
+  while that run is unfinished, when `bench`, or `export-web` or
+  `export-linux`, which it needs, failed, or when the artifact expired.
 - `bench-report.json` (`crates/cli/src/bench/report.rs`, `Report`,
   `deny_unknown_fields`) holds `runs`: one per scenario and set of
   targets (`scenario`, `on`, `one_bit`), each with `instructions` (a
@@ -60,6 +62,11 @@ against `main`.
 A ticket of the export-targets block: it guards the targets' budgets
 (ADR-0008 §6).
 
+Amended 2026-12-22 (audit): the comparison is a command over two reports,
+an older baseline only warns (but past docs-only commits it counts as the
+tip's own), and the text scenario is added only if the options menu's
+doesn't show 3218's rise.
+
 ## Nick input
 
 None.
@@ -67,19 +74,22 @@ None.
 ## Scope
 
 **In:**
-- **`shuyi bench --baseline <bench-report.json>`** (`crates/cli`): it
-  compares each run with the baseline's run of the same `scenario`,
-  `on` and `one_bit`, and writes a `Change` column to the table (each
-  scenario's `most` and `mean` against the baseline's, in instructions
-  and per cent) and a `rises` list to the report: each scenario and
-  targets whose `most` or `mean` rose past the margin, with both
-  numbers. A per-frame table of every frame that changed by more than
-  the margin goes under it, for reading. A rise doesn't change the exit
-  code: budgets still do. A scenario the baseline lacks, or whose
-  `.bench.ron` the PR changed, is listed as "new" or "changed, not
-  compared". A baseline that doesn't read (another format) is a
-  warning, not an error. `rises` is `#[serde(default)]`, so an older
-  report reads. A game's CI can use the flag the same way.
+- **`shuyi bench --compare <old.json> <new.json>`** (`crates/cli`): it
+  reads two `bench-report.json` files and plays nothing, so it also
+  compares reports made by two older revisions. It matches each run with
+  the old report's run of the same `scenario`, `on` and `one_bit`, and
+  writes `bench-compare.json` and `.md` into `--out`:
+  - a table with a `Change` column: each scenario's `most` and `mean`
+    against the old ones, in instructions and per cent;
+  - `rises`: each scenario and targets whose `most` or `mean` rose past
+    the margin, with both numbers;
+  - a table of every frame that changed by more than the margin, for
+    reading.
+
+  A scenario only in the new report is "new", one only in the old is
+  "gone". A rise doesn't change the exit code. An old report that doesn't
+  read (another format) is a warning, not an error. `bench-report.json`
+  doesn't change. A game's CI can use the command the same way.
 - **The margin: a rise of more than 1% and more than 2,000
   instructions,** on `most` (the number the budget gates) or `mean`.
   Why 1%: counts are deterministic on one runner, so the margin only
@@ -107,16 +117,20 @@ None.
   10 GB and evict others, and a pull request's run never writes to
   `main`'s artifacts, a fork's included, so the baseline is only ever
   `main`'s.
-- **An older baseline:** when the base's tip has none (its bench was
-  skipped, or cancelled by a newer push), the job walks back the base's
-  first parents (at most 50) to the newest commit with one. If nothing
-  under `crates/`, `examples/hello-grid/`, `Cargo.lock` or
-  `rust-toolchain.toml` changed between it and the base's tip, it
-  compares and gates; else it compares and only warns, naming the
-  commit and how many commits of code lie between. With none in 50, or
-  when `bench-env.txt` names another Valgrind or `rustc`, it warns and
-  passes.
-- **The `Perf:` line:** the job fails when `rises` isn't empty, unless
+- **Past docs-only commits:** a docs-only push to `main` may run no
+  `bench` (4260 makes it skip the code jobs), so the bot's `Indexes:
+  refresh` commit, often a pull request's base tip, uploads no
+  `bench-baseline`. While the difference between the base's tip and a
+  first parent is docs-only by `ci_classify`, that parent's baseline
+  counts as the tip's own: it gates, and doesn't only warn.
+- **An older baseline only warns:** when the base's tip has none by that
+  rule, the job takes the newest of the base's first parents (at most 50
+  back) that has one, compares, and warns instead of failing, naming that commit: a rise
+  may be another PR's. With none, or when `bench-env.txt` names another
+  Valgrind or `rustc`, it warns and passes.
+- **The `Perf:` line:** the job fails when `rises` isn't empty (leaving
+  out a scenario whose `.bench.ron` the PR changes, which the summary
+  lists as "changed, not compared"), unless
   the PR's body has a line `Perf: <scenario>: <why>` for each risen
   scenario (`Perf: cursor-sweep: +1.8% on playdate, the fade's new
   palette step`). The body is read as it is now (`gh api
@@ -124,22 +138,24 @@ None.
   title), so a re-run after an edit reads the new one; the event's body
   is the fallback. Each accepted rise and its line go in the job
   summary. On a push to `main` nothing is compared.
-- **A scenario that fills text every frame:** Hello, Grid gains
-  `examples/hello-grid/bench/text-fills.bench.ron`: the options menu
-  opened and held still for 20 measured frames, its rows' labels and
-  its help filled every frame. It is gated against the budgets like
-  the others.
+- **A scenario that shows a dearer text fill.** Hello, Grid's
+  `options-menu.bench.ron` already opens the options menu, waits and
+  walks its rows. Step 7 tries it on 3218's commits first. Only if
+  neither its `most` nor its `mean` passes the margin there does Hello,
+  Grid gain `examples/hello-grid/bench/text-fills.bench.ron`: the same
+  menu held still for 20 measured frames, its labels and its help filled
+  every frame, gated against the budgets like the others.
 - **Docs:** the `run-gates` skill's *The performance budgets* section
   (what the comparison does, and the `Perf:` line); the `work-ticket`
   skill's PR body section: a `Perf:` line for each risen scenario, and
   a `Behaviour:` line in the ticket's notes for a rise a game will see
   (its frames cost more), which the changelog already lists;
-  `docs/targets/README.md`'s `shuyi bench` section (`--baseline`).
+  `docs/targets/README.md`'s `shuyi bench` section (`--compare`).
   Then `pwsh -File scripts/sync-agent-skills.ps1 -Check`.
 - **An ADR** (the `write-adr` skill) amending ADR-0081: the bench is
   compared with `main`, the margin and why, the artifact over a cache,
   and the `Perf:` line.
-- **For the game:** nothing changes; `--baseline` is new and optional.
+- **For the game:** nothing changes; `--compare` is new and optional.
   No public Rust API changes (`shuyi-cli`'s bench types are
   `pub(crate)`).
 - **Either order with 3342:** if 3342 is done, compare each run's
@@ -155,24 +171,27 @@ them when it lands).
 
 **Out (do not do):**
 - Wall time: never a gate (ADR-0081).
-- The heap's peak and the packages' sizes against `main`: a follow-up
-  if a rise in them slips through; the budgets gate them today. The
-  start's instructions are compared once 3342 lands (above).
+- The web program's size: 3396 holds Hello, Grid's `.wasm` to a cap in
+  `tools/web-size.ron`. The heap's peak against `main` stays a follow-up
+  if a rise in it slips through; the budgets gate it today. The start's
+  instructions are the clause with 3342 (above).
 - Drift: many rises each under the margin. The budgets still gate the
   sum; comparing with a release's numbers is another ticket's.
 - The game's own bench and its CI: the game's.
-- Fixing 3218's cost: 3219 does it. Step 8 runs on commits before
-  3219, so either order works. Emulator counts against budgets: 3020
-  (parked).
+- Fixing 3218's cost: 3219 (done) did it. Emulator counts against
+  budgets: 3020 (parked).
 - Making counts agree across runners: a follow-up only if step 1 finds
   they don't (see the margin above).
+- Skipping the job's second run when the first one's counts equal
+  `main`'s. The second run is ADR-0081's check that one runner agrees
+  with itself, and step 1 must first show that runners agree.
 
-**Estimated size:** about 1,400 lines (code 450, tests 500, CI 120,
-docs and the ADR 330).
+**Estimated size:** about 1,150 lines (code 380, tests 400, CI 100,
+docs and the ADR 270; estimated).
 
-**Split:** past 1,000 lines, split off the older baseline (the walk
-back and the warn-only mode, step 6) into a new ticket; until it lands,
-a PR whose base's tip has no baseline only warns.
+**Split:** past 1,000 lines, split off the older baseline (step 5) into
+a new ticket, but keep the walk past docs-only commits. Without the rest,
+a PR whose base has no baseline by that walk warns and passes.
 
 ## Implementation steps
 
@@ -182,27 +201,35 @@ a PR whose base's tip has no baseline only warns.
    the largest difference per scenario in the PR and settle the margin.
 2. Read `crates/cli/src/bench.rs`, `bench/report.rs` and
    `bench/tests.rs`, and the `bench` job.
-3. `--baseline`: read the baseline report; match runs by `scenario`,
-   `on` and `one_bit`; compute changes; `rises` in the report; the
-   `Change` column and the per-frame table in the Markdown.
-4. `text-fills.bench.ron`. Check by hand that its frames fill the
-   menu's labels and help (a count in a debug run is enough).
-5. CI: upload `bench-baseline` on a push to `main`; on a pull request,
+3. `--compare`: read both reports; match runs by `scenario`, `on` and
+   `one_bit`; compute the changes and `rises`; write the JSON, the
+   `Change` column and the per-frame table.
+4. CI: upload `bench-baseline` on a push to `main`; on a pull request,
    find and download the base's tip's baseline, run `cargo shuyi bench
-   --baseline`, and check `rises` against the PR body's `Perf:` lines.
-6. The older baseline: the walk back, the code-path check, the
-   warn-only mode, the env check.
-7. The skills, the targets doc, the ADR; sync the skill loaders.
-8. Show the gate would have caught 3218: run `cargo shuyi bench` on
-   Hello, Grid at `c345aab4^` (before #476) and at `c345aab4` (#476)
-   with the first as the baseline, and put the table in the PR.
-9. The gates.
+   --compare` on it and run 1's report, and check `rises` against the PR
+   body's `Perf:` lines.
+5. The older baseline: the walk back (past docs-only commits first), the
+   warn-only mode, the env check. The job's checkout needs the history the
+   walk reads.
+6. The skills, the targets doc, the ADR; sync the skill loaders.
+7. Show the gate would have caught 3218. Check out `c345aab4^` (before
+   #476) and `c345aab4` (#476), and copy today's
+   `options-menu.bench.ron` into both if they lack it. Bench each with
+   its own CLI on one Linux machine with Valgrind (a scratch branch's CI
+   run will do). Compare the two reports with the new `--compare`. If
+   the old reports or the scenario don't read there, convert them by hand
+   and say how. If `options-menu` doesn't rise past the margin, add
+   `text-fills.bench.ron`, copy it to both and do it again. Put the table
+   in the PR.
+8. The gates.
 
 ## Acceptance criteria
 
-- [ ] With step 8's two commits, `cargo shuyi bench --baseline` lists
-      `text-fills` in `rises`, and the CI logic run on that report
-      fails without a `Perf: text-fills: …` line and passes with one.
+- [ ] On step 7's two reports, `cargo shuyi bench --compare` lists the
+      text scenario (`options-menu`, or `text-fills` if it was needed) in
+      `rises`, and the CI logic run on that answer fails without its
+      `Perf:` line and passes with one.
+- [ ] `--compare` plays no scenario and needs no Valgrind.
 - [ ] A report compared with itself has no rises and a `Change`
       column of zeros.
 - [ ] A rise of 1.5% and 30,000 instructions on `most` is a rise; 1.5%
@@ -215,6 +242,11 @@ a PR whose base's tip has no baseline only warns.
 - [ ] A pull request's `bench` job downloads `main`'s `bench-baseline`
       for its base's tip, by artifact id, and its summary names the
       baseline's commit.
+- [ ] A base tip that is an `Indexes: refresh` commit with no baseline
+      takes its parent's, and a rise against it fails as usual.
+- [ ] With the base's tip's baseline missing and a code change between it
+      and the older one, the job compares with the older one, warns naming
+      its commit, and passes.
 - [ ] The job has `contents: read` and `actions: read` only, and
       zizmor passes.
 - [ ] The PR states step 1's runner differences and the margin chosen.

@@ -116,6 +116,8 @@ None.
   (`crates/xtask/src/api.rs`), which ticket 2872's test holds equal; and
   `<crate>?/schema` in the umbrella's `schema` feature, as its `std`
   feature names `shuyi-procgen?/std` (`crates/shuyi/Cargo.toml:3,38`).
+  **Either order with 4721:** if 4721 is done, the docs.rs list is the only
+  one to edit; if not, edit the `API_CRATES` entry too.
 
 **Out (do not do):**
 - Crates with `floats: true` (`shuyi-assets`, `shuyi-ui`, the backends,

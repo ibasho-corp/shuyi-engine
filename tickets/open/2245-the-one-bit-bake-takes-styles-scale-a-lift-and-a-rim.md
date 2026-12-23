@@ -51,6 +51,19 @@ A request from the game.
    one-pixel white rim so they read against a dithered sky, its
    backdrops lightened so they stay behind the player.
 
+**The curve isn't pinned yet.** `convert`'s `style` calls std's
+`f32::powf` for each pixel, whose precision std leaves unspecified by
+platform and Rust version. Its result feeds the stretch, the rounding to
+levels and a hard compare with the Bayer rank, so a difference in the
+last bit can flip a dot. The bake promises the same file on every
+platform (`bitmap/dither.rs`'s module docs), and this ticket puts
+`convert` behind it. This is a risk read from the code: no two machines
+were compared. The other steps are add, multiply, divide, floor and
+round, which are correctly rounded.
+
+Amended 2026-12-22 (audit): the curve's power comes from `libm`, so the
+baked file is the same on every platform.
+
 ## Nick input
 
 None.
@@ -66,6 +79,9 @@ None.
   (`dx² + dy² ≤ r² + r`) becomes shown and white in every style,
   stopping at the picture's edge. Both as the game's `Lift::apply` and
   `with_rim` compute them today (read them for the exact arithmetic).
+- `style` in `convert.rs` takes its power from `libm::powf` (`libm` is a
+  dependency of `shuyi-assets` already), and skips the call when the
+  curve is exactly 1.0.
 - `ConvertSettings`, section `convert` (`#[non_exhaustive]`, every field
   defaulted, integers and strings only): `scale: (u32, u32)` (1, 1);
   `styles: Vec<ConvertStyle>` (empty: the step is off); `lift:
@@ -84,12 +100,16 @@ None.
   public, for a build script or tool that walks files itself;
   `DecodeCx::import_settings` calls it.
 - Additive: no `Breaking:` line. A game that lists the registry's
-  sections in a test sees `"convert"`. The game's PR that moves the pin
-  (game#1221) follows this one.
+  sections in a test sees `"convert"`. A `Behaviour:` line says that
+  `convert` with a curve other than 1.0 may give a few other dots, since
+  the game calls `convert` itself. The game's PR that moves the pin
+  (game#1221) follows this one and counts the dots that change in its
+  pictures.
 
 **Out (do not do):**
 - Changing `OneBitSettings`, `Dither` or `convert`'s output for any
-  existing `Method`.
+  existing `Method`, but for the last-bit change of a curve other than
+  1.0 above.
 - A game's choice of which pictures, sizes and styles (its `.meta`
   data), or a scale read from a game's own sidecar files.
 - Faster or integer-only conversion (the game's look is `convert`'s).
@@ -100,7 +120,7 @@ None.
    `import_settings.rs`, `format.rs` (`DecodeCx::import_settings`,
    `register_standard`), `pack/one_bit_tests.rs`, `cli` `bake/sheet.rs`,
    ADR-0057 and the game's `crates/content/src/playdate_images.rs`.
-2. `lift` and `with_rim`, with tests.
+2. `style`'s power from `libm`; `lift` and `with_rim`, with tests.
 3. `ConvertSettings` and its types, `methods`, `make`; registration.
 4. `Dithered` choosing `convert`; `nearest`, with `DecodeCx` on it.
 5. The book's assets chapter and `docs/` on import settings: the
@@ -119,7 +139,11 @@ None.
       styles: [(name: "a"), (name: "b", curve: 800)]))` bakes to a
       two-style file at twice its size, equal to `convert` with those
       methods; `(convert: ())` beside one file turns it off (tests).
-- [ ] A golden row for the `convert` fixture (`shuyi_assets::golden`).
+- [ ] A golden row for the `convert` fixture (`shuyi_assets::golden`),
+      with `curve: 800`, a stretch, a rounding to levels and a scale that
+      isn't whole. It passes natively and on wasm32 (CI's `determinism`
+      job).
+- [ ] No `powf` of std is left in `bitmap/convert.rs`.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] All gates in the `run-gates` skill pass.
 

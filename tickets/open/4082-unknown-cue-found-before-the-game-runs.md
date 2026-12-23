@@ -63,6 +63,14 @@ None.
 - **Either order with 4065:** if 4065 is done, its `silent_cue` finding
   reads the unknown cue from the log line this ticket writes; if not,
   nothing to do (4065 reads that line when it lands).
+- **Either order with 4547:** if 4547 is done, the nearest cue comes from
+  its public `nearest` in `shuyi-assets`; if not, use the edit distance in
+  `crates/assets/src/lang/lines.rs:310` (private today), and 4547 moves
+  this use to `nearest`.
+- **Either order with 4561:** if 4561 is done, `verify` already fails a
+  scenario whose game logged an error: add a scenario test with a cue
+  `audio.ron` lacks, and leave out the log check in the template's own
+  test; if not, keep that check, and 4561 adds the scenario test.
 
 **Out (do not do):**
 - Cues made from data at run time: 4065 finds them by playing.
@@ -88,7 +96,7 @@ None.
 - [ ] In a fixture, a misspelt literal and a misspelt `const` are each a `lint` finding with file and line that names the right cue, and a right one gives nothing.
 - [ ] A cue the game adds with `add_sound`, and a widget cue `audio.ron` lacks, give nothing.
 - [ ] A game that plays an unknown cue goes on, with one `error` line however often it plays it.
-- [ ] A new game with a misspelt cue in its first screen fails its own tests.
+- [ ] A new game with a misspelt cue in its first screen fails its own checks: its tests, or `verify` where 4561's verdict replaces the log check.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).

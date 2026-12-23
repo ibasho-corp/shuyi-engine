@@ -38,6 +38,20 @@ The gate is good: it found real gaps, `||` → `&&` and an unreached clamp
 (#278, #313). What's missing is a look before the push. `cargo mutants
 --list --in-diff` only lists mutants and runs nothing.
 
+**A cancelled run is not a shard cut off by its time limit.** GitHub
+marks a job past its limit cancelled too: that is how five weekly runs'
+shards ended at the 6-hour limit (3553's Context). The diff shards have
+`timeout-minutes: 90`. A shard cut off there has mutants nobody tested,
+so it must stay a failure. The two are told apart by the run: a newer
+push cancels the whole run (the `supersede` job of `changes.yml`,
+ADR-0226 §3), so `cancelled()` is true; a job's time limit leaves the
+run going, so it is false. This is read from the workflows, not run: the
+scratch-branch run in Acceptance proves it.
+
+Amended 2026-12-22 (audit): only a cancelled run goes quiet, a shard
+that ran out of time still fails, and the equivalent mutants' section
+shrinks to a few lines.
+
 ## Nick input
 
 None.
@@ -49,14 +63,25 @@ None.
   `cargo mutants --list --in-diff <(git diff origin/main)` (it lists,
   it runs nothing) and name, for each listed mutant in new code, the
   test assertion that kills it. Add a test for any with none.
-- A section in `run-gates`' *Mutation testing* on equivalent mutants:
-  the patterns seen (a provided default returning `None`, `Vec::new()`,
-  `false` or `()`, and a `Debug` impl), and how to exclude them in
-  `.cargo/mutants.toml` with a reason, in the same commit.
-- The `mutants (diff)` aggregator reports *cancelled* (neutral, not
-  failure) when every non-passing shard was cancelled, and so does any
-  other `*-result` aggregator in `ci.yml` (use `if: ${{ !cancelled() }}`
-  or read the shards' conclusions).
+- A few lines in `.claude/skills/run-gates/reference/mutants.md` on
+  equivalent mutants: the pattern (a provided default returning `None`,
+  `Vec::new()`, `false` or `()`, and a `Debug` impl), and that one is
+  excluded in `.cargo/mutants.toml`'s `exclude_re` with its reason, in
+  the same commit. That file already holds dozens, each with why: link
+  it, don't copy it.
+- **The result jobs go quiet only on a cancelled run.** `mutants-result`
+  (`mutants.yml`) and `codeql-result` (`codeql.yml`) use `!cancelled()`
+  in place of `always()`, so a run a newer push cancelled leaves them
+  skipped. A needed job that is `cancelled` while the run goes on still
+  fails, and the message says it ran out of time or was cancelled alone.
+  Never read a cancelled shard as neutral.
+- **`ci-result` too, if it is safe there.** It is the check `main`'s
+  ruleset can require, and GitHub counts a skipped required check as
+  passed. First check on a scratch PR what a run cancelled by hand on
+  the PR's newest head leaves; if that could count as a pass, `ci-result`
+  keeps `always()`, with a comment saying why. `crew-status` reads
+  `ci-result` as `success` on pushes to `main` only, so a skip changes
+  nothing there.
 - The aggregator writes each MISSED mutant (file, line, replacement) to
   the job summary and as an annotation on the diff.
 - **From 2053 (done):** the summary also gives the PR's counted lines
@@ -71,11 +96,9 @@ None.
 - Weakening the gate or adding `#[mutants::skip]` to pass it.
 - The game's workflow (game#0150 does it).
 
-**Either order with 3553:** 3553 files the weekly full run's missed
-mutants as a GitHub issue. If 3553 is done, list the diff run's missed
-mutants with its listing function (file, line, replacement) instead of
-writing a second one; if not, write the listing here as a function the
-weekly job can call, and 3553 uses it.
+**Either order with 3553:** if 3553 is done, there is no weekly full
+mutation run, so the listing of missed mutants serves the diff run alone;
+if not, the same: write it for the diff run.
 
 **Either order with 3547:** if 3547 is done, `mutants.yml` is a
 workflow a game calls: put the verdict step in it so the game's call
@@ -91,12 +114,12 @@ named next to it. If not, nothing to do (3740 links them).
 1. Confirm that `cargo mutants --list --in-diff FILE` runs no tests and
    builds nothing (read the cargo-mutants docs for the version pinned in
    CI), and say so in `run-gates`.
-2. Edit `.github/workflows/mutants.yml` (or wherever the diff shards and
-   their aggregator live): handle cancelled shards, and write
-   `missed.txt` lines to `$GITHUB_STEP_SUMMARY` and as `::warning
-   file=…,line=…::` annotations.
-3. Check every other aggregator job in `ci.yml` for the same
-   cancelled-is-failure pattern and fix it.
+2. Edit `mutants-result` in `.github/workflows/mutants.yml`: its `if:`
+   and its message (Scope), and write `missed.txt` lines to
+   `$GITHUB_STEP_SUMMARY` and as `::warning file=…,line=…::`
+   annotations.
+3. Change `codeql-result` the same way. Try `ci-result` on a scratch PR
+   first (Scope).
 4. Write the `run-gates` and `work-ticket` text, then run `pwsh -File
    scripts/sync-agent-skills.ps1`.
 5. Decide `site/snippets` with an ADR (`write-adr`).
@@ -104,10 +127,14 @@ named next to it. If not, nothing to do (3740 links them).
 ## Acceptance criteria
 
 - [ ] A push that cancels a running diff-mutants run leaves the older
-      run neutral, not failed (shown by a run link in the notes).
+      run's `mutants (diff)` skipped, not failed (shown by a run link in
+      the notes).
+- [ ] A shard cut off by `timeout-minutes` leaves `mutants (diff)`
+      failed, its message saying so (shown by a run on a scratch branch
+      with a one-minute limit, linked in the notes).
 - [ ] A missed mutant shows in the job summary with file and line.
-- [ ] `run-gates` has the list-before-push step and the equivalent
-      mutants section.
+- [ ] `run-gates` has the list-before-push step and the lines on
+      equivalent mutants.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] All gates in the `run-gates` skill pass.
 

@@ -7,7 +7,7 @@ tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
-blocked_by: ["2231", "2335", "2005"]
+blocked_by: ["2231", "2005"]
 nick_input: none
 completed:
 ---
@@ -44,6 +44,9 @@ replays are exact.
 `AnimState` and `step` take a plain step number, which a game counts
 from `FrameInput::ticks()`, and the toy needs no tick simulation.
 
+Amended 2026-12-22 (audit): 2335 leaves `blocked_by`, as the `Angle` it
+was wanted for came with 2139 (done).
+
 ## Nick input
 
 None.
@@ -57,8 +60,9 @@ None.
     `Formats::register_standard`, with a property test that random
     bytes never panic it;
   - **parameters**, named, each `Bool`, `Int` (`i32`), `Trigger` (used
-    up by the transition that reads it) or `Dir` (2335's `Angle`, or
-    none while still). The game sets them each step.
+    up by the transition that reads it) or `Dir` (2139's
+    `shuyi_core::Angle` (done), or none while still). The game sets them
+    each step.
   - **states**, named, each one of:
     - `Clip(clip id)`;
     - `Dirs { param, clips: [(Angle, clip id)] }`: the clip whose angle
@@ -132,9 +136,9 @@ None.
 
 ## Implementation steps
 
-1. Read ADR-0004 §3, 2231's `anim` module, 2335's `Angle` and 2364's
-   rule for marks between two times. Check whether 2364 and 2105
-   are done.
+1. Read ADR-0004 §3, 2231's `anim` module, 2139's `shuyi_core::Angle`
+   (done) and 2364's rule for marks between two times. Check whether
+   2364 and 2105 are done.
 2. Write the types and the checks, with fixtures.
 3. Write `step` and `frame`, with unit and property tests. If neither
    2364 nor 2105 is done, write `crossed` first, with its tests.

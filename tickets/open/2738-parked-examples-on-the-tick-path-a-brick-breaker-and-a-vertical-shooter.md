@@ -48,7 +48,7 @@ What it builds on:
 
 - 2139 (`Fx`, `FxVec2`), 2170 (`Arena<T>`) and 2137 (`TickSim`,
   `TickInput`, `TickRecord`, `replay` and the driver), all done;
-- 1122 (parked): `TileCollision`, `Aabb`, the broad phase,
+- 1122 (parked): `TileCollision`, its `FxRect` boxes, the broad phase,
   `Mover::move_x` and `move_y` (one pixel at a time, returning what
   they hit), `Trigger`, and the top-down controller with its numbers as
   data;
@@ -84,6 +84,8 @@ puzzle. Nothing comes from an existing game of either kind (no names,
 levels, enemy patterns or art), and nothing from Visions of Shuyi
 (`AGENTS.md` rule 4).
 
+Amended 2026-12-22 (audit): boxes are `FxRect` (2139, done), as in 1122.
+
 ## Nick input
 
 None. When it unparks is his call (above).
@@ -104,7 +106,7 @@ None. When it unparks is his call (above).
     - a hit on a two-hit brick turns its tile into a one-hit brick, and
       a brick's last hit makes its tile empty (through `TileCollision`'s
       setter if 1122 has one, rebuilt from the grid if not);
-    - the paddle is an `Aabb` moved by held `Left` and `Right`. Its
+    - the paddle is an `FxRect` moved by held `Left` and `Right`. Its
       mover stops at the walls and at the ball;
     - the ball waits on the paddle until `Confirm`, then leaves at the
       launch speed. Each step it moves with `Mover::move_x`, then
@@ -245,7 +247,7 @@ None. When it unparks is his call (above).
     shots fly straight down. If 2122 is done, a path is a `Curve` and
     foes fly it with `CurveFollower`. If not, foes fly straight lines
     between the points, and 2122 leaves them so;
-  - hits are overlaps of `Aabb`s through 1122's broad phase, or 2124's
+  - hits are overlaps of `FxRect`s through 1122's broad phase, or 2124's
     `overlap_rect` if 2124 is done. A hit ship loses a life and can't
     be hit for the next 120 steps. Three lives. `Won` when the last wave
     is cleared, `Lost` when the lives are gone;

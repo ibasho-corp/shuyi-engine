@@ -134,6 +134,18 @@ Rules it keeps (`AGENTS.md`):
 - **Debug tools only.** Nothing here acts unless `Ctx::debug_tools` is
   on.
 
+**Three pieces of work.** Part 1 (`until` and `seek`) stands alone. Part
+1b (branches, marks, `try`) builds on Part 1's `seek`. Part 2 (going
+back in a running game) builds only on done tickets, and is what 3724
+and 3281 need. If this ticket closed with Part 1 alone, 3724 would show
+as ready with nothing to build on. So the split comes first (*The split*,
+under Scope).
+
+Amended 2026-12-22 (audit): the ticket is split before any code, with
+the tickets that move to each part named; `try` also takes several lines
+in one call; and the steps `seek` replays count every frame the session
+ran.
+
 ## Nick input
 
 None.
@@ -143,9 +155,33 @@ None.
 A frame number here counts `App::frame` calls from 1, as 2518's
 `Played::frames` does.
 
+**The split, before any code** (a ticket-only PR, by the `write-ticket`
+skill). This ticket keeps Part 1. Two new tickets, After MVP, take the
+rest, each with its scope, steps, criteria, tests, an estimated size and
+its share of *For the game*:
+
+- **ticket B**, Part 1b, `blocked_by: ["2357"]`: step 5, and the clause
+  on 3469;
+- **ticket C**, Part 2, `blocked_by: []` (its blockers are done): steps
+  7 to 12, the ADR, the 36 000-frame measure, and the clause on 2097.
+
+The *From 3467* clause goes to this ticket (`seek`) and B (`try`,
+`mark`), and the *From 2905* one to C. The clause on 4334 goes with the
+measure to C, and names this ticket for `seek`; 4334's own clause names
+both. The same PR moves what names this ticket:
+
+- `blocked_by`: 3724 waits on C in place of 2357, and 3281 on C and 3724.
+  3726 adds B while its scope replays the branch the session is on;
+- the text of 3724, 3281, 3725, 2097, 2529, 2604, 3239 and 3613 names C
+  for the rewind, 3469's clause on `try` names B, 2506's clause names
+  this ticket for `--until` and `seek` and C for `DebugBack`, and 2356's
+  Out names this ticket and C;
+- `docs/ROADMAP.md`: this ticket's row, and one each for B and C. The
+  title and heading here drop "the debug view second".
+
 **In:**
 
-**Part 1, the contract (do it first).**
+**Part 1, the contract (this ticket).**
 
 - **`until` wherever 2519 plays a session record:** `run` and `scene`,
   MCP's `start`, and `frame-png` (below). The input gains
@@ -203,12 +239,34 @@ A frame number here counts `App::frame` calls from 1, as 2518's
   - for a session started from options, which runs on `Harness::new`
     and `App::frame_after` and is never recorded (2518 records only
     `App::frame` drivers), it replays the steps the session ran, which
-    the host keeps in order in `Live` (each `step`'s script and idle
-    frames).
-    `frame` must be a frame where an earlier `start` or `step` answer
-    ended; another frame is an error that lists those frames;
+    the host keeps in order in `Live`: one entry for each call that
+    moved the game, with the script it played and the number of frames
+    it ran after it. Three things in today's host
+    (`crates/cli/src/mcp/host.rs`) move the game and are easy to miss:
+    an `until` runs a number of frames that depends on the scene
+    (`run_until`), so keep the number, never the condition; `frame_png`
+    with `every` idles the game between its cells; and a step that
+    can't play still played what came before it, so keep that and that
+    it stopped.
+    `frame` must be a frame where an earlier answer of one of those
+    calls ended; another frame is an error that lists those frames;
   - the next `step` plays on from there: a branch. A frame past the
     last one run is an error.
+- The schemas regenerated, their line added to
+  `crates/cli/schemas/versions.json`, and `docs/contract.md` says what
+  `--until` and `seek` do. `contract::VERSION`
+  (`crates/cli/src/contract.rs`) rises only if `cargo xtask contract`
+  finds a break (ADR-0150). Ticket B does the same for its tools.
+- **Either order with 3726:** if 3726 is done, `Live` already keeps the
+  session's trail (each script, whether it stopped, the frames run after
+  it with `until`'s and `frame_png`'s counted, and each frame's hash):
+  build `seek` on it, and ticket B its branches, and make `start` with
+  `replay: true` replay the branch the session is on, to the step it
+  stands on; if not, keep the steps with those same frames counted, and
+  3726 extends that list.
+
+**Part 1b, branches and what-ifs over MCP (ticket B).**
+
 - **Marks, kept branches, a what-if and the history** (added
   2026-11-28 from the analysis of other engines: Arcane's TAS session
   with `save`/`load`/`branch()` and its `simulate_action`, Vitric's
@@ -218,8 +276,8 @@ A frame number here counts `App::frame` calls from 1, as 2518's
   `session.<tool>.*.json`; none works over the link (refused with
   `SH0001`, as `reset` is):
   - **Kept branches.** A seek no longer drops the steps after its
-    frame. `Live` holds a tree of steps (each node a `step`'s script
-    and idle frames, its parent and its end frame). `seek` and `step`
+    frame. `Live` holds a tree of Part 1's entries (each node an entry,
+    its parent and its end frame). `seek` and `step`
     answer `branch` (its id, counted from 0 in the order made). At
     most 256 kept branches: past that, the oldest one no mark names is
     dropped, with a limit line saying so.
@@ -236,19 +294,24 @@ A frame number here counts `App::frame` calls from 1, as 2518's
     hash (`shuyi_core::state_hash` of the scene's data) differs from
     the one before fails the answer and names the first frame that
     differs: a determinism bug.
+  - **`try` with several lines:** `lines: [{ name, script, frames }]`, 1
+    to 16 of them, in place of `script` and `frames`. Each starts from
+    the same frame, one after another, with the return and its hash
+    check between them. The answer is one row a line, in the order
+    given, with its `name`, `top_screen` and frame. `read`, a list of
+    JSON Pointers (`scene --path`'s rule and its `SH0005`, through
+    `at_pointer`), puts those values in each row; without it each row
+    has the whole scene. A line that can't play or panics fails its own
+    row. The point is one answer with the values asked for, in place of
+    several whole scenes. A search toward a goal is 3476's.
   - **`steps { branch }`** answers that branch's steps from the start
     as one `Script`, in the JSON `run --script` reads, so a line found
     by hand becomes a test's script or a scenario (3475) in one call.
   - **`history`** answers each `start`, `step`, `seek` and `try` since
     `start`, in order, with its frame before and after, its input and
     its branch (a `try` with `kept: false`), and the marks.
-- The schemas regenerated, their line added to
-  `crates/cli/schemas/versions.json`, and `docs/contract.md` says what
-  `--until` and `seek` do. `contract::VERSION`
-  (`crates/cli/src/contract.rs`) rises only if `cargo xtask contract`
-  finds a break (ADR-0150).
 
-**Part 2, going back in a running game (second).**
+**Part 2, going back in a running game (ticket C).**
 
 - **`Start::rerunnable(card, look, load: impl Fn(Setup) ->
   Result<Game<G>, String> + 'static)`**, beside `Start::new`:
@@ -382,8 +445,15 @@ A frame number here counts `App::frame` calls from 1, as 2518's
   10-minute session of the toy's grid game (36 000 frames recorded with
   `Harness::start_recording`, a key every second), headless. Run it once
   with `cargo test -p shuyi-platform --release -- --ignored`, and write
-  the number in the PR and the `rewind` module's docs. If it is over
-  1 s, write a ticket for keyframes; don't build them here.
+  the number in the PR and the `rewind` module's docs. Time updating and
+  drawing apart: 2905 measured 6.8 to 7.0 s in `dev` and 0.7 to 1.4 s in
+  `release` for a 10-minute record of the template's game, without that
+  split. If the replay is over 1 s, playing it undrawn (4334) comes
+  before a ticket for keyframes; don't build keyframes here.
+- **Either order with 4334:** if 4334 is done and kept its
+  `Harness::draw_every_frame`, `seek` and the rewind turn it off for the
+  replay, and the measure is taken that way; if not, nothing to do (4334
+  does it in `seek` and the rewind when it lands).
 - **The ADR.** A short new ADR (the `write-adr` skill, the next free
   number, with its row in `docs/adr/README.md`) that links 2315's
   debug-view ADR, 2518's session-record ADR and ADR-0024 §6. It records:
@@ -399,7 +469,7 @@ A frame number here counts `App::frame` calls from 1, as 2518's
   game's PR that moves the pin follows.
 
 - **From 3467 (done):** the session's answers carry `run` and take `answer: "new"` and `expect`. Build on it, with no second copy: `seek` (and its `try`, `mark`) take `expect` (`crates/cli/src/mcp/news.rs`'s `moved`; the server checks `expect.run`, `Server::moved` in `crates/cli/src/mcp/server.rs`), a `seek` rises the server's `run` as a `reset` does, and it sets the host's cursors (`Live::carried`, a `Carried` in `news.rs`) back to a fresh `Carried::default()`, so the next `"new"` answer carries the whole scene.
-- **Either order with 3469** (A step waits until a condition, checks what must be true, and watches values change frame by frame; game events get their frames; a dry run checks it all first; written 2026-11-28 from the analysis of other engines): 3469 builds beside this ticket and its scope says what it takes from here. If 3469 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3469 does its part when it lands).
+- **Either order with 3469** (A step waits until a condition and checks what must be true, in `run`, `scene` and scenarios too; a dry run checks it all first): 3469 builds beside this ticket and its scope says what it takes from here. If 3469 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3469 does its part when it lands).
 
 **Out (do not do):**
 - snapshots of `App`'s state, and keyframes (a ticket only if the
@@ -439,32 +509,41 @@ A frame number here counts `App::frame` calls from 1, as 2518's
    the contract's tests.
 3. Add `--session`, `--any-stamp` and `--until` to `frame-png`, with
    `GameTools::frame_from_session` if step 1 found it is needed.
-4. Add MCP `seek` and its stdio test.
-4b. Add the kept branches, `mark`, `try`, `steps` and `history` to the host (`crates/cli/src/mcp/host.rs`): the tree of steps and the marks live in `Live` beside the steps `seek` replays; `try` is `step`, then the `seek` path back, comparing the scene data's `state_hash` before and after. Regenerate the schemas and add the `versions.json` line. If Part 1 runs past its Split, these tools go to a follow-up ticket first.
-5. Regenerate the schemas, add their line to
-   `crates/cli/schemas/versions.json`, and update `docs/contract.md`;
-   raise `VERSION` only if `cargo xtask contract` finds a break.
-6. Add `Start::rerunnable` and `before_each_load`. Move `shuyi-app`,
+4. Add MCP `seek` and its stdio test. Then regenerate the schemas, add
+   their line to `crates/cli/schemas/versions.json`, and update
+   `docs/contract.md`; raise `VERSION` only if `cargo xtask contract`
+   finds a break.
+5. (Ticket B) Add the kept branches, `mark`, `try`, `steps` and
+   `history` to the host (`crates/cli/src/mcp/host.rs`): the tree and
+   the marks live in `Live` in place of the flat list `seek` replays;
+   `try` is `step`, then the `seek` path back, comparing the scene
+   data's `state_hash` before and after. Then the schemas and the docs,
+   as in step 4.
+6. Run the gates (each ticket).
+
+Ticket C's steps:
+
+7. Add `Start::rerunnable` and `before_each_load`. Move `shuyi-app`,
    `hello_grid::start()`, the grid template and `BasicGame::start` onto
    them. Format the templates as CI's template job checks them
    (`cargo fmt --all` doesn't reach `templates/`).
-7. Add `UiAction::DebugBack` to `UiAction`'s `ActionSet` impl, the
+8. Add `UiAction::DebugBack` to `UiAction`'s `ActionSet` impl, the
    sample keymap, the toy and every match.
-8. Add `Rewind`, `Game::take_rewind`, `Game::last_frame_updated`, the
+9. Add `Rewind`, `Game::take_rewind`, `Game::last_frame_updated`, the
    two `DebugView` fields and the "Debug view" rows.
-9. Write `app/rewind.rs`: the target, the refusals, the replay, the
-   swap with `App::branch_here`, and the branch with its mark in 2518's
-   `FrameRecord` and `Playback`. Call it from `App::frame`.
-10. Time the replay and write the number down.
-11. Write the ADR.
-12. Run the gates. Parts 1 and 2 together may pass about 600 changed
-    lines (schemas and snapshots aside). If the diff will, open the PR
-    after step 5 with Part 1 only, write steps 6 to 11 and Part 2's
-    criteria and tests as a ticket of their own (the `write-ticket`
-    skill: After MVP, blocked by this ticket's blockers), and say so in
-    the completion notes.
+10. Write `app/rewind.rs`: the target, the refusals, the replay, the
+    swap with `App::branch_here`, and the branch with its mark in 2518's
+    `FrameRecord` and `Playback`. Call it from `App::frame`.
+11. Time the replay and write the number down.
+12. Write the ADR.
 
 ## Acceptance criteria
+
+The split:
+
+- [ ] Tickets B and C are in `tickets/open/`, the tickets listed in *The
+      split* name them, and `cargo xtask tickets ready --all` shows 3724
+      waiting on C.
 
 Part 1:
 
@@ -484,6 +563,18 @@ Part 1:
       again gives the snapshot seen at 600; other input gives a branch;
       a seek to a frame no answer ended on, or past the last frame, is
       an error.
+- [ ] MCP, a session from options that ran a `step` with an `until`, a
+      `frame_png` with `every` and `count`, then another `step`: a
+      `seek` to that last frame answers its frame and its snapshot.
+- [ ] MCP, a session from Hello, Grid's golden session (2519): `seek N`
+      for an N inside it answers with the snapshot that
+      `run --session <file> --until N` gives.
+- [ ] The schemas have their line in `versions.json`, and
+      `contract::VERSION` rose only for a break (`cargo xtask contract`
+      passes).
+
+Part 1b (ticket B):
+
 - [ ] MCP on Hello, Grid from `--stage --seed 0`: `mark start`, `step` 3
       moves, `try` 2 more, then `scene` answers the data it answered
       before the `try`; `history` lists the four calls in order, the
@@ -493,14 +584,12 @@ Part 1:
       the first script again: the answer equals the first one at 600,
       and both branches are listed. `steps {branch: 1}` answers a script
       whose `run --script` gives that branch's last snapshot.
-- [ ] MCP, a session from Hello, Grid's golden session (2519): `seek N`
-      for an N inside it answers with the snapshot that
-      `run --session <file> --until N` gives.
-- [ ] The schemas have their line in `versions.json`, and
-      `contract::VERSION` rose only for a break (`cargo xtask contract`
-      passes).
+- [ ] MCP: a `try` of three `lines` answers the scenes that three `try`
+      calls of one script each answer, in order, and the session's state
+      hash is as before. With `read: ["/hero/x"]` each row holds that
+      value and no scene. A line with a bad key fails its row alone.
 
-Part 2:
+Part 2 (ticket C):
 
 - [ ] An `App` test on the `HeadlessPlatform`, recording with
       `App::record` from a rerunnable start: the toy's grid game runs
@@ -528,7 +617,7 @@ Part 2:
       docs.
 - [ ] The ADR is written and listed in `docs/adr/README.md`.
 
-Both parts:
+Each part:
 
 - [ ] All gates in the `run-gates` skill pass.
 

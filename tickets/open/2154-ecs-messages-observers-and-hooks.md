@@ -48,6 +48,9 @@ order. ADR-0189 wins where it differs from this ticket's shape.
 schedule run in it; if not, they hold in the serial schedule alone, and
 4256's property test adds two systems that write messages.
 
+Amended 2026-12-22 (audit): an event type is registered by name, with no
+derive.
+
 ## Nick input
 
 None.
@@ -75,11 +78,12 @@ None.
   globally or on one entity. `Commands::trigger(event)` and
   `trigger_on(entity, event)` queue the event. The queue drains
   breadth first at a fixed point inside the command or step; observers
-  of one event run in registration order. An event marked
-  `#[event(propagate = ChildOf)]` travels up 2153's relation until an
-  observer stops it. A depth cap (default 64, set per world) turns a
-  loop of triggers into `ObserverError::DepthExceeded` instead of a
-  hang.
+  of one event run in registration order. An event type is registered by
+  name, `world.register_event::<E>("name")`, with no derive (ADR-0189
+  §2). One registered with `.propagate::<ChildOf>()` travels up 2153's
+  relation until an observer stops it. A depth cap (default 64, set per
+  world) turns a loop of triggers into `ObserverError::DepthExceeded`
+  instead of a hang.
 - **Into the game's events:** 2108's `EcsRules` and `EcsTickSim` may
   name one message type whose messages become the command's or the
   step's `Vec<Event>` (`TurnRules`, `TickSim`; ADR-0189 §8's step 6).

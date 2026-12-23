@@ -1,6 +1,6 @@
 ---
 id: "3276"
-title: "Save slots for every game: numbered and named slots under a profile, an autosave slot, a header read without the save, a slots screen to save, load and delete, and Continue on the template's title"
+title: "Save slots for every game: numbered slots under a profile, an autosave slot, a header read without the save, the slot written last known without a clock, and a slots screen to save, load and delete"
 type: feature
 milestone: After MVP
 tier: 2
@@ -34,6 +34,17 @@ So every game that has more than one save writes its own slot list, its own
 screen planned is the visual novel's (2724, parked). A tactics game, an RPG, a
 farming game and a roguelike's run-in-progress all want the same thing.
 
+**"Newest" is the slot written last,** not the one played longest. A player
+with a long save in slot 1 who starts a new game and saves it in slot 2 wants
+Continue to open slot 2. No clock is needed to know it: each write takes the
+next number.
+
+**A slot is two keys, so a power cut can fall between them.** Either a save
+has no header, or a new save sits under its old header, whose label and
+number are then the older save's. Both must be told, not shown as true.
+
+Amended 2026-12-22 (audit): `newest()` is the slot written last, a header names the save it belongs to, the title's Continue is 3611's alone, and `BasicGame` gets no autosave (it has no save hook to put it in).
+
 ## Nick input
 
 None.
@@ -46,22 +57,25 @@ None.
   - slots `Slot::Numbered(u8)` (1 to a count the game sets, at most 99) and
     `Slot::Auto`; keys `save-<n>` and `save-auto` under the profile's prefix;
   - each slot is two keys: the save and a small header `SlotHeader { version,
-    label: TextKey + args, played_steps: u64, saved_at: Option<WallTime> }`
-    (RON), so the list reads headers only;
+    label: TextKey + args, played_steps: u64, saved_at: Option<WallTime>,
+    written: u64, save: StateHash }` (RON), so the list reads headers only;
+  - `write` fills `written`, one past the highest of the listed headers, and
+    `save`, the `state_hash` of the save's text. It writes the save first and
+    the header after it;
   - `list()` answers every slot with its header or `Empty`, or `Unreadable`
-    with the reason (a damaged header never hides the others), or
-    `OtherVersion(v)` (from `SaveHeader`, so the screen can say "made by
-    another version");
-  - `write(slot, &save, header)`, `read(slot)`, `delete(slot)`,
-    `newest()` (by `played_steps`, then slot order, never by wall time, so a
-    test is the same on every machine);
+    with the reason (a damaged header, or a save with no header, never hides
+    the others), or `OtherVersion(v)` (from `SaveHeader`, so the screen can
+    say "made by another version");
+  - `write(slot, &save, header)`, `read(slot)`, `delete(slot)`, and
+    `newest()`, the slot of the highest `written`: the same on every machine;
+  - `read(slot)` compares the save with the header's `save`. When they
+    differ, the save is whole and loads, and the answer says its header is
+    an older one's;
   - `saved_at` is filled by `shuyi-app` from the wall clock and left `None`
     by the Harness and the headless backend, so no clock enters the rules
     (AGENTS.md rule 5);
 - **Autosave:** `SaveSlots::autosave(&save, header)` writes `Slot::Auto`; the
-  game calls it where it wants (a turn's end, a room change). `BasicGame`
-  (`crates/ui/src/basic.rs`) gets an opt-in `autosave_every(turns)` for turn
-  games through its existing save hook.
+  game calls it where it wants (a turn's end, a room change).
 - **A slots screen** `shuyi_ui::screens::SaveSlotsScreen` in `Save` and `Load`
   modes: a list (the existing `ListCursor`) of slots with label, played time
   and saved time when known; delete asks with the question widget (2309); an
@@ -69,10 +83,6 @@ None.
   only (AGENTS.md rule 8), its text keys get built-in English (either order
   with 2351: if 2351 is done, add the keys to its table; if not, nothing to
   do, 2351 collects every engine key when it lands).
-- **The template's title** (base part): a "Continue" entry when
-  `newest()` is a slot, loading it; "Load" opens the screen. Within the
-  template line cap (`cargo xtask template-lines --check`): the code is in the
-  engine, the template only lists the entries.
 - Scene data (2581): the slots screen's view is plain data the `scene`
   operation reads (slot rows, cursor), so a test reads the scene, not cells
   (AGENTS.md rule 9).
@@ -91,27 +101,31 @@ None.
 - New public types are `#[non_exhaustive]` with constructors (ADR-0039).
 
 **Out (do not do):**
-- Thumbnails of the frame in a slot (a follow-up once 3264 draws a frame into
-  a picture).
+- Continue and Load on a title, the template's or the engine's (3611 does
+  it).
+- An autosave every so many turns in `BasicGame`
+  (`crates/platform/src/basic.rs`): it knows neither turns nor saves.
+- Thumbnails of the frame in a slot.
 - Cloud saves (2607, 3037, parked).
-- The visual novel's pages of slots (2724, parked; it may build on this).
+- The visual novel's use of the slots (2724 does it: it stores its saves
+  through `SaveSlots`, and adds an optional picture per row, pages, an
+  overwrite question and, if `Slot` has none, a quick slot).
 
-**Estimated size:** about 1,300 lines (code 600, tests 500, docs 200).
+**Estimated size:** about 1,150 lines (code 500, tests 480, docs 170).
 
-**Split:** past 1,000 lines, split off the slots screen and the template's
-Continue into a new ticket; `SaveSlots` and autosave stay here.
+**Split:** past 1,000 lines, split off the slots screen into a new ticket;
+`SaveSlots` and autosave stay here.
 
 ## Implementation steps
 
 1. Read `crates/ui/src/storage.rs`, `storage/bundle.rs`, `profiles.rs`,
-   `crates/core/src/save.rs`, `basic.rs`, and 2110's ticket.
+   `crates/core/src/save.rs` and `hash.rs`, and 2110's ticket.
 2. `crates/ui/src/saves.rs`: `Slot`, `SlotHeader`, `SlotState`, `SaveSlots`
-   and its errors (each a problem code in `crates/cli/src/contract/codes`
-   if surfaced through `check` or the contract).
-3. Autosave and `BasicGame::autosave_every`.
-4. `SaveSlotsScreen` with its view data and both modes.
-5. The base part's title entries.
-6. Docs: `docs/modules.md`, the book's saves chapter, the `shuyi-screen`
+   with autosave, and its errors (each a problem code in
+   `crates/cli/src/contract/codes` if surfaced through `check` or the
+   contract).
+3. `SaveSlotsScreen` with its view data and both modes.
+4. Docs: `docs/modules.md`, the book's saves chapter, the `shuyi-screen`
    skill, a cookbook entry (2786: either order; if 2786 is done add an entry,
    if not nothing to do, 2786 lists modules when it lands).
 
@@ -121,9 +135,11 @@ Continue into a new ticket; `SaveSlots` and autosave stay here.
       without reading a save body.
 - [ ] A slot with a damaged header is `Unreadable` and the others still list.
 - [ ] A slot of another version is listed and refused on load with its version.
-- [ ] `newest()` is the same under the Harness on every platform (no clock).
-- [ ] The template's title shows Continue only when a slot exists, and it
-      loads the newest.
+- [ ] Slot 1 written at 100,000 played steps and then slot 2 at 500:
+      `newest()` is slot 2. Slot 1 written again: it is slot 1.
+- [ ] A power cut between a slot's two writes: a first write leaves a slot
+      that `list()` calls `Unreadable` and `read` still loads. A second one
+      loads the new save, and `read` says the header is an older one's.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
@@ -131,11 +147,12 @@ Continue into a new ticket; `SaveSlots` and autosave stay here.
 
 ## Tests required
 
-- Unit: keys per profile; header round trip; ordering of `newest()`.
+- Unit: keys per profile; header round trip; `written` across slots, the
+  autosave and a deleted slot.
 - Property: any sequence of write/delete/read over a faulty storage
   (`storage/faulty.rs`) leaves `list()` consistent with the last writes.
 - Snapshot / integration: the screen's scene data in both modes; a power cut
-  (3045's suite) between the save and its header never shows a header with
-  no save.
+  (3045's suite) between the save and its header, on a first write and over
+  an older save.
 
 ## Completion notes

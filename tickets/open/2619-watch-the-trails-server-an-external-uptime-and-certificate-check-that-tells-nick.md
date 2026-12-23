@@ -34,6 +34,13 @@ against the egress budget. Use the field names 2616 documents in
 `crates/server/src/lib.rs`, and those 2640 adds (the egress and the
 certificate's load).
 
+A `503` from `/healthz` is not a lost VM: the server answers it with the
+body `shutting-down` while it stops, and with `budget` when the month's
+egress is spent and only new players are refused (2640).
+
+Amended 2026-12-22 (audit): a `503` has a result of its own, apart from
+"unreachable", and a healthy run may read the open issue.
+
 ## Nick input
 
 None.
@@ -50,7 +57,10 @@ None.
 - **`scripts/server-watch.sh`**, which the workflow runs:
   - It reads the address from `site/static/trails/server.ron` (2618),
     with `wss://<ip>/play` giving `https://<ip>`.
-  - **Health:** `GET https://<ip>/healthz` answers 200 within 10 s.
+  - **Health:** `GET https://<ip>/healthz` within 10 s has three
+    results: `ok` (200), `refusing` (any other answer, its status and
+    body kept) and `unreachable` (no answer, a TLS failure or a
+    timeout). Only the first is healthy.
   - **Stats:** `/stats` parses with `jq`. Rooms are at most 10, and the
     bytes sent this month are under 80% of the egress budget.
   - **Certificate:** read its expiry with `openssl s_client -connect
@@ -63,20 +73,31 @@ None.
 - **On a failure**, it opens one issue labelled `server-down`, assigned
   to `Zafnok` so GitHub emails Nick, or updates the one already open.
   - The issue names the failing check and the time.
-  - It keeps a line `Failures in a row: N` in its body, updated each
-    run. That is the only state the job needs.
+  - It keeps two lines in its body, updated each run: `Failures in a
+    row: N` and `Unreachable in a row: N` (0 after a run that got an
+    answer). They are the only state the job needs.
   - From the second unreachable run in a row, the body says the VM may
     be stopped or reclaimed, and to rebuild it with
     `deploy/trails/README.md` (2618).
+  - `503 budget` says that the month's egress is spent, that new players
+    are refused until the 1st (UTC), and that nothing needs rebuilding.
+    Another refusal names its status and body.
   - A certificate under 3 days says to check renewal (`certbot renew
     --dry-run` on the VM, and the runbook's renewal section).
   - Egress over 80% says that new players will be refused at 100%.
 - **When healthy again**, it closes the issue with a comment saying how
-  long it was down.
+  long it was failing. To know, each healthy run reads the list of open
+  `server-down` issues, and writes nothing when there is none.
 - **Weekly:** the first run after Monday 00:00 UTC writes rooms, humans
   and egress this month to the job summary, and never opens an issue
   for it.
 - **The `server-down` label**, created with `gh label create`.
+- **Either order with 4707:** if 4707 is done, the issue is opened,
+  updated and closed through `scripts/keep-issue.sh`. The script has no
+  option for an assignee, so the workflow assigns `Zafnok` after the
+  call. It reads the open issue's two counts before the call, and posts
+  the "how long" comment itself before the close; if not, write the `gh
+  issue` calls in this workflow, and nothing more.
 - **The runbook:** a section in `deploy/trails/README.md` (2618) on the
   watch.
   - GitHub disables a scheduled workflow after 60 days with no activity
@@ -110,11 +131,12 @@ fixture and CI steps 60, runbook 20).
      -subj "/CN=127.0.0.1" -addext "subjectAltName=IP:127.0.0.1"`, with
      `-days 30` for a healthy one and `-days 1` for an expiring one.
 3. Add the dry-run cases to the `deploy-scripts` job (2618): healthy,
-   down (nothing listening), expiring (the 1-day certificate) and egress
-   over 80%.
+   down (nothing listening), `503 budget`, `503 shutting-down`,
+   expiring (the 1-day certificate) and egress over 80%.
 4. Write `.github/workflows/server-watch.yml`. It calls the script, then
-   opens, updates or closes the issue with `gh issue` and
-   `GH_TOKEN: ${{ github.token }}`.
+   opens, updates or closes the issue with `GH_TOKEN: ${{ github.token }}`,
+   through `scripts/keep-issue.sh` where that script exists and with
+   `gh issue` otherwise (Scope).
 5. Create the `server-down` label.
 6. Add the watch section to `deploy/trails/README.md`.
 7. Verify against the live server, as the acceptance criteria say.
@@ -130,8 +152,10 @@ fixture and CI steps 60, runbook 20).
 - [ ] In dry-run mode, a certificate under 3 days from expiry is
       flagged and a 30-day one is not.
 - [ ] In dry-run mode, egress over 80% of the budget is flagged.
-- [ ] A healthy run leaves no issue open and makes no API call to
-      issues.
+- [ ] In dry-run mode, `503 budget` and `503 shutting-down` are failures
+      whose text names the body and holds no rebuild hint.
+- [ ] A healthy run with no open `server-down` issue makes one read of
+      issues and no write; with one open, it closes it.
 - [ ] zizmor passes with no new ignore, and the workflow's permissions
       are `contents: read` and `issues: write` only.
 - [ ] The runbook has the watch section, with how to re-enable the
@@ -145,9 +169,9 @@ fixture and CI steps 60, runbook 20).
 ## Tests required
 
 - In CI, the script's dry-run mode runs against the fixture, plain and
-  over TLS, started in the job: healthy, down, an expiring certificate
-  and egress over 80%. Each asserts the action printed and the exit
-  code.
+  over TLS, started in the job: healthy, down, the two `503`s, an
+  expiring certificate and egress over 80%. Each asserts the action
+  printed and the exit code.
 - shellcheck over `scripts/server-watch.sh`.
 - Manual, recorded in the completion notes: the open, update and close
   against the live server.

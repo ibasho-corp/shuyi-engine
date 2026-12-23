@@ -34,7 +34,7 @@ editing, and none with a caret or a clipboard:
   is inline in the screen (`type_number`, line 875: `push` and `pop`, at most
   `MAX_DIGITS` = 3).
 - The dialogue preview's go-to-line box (`crates/ui/src/dialogue/preview.rs`,
-  `type_line`, line 644; from 2586, done) is a third copy: digits only,
+  `type_line`, line 744; from 2586, done) is a third copy: digits only,
   at most 6, `push` and `pop`.
 - 2356 (open) plans a fourth: the debug console's input line, "as in
   `NameBox::handle`" (its step on `ConsoleScreen`).
@@ -68,6 +68,10 @@ Rule 8: no game action is bound to these keys; they are a text box's
 own fixed keys, like `Enter` and `Backspace` today, and the platform's
 own shortcuts, like the fullscreen shortcut in `crates/app/src/keys.rs`
 (`fullscreen_shortcut`).
+
+Amended 2026-12-22 (audit): the go-to-line box keeps 4601's rule that
+typed keys are the box's, not the frame's actions, and chat's box is
+3272's, on `TextField`.
 
 ## Nick input
 
@@ -175,6 +179,15 @@ None.
      Cancel) and its click outside stay on the box this ticket gives the
      volume row; if not, nothing to do (4134 builds them on that box
      when it lands).
+   - **Either order with 4601:** if 4601 is done, the go-to-line box
+     takes Confirm and Cancel from the frame's actions only when no key
+     went down, and the cursor's steps only when no text was typed: keep
+     that rule and its Harness test when the box moves onto `TextField`.
+     If not, add both here. Why: the template, the examples and the
+     tutorial bind Cancel to `Backspace` and `x`, and `type_line`
+     (`crates/ui/src/dialogue/preview.rs`, lines 744-753) reads actions
+     first, so Backspace closes the box. The existing tests send chords
+     with no actions, so "its tests pass unchanged" keeps the bug.
 7. **Either order with 2356:** if 2356 is done, its console's input
    line becomes a `TextField` (printable ASCII, at most 120 characters,
    not `end_only`), and its own `push` and `pop` go; if not, nothing to
@@ -227,8 +240,8 @@ engine's `name_entry` (`crates/ui/src/widgets/mod.rs`). So:
   `Backspace` and `Escape` (`text_key_names`).
 - Copy and paste on a pad, or a system keyboard's paste (2380's
   `TextAsk`): there is no field typing there.
-- Building chat's box (1149, parked) or the editor's inspector boxes
-  (2507, parked): neither exists yet.
+- Building chat's box (3272 does it, on `TextField`) or the editor's
+  inspector boxes (2507, parked).
 - A `TextField` widget in `.ui.ron`: 2330's widget list is its own.
 
 **Estimated size:** about 1,400 lines (code 650, tests 550, docs 200).
@@ -317,6 +330,9 @@ field then takes the chord edit keys only.
 - [ ] The name grid, the volume box's pad stepping and the go-to-line
       box's stepping behave as before (their existing tests pass
       unchanged).
+- [ ] In the go-to-line box, a Harness test with the template's keymap
+      presses real keys: `1`, `2`, `Backspace` leave `1` in the box,
+      still open.
 - [ ] The ADR is written and listed in `docs/adr/README.md`.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] All gates in the `run-gates` skill pass.

@@ -147,7 +147,9 @@ None.
   `format/builtin_tests.rs`, and a golden row in
   `crates/assets/tests/golden/formats.ron` (`stat defs: stats`,
   `item kinds: item-kinds`), checked on wasm32 by CI's `determinism`
-  job.
+  job. The structs of `stats.ron` and `item-kinds.ron` are public, so
+  another format can hold one as a field (2745's `sheet.ron`, 2746's
+  `items.ron`).
 - **Public types** (ADR-0039): `StatDefs`, `ItemKinds`, `Stats`,
   `Container`, `EffectDef` and the files' structs may grow: each is
   `#[non_exhaustive]` with a constructor. `Op`, `Most`, `Capacity`,

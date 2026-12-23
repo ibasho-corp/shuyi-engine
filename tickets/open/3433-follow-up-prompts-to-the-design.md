@@ -38,16 +38,20 @@ The north star (`docs/ROADMAP.md`, *The north star*) reads two of its
 targets from this ticket's columns: the Shuyi arm's median `follow_ups`
 and `minutes_to_design`, the lowest of all arms on every brief.
 
+Amended 2026-12-22 (audit): Nick is asked whether one round may run, in
+runs and hours, not for a token budget.
+
 ## Nick input
 
-**Decision**, in one `ask-nick` round, with the cost from 3432's first
-round:
+**Decision**, in one `ask-nick` round, with the runs and hours of 3432's
+first round:
 
 1. **The cap on follow-ups** (proposed: five), after which a run is
    "not done".
-2. **What a round may spend:** a run now costs up to its cap of turns,
-   each with a player's turn. Offer: the same rounds as 3432 with the
-   cap; or follow-ups only for k = 1.
+2. **May this one round run?** On his Claude plan, by hand, never on a
+   schedule (D-2026-12-14.14); another round asks again (D-2026-12-21.5).
+   Say how many runs and hours it is; ask for no token budget
+   (D-2026-11-28.41).
 
 His answers go in `docs/decisions.md` and `evals/bench/bench.ron`.
 
@@ -112,8 +116,8 @@ new columns into a new ticket, keeping `follow_ups` and
 
 ## Implementation steps
 
-1. Ask Nick (`ask-nick`) with the estimate from 3432's round; record his
-   answers.
+1. Ask Nick (`ask-nick`) with the runs and hours of 3432's round; record
+   his answers.
 2. Write the player's second answer and the prompt checks, with tests
    on made-up answers.
 3. Write the loop on 2525's run code, resuming the session, with a fake

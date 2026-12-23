@@ -100,6 +100,12 @@ None.
   `play.ron` (`include_str!("../../../play.ron")`, as the grid test
   does) and fails, printing the line to write, when its winning
   scenario's steps aren't level 1's solved line.
+- **The eval's box pusher:** if `evals/tasks/box-pushing.ron` lists the
+  play guide's scenarios under `unmeasured` with 2881, take that entry out
+  and add `Verify` to its `checks` in this PR (the eval's tests fail when
+  a ticket named there is done). If the task has no such entry, nothing to
+  do (4567 adds the check). Its reference is `site/tutorial/10-ship`, which
+  has no `play.ron` today.
 - **Either order with 3428:** if 3428 is done, chapter 10
   (`10-ship.md`) gets a line naming `cargo shuyi verify --complete`, the
   check of the ship bar that the play guide feeds; if not, nothing to do

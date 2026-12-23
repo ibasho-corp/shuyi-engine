@@ -1,6 +1,6 @@
 ---
 id: "3909"
-title: "Coverage runs beside `web-render` again: the SonarCloud scan is a short job of its own that reads both coverage files"
+title: "Coverage runs beside `web-render` again: the SonarCloud scan is a short job of its own that reads the three coverage files"
 type: infra
 milestone: After MVP
 model: sonnet-5.6 / gpt-6.1-terra
@@ -15,26 +15,34 @@ completed:
 
 ## Context
 
-The retro of PRs #720–#830 (2026-12-04) found that #826 (ticket 3598,
-the web shell's JS coverage) made `coverage` wait for `web-render`.
-`.github/workflows/ci.yml:1773` now reads `needs: [changes,
-web-render]` (`ci.yml:1881` on 2026-12-14), because the job's SonarCloud
-scan reads the JS coverage that `web-render` uploads (`js-coverage`,
-`ci.yml:676` on 2026-12-14). The scan is one
-step. The `cargo llvm-cov` run before it, which takes 11 to 20 minutes,
-waits for `web-render` too, though it needs nothing from it.
+CI's `coverage` job (`.github/workflows/ci.yml:2117`) has `needs:
+[changes, web-render, xtask-tests]`. Only its last step, the SonarCloud
+scan, needs those two jobs: it reads the web shell's JS coverage
+(`js-coverage`, from `web-render`, 3598) and xtask's (`xtask-coverage`,
+from `xtask-tests`' Linux leg, 4240). The `cargo llvm-cov` run before it
+needs nothing from them, and waits all the same. `sonar-project.properties`
+names the three files the scan reads: `lcov.info`, `xtask.lcov` and
+`target/web-check/js-coverage.lcov`.
 
-These are CI's two longest code jobs. `tools/ci-jobs.ron` gives
-`web-render` 1657 seconds (line 51) and `coverage` 671 (line 26). On
-#826's own run, `web-render` ran 06:36:16–07:01:52 UTC on 2026-12-04, and
-`coverage` started at 07:01:55 and ended at 07:21:46. On that run, the
-critical path went from about 26 minutes (`web-render` alone) to about
-46. #775 (3593) had just cut the job count. Its ledger check (`cargo
-xtask ci-jobs --check`, ADR-0188) judges each job's own length and
-cannot see a chain like this.
+The retro of PRs #720–#830 (2026-12-04) found the chain when #826 made it.
+Measured since:
 
-Only the scan needs both files. A job of its own, after both, keeps the
-JS coverage and costs a scan's minute or two instead of 20.
+- 2026-12-14, the 46 full PR runs that succeeded from 2026-12-12 18:00
+  UTC: `coverage` was the last job to finish in 29.
+- 2026-12-22, over 4 runs: `web-render` took 15.7 minutes at most and
+  `coverage` 17.5, of which 13.9 was the report. So the chain is up to
+  about 33 minutes (15.7 + 17.5, an upper bound: the two maxima need not
+  come from one run). The scan step took 1.6 minutes (one run).
+
+With the scan in a job of its own, the chain is the longer of the two jobs
+plus the scan's job, about 19 to 20 minutes (estimated from the same
+times). The next chain is `export-linux` then `bench`, about 31 minutes at
+most in those runs, so a run's whole time falls by a few minutes until
+that one is cut too. A PR that runs the sound gates waits for them longer
+than for either.
+
+CI's job ledger (`cargo xtask ci-jobs --check`, ADR-0188) judges each
+job's own length and can't see a chain.
 
 **Either order with 3910:** if 3910 is done, the scan's
 `continue-on-error` and its warning step are in `coverage`. Move them
@@ -42,34 +50,23 @@ into the new `sonar` job unchanged, and leave the corrupt-profile retry
 in `coverage`. If not, nothing to do (3910 puts them in `sonar` if this
 is done).
 
-**Measured again on 2026-12-11** (PR #860, CI run 48717782882):
-`web-render` ended at 05:35:16, 31.7 minutes in; `coverage` started at
-05:35:19 and ran 14.6 minutes ("Generate coverage report" 10.5, the
-Clippy report 1.8, the scan 1.6). That chain, about 46 minutes, was the
-run's critical path.
-
-**From 3502 (done):** the tutorial's ten web builds left `web-render`
-for a job of their own, `web-tutorial`. On PR #978's run 49461183848
-(2026-12-15) `web-render` took 11.2 minutes and `coverage` started 11.5
-minutes in, against 22.3 and 23.5 on `main`'s run 49443265461; the
-chain ended 33.5 minutes in. `web-render`'s steps left (the examples'
-boots, the packed export, the plan, the render card) take about 10
-minutes, so `coverage` still waits that long.
-
-**Measured again on 2026-12-14** (the retro of PRs #838–#941):
-`coverage` still waits, `ci.yml:1881` reading `needs: [changes,
-web-render]`. Of the 46 full PR runs (runs that ran `test
-(windows-latest)`) that succeeded from 2026-12-12 18:00 UTC, after the
-batch of CI-speed PRs (3923, 3925, 3932 and others), `coverage` was the
-last job to finish in 29 (`sound-parity / sound-parity` in 13). The
-batch cut the median runner minutes of a full run from 400 to 341
-(15%), but its median wall time only from 57 to 55 minutes (49 full runs
-before 2026-12-11 19:00 against those 46; each run's `createdAt` to
-`updatedAt`, its jobs from the jobs API): this chain is what holds it.
-
 **Either order with 4206:** if 4206 is done, the coverage job's chain is one more chain its critical-path check reads; if not, nothing to do.
 
 **Either order with 4207:** if 4207 is done, `web-render`'s loop also holds the `NOTICES.txt` needle checks; keep them when moving coverage; if not, 4207 moves them into `web-render`.
+
+**The Clippy report goes, not moves.** `coverage` also runs
+`cargo clippy --message-format=json > clippy.json` for the scan
+(`ci.yml:2139-2141`). The `clippy` job (`ci.yml:128`) lints the same
+workspace and targets with more features under `-D warnings`, so the
+report of a green run is empty. The saved log of PR run 51211440969 shows
+the scan importing LCOV and never naming Clippy (read by the audit). The
+step took 45.6 s in that one run; dropping it shortens a run only while
+`coverage` ends last.
+
+Amended 2026-12-22 (audit): the scan's job also waits for `xtask-tests`
+and downloads xtask's coverage, which the ticket was older than; the
+Clippy report is dropped; and the facts for running the Linux tests once
+are kept for its own ticket.
 
 ## Nick input
 
@@ -79,55 +76,120 @@ None.
 
 **In:**
 - `coverage` gets `needs: changes` and `if:
-  needs.changes.outputs.code == 'true'`. It writes `lcov.info` and
-  `clippy.json` as today, and uploads them as the artifact
-  `rust-coverage`. It runs no scan.
-- A new job `sonar`: `needs: [changes, coverage, web-render]`, `if: ${{
-  !cancelled() && needs.changes.outputs.code == 'true' }}`. It checks out
-  with `fetch-depth: 0` (the scan reads the history), downloads
-  `rust-coverage` and `js-coverage` (each `continue-on-error`, as today's
-  JS download is), and runs the same `SonarSource/sonarqube-scan-action`
-  pin under the same `SONAR_TOKEN` condition. `timeout-minutes: 10`. It
-  builds nothing: no Rust toolchain, no cache.
-- `ci-result`'s `needs` gains `sonar`. `tools/ci-jobs.ron` gets a `sonar`
-  row with an `alone` reason (ADR-0188: it waits for two jobs no host
-  shares). `gates.rs` moves the scan from the `coverage` gate's
-  `ci_only` text to a `sonar` gate (ci-only), so
-  `every_ci_job_is_a_gate_with_its_filter` passes.
-- The comments above `coverage` (`ci.yml:1873-1878` on 2026-12-14) and the `run-gates`
-  skill's *Coverage and SonarCloud* section say which job does what.
+  needs.changes.outputs.code == 'true'`. It writes and uploads `lcov.info`
+  only, as the artifact `rust-coverage`. It runs no scan and downloads
+  nothing. The step `Generate Clippy report for SonarCloud` and the line
+  `sonar.rust.clippy.reportPaths` (`sonar-project.properties:12`) are
+  deleted.
+- A note in ADR-0017 section 1 (line 39), which says the job writes a
+  Clippy JSON report.
+- A new job `sonar`: `needs: [changes, coverage, web-render,
+  xtask-tests]`, `if: ${{ !cancelled() && needs.changes.outputs.code ==
+  'true' }}`. It checks out with `fetch-depth: 0` (the scan reads the
+  history). It downloads `rust-coverage` and `xtask-coverage` to the root
+  and `js-coverage` to `target/web-check/`, each `continue-on-error` as
+  today's downloads are, with a `::warning::` that names one that is
+  missing. It runs the same `SonarSource/sonarqube-scan-action` pin under
+  the same `SONAR_TOKEN` condition. `timeout-minutes: 10`. It builds
+  nothing: no Rust toolchain, no cache.
+- `ci-result`'s `needs` and the `reuse` job's `JOBS` list gain `sonar`.
+  `tools/ci-jobs.ron` gets a `sonar` row with an `alone` reason (ADR-0188:
+  it waits for three jobs no host shares). `gates.rs` moves the scan from
+  the `coverage` gate's `ci_only` text (line 737) to a `sonar` gate
+  (ci-only), so `every_ci_job_is_a_gate_with_its_filter` passes.
+- The words that say `coverage` scans say `sonar`: the comments above
+  `coverage`, `web-render`, `web-tutorial` and `xtask-tests` in `ci.yml`,
+  `sonar-project.properties`' first line, and the `run-gates` skill
+  (`SKILL.md`'s table and `reference/coverage.md`).
 
 **Out (do not do):**
-- What SonarCloud reads (`sonar-project.properties`), and the JS tests
-  themselves (3598, done).
+- What SonarCloud reads (`sonar-project.properties`'s settings), but for
+  the Clippy report's line, which goes; and the JS tests themselves (3598,
+  done).
 - The corrupt-profile retry and the scan's outage handling: 3910.
 - `web-render`'s own length.
+- **Running the Linux tests once.** A ticket of its own, which step 6
+  writes. The `sonar` job here is right either way.
+
+### The follow-up's facts: the Linux tests run once
+
+Read on 2026-12-22. `test (ubuntu-latest)` runs `cargo nextest run
+--workspace --exclude xtask` (`ci.yml:225`); `coverage` runs `cargo
+llvm-cov --workspace --exclude shuyi-app --exclude xtask` (`ci.yml:2138`);
+the mutants `baseline` runs `cargo nextest run --workspace --exclude
+shuyi-app --profile mutants` (`mutants.yml:153`). The shards need only
+`plan`, so `baseline` gates nothing. xtask already has the merged form
+(`ci.yml:2207`).
+
+The change:
+1. The ubuntu leg of `test` runs `cargo llvm-cov nextest --no-report
+   --workspace --exclude xtask --locked --no-fail-fast --profile ci`. A
+   separate report step writes `lcov.info`, so a corrupt profile never
+   fails the tests. `coverage` goes.
+2. `mutants.yml` gets a boolean `baseline` input, default true, so games
+   (3547) and dispatched runs keep it. `ci.yml` passes false, only on a
+   run where `test` runs. `mutants-result` already accepts a skipped job.
+3. The baseline alone proves that the tests pass under the 4 GiB cap
+   (`mutants.yml:59-60`). Set that runner variable on the ubuntu leg's
+   nextest step only, not on the doctests or the lint step.
+
+What Linux loses, to state:
+- Leave `SHUYI_WORKSPACE_TESTS` unset on this leg, because llvm-cov builds
+  in another folder. 4251's guard test `on every leg` then drops ubuntu.
+- `a_fight_draws_fast` is ignored under `cfg(coverage)`, so it runs only
+  on Windows and macOS.
+- The doctests and `shuyi lint` no longer reuse the test build: move them
+  to `checks`, or count the cost.
+- xtask's mutants take their unmutated proof from `xtask-tests`, which has
+  no cap.
+
+Its first step, on a scratch PR: time the merged leg, and measure the disk
+and merge time of one `.profraw` per test process (try the `%8m` pool).
+Drop the plan past about 20 minutes.
+
+Gain, an estimate from the auditors' means (`test` 10.1 minutes,
+`coverage` 13.4, `baseline` 12.7): about 36 job-minutes become about 21,
+so about 15 are saved on a PR with mutants and 5 to 8 without, less with
+4251's rebuild gone. ADR-0206 and ADR-0017 need an amending ADR; ADR-0207
+§2 names the baseline.
 
 ## Implementation steps
+
+First, filter the project's issues in SonarCloud by external Clippy rules.
+If any exist, find which run made them before deleting the report.
 
 1. Edit `ci.yml`'s `coverage` job as the Scope says, with an
    `actions/upload-artifact` step at the same pin `web-render` uses
    (`if: always()`, `if-no-files-found: ignore`).
 2. Add the `sonar` job after `coverage`, with its pinned actions,
    `permissions` no wider than `coverage`'s, and its comment.
-3. `ci-result`'s `needs`, the ledger row, and the gate in
-   `crates/xtask/src/gates.rs`. Run `cargo xtask ci-jobs --check` and
-   `cargo test -p xtask`.
-4. The `run-gates` section. Then `pwsh -File
+3. `ci-result`'s `needs`, `reuse`'s `JOBS`, the ledger row, and the gate
+   in `crates/xtask/src/gates.rs`. Run `cargo xtask ci-jobs --check`,
+   `cargo xtask check-workflows` and `cargo test -p xtask`.
+4. The comments (the one above `coverage` still names a Clippy report),
+   ADR-0017's note and the `run-gates` pages. Then `pwsh -File
    scripts/sync-agent-skills.ps1`.
 5. On the PR's own run, read the start and end of `web-render`,
-   `coverage` and `sonar`, and the SonarCloud analysis for the PR (both
-   the Rust and the JS coverage shown). Put both in the notes.
+   `coverage` and `sonar`, and the SonarCloud analysis for the PR. Put
+   both in the notes.
+6. Write the follow-up ticket (`write-ticket`) from *The follow-up's
+   facts*, with `blocked_by` 3909, 3910 and 4251.
 
 ## Acceptance criteria
 
 - [ ] On a code PR's run, `coverage` starts within a minute of `changes`
       and before `web-render` ends (times in the notes).
-- [ ] `sonar` runs after both and scans with the Rust and the JS
-      coverage; SonarCloud shows both for the PR (link in the notes).
-- [ ] A failed `web-render` still lets `sonar` scan the Rust coverage.
-- [ ] `cargo xtask ci-jobs --check` and `cargo test -p xtask` pass;
-      zizmor passes on `ci.yml`.
+- [ ] `sonar` runs after `coverage`, `web-render` and `xtask-tests`, and
+      its log names `lcov.info`, `xtask.lcov` and `js-coverage.lcov`.
+- [ ] SonarCloud shows the engine's, xtask's and the JS coverage for the
+      PR, each as before, and the same issue count (link in the notes).
+- [ ] The `coverage` job's log has no `Checking` lines, and no file names
+      `clippy.json`.
+- [ ] The follow-up ticket for running the Linux tests once is filed.
+- [ ] A failed `web-render` or `xtask-tests` still lets `sonar` scan the
+      engine's coverage, with a warning naming the missing file.
+- [ ] `cargo xtask ci-jobs --check`, `cargo xtask check-workflows` and
+      `cargo test -p xtask` pass; zizmor passes on `ci.yml`.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).

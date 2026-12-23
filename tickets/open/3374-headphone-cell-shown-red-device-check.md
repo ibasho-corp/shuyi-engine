@@ -40,16 +40,15 @@ green while the real event failed, twice in a row.**
   `device-move` cell as its CI guard: CI installs a second Scream
   endpoint and moves the default between the two with
   `IPolicyConfig::SetDefaultEndpoint` while music streams
-  (`.github/workflows/sound-parity.yml`, lines 279–288;
-  `tools/sound-parity/capture.py`, `move_and_listen` and the
-  `--move-device` run, lines 1284–1391; `tools/sound-parity/wasapi.py`,
-  line 141). A move of the default is not a device arriving or leaving,
+  (`.github/workflows/sound-parity.yml`, the step *Move the default
+  endpoint while music streams*; `tools/sound-parity/capture.py`,
+  `move_and_listen` and `--move-device`; `tools/sound-parity/wasapi.py`). A move of the default is not a device arriving or leaving,
   and the real failure came from a device leaving and arriving.
   3365's notes (lines 211–214) say the `device-move` cell fails on
   `0839c3e5`, but no run shows it: #848's body names no such run, and
   `0839c3e5` has neither the cell nor `--move-device`, so it can't have
-  run there. `budget.ron` still says, above `device_move_ms` (lines
-  355–356), "No run has measured the move yet".
+  run there. `budget.ron` still says, above `device_move_ms`, "No run has
+  measured the move yet".
 
 The fix holds on Nick's machine (his sign-off on #848). What doesn't
 hold is the guard: nothing shows that the cell would go red if the bug
@@ -65,6 +64,9 @@ after a quiet minute) and 3370 (the game's thread held 1.6 to 3.3 s
 while the device woke). No step runs that check before the game moves
 its pin, and the game took the in-house sound at a pin without
 3369–3372's fixes (the retro, §2.1).
+
+Amended 2026-12-22 (audit): the steps name `capture.py`'s `--probe`, and the
+give-up chain's step is gone with the chain (3079, done).
 
 ## Nick input
 
@@ -95,7 +97,7 @@ None.
     with only what `main` needs to build resolved by hand);
   - `device-loss`: the output's rebuild of a lost stream turned off in
     `crates/sound-out/src/system.rs`: its error callback no longer sets
-    `lost` (`lost.store(true, …)`, about line 205), so a stream whose
+    `lost` (`lost.store(true, …)`), so a stream whose
     device went is never built again.
   The probe, the capture and the workflow stay `main`'s, so the cell is
   the one CI runs.
@@ -117,14 +119,14 @@ None.
   (the comment says none has).
 - **A real-device check**, a command a person runs on a machine with a
   real sound output:
-  - `tools/sound-parity/capture.py device-check --new-probe <bin> --dir <d>`
-    (Windows): waits 65 s with nothing played by it (3369's and 3370's
+  - `tools/sound-parity/capture.py device-check --probe <bin> --dir <d>`
+    (a new mode, Windows): waits 65 s with nothing played by it (3369's and 3370's
     "quiet minute"), then runs a new `device_check` scenario in
     `tools/sound-parity/scenarios.ron` on the in-house probe while the
     default endpoint is recorded through `wasapi.py`'s `Loopback`
     (`capture.py`'s `LoopbackRecorder`), without the silent stream the
     `windows` mode opens to keep the endpoint awake (`wasapi.Endpoint()`,
-    `capture.py` line 1520): it would wake the device (3369's notes).
+    `keeper` in `capture.py`'s `windows`): it would wake the device (3369's notes).
     The scenario, in the steps `scenarios.ron` already has: `Load` of
     `music_a` and `music_b` in its setup (as `crossfade`), a looped
     effect `Start(1, "loop", 1.0)` and `Stop(1)` 50 ms later, then
@@ -173,7 +175,7 @@ command, and 3373 removes the mark.
 
 - The game's step that runs the check when its pin moves: a game ticket
   (the game's `engine-pin` skill), filed with this one.
-- Changing when the sound jobs run (3908), or the Linux leg (4222).
+- Changing when the sound jobs run (3908), or where Linux records (4261).
 - The in-house backend's own limits, and the reference workload: 3942.
 - macOS and Linux real devices: the check refuses to run there with a
   line saying so, until a ticket measures them.
@@ -214,9 +216,7 @@ into a new ticket.
    a person and is not part of this run unless step 3 made it the
    unplug's only check. A session with no real output (a cloud
    container) works this ticket on that machine instead.
-9. The README's section; `tools/sound-parity/footprint.ron` for any line
-   outside the chain's own files (the give-up chain, ADR-0068), then
-   every `xtask` test.
+9. The README's section, then every `xtask` test.
 
 ## Acceptance criteria
 

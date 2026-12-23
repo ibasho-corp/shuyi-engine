@@ -33,6 +33,9 @@ rule 8, the `input-actions` skill), and every screen must fit each
 target's controls ([ADR-0008](../../docs/adr/0008-export-targets-profiles-as-data-platform-backends-controls-that-fit-one-bit-and-budgets.md)
 §3, ticket 3002). Read the `input-actions` skill first.
 
+Amended 2026-12-22 (audit): says what a reworded line does to what has
+been read.
+
 ## Nick input
 
 None.
@@ -77,7 +80,8 @@ None.
 - **What has been read**, `ReadLines` in `shuyi_vn::conv`: a sorted set
   of line ids per player profile and story, saved under its own storage
   key. A line is marked read when it is shown in full. The scene's text
-  box gets its `read` flag from it.
+  box gets its `read` flag from it. A line id is a hash of the speaker
+  and the text, so a line reworded in a patch counts as unread.
 - **The driver**, `Conveniences` in `shuyi_vn::conv`, outside
   `VnState`. Each frame it may ask `VnStage` to send `Advance`:
   - **auto**: once the reveal is done and the pause has passed. 2725

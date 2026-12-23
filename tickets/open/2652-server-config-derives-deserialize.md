@@ -55,6 +55,9 @@ None.
 - The getters' `.max(1)` clamps stay.
 - **Behaviour:** none. Additive `Deserialize` impls only (CI's `api`
   job lists them as additions): no `Breaking:` line.
+- **Either order with 2646:** if 2646 is done, `from_ron` still calls
+  `check()` on what `ron::from_str::<Self>` gives; if not, nothing to do
+  (2646 adds the call).
 
 **Out (do not do):**
 - New config fields: 2640, 2638, 2641, 2636 and 2634 add theirs.

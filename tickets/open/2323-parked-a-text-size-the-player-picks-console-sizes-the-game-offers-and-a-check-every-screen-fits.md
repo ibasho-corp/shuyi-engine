@@ -43,6 +43,16 @@ Sound captions (2366, parked) are drawn in cells by
 `sound_captions::paint`, which reads the buffer's width and height, so
 they follow the text size with no work here.
 
+There is a third renderer, `shuyi_ui::frame::onebit`, for one-bit screens.
+It takes a cell's size from the buffer's spec but a glyph's from the
+font, so bigger cells alone would only spread the same small glyphs
+apart. Its frame is always 400 × 240 pixels, where 8 × 16 cells at scale
+2 leave 25 × 7 of them: too few for a screen of text. So a one-bit
+screen keeps the game's first size.
+
+Amended 2026-12-22 (audit): said what a one-bit screen does, which the
+ticket left out: it offers no sizes.
+
 ## Nick input
 
 None.
@@ -81,6 +91,11 @@ None.
   nearest-neighbour sampling, with the same pixels: a capture at the
   second size, on 2392's render card or in a hello-grid plan, compared
   by 2018's `render` CI job.
+- **One-bit screens** (`ctx.platform.screen`, `ScreenColor`): the game
+  runs at its first size whatever the saved setting says, and the options
+  screen leaves the row out, as it leaves Fullscreen out where there is
+  no window (`OptionsScreen::rows`). The one-bit renderer doesn't change.
+  A game there makes its text bigger with its own `console()`.
 - **Text runs (from 2334, done):** a run keeps its position, and its
   glyphs, advances, line height, and outline and shadow offsets grow by
   `glyph_scale`, so text placed in pixels grows with the cells. The
@@ -105,6 +120,9 @@ None.
 - per-element sizes, such as only the dialogue bigger;
 - changing the game's own screens (the game's tickets, after the check
   shows which ones);
+- text sizes on one-bit screens (a follow-up if a game asks: the glyphs
+  of `frame/onebit.rs` and `onebit/reference.rs` then grow with the
+  cells);
 - a second cell font in the atlas (a follow-up if a game asks). A
   sharper big font for text off the grid is a proportional font drawn
   as a text run (2224, 2334);
@@ -137,6 +155,9 @@ None.
 - [ ] A screen that draws at column 79 at every size fails the check,
       naming the screen and the size.
 - [ ] Old saved settings load with size 0.
+- [ ] With a one-bit screen in the platform's facts and size 1 saved, the
+      frame has the first size's console and the options screen has no
+      text size row.
 - [ ] `shuyi-app` and the raster give the same pixels for a scaled
       glyph (2018's `render` job passes with a capture at the second
       size).

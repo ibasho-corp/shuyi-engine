@@ -32,6 +32,18 @@ export playdate` decoded and baked to ADPCM (`crates/cli/src/export/playdate/aud
 `decode_ogg`, `adpcm_wav`). Baking drops the Ogg comments, so a file's own
 region is lost on the way.
 
+`audio::bake` keeps each converted file in a cache folder named after
+`audio::FORMAT` (`audio-v1`), under its source's checksum and length, and
+calls `decode` only when that file is missing. So a region written into the
+baked file without a new `FORMAT` never reaches a machine that baked the
+track before, and bad tags are never checked there. CI starts with an empty
+cache and would pass.
+
+`decode_ogg` is 3393's to remove: it makes the exporter read through
+`shuyi-sound`'s adapters.
+
+Amended 2026-12-22 (audit): the bake cache's version is raised and tested, and the sound give-up's footprint, removed by 3079, is gone from the scope.
+
 ## Nick input
 
 None.
@@ -52,19 +64,27 @@ None.
   (lewton's comment header, as `decode_ogg` reads), refuses tags that
   don't read naming the file and the tag, and writes the region where the
   device finds it beside the track (a `smpl` chunk's loop in the baked
-  WAV, or a field of the baked manifest: decide, and say why). A region
-  in frames of the source is the same frames in the baked file at the
-  source's rate.
+  WAV, or a field of the baked manifest: decide, and say why). The device
+  opens the `.pda` that `pdc` makes of the WAV, so check first that `pdc`
+  keeps the chunk; if it doesn't, the manifest it is. A region in frames
+  of the source is the same frames in the baked file at the source's rate.
+  - **The cache.** Raise `audio::FORMAT` to 2. If the region goes in the
+    manifest, that isn't enough: read and check the tags for every track,
+    outside the branch that a cached file skips.
   - **Either order with 2272:** if 2272 is done, the bake resamples a
     file that isn't at 44.1 kHz to `SAMPLE_RATE`, so scale the region's
     start and length by `SAMPLE_RATE / rate`, rounded down, and test a
     48 kHz track; if not, nothing to do (2272 scales a baked region when
     it lands).
+  - **Either order with 3393:** if 3393 is done, `decode` opens a
+    `VorbisSource`: take the region from its `loop_region()`
+    (`crates/sound/src/vorbis.rs`), which checks the tags too; if not, read
+    the two comments here with `shuyi_sound::tags::loop_region`, and 3393
+    moves that onto its `VorbisSource`.
 - No desktop decoder on the handheld: the device reads only what was baked.
-- If the CLI comes to depend on `shuyi-sound` for the tags, that line goes in
-  `tools/sound-parity/footprint.ron` with what a give-up leaves in its place
-  (ADR-0068), or the exporter reads the two comments itself and checks them
-  as `shuyi_sound::tags` does.
+- `shuyi-cli` depends on `shuyi-sound` with its default features (none) for
+  `tags::loop_region`, and `tools/layers.ron`'s row for `shuyi-cli` names
+  it. No second reader of the two tags.
 - Docs: `docs/platform-backends.md` (the Playdate plays regions),
   `docs/formats.md` if the baked form changes, `docs/targets/` for the
   Playdate.
@@ -76,7 +96,8 @@ None.
 ## Implementation steps
 
 1. The SDK call, its fake, and `set_loop_region` for the cue's region.
-2. The exporter reads and checks the tags, and bakes the region.
+2. The exporter reads and checks the tags, and bakes the region, with
+   `FORMAT` raised.
 3. The device reads the baked region; docs.
 
 ## Acceptance criteria
@@ -85,12 +106,16 @@ None.
       baked frames, and the clock follows it (a test through the fake).
 - [ ] A file's own region survives baking and is the one played when the cue
       names none; bad tags are refused at export, naming the file and tag.
+- [ ] A build folder that holds the track's file from version 1
+      (`audio-v1`) still gets the region, and still refuses bad tags; so
+      does a second bake from version 2's cache.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
-- Unit: units of the loop range at the baked rate; the exporter's tags.
+- Unit: units of the loop range at the baked rate; the exporter's tags;
+  a bake over a filled cache.
 - Integration: the fake's file player gets the range; a baked file keeps
   the corpus's `intro_loop.ogg` region.
 

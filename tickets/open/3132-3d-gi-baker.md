@@ -25,10 +25,13 @@ Volumes, Spherical Harmonics (SH) Lighting, Multi-Bounce Indirect Light,
 Color Bleeding, Light Leaking Prevention, Light Portals, Baked AO,
 Practical Lights (emissive surfaces that light the bake).
 
-3118 samples lightmaps and probes that another tool baked: its Out
-excludes computing lightmaps in the engine and blending between probe
-volumes. Godot, Unity and Unreal each ship a baker, so an agent there
-can light a room with one command.
+3118 samples lightmaps from another tool and probe grids written by hand,
+and computes neither. This is the engine's only light baker. Godot, Unity
+and Unreal each ship a baker, so an agent there can light a room with one
+command.
+
+Amended 2026-12-22 (audit): the engine bakes no probes before this ticket,
+and two bakes must be equal across thread counts and CI's systems.
 
 ## Nick input
 
@@ -63,7 +66,9 @@ checks and portals (the third bullet) into a new ticket.
    before writing anything; where a name below differs from the shipped
    one, the shipped one wins.
 2. Write the BVH and the tracer in the tool crate (floats are fine in a
-   tool; the output is integers).
+   tool; the output is integers). Sine, cosine and powers come from the
+   workspace's `libm`, with no fused multiply-add, and tiles are summed in
+   a fixed order.
 3. Write the lightmap and probe outputs in 3118's kinds.
 4. Add volumes, leak checks and portals.
 5. Document the command.
@@ -72,8 +77,9 @@ checks and portals (the third bullet) into a new ticket.
 
 - [ ] A white room with one red wall bakes a red tint onto the floor
   beside it.
-- [ ] Two bakes with one seed are byte-equal; the golden table holds the
-  result's hash.
+- [ ] Two bakes with one seed are byte-equal, with one thread and with
+  many, and equal on CI's Linux, Windows and macOS; the golden table
+  holds the result's hash.
 - [ ] A probe placed inside a wall does not light the room beyond.
 - [ ] A room lit only by an emissive panel is not black.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.

@@ -20,8 +20,7 @@ crash report from a debug build that names the session it was
 recording. 2518's and 2520's **Out** lines point here too. The
 2026-10-24 backlog audit found it unwritten.
 
-What is there once the blockers land (2518 blocks 2519, so it is done
-first too):
+What is there (read 2026-12-22):
 
 - **3046's crash reports.** `shuyi_platform::crash::CrashReport` is
   plain data, `#[non_exhaustive]`, at `version` 1. Every field but
@@ -30,31 +29,30 @@ first too):
   text over 2 MiB. In `shuyi-app` (`crates/app/src/crash.rs`), the
   panic hook writes the report at `crash-<when>` through the game's
   storage, and keeps the report and its key in a static. On native,
-  `run` calls `app.frame` inside `catch_unwind`. When it catches a
-  panic, it stops the sound, takes the game's record
-  (`App::crash_record`) inside `crash::quiet` and a second
-  `catch_unwind`, adds it with `crash::add_record` (which writes the
-  report again under the same key), and ends the process with exit
-  code 101. Before each `app.frame`, `run` calls `crash::set_frame`
-  with the frame about to run (`app.frame_number() + 1`). On the web a
+  `frame_or_crash` (`crates/app/src/lib.rs`) calls `crash::set_frame`
+  with the frame about to run and runs `app.frame` inside
+  `catch_unwind`. When it catches a panic, it takes the game's record,
+  adds it with `crash::add_record` (which writes the report again under
+  the same key), and ends the process with exit code 101. On the web a
   panic aborts, so nothing runs after the hook.
 - **2518's session record** (`shuyi_platform::session`): what the
   platform handed the game, one `FrameRecord` per `App::frame` from
   the first frame, the store as it was handed over, and a hash per
   frame. `App::take_session` gives the record so far. A record plays
   back only from its first frame, and only as far as its frames are
-  whole.
+  whole. It stops at `MAX_SESSION_FRAMES` (216,000, an hour at 60
+  frames a second; `crates/platform/src/session.rs`), and is then
+  marked `truncated`.
 - **2519's recording.** With debug tools on (`shuyi_ui::DEBUG_TOOLS`:
-  debug builds, or the `debug-tools` feature), `run` calls
-  `App::record` before the first frame. The record is written to
+  debug builds, or the `debug-tools` feature), `run` records from the
+  first frame (`crates/app/src/sessions.rs`). The record is written to
   `<data dir>/sessions/<unix ms of its start>.session.ron` when the
   game quits and when the debug menu asks, through a temporary file
-  and a rename. All but the newest ten (`KEEP_SESSIONS`) are then
-  deleted. The pure parts are in `crates/app/src/sessions.rs`.
-  `shuyi run --session <file>` and `scene --session` play a record
-  headless and name the first frame that plays differently. MCP's
-  `start` takes a session too, and `step` goes on from where it
-  stopped.
+  and a rename (`sessions/disk.rs`). All but the newest ten
+  (`KEEP_SESSIONS`) are then deleted. `shuyi run --session <file>` and
+  `scene --session` play a record headless and name the first frame
+  that plays differently. MCP's `start` takes a session too, and
+  `step` goes on from where it stopped.
 - **2520** (done; below) reads a report with
   `shuyi crash` and replays its rules record with `replay --crash`. A
   rules replay never runs screens, skins or the platform (its
@@ -94,6 +92,9 @@ Why it matters:
   from a crash to the state that led to it without asking the player
   anything.
 
+Amended 2026-12-22 (audit): writing the session to disk frame by frame is
+4333's, and the report and docs say what a record stopped at its cap holds.
+
 ## Nick input
 
 None. Only builds with debug tools record a session (2519), so a
@@ -104,6 +105,11 @@ privacy question for Nick (parked 3047 asks it for crash reports).
 ## Scope
 
 **In:**
+- **Either order with 4333:** if 4333 is done, write no record at the
+  panic: `cut_at_panic` and `write_at_panic` aren't needed, and the report
+  names the `<start>.session.part` file, which ends before the frame that
+  panicked (their tests and criteria below then don't apply, and the toy
+  test plays the part file); if not, as written below (4333 removes them).
 - **The report names the session** (`shuyi_platform::crash`):
   - `CrashReport` gains `session: Option<String>`,
     `#[serde(default)]`: the session file's name as 2519 names it
@@ -130,16 +136,22 @@ privacy question for Nick (parked 3047 asks it for crash reports).
     data folder (2519's `warn`), or when the write fails (a `warn`
     naming the error). If 2519's writer doesn't give the file's name
     back, make it.
+- **A record that stopped before the panic.** After
+  `MAX_SESSION_FRAMES` the record ends earlier than the frame before the
+  panic. It is written and named all the same, with `truncated` set, so
+  `run --session` lists "the record stopped early: it doesn't hold the
+  run's end" among its limits. The report's frame says which frame
+  panicked. The docs say so.
 - **`crash::add_session(name: String)`** (`crates/app/src/crash.rs`),
   like `add_record`: it sets `session` on the report the hook kept, and
   writes the report again under the same key. With no kept report (the
   hook's write failed), it does nothing. A failed write is dropped, and
   it never panics.
-- **`run`'s catch path** (native) gains a step after 3046's
-  `crash::add_record` and before the exit with 101:
+- **The catch path** (`frame_or_crash`, native) gains a step after
+  3046's `crash::add_record` and before the exit with 101:
   1. take the record with `app.take_session()`;
   2. call `write_at_panic` with `storage::data_dir(storage_name)` and
-     the frame `run` last passed to `crash::set_frame`, inside
+     the frame last passed to `crash::set_frame`, inside
      `crash::quiet` and a `catch_unwind`. So a panic while writing
      writes no second report, and the process still ends with 101;
   3. pass a name it gives to `crash::add_session`.
@@ -174,12 +186,14 @@ privacy question for Nick (parked 3047 asks it for crash reports).
     session*. A debug build's report names its session in `session`.
     The file is in the `sessions` folder beside the reports
     (`<data dir>/sessions/`), and it ends on the frame before the
-    panic. Play it with `shuyi run --session <file>` after copying it
-    into the game's project, or start MCP from it and `step` on. The
-    ring of ten deletes it after ten more sessions, so keep a copy
-    with the report. A session holds the player's saves, settings and
-    every input, so it stays with the developer. Shipped builds write
-    none, and a panic on another thread or on the web names none;
+    panic, or earlier if recording had stopped at its cap (the report's
+    frame says which frame panicked). Play it with
+    `shuyi run --session <file>` after copying it into the game's
+    project, or start MCP from it and `step` on. The ring of ten
+    deletes it after ten more sessions, so keep a copy with the report.
+    A session holds the player's saves, settings and every input, so it
+    stays with the developer. Shipped builds write none, and a panic on
+    another thread or on the web names none;
   - 2519's page on where debug builds keep their sessions
     (`docs/sessions.md`, or the book's testing chapter it moved to)
     gains a line: a panic writes the session so far, cut before the
@@ -199,10 +213,12 @@ privacy question for Nick (parked 3047 asks it for crash reports).
   PR that moves the pin follows.
 - **Size:** about 400 changed lines. The field and its tests about 40;
   `cut_at_panic` and `write_at_panic` with their tests about 150;
-  `add_session` and the hook test about 60; `run` about 20; the part
-  for 2520 about 70 (schemas aside); the docs about 50.
+  `add_session` and the hook test about 60; the catch path about 20; the
+  part for 2520 about 70 (schemas aside); the docs about 50.
 
 **Out (do not do):**
+- Writing the session as it is played, so that a kill, a hang or an
+  abort leaves it (4333 does it).
 - Recording in shipped builds or by players, and sending a session
   with a report: Nick's privacy question (parked 3047).
 - The session's frames inside the report: a report names the file
@@ -219,16 +235,17 @@ privacy question for Nick (parked 3047 asks it for crash reports).
   need the session's name.
 - Keeping a crash's session out of the ring of ten: write a ticket if
   developers lose them.
-- The record's format and playback (2518); the writer, the ring and
-  `run --session` (2519); the rules replay (2520).
+- The record's format, its cap and playback (2518); the writer, the ring
+  and `run --session` (2519); the rules replay (2520).
 
 ## Implementation steps
 
-1. Read 3046's `crates/app/src/crash.rs` (the hook, `add_record`, the
-   catch path in `run`), `shuyi_platform::crash` and its ADR. Read
-   2519's `crates/app/src/sessions.rs` and `sessions/disk.rs` (its writer
-   and ring), and its write at quit in `run`. Read 2518's `App::record`,
-   `App::take_session`, and where `App` pushes each `FrameRecord`.
+1. Read 3046's `crates/app/src/crash.rs` (the hook, `add_record`),
+   `frame_or_crash` in `lib.rs`, `shuyi_platform::crash` and its ADR.
+   Read 2519's `crates/app/src/sessions.rs` and `sessions/disk.rs` (its
+   writer and ring), and its write at quit. Read 2518's `App::record`,
+   `App::take_session`, and where `App` pushes each `FrameRecord`. Check
+   whether 4333 is done.
 2. Add `CrashReport::session`, with its unit tests, and add the field
    to 3046's property test's strategy.
 3. Write `cut_at_panic` and `write_at_panic`, with their tests (below).
@@ -237,7 +254,7 @@ privacy question for Nick (parked 3047 asks it for crash reports).
    them unless 2519 did.
 4. Write `crash::add_session`, and extend 3046's
    `crates/app/tests/crash_hook.rs`.
-5. Add the step to `run`'s catch path.
+5. Add the step to the catch path.
 6. Do 2520's part, and the `shuyi-debug-replay`
    paragraph (from 1134).
 7. On the machine at hand, run hello-grid's debug build with
@@ -254,7 +271,8 @@ privacy question for Nick (parked 3047 asks it for crash reports).
       (3046's text) with `session: None`, and a report with `session`
       round-trips through `to_text`.
 - [ ] `cut_at_panic` keeps the first `frame - 1` frames; frame 1 keeps
-      none; a shorter record keeps all.
+      none; a shorter record keeps all, and one marked `truncated` stays
+      marked.
 - [ ] A toy session recorded on `App` whose frame 12 panics (caught
       with `catch_unwind`), passed to `write_at_panic` with a temporary
       folder, gives a name. The file is under `sessions/`, reads with
@@ -274,6 +292,7 @@ privacy question for Nick (parked 3047 asks it for crash reports).
       --crash` on a report with a session and no record names the
       session in its reason; the schemas have their line in
       `versions.json`, and `cargo xtask contract` passes.
+- [ ] The docs say that a record stopped at its cap ends before that.
 - [ ] The `shuyi-debug-replay` skill has the paragraph, and
       `check-skills` passes.
 - [ ] All gates in the `run-gates` skill pass.
@@ -284,7 +303,7 @@ privacy question for Nick (parked 3047 asks it for crash reports).
   old report without it.
 - Property (`shuyi-platform`): 3046's round trip, with `session` in its
   strategy.
-- Unit (`shuyi-app`, `sessions.rs`): `cut_at_panic`'s three cases;
+- Unit (`shuyi-app`, `sessions.rs`): `cut_at_panic`'s cases;
   `write_at_panic` with no record and with no folder; the toy session
   that panics, written and played back. One way to make the toy panic
   at frame 12: a toy `Start` whose `Start::state_hash` hook (2518)

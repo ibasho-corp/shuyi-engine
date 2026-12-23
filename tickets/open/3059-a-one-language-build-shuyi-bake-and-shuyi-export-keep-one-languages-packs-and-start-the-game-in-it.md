@@ -38,7 +38,8 @@ completed:
   package budget, sold as one build per language; a visual novel whose
   title pictures and signs are drawn per language, where each
   language's `files/` copies weigh more than its text.
-- **Shuyi today** (read 2026-10-24):
+- **Shuyi today** (read 2026-10-24; the pack and the exports re-read
+  2026-12-22):
   - `shuyi bake [--target <id>] [--out <file>]`
     (`crates/cli/src/contract/bake.rs`, from 2204) bakes every file of
     the bundle the game's `GameTools::bake(target)` returns
@@ -46,9 +47,10 @@ completed:
     `Bake::bake` (`crates/assets/src/pack/bake.rs`) walks
     `bundle.files_under("")`.
   - The pack's index holds `PackInfo { stamp, target, content }`
-    (`crates/assets/src/pack.rs`, `pack::VERSION` 3 since 2111; re-read
-    2026-10-28). `content` is `bundle.fingerprint()` of the bundle it
-    was baked from (`Bake::bake`, `pack/bake.rs`), and a game's stamp
+    (`crates/assets/src/pack.rs`; `pack::VERSION` was 33 on 2026-12-22,
+    and other work raises it). `content` is `bundle.fingerprint()` of the
+    bundle it was baked from (`Bake::bake`, `pack/bake.rs`), and a game's
+    stamp
     (`GameTools::made`, `shuyi_core::Made`) holds the same fingerprint.
     `shuyi replay` refuses a record made with other content
     (`crates/cli/src/contract/replay.rs`). The game opens its pack
@@ -62,11 +64,22 @@ completed:
     `Lang::source_lang`, `LangCode::parse`, and pack folders named by
     canonical tags.
   - `shuyi export <target>` (3004, done) runs the target's check and
-    its exporter (`crates/cli/src/export.rs`). No exporter puts a pack
-    in its package: `shuyi.ron` has no setting by which a game asks for
-    one (2204 added none), so a desktop or web package holds the
-    program with the game's files built in. Only the Playdate's (3010,
-    done) bakes a pack, in `Exporter::prepare`.
+    its exporter (`crates/cli/src/export.rs`). A `--release` export of a
+    desktop or web target whose package has a `packed` feature bakes
+    `<package>.pack`, proves it with `bake --check` and ships it
+    (`ExportCx::packs` and `bake_pack`, 3300, done). A new game's package
+    has the feature. A debug export, or a package without it, embeds the
+    game's files. The Playdate's exporter (3010, done) always bakes a
+    pack, in `Exporter::prepare`.
+  - A package is named `<program>-<version>-<target>`, with the edition
+    before the target for an edition's (`ExportCx::base`). An edition with
+    a `content` folder is baked by a second tool program, handed the
+    arguments `content_args` writes (`contract/bake.rs`).
+  - A game on the short path (`BasicData`, `crates/ui/src/basic.rs`) has
+    its English and no other language: 4163 gives it packs.
+
+Amended 2026-12-22 (audit): rewritten on today's exports, which ship packs
+already, on today's pack version and on the packages' names with editions.
 
 ## Nick input
 
@@ -100,9 +113,9 @@ in a store, are the game's.
   - `PackInfo::lang: Option<String>`: the canonical tag the pack was
     baked for (`shuyi bake --lang`), if any, and
     `PackInfo::lang_code(&self) -> Option<LangCode>`.
-  - The index changes, so `pack::VERSION` becomes the next number (4,
-    from 3 today) and the snapshot of the binary form is updated. A
-    pack baked before is refused with "bake it again", as any other
+  - The index changes, so `pack::VERSION` becomes the number after the
+    one in `pack.rs` on the day, and the snapshot of the binary form is
+    updated. A pack baked before is refused with "bake it again", as any other
     version is.
   - **The content of a one-language pack** is the fingerprint of what
     it carries: `Bake::bake` already writes `bundle.fingerprint()`, and
@@ -124,6 +137,12 @@ in a store, are the game's.
   the field `GameBake::languages: Option<String>` (`lang`). This is
   additive: `GameBake` is `#[non_exhaustive]` with `GameBake::new`. A
   game that doesn't say can't be baked for one language.
+- **Either order with 4163** (languages for a game on the short path): if
+  4163 is done, `BasicTools::bake` names the languages' folder and
+  `BasicData::first_language` answers from the pack's `lang_code()`, so
+  such a game bakes and starts in one language with no code of its own (a
+  layer made of a pack keeps its content's fingerprint and not its other
+  info: carry the tag there); if not, nothing to do (4163 does both).
 - **`shuyi bake --lang <tag>`.**
   - `BakeInput::lang: Option<String>`, read with `LangCode::parse` (any
     case, `_` for `-`). A tag that doesn't parse is `WRONG_ARGUMENTS`
@@ -139,6 +158,11 @@ in a store, are the game's.
       game's languages are en, fr, ja`.
   - Then it bakes `bundle.without(folders_off_chain(…))` with
     `Bake::bake_for_language`. The load times run on that same bundle.
+  - `bake --check --lang <tag>` proves the pack against that same reduced
+    bundle, and refuses a pack of another language. Without it the check
+    would report every folder left out as missing.
+  - `content_args` hands `--lang` on, so an edition's `content` folder is
+    baked for the language too, and not whole in silence.
   - With `--target`, the bundle is the game's for that target, every
     layer of it. A target layer's copy of an off-chain language's file
     goes too, since a path is the same in every layer.
@@ -160,23 +184,28 @@ in a store, are the game's.
   - A player who picks another of them keeps it: `Settings::language`
     comes first, in 2349's order.
 - **`shuyi export <target> --lang <tag>`** (3004's operation):
-  - `--lang` in its arguments and `lang` in its input. An exporter that
-    puts the game's pack in its package bakes it as `bake --lang` does,
-    through one function both call.
-  - The package's name, and the `.debug` file beside it, gain `-<tag>`
-    before the extension (`<name>-windows-ja.zip`). So builds for two
-    languages sit side by side in one `--out` folder.
+  - `--lang` in its arguments and `lang` in its input, kept in
+    `ExportCx::lang`. `ExportCx::bake_pack` puts it in its `BakeInput`,
+    beside `target` and `content`, for the bake and for the check after
+    it.
+  - `ExportCx::base` ends in `-<tag>`, after the edition and the target
+    (`<program>-<version>-<edition>-windows-ja`), and every file named
+    from it follows, the `.debug` file too. So builds for two languages
+    sit side by side in one `--out` folder.
   - `export-report.json` gains `lang` and the folders left out.
-  - An export whose package holds the game's loose files, built into
-    the program, refuses `--lang` with the `language` code: their
-    folders can't be left out without a pack. The message says to ship
-    a pack (`docs/formats.md`, *The pack*).
+  - A desktop or web export that ships no pack (`ExportCx::packs` is
+    false: a debug export, or a package with no `packed` feature) refuses
+    `--lang` with the `language` code before anything is built: the files
+    are built into the program, and their folders can't be left out. The
+    message says to export with `--release` and a `packed` feature
+    (`docs/formats.md`, *The pack*).
 - **From 3010 (done):** the Playdate's exporter (`PLAYDATE` in
   `crates/cli/src/export/playdate.rs`) takes no `--lang`. It bakes the
-  game's pack in `Exporter::prepare`, through the contract's `bake`,
-  and writes `pdxinfo` in `pdxinfo()`. This ticket gives it `--lang`.
-  It bakes the `playdate` pack for that language, as `bake --target
-  playdate --lang` does, and names the `.pdx` per language as the other
+  game's pack in `Exporter::prepare`, through the contract's `bake` with
+  the input `bake_input` gives, and writes `pdxinfo` in `pdxinfo()`. This
+  ticket gives it `--lang`: `bake_input` carries it. It bakes the
+  `playdate` pack for that language, as `bake --target playdate --lang`
+  does, and names the `.pdx` per language as the other
   exports do. Its `pdxinfo` is per language too: `bundleID`
   is the game's id with the tag after a dot, in lower case
   (`com.example.game.ja`), and `name` is the game's name with the tag
@@ -230,14 +259,18 @@ in a store, are the game's.
 - Releases from a tag that build one package per language: a game that
   wants them runs `export --lang` once per language.
 
+**Estimated size:** about 1,000 lines (code 380, tests 460, docs 160).
+**Split:** past 1,000 lines, split off `export --lang` (step 6, with the
+Playdate's `pdxinfo`) into a new ticket blocked by this one; `bake --lang`
+and the start in its language stand alone.
+
 ## Implementation steps
 
 1. Read 2349's result (`FirstLanguage`, `GameData::first_language`,
    `languages_offered`) and 2278's (a pack's `files/`); 2226's `Lang::chain`,
    `Lang::source_lang` and `LangCode::parse`; and 3004's `export`
-   operation, its `Exporter` trait (only the Playdate's `prepare`
-   bakes a pack into a package). Read `crates/cli/src/contract/bake.rs`,
-   `crates/assets/src/pack.rs`, `pack/bake.rs` and `bundle.rs`.
+   operation, its `Exporter` trait and `ExportCx::bake_pack`. Read
+   `crates/cli/src/contract/bake.rs`, `crates/assets/src/pack.rs`, `pack/bake.rs` and `bundle.rs`.
 2. Add `Bundle::without`, with its tests in
    `crates/assets/src/bundle.rs`.
 3. Add `lang::folders_off_chain` in `crates/assets/src/lang.rs`.
@@ -246,9 +279,9 @@ in a store, are the game's.
    of the binary form (`cargo insta review`) and the tests that build a
    `PackInfo` (`crates/assets/src/pack/tests.rs`).
 5. Add `GameBake::with_languages`, then `--lang` in `contract/bake.rs`:
-   `BakeInput`, `parse_args`, `usage`, `out_file`, `PackMade` and
-   `text`. Add the `language` code with its row and page. Give the fake
-   game of `contract/fake.rs` a languages' folder with packs `fr`, `ja`,
+   `BakeInput`, `parse_args`, `usage`, `out_file`, `content_args`,
+   `check_file`, `PackMade` and `text`. Add the `language` code with its
+   row and page. Give the fake game of `contract/fake.rs` a languages' folder with packs `fr`, `ja`,
    `pt` and `pt-BR`, a `files/` copy in `ja`, and a `lang()` that loads
    them.
 6. Add `--lang` to `export` as above.
@@ -274,10 +307,11 @@ in a store, are the game's.
       2 with `WRONG_ARGUMENTS`; `--lang de` gives the `language` code
       and names the game's languages; a game with no languages' folder
       gives `NOT_OFFERED` (tests).
-- [ ] `Bake::check` finds no difference between the one-language pack
-      and the bundle without the other folders (unit test).
-- [ ] A pack of version 3 is refused with "bake it again", and the
-      snapshot of the binary form holds the new index.
+- [ ] `bake --lang ja --check` finds no difference in the pack `bake
+      --lang ja` wrote, and refuses the one `bake --lang fr` wrote (unit
+      test); `content_args` holds `--lang` (unit test).
+- [ ] A pack of the version before is refused with "bake it again", and
+      the snapshot of the binary form holds the new index.
 - [ ] The `ja` pack's `Pack::info().content` equals
       `bundle.without(folders).fingerprint()` and differs from the full
       bundle's `fingerprint()`; a hidden file's bytes changed leave it
@@ -286,11 +320,12 @@ in a store, are the game's.
       answers `first_language` from `PackInfo::lang_code`, starts in
       `ja`; `languages_offered` gives the source and `ja` only
       (integration test in `crates/ui/tests/it/`).
-- [ ] `shuyi export` with `--lang ja`, through a test exporter that
-      ships a pack, names its package `…-ja`, puts the one-language
-      pack in it, and writes `lang` in `export-report.json`. Through
-      one that ships loose files it refuses with the `language` code
-      (unit tests).
+- [ ] A release export's `ExportCx::bake_pack` with `lang` `ja`, on the
+      fake game with a `packed` feature, writes the one-language pack and
+      proves it; `ExportCx::base` ends in `-ja`, after the edition and the
+      target; the report has `lang`. With no `packed` feature, or in a
+      debug export, `--lang` is refused with the `language` code (unit
+      tests).
 - [ ] The schemas have their line in `versions.json`, and
       `contract::VERSION` rose only for a break (`cargo xtask contract`
       passes).

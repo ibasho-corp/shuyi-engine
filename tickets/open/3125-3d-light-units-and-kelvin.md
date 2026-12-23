@@ -28,6 +28,9 @@ Temperature, EV100 Exposure.
 a bulb's lumens and a temperature and get a believable balance between a
 lamp and the sun.
 
+Amended 2026-12-22 (audit): the EV100 value is a new choice of 3121's
+`Exposure` type.
+
 ## Nick input
 
 None.
@@ -41,8 +44,8 @@ None.
   number keeps today's meaning.
 - `colour: Kelvin(2700)` beside an RGB colour, converted by a table in
   `shuyi-3d` (1,000 K to 12,000 K, checked against a published table).
-- 3121's tonemap gains `exposure: Ev100(n)`; a scene lit in units and
-  exposed in EV100 matches a reference picture.
+- 3121's `Exposure` gains `Ev100(n)`; a scene lit in units and exposed
+  in EV100 matches a reference picture.
 - A docs page with the common values (candle, bulb, overcast sky, sun).
 
 **Out (do not do):**

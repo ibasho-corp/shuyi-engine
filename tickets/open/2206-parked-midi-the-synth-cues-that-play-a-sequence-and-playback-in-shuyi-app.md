@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2205", "2342", "2344"]
+blocked_by: ["2205", "2295", "2342", "2344"]
 nick_input: sign-off
 completed:
 ---
@@ -27,10 +27,21 @@ completed:
 - cues (ADR-0004 §6) that play a sequence with a bank, started and
   stopped by a `SoundId` handle like a looped sound cue (2344's
   `start_sound` and `stop_sound`);
-- `shuyi-app` feeding the synth's samples to the audio device.
+- `shuyi-app` playing the synth through the engine's own mixer, as a
+  sound generated while it plays (2295's `StreamSound`).
+
+`shuyi-app` plays through `shuyi_sound`'s mixer
+(`crates/app/src/audio/in_house.rs`); quad-snd is gone (3079, done). 2295
+lets a game hand it a `Generator`, which fills interleaved `i16` frames as
+it is asked and may have no end. A worker reads a stream ahead into a ring
+of 4,096 frames (`FEED_FRAMES`), about 93 ms at 44.1 kHz. On the web there
+is no worker: the page's one thread fills the ring inside the audio
+callback.
 
 The Playdate plays MIDI with its SDK's own synth; that is 3057
 (parked), after this ticket and the Playdate's audio (3029), not here.
+
+Amended 2026-12-22 (audit): the synth plays through 2295's streamed sound, in place of a path of its own through macroquad's audio.
 
 ## Nick input
 
@@ -45,6 +56,12 @@ whether it is what you meant by MIDI sound.
   `stop()`, `set_tempo_percent(u16)`, `mute_track(u16, bool)`, and
   `render(&mut self, left: &mut [f32], right: &mut [f32])`. No I/O, no
   clock, no `unsafe`.
+- **The synth as a stream:** a type in `shuyi-midi` that owns a `Synth`
+  and has `read(&mut self, out: &mut [i16]) -> usize`: whole interleaved
+  frames, its floats rounded to `i16`, 0 at the end. A looping sequence
+  loops inside it and never ends. The audio side owns it while it plays,
+  so tempo and muting reach it through a small queue it empties at each
+  `read`. `shuyi-midi` gains no edge to `shuyi-ui` or `shuyi-sound`.
 - **Cues:** the cue manifest (ADR-0004 §6) gains a kind, `Sequence {
   sequence, bank }`, beside recorded files. Like a recorded music cue, a
   sequence cue takes an optional `group` (2258), `music` by default, and
@@ -53,14 +70,20 @@ whether it is what you meant by MIDI sound.
   cue commands, so logic stays deterministic. The Harness reports a
   started sequence cue like any sound (1129's `run` lists sounds
   started).
-- **`shuyi-app`**, behind its own `midi` feature: it owns a `Synth` per
-  playing sequence cue and fills the audio device's buffer from it.
-  macroquad's audio plays whole sounds, so check its API on the day; if
-  it can't take a stream, render the next second ahead into a buffer and
-  queue it, and record the delay this adds.
-- **Budgets:** **From 3008 (done):** measure the synth's cost with
-  `shuyi bench` (a `.bench.ron` scenario, `docs/targets/README.md`), and
-  record it in the README's cost section.
+- **`shuyi-app`**, behind its own `midi` feature: it wraps that type as
+  2295's `Generator`, and a sequence cue that starts plays a fresh one
+  through 2295's stream path, in its group. The app fills no device
+  buffer of its own. A change of tempo
+  or muting is heard after what the ring already holds (up to 4,096
+  frames): the README says so.
+- **ADR-0014 amended:** §3 (the app feeds the mixer, not the device), §4
+  (the tolerance is in `i16` steps) and its consequence that the synth
+  runs on the audio thread, which holds only on the web.
+- **Budgets:** the synth's cost lands on the feeding worker, and on the
+  web inside the audio callback, so measure the web build too.
+  **From 3008 (done):** measure the synth's cost with `shuyi bench` (a
+  `.bench.ron` scenario, `docs/targets/README.md`), and record it in the
+  README's cost section.
   Measure the memory of the largest fixture bank plus the synth too.
   If `crates/midi`'s `needs` hold a provisional `ram_bytes` (2205
   writes one, provisional until this ticket measures it), replace it
@@ -92,6 +115,7 @@ in `music` too, through the gains it already plays at (2343 multiplies
 into them, ADR-0099): nothing to do here.
 
 **Out (do not do):**
+- a second way to stream a generated sound: 2295's is the one;
 - the Playdate's MIDI through its SDK's synth (3057, parked, which
   this ticket unblocks);
 - MIDI devices in or out;
@@ -100,21 +124,26 @@ into them, ADR-0099): nothing to do here.
 
 ## Implementation steps
 
-1. Write `Synth` and its offline render test.
+1. Write `Synth`, its `i16` stream and the offline render test.
 2. Add the cue kind and its commands.
-3. Feed `shuyi-app`'s audio from it, behind the feature.
-4. Measure the cost.
+3. Play a sequence cue as a `Generator` in `shuyi-app`, behind the
+   feature.
+4. Measure the cost, native and web.
 5. Write the example and its tests, and the wizard part.
 
 ## Acceptance criteria
 
-- [ ] Rendering the fixture sequence offline matches the checked-in
-      sample hash on Linux, and is within the stated tolerance on
-      Windows, macOS and the web (ADR-0014 §4).
+- [ ] Reading the fixture sequence offline through the stream matches
+      the checked-in sample hash on Linux, and is within the stated
+      tolerance, in `i16` steps, on Windows, macOS and the web (ADR-0014
+      §4).
+- [ ] A looping sequence reads past its length with no gap, and a tempo
+      or mute change sent between two reads is in the second.
 - [ ] The example plays in the desktop and web builds, and its Harness
       and replay tests pass.
 - [ ] A Harness run of the example lists the sequence cue as started.
-- [ ] The README's cost section has the measured numbers.
+- [ ] The README's cost section has the measured numbers, the web's
+      among them, and the delay of a tempo change.
 - [ ] `shuyi new demo --no-input --music midi` makes a game that builds
       and plays the template's sequence.
 - [ ] Nick's sign-off is recorded in the Completion notes.

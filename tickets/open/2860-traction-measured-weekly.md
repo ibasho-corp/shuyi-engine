@@ -6,7 +6,7 @@ milestone: After MVP
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
-blocked_by: ["2859"]
+blocked_by: []
 nick_input: setup
 completed:
 ---
@@ -31,11 +31,14 @@ The website has no analytics and the engine promises no telemetry. Page
 views, feed subscribers and plays of the browser examples stay
 unmeasured, and this ticket says so instead of adding a tracker.
 
+Amended 2026-12-22 (audit): it no longer waits for Nick's number, since a baseline can't be fetched later, and a missing token leaves the traffic fields empty instead of stopping the run.
+
 ## Nick input
 
-**Setup**, only if the workflow's own `GITHUB_TOKEN` can't read the
-traffic endpoints (they need push access; the session checks first and
-says in the PR):
+**Setup.** The traffic endpoints want a token that may read the
+repository's administration, and a workflow's `permissions:` has no such
+key for its own `GITHUB_TOKEN` (known, not checked online: the session
+confirms it in GitHub's docs first and links the page in the PR):
 
 1. On github.com: Settings → Developer settings → Personal access tokens →
    Fine-grained tokens → Generate new token.
@@ -58,8 +61,12 @@ says in the PR):
   it and appends one dated row to a CSV kept on a branch of its own
   (`traction-data`, never `main`), plus the run's row as an artifact. The
   data stays in this repository.
-- The traction number from 2859 printed beside the current value in the
-  run's summary.
+- **Without the secret the run still collects.** The row has its other
+  fields, the traffic fields are empty, never zero, and the run's summary
+  has a warning that names the setup step.
+- **Either order with 2859:** if 2859 is done, the run's summary prints
+  Nick's number beside the current value; if not, it prints the value
+  alone (2859 files the small ticket that adds the number).
 - A short page saying what is measured, what is not (site page views,
   feed subscribers, plays of the web examples) and why: no tracker, no
   telemetry. Placed where the docs map says, with its row there.
@@ -71,9 +78,9 @@ says in the PR):
 
 ## Implementation steps
 
-1. Check in a scratch workflow run whether `GITHUB_TOKEN` with
-   `administration: read` reaches `/repos/{owner}/{repo}/traffic/views`.
-   If not, the workflow reads the secret of the setup above.
+1. Confirm in GitHub's docs which token reads
+   `/repos/{owner}/{repo}/traffic/views`, name the secret, and give Nick
+   the setup above.
 2. Write `cargo xtask traction`, parsing the API answers into one row;
    tests over recorded answers in `crates/xtask/tests/fixtures/`, no
    network in tests.
@@ -85,12 +92,13 @@ says in the PR):
 
 ## Acceptance criteria
 
-- [ ] A run on `main` appends one row with a date and every field in *In*.
+- [ ] A run on `main` with the secret appends one row with a date and every field in *In*.
+- [ ] A run without it appends a row whose traffic fields are empty, and its summary warns and names the setup step.
 - [ ] A second run adds a second row and keeps the first.
 - [ ] The collector's tests pass with no network.
 - [ ] zizmor reports no finding on `traction.yml`.
 - [ ] The page lists site page views, feed subscribers and plays of the web examples under what is not measured.
-- [ ] A baseline row dated before the first release exists (or, if 2005 lands first, the completion notes say so and give the first row's date).
+- [ ] A baseline row with its traffic fields filled, dated before the first release, exists (or, if 2005 lands first, the completion notes say so and give the first row's date).
 - [ ] The completion notes have `Book:` and `Skills:` lines saying why neither changes.
 - [ ] All gates in the `run-gates` skill pass.
 
@@ -98,7 +106,7 @@ says in the PR):
 
 - Unit: a row parsed from recorded GitHub and crates.io answers; issues by
   `Zafnok` and bots not counted; a missing traffic answer (no permission)
-  is an error that names the setup step, not a row of zeros.
+  gives empty fields and a warning that names the setup step, never zeros.
 - Integration: the CSV append keeps earlier rows.
 
 ## Completion notes

@@ -113,6 +113,9 @@ Why it matters:
   sticks would otherwise be built on one `InputState`. The edits this
   ticket asks of 2137 and 1121 keep them seat-shaped from the start.
 
+Amended 2026-12-22 (audit): the names and the seat count fit what the
+core and `shuyi-net` have, and the contract's version stays.
+
 ## Nick input
 
 None. Unparking is Nick's call, as for every parked ticket. If he is
@@ -137,8 +140,11 @@ online)?
 - **`shuyi_ui::input::seat`** (`crates/ui/src/input/seat.rs`), `no_std`
   as the rest of `shuyi-ui` (3005). New public types follow 2013's ADR:
   - `Seat(u8)`: `Seat::FIRST`, `Seat::new(n) -> Option<Seat>` (`None`
-    from `MAX_SEATS` up), `Seat::index()`. `MAX_SEATS` is 4, the same
-    constant as `shuyi_assets::target::MAX_LOCAL_PLAYERS` below.
+    from `shuyi_assets::target::MAX_LOCAL_PLAYERS` up, 4, below),
+    `Seat::index()`. Its docs say it is a person at this machine, not
+    `shuyi_net::lockstep::Seat`, a room's seat. Add no `MAX_SEATS` here:
+    `shuyi_core::tick::MAX_SEATS` is the most a room holds online, 8. A
+    `const { assert!(…) }` holds `MAX_LOCAL_PLAYERS` to at most it.
   - `SeatDevice`: `Keyboard` (the whole keyboard, with the mouse and
     touches when there are any), `KeyboardHalf(Layout)` (one layout of
     the keymap's split keyboard, below), `Pad(PadId)`.
@@ -151,7 +157,7 @@ online)?
     - `Fixed { max: u8 }`: the game assigns devices itself
       (`Ctx::assign_seat(seat, device)`, `Ctx::free_seat(seat)`), and
       may put several devices in one seat.
-  - `SeatError`: a `max` of 0 or above `MAX_SEATS`
+  - `SeatError`: a `max` of 0 or above `MAX_LOCAL_PLAYERS`
     (`Ctx::set_seat_policy`); a seat at or past `max`, or a device
     already in another seat (`Ctx::assign_seat`); either setter under a
     policy it doesn't apply to.
@@ -239,9 +245,10 @@ online)?
     actions, in seat order, and an action is held if any seat holds it.
     Menus, the pause screen and every engine screen work for any player
     with no change;
-  - `FrameInput::seat(seat) -> Option<&SeatInput<A>>`: one seat's
+  - `FrameInput::seat(seat) -> Option<&SeatActions<A>>`: one seat's
     `actions` and `is_held`, `None` for an empty seat. Under `Shared`,
-    seat 0 is the whole stream;
+    seat 0 is the whole stream. (`shuyi_core::tick::SeatInput`, a step's
+    input as action ids, has the other name already.)
   - `FrameInput::seat_events() -> &[SeatEvent]`: this frame's joins,
     leaves, losses, returns and unseated presses, in order;
   - `declared` filters each seat's actions as it filters the shared
@@ -311,12 +318,12 @@ online)?
     table, which `controls_fit` already checks;
   - `controls` in `crates/cli/src/contract/target.rs` gives their
     `setting` as `GameControls::with_seats` and `keymap split_keyboard`.
-    These are new values in the answer, not a new shape (the version
-    goes up once, for `Step::Pad` above).
+    These are new values in the answer, not a new shape, so
+    `contract::VERSION` stays here too.
 - **From 2137 (done):** `TickInput` holds one entry per seat, by seat
-  number (`TickInput::seats`, at most `MAX_SEATS`), and today
-  `TickDriver` fills seat 0 alone, from the shared input, with one latch.
-  Make it keep a latch per seat and fill each filled seat's entry from
+  number (`TickInput::seats`, at most `shuyi_core::tick::MAX_SEATS`; the
+  local seats fill the first four), and today `TickDriver` fills seat 0
+  alone, from the shared input, with one latch. Make it keep a latch per seat and fill each filled seat's entry from
   `FrameInput::seat(n)`. A seat that joins or leaves changes the entries
   from the next step, so a `TickRecord` replays it.
 - **Either order with 1120:** if 1120 is done with its viewports, a test
@@ -398,7 +405,7 @@ online)?
 6. The keymap's `split_keyboard`, its errors, the pack's version and
    `docs/formats.md`.
 7. The Harness's pad ids, `plug`, `unplug`, `seats`, `seat_events`, and
-   `--pad N:` with the contract's new version.
+   `--pad N:` with the schemas' new line in `versions.json`.
 8. Measure the diff (snapshots and fixtures aside). If it is past about
    900 changed lines, leave step 9 out: write it as a parked ticket of
    its own (`write-ticket` skill, the next free 24xx id, blocked by this

@@ -45,8 +45,9 @@ None. (3609 has Nick register the OAuth apps.)
   GitHub" and "Sign in with Discord", a line saying what is kept (no
   password, no email; the provider's id as a keyed hash) with a link to
   the privacy page, then "Waiting for your browser…" with Cancel and the
-  link shown as text (3356's `Blocked`, or a platform that can't open
-  links).
+  link shown as text (when the game hears `SystemEvent::LinkOpened` with
+  `Blocked` or `Failed`, or `can_open_links` is false; 3356, done first,
+  adds them).
 - **The token:** kept in the player's save through the engine's storage
   (the same place on desktop and web as the game's other files), never
   in a log; "Sign out" forgets it and sends `SignOut`.
@@ -72,6 +73,10 @@ None. (3609 has Nick register the OAuth apps.)
   the server keeps (the keyed hash, the character, mutes and blocks,
   last seen), what it never keeps (passwords, emails, chat lines,
   addresses beyond memory for limits), how to delete, and who runs it.
+  It also says that a deleted account and its character stay in the
+  server's backups for up to seven days (2637), and that a banned
+  account's hashed id is kept while the ban lasts, for ever if the ban has
+  no end (2633).
   Linked from the sign-in screen and delve's site card.
 - **Chat is unfiltered:** the sign-in screen says that players type
   freely and that mute and block are there (Nick's decision).

@@ -42,6 +42,10 @@ help.
 
 `verify` catches both kinds of panic already, with the same `caught`.
 
+Amended 2026-12-22 (audit): a tick game's record made by `TickDriver`
+holds the panicking step only with 4336, and a broken try stays listed
+beside 4507's cut.
+
 ## Nick input
 
 None.
@@ -51,8 +55,11 @@ None.
 **In:**
 - **`replay::ticks`** stops at the panicking step with `panic` set, as
   `turns` does, and has no outcome. `replay --crash` then works on a tick
-  game's record. The step's hash is of the simulation as the panic left
-  it, and a second panic while hashing is caught too.
+  game's record that holds the panicking step. The step's hash is of the
+  simulation as the panic left it, and a second panic while hashing is
+  caught too. A record made by `TickDriver` doesn't hold that step today:
+  it pushes the input after `sim.step` returns
+  (`crates/ui/src/tick.rs:315-318`).
 - **A panic in a try** of `playtest` or `autobalance` makes the answer not
   ok. It names the entrant, the seed, the message, the place
   (`file:line:column`) and the command that plays that try alone
@@ -78,6 +85,15 @@ None.
   ticket's limit of commands within one turn, since its loop also stops
   only on the turn or the outcome; if not, nothing to do (2527 uses the
   limit this ticket adds).
+- **Either order with 4507:** if 4507 is done, a try that broke is always
+  among the tries an answer lists, whatever `keep_tries` says, and the
+  criterion "still lists the other 19 tries" passes `keep_tries: 20`; if
+  not, nothing to do (4507 does both).
+- **Either order with 4336** (a tick game's record ends with the step that
+  panicked): if 4336 is done, a record made by `TickDriver` holds the
+  panicking step: add the case that plays such a record through `replay
+  --crash` and stops at its last step; if not, build this ticket's records
+  by hand, and 4336 makes the driver's hold that step.
 
 **Out (do not do):**
 - Stopping one `choose` or `apply` call that never returns.

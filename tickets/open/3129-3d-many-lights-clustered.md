@@ -1,6 +1,6 @@
 ---
 id: "3129"
-title: "Many lights in a 3D view: clustered forward shading past 3104's eight point lights, with the count a budget of the target profile"
+title: "Many lights in a 3D view: clustered forward shading past 3104's eight point lights, with the count a cap of the target profile"
 type: feature
 milestone: "Engine: 3D"
 tier: 2
@@ -26,6 +26,9 @@ Clustered Forward / Deferred Lighting, Tiled Lighting.
 shading as a follow-up when a measured scene needs it, and no ticket
 exists. A street of lamps or a cave of torches passes eight at once.
 
+Amended 2026-12-22 (audit): the light counts are caps of the target
+profile, counted in `limits`, not a problem code.
+
 ## Nick input
 
 None.
@@ -36,8 +39,9 @@ None.
 - Lights binned into view-space clusters (tiles by depth slices) on the
   CPU each frame, read by the fragment stage; the bins are view data,
   never simulation state.
-- `max_lights` and `max_lights_per_cluster` in the target profile, with
-  a problem code when a view passes them and the nearest lights kept.
+- `max_lights` and `max_lights_per_cluster` in the target profile's
+  `three_d_caps` (3017's rule): a view over them keeps the nearest lights
+  and is counted in the answer's `limits`.
 - A bench scenario (ADR-0008 §6) of 256 lights, in CI's perf job.
 - The ADR says why forward clustered and not deferred (transparent
   surfaces, WebGL 2's targets).
@@ -56,14 +60,14 @@ None.
    shipped one, the shipped one wins.
 2. Write the ADR.
 3. Build the binning and the shader read.
-4. Add the budget, the problem code and the bench.
+4. Add the caps, their count in `limits` and the bench.
 
 ## Acceptance criteria
 
 - [ ] A view with 256 point lights paints within the bench's budget on
   the desktop profile.
-- [ ] A view over `max_lights` reports the problem code once and keeps
-  the nearest.
+- [ ] A view over `max_lights` keeps the nearest and is counted in the
+  answer's `limits`.
 - [ ] Eight lights paint exactly as before.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).

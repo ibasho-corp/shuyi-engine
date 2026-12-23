@@ -37,7 +37,38 @@ minutes or less for the longest leg, expected only with `main`'s caches.
 This ticket measures the legs with those caches, and 3924's last
 acceptance criterion moves here.
 
+The audit of 2026-12-22 proposes to close this ticket: CI's own runs
+answer most of it, its ledger row and its rule for a leg over 16 minutes
+go to 4206, and the leg's avoidable time goes to 4251.
+
+- **The time.** `eval (1/3)` took 14.6, 15.0, 10.9 and 14.2 minutes in
+  the four full runs the audit read (51173559694, 51185651728,
+  51199492650, 51211440969; jobs API). The 15.0 is warm: its log says the
+  cache was restored with a full match. Two other runs of the same two
+  days took 19.8 and 21.0 (50884569941, 51167606219); their cache state
+  wasn't checked. Three more pushes only to be timed would cost about
+  1,170 runner minutes (three runs of about 390).
+- **The ledger.** Every row of `tools/ci-jobs.ron` dates from 2026-12-01,
+  not only `eval`'s. 4206 computes a critical path from them, so all of
+  them are to be measured again there, not one here.
+- **The slow leg.** On run 51185651728 the reference's checks took 533
+  seconds: `Export linux` 139, `cargo test` 138, `Responds` 89, `Replay`
+  87, `Web` 45, clippy 27, the rest 8. The template's `Check` took 135.
+  `Responds` and `Replay` take under a second each in the tic-tac-toe
+  leg. Box-pushing is graded in `site/tutorial/10-ship/`, a folder
+  `crates/cli/build.rs` watches, so each write to its `dist/` probably
+  rebuilds `shuyi-cli`: the cause 4251 fixes for `examples/`. If so, about
+  175 seconds go with no new leg.
+
+Amended 2026-12-22 (audit): the proposal to close it, with the times that
+answer it; its scope is unchanged.
+
 **Either order with 3965:** if 3965 is done, measure the legs on the keys it left them (their names may have changed); if not, on the `eval-<i>` keys (3965 may share or drop them later, from its own table).
+
+**Either order with 4206:** if 4206 is done, every row of
+`tools/ci-jobs.ron` was measured again there, `eval`'s too: nothing is
+left here but the legs' times in the notes; if not, 4206 measures this
+ticket's row again with the rest.
 
 ## Nick input
 

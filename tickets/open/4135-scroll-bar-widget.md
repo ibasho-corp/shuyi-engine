@@ -45,6 +45,9 @@ completed:
    buildings, a card game's collection, a chat log, a long credits or
    help page read with the mouse.
 
+Amended 2026-12-22 (audit): says where the thumb is drawn for a given
+first row, so that a dragged thumb stays under the pointer.
+
 ## Nick input
 
 None.
@@ -114,6 +117,19 @@ None.
   - While dragging, the first row is
     `(thumb_start * (total - shown)) / (track - thumb_len)`, in
     integers, clamped; with `track == thumb_len` it is 0.
+  - The thumb is drawn at
+    `first * (track - thumb_len) / (total - shown)` rounded **up**, and
+    at 0 when nothing is hidden. Rounded down, it would sit a cell above
+    the pointer that drags it: 100 rows, 10 shown and a track of 8 give a
+    thumb of 1, 90 hidden rows and 7 steps; a drag to cell 3 makes the
+    first row 270 / 7 = 38, and 38 * 7 / 90 is 2.95. Rounding up undoes
+    the drag's rounding down exactly while at least as many rows are
+    hidden as the track has steps. With fewer, the thumb snaps to the
+    nearest cell a row gives.
+  - So on a long list the thumb leaves the top cell at first row 1, and
+    may reach the last cell with rows still hidden. That is meant: the
+    arrows say whether there is more.
+  - The products are worked in 64 bits, so a long list can't overflow.
   - A click on the track pages by `shown` rows, as a desktop toolkit's
     does; holding the press repeats the page by `PointerInput::repeats`
     (from 2431, done).
@@ -126,6 +142,8 @@ None.
   the wheel.
 - Layout (2329): the screen gives the bar its column.
 - A smooth scroll by pixels: rows only.
+- On the web, a thumb let go outside the page: the browser sends that
+  release to no canvas today (4612 does it).
 
 **Estimated size:** about 800 lines (code 350, tests 300, docs 150).
 
@@ -143,6 +161,10 @@ None.
 ## Acceptance criteria
 
 - [ ] On a list of 100 rows with 10 shown, a click on the down arrow makes the first row 1; a click on the track below the thumb makes it 10; a drag of the thumb to the track's last cell makes it 90.
+- [ ] While `total - shown >= track - thumb_len`, a drag to any cell the
+      thumb can start at paints the thumb at that cell; a first row of 0
+      paints it at the track's top and one of `total - shown` at its end
+      (a property test).
 - [ ] The first row never goes below 0 nor above `total - shown` by any click, drag or wheel (a property test).
 - [ ] A list whose rows all show paints a track alone and ignores clicks on it.
 - [ ] The thumb is one cell long at least on a list of 10,000 rows.
@@ -157,7 +179,7 @@ None.
 - Unit: the thumb's start and length at each first row; `point` for
   each hit.
 - Property: the first row stays in range for any sequence of clicks,
-  drags and wheel notches.
+  drags and wheel notches; the drag and the drawing agree on the cell.
 - Integration (Harness): clicks and a drag on a fixture's bar.
 - Snapshot: a bar at the top, the middle and the end of a list.
 

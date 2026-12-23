@@ -7,7 +7,7 @@ tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
-blocked_by: []
+blocked_by: ["3811"]
 nick_input: none
 completed:
 ---
@@ -26,8 +26,8 @@ completed:
    fast.
 3. *(No friction review: a missing feature, to be measured first.)*
 4. **The generic shape:** `BasicGame::bake`
-   (`crates/platform/src/basic.rs:393`) returns `BasicData::bake`
-   (`crates/ui/src/basic.rs`, about line 180): the English, the palette
+   (`crates/platform/src/basic.rs:442`) returns `BasicData::bake`
+   (`crates/ui/src/basic.rs:186`): the English, the palette
    and the font atlas, and "the game's own part, whose kinds are its
    own" goes in as its own bytes. A short-path game can't add
    `Bake::asset` or `Bake::under` for its own `Bakeable` kinds, so its
@@ -38,6 +38,18 @@ completed:
 6. **What the game does today:** it parses its RON at start and benches
    its start-up with all its content (its `docs/architecture.md`, §15).
 
+**Why 3811 comes first.** To bake a kind, the bake first loads it from
+its text (`KindOf::encode`, `crates/assets/src/pack/bake.rs:164`), with
+the formats `BasicTools::bake` hands it: `BasicData::<A, T>::formats()`
+(`crates/cli/src/basic.rs:501`), a fixed list. A game's own text format
+can't get into that list, so a kind added to the bake fails there. 3811
+adds the hook, `BasicGame::formats`. The read side has a way today: a
+game's `own` function may build its own `Formats` and register
+`Packed<K>` in it.
+
+Amended 2026-12-22 (audit): blocked by 3811, whose formats hook the bake
+needs, and the design is one stored function on top of it.
+
 ## Nick input
 
 None.
@@ -47,7 +59,7 @@ None.
 - Q1 [fact] Can the web start time be measured? | default: by a manual timed load | settled by agent: Scope, *Settled by the cold read*
 - Q2 [technical] Where does the fixture live? | default: `crates/platform`'s tests | settled by agent: Scope, *Settled by the cold read*
 - Q3 [technical] (needs Q1) What is the hook's shape? | default: a builder method | settled by agent: Scope, *Settled by the cold read*
-- Q4 [fact] Is 3811 done? | default: no, it is open | settled by doc: `tickets/open/3811-short-path-module-formats.md`
+- Q4 [fact] Does this need 3811 first? | default: yes | settled by agent: Context, *Why 3811 comes first*
 
 ## Scope
 
@@ -72,34 +84,38 @@ None.
   not, leave that rule's Playdate half open in the notes, and 3011 times
   them.
 - Otherwise: `BasicGame::bakes(fn(Bake) -> Bake)`, a builder method
-  that adds a game's own kinds to the bake.
-- `BasicData`'s read of the game's own part (`own`) accepts
-  `Packed<K>` for those kinds, so the data reads the baked form.
+  that stores one function. `BasicGame::bake` applies it to
+  `BasicData::bake(stamp)`. It adds a game's own kinds, or a module's.
+- Wherever 3811 builds a short-path game's formats, the game's bake adds
+  its baked forms to them: `game.bake().register(&mut formats)`.
+  `Bake::register` skips a format that is there already, so the engine's
+  own three stay as they are, and `own` reads the baked form with the
+  formats it asks the game for (3811's method of `BasicGame`; `Own<T>`
+  keeps its signature).
 - `Bake::check` proves the baked result equal to the source, as for the
   engine's kinds (ADR-0007: the text stays the source of truth).
-- **Either order with 3811:** if 3811 is done, a module's formats that
-  3811 registers are baked through the same `bakes` hook (its
-  `Packed<K>` registered by 3811's `formats`); if not, `bakes` takes the
-  game's kinds only, and 3811 adds the module's when it lands.
 
 - **Settled by the cold read:**
   - The measure is native with `shuyi bench`, and web by a manual timed load whose numbers go in the notes; the 50 ms rule reads the web number.
   - The fixture game lives in `crates/platform`'s tests, as a short-path game of one 10,000-row table.
-  - `bakes(fn(Bake) -> Bake)` is a builder method of `BasicGame`; `BasicData`'s `own` registers `Packed<K>` for each kind `bakes` added.
+  - `bakes(fn(Bake) -> Bake)` is a builder method of `BasicGame`.
 
 **Out (do not do):**
 - `GameTools::bake` for long-form games (unchanged).
 - A new binary format: the pack's existing `Packed<K>` is used.
+- A way to add text formats to a short-path game: 3811 does it.
 
-**Estimated size:** about 600 lines (code 200, tests 250, docs 150).
+**Estimated size:** about 450 lines (code 100, tests 250, docs 100).
 
 ## Implementation steps
 
-1. Read `BasicGame::bake`, `BasicData::bake` and `BasicData::formats`,
-   `Bake::asset` and `Bake::under`, and `GameTools::bake`.
+1. Read `BasicGame::bake`, `BasicData::bake`, 3811's
+   `BasicGame::formats`, `Bake::asset`, `Bake::under` and
+   `Bake::register`, and `GameTools::bake`.
 2. Write the fixture and measure (`shuyi bench`, native and web). Stop
    here, with the numbers, if it is under 50 ms.
-3. Add `BasicGame::bakes` and the `Packed<K>` read.
+3. Add `BasicGame::bakes`, and register the bake's formats where 3811
+   builds the game's.
 4. Add the `Bake::check` case and the before-and-after numbers.
 5. Add a paragraph to the book's release chapter.
 

@@ -17,7 +17,7 @@ completed:
 ## Context
 
 Found while working 2519. `Setup::seed` is documented as "a seed from the clock,
-different each launch" (`crates/platform/src/app.rs`, `App::load`: `seed:
+different each launch" (`crates/platform/src/app.rs`, `App::setup`: `seed:
 mix(now.0)`), and Hello, Grid seeds its stages' luck from it.
 
 Since 3067, `shuyi_app::run` hands `App::frame` the loop's one clock,
@@ -28,6 +28,13 @@ spreads what it is given, but it is given only a handful of values, so launches
 on one machine draw from a few seeds and often repeat. The web reads `Date.now()`
 and is fine until 3068, which waits for this ticket: it moves the web's frame
 time to a clock that also starts near 0.
+
+The Playdate has the same fault in the making. Its `Driver::update` hands
+`App::frame` the SDK's `getCurrentTimeMilliseconds`, "milliseconds from a
+fixed start" (`crates/playdate/src/sdk.rs`), and the `Sdk` trait has no call
+for the time of day. Where that counter stands at a launch isn't measured,
+but nothing there promises a different seed each time. So this ticket covers
+every backend.
 
 **Most games don't use the seed at all** (the audit of 2026-12-21, read in the
 code). The grid template starts at `seed: 0`
@@ -43,6 +50,9 @@ A session record must keep playing the same: the seed reaches the game from the
 platform, so ADR-0072's rule holds (a value from the platform gets a field in the
 record and its playback).
 
+Amended 2026-12-22 (audit): the Playdate is in the scope, a backend with no
+entropy has to say so, and `app.rs`'s copy of `mix64` goes.
+
 ## Nick input
 
 None.
@@ -51,14 +61,26 @@ None.
 
 **In:**
 
-- The seed of a desktop launch differs from launch to launch, while the frames'
-  times stay on the monotonic clock (the pacer needs a clock that can't jump).
-  Likely shape: a backend gives `App` the launch's entropy through the `Platform`
-  trait (a defaulted `launch_seed`), `shuyi-app` answers it from the system's
-  time on native and on the web (there `Date.now()` keeps its clippy allow, as
-  a wall-time stamp), `App::load` mixes it in, and `SessionRecord` gains an optional `seed`
-  field that `HeadlessPlatform::from_session` answers with. An optional field
-  leaves `FORMAT_VERSION` alone (ADR-0072).
+- The seed differs from launch to launch on the desktop, the web and the
+  Playdate, while the frames' times stay on the monotonic clock (the pacer
+  needs a clock that can't jump). Likely shape:
+  - a backend gives `App` the launch's entropy through the `Platform` trait:
+    `launch_seed(&self) -> Option<u64>`, `None` by default. `None` means the
+    backend has none, and the seed comes from the frame's time as today,
+    which only the headless backend relies on. The method's doc and the
+    checklist in `docs/platform-backends.md` say a real backend answers it;
+  - `shuyi-app` answers it from the system's time on native and on the web
+    (there `Date.now()` keeps its clippy allow, as a wall-time stamp);
+  - `shuyi-playdate` answers it from a new `Sdk` call over the SDK's
+    wall-clock call (`getSecondsSinceEpoch`, which gives the milliseconds
+    too; check it in the SDK's header): `shim/shim.c`, the device and the
+    fake, whose wall time is fixed, so today's tests don't move;
+  - `App::setup` mixes it, and `SessionRecord` gains an optional `seed`
+    field that `HeadlessPlatform::from_session` answers with. An optional
+    field leaves `FORMAT_VERSION` alone (ADR-0072).
+- `mix` in `crates/platform/src/app.rs` goes: it is
+  `shuyi_core::rng::mix64` written again. The pinned values in
+  `app/tests.rs` stay and prove it.
 - The docs of `Setup::seed` and `docs/platform-backends.md`.
 - **A game can ask for it.** `Ctx` offers the launch's seed under a name that
   isn't about music. `music_seed` keeps working.
@@ -69,7 +91,7 @@ None.
 - The book's passage on seeds (`site/content/learn/book/rules-as-commands.md`)
   and the `shuyi-stage-grid` skill show the call.
 
-**Estimated size:** about 600 lines (code 220, tests 280, docs 100).
+**Estimated size:** about 700 lines (code 280, tests 310, docs 110).
 
 **Split:** past 1,000 lines, split off the examples (Snake, Trails and Hello,
 Grid) into a new ticket, never the template.
@@ -82,10 +104,11 @@ Grid) into a new ticket, never the template.
 
 ## Implementation steps
 
-1. Read `App::load`, `pacing::seconds`, `Recorder::handed_over`, and
-   `HeadlessPlatform::from_session`.
+1. Read `App::setup`, `pacing::seconds`, `Recorder::handed_over`,
+   `HeadlessPlatform::from_session` and `Driver::update`.
 2. Add the platform's seed, with the headless backend keeping today's value from
-   the frame's time so existing records and goldens play unchanged.
+   the frame's time so existing records and goldens play unchanged. Answer it
+   in `shuyi-app` and in `shuyi-playdate`.
 3. Record it and play it back.
 4. Give `Ctx` the seed, then the template, then the examples, each with its test.
 5. Bless Hello, Grid's golden session if its bytes move (`cargo xtask golden
@@ -95,6 +118,8 @@ Grid) into a new ticket, never the template.
 
 - [ ] Two desktop launches of Hello, Grid with the same frame timing get different
       `Setup::seed`s (a unit test over the pure part, with a fake time).
+- [ ] Two `Driver`s on fake SDKs with the same `millis` and different wall
+      times give two different `Setup::seed`s.
 - [ ] A record made with a platform seed plays back with no difference, and its
       game sees the same seed (a test on the toy, as `crates/platform/src/session/tests.rs`'s
       `Seen` checks).

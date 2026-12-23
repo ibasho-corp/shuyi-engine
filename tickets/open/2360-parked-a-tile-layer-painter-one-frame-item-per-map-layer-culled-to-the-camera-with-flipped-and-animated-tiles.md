@@ -180,8 +180,7 @@ None.
   sampling, with the item's opacity and brightness, as `blit` draws a
   sprite.
   - This goes in `shuyi_ui::frame::raster` (2332).
-  - **The y flip is 2335's** (it comes before 1120 and is in
-    `blocked_by`): `blit` already flips top to bottom, so only the
+  - **The y flip is 2335's** (it is in `blocked_by`): `blit` already flips top to bottom, so only the
     diagonal flip is new.
 - **`shuyi-app` draws it** in `crates/app/src/render.rs`: one
   `draw_texture_ex` per non-empty cell of `visible`, with `source`,

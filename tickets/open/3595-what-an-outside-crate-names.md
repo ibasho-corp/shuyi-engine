@@ -38,6 +38,10 @@ named awkwardly:
 
 Both are additive: a new domain and a new feature break nothing.
 
+Amended 2026-12-22 (audit): the domain holds only what the base prelude
+lacks (ADR-0161, "an item has one prelude"), so a module globs both, and
+the Harness's feature stays in dev-dependencies.
+
 ## Nick input
 
 `None.`
@@ -46,18 +50,23 @@ Both are additive: a new domain and a new feature break nothing.
 
 **In:**
 - A domain `shuyi::prelude::module` (ADR-0161): what writing a module
-  needs, the traits ADR-0192 lists and the types in their signatures:
-  `Module`, `Hook`, `Install`, `DebugEntry`, `AssetKind`, `Format`,
+  needs beside the base prelude, from the traits ADR-0192 lists and the
+  types in their signatures: `DebugEntry`, `AssetKind`, `Format`,
   `TextFormat`, `Formats`, `AssetPath`, `DecodeCx`, `ImportSettings`,
-  `RegisterError`, `ContentError`.
+  `RegisterError`. The rest a module names is in `shuyi::prelude` already
+  and isn't repeated: `Module`, `Hook`, `Install`, `ContentError`, `Ctx`,
+  `GameData`, `GlyphBuffer`, `Transition`, `EngineColor`.
 - A feature `harness` on `shuyi`, `["shuyi-platform/harness"]`, not on
   by default, listed beside `std` and `app` as no module, so `cargo
   xtask check-modules` doesn't ask a catalog row for it.
-- The probe module and game (`tools/outside-module/`) use the domain
-  and the feature, and name no other engine crate in `[dependencies]`
-  or `[dev-dependencies]` but `shuyi-cli` (the catalog's reader in the
-  module's test).
-- The book's chapter on modules names the domain.
+- The probe crates (`tools/outside-module/`) use both. The module names no
+  engine crate but `shuyi`, and `shuyi-cli` in its `[dev-dependencies]`
+  (the catalog's reader in its test). The game names `shuyi` alone, with
+  `harness` in its `[dev-dependencies]` entry and not in the
+  `[dependencies]` one. The workspace's `shuyi-platform` line goes, with
+  the `--config` patches for it in `ci.yml`, the README and the skill.
+- The book's chapter on modules names the domain, and says that a game
+  turns `harness` on in its `[dev-dependencies]`.
 
 **Out (do not do):**
 - Moving any trait: ADR-0192 keeps them where they are.
@@ -74,10 +83,12 @@ Both are additive: a new domain and a new feature break nothing.
 
 ## Acceptance criteria
 
-- [ ] `use shuyi::prelude::module::*;` is the only `use` of the engine
-      in `tools/outside-module/probe-module/src/lib.rs`.
-- [ ] `probe-game`'s `[dev-dependencies]` name no engine crate; its
-      test gets the Harness through `shuyi`'s `harness` feature.
+- [ ] `use shuyi::prelude::*;` and `use shuyi::prelude::module::*;` are
+      the only engine imports in
+      `tools/outside-module/probe-module/src/lib.rs`.
+- [ ] `probe-game`'s `[dev-dependencies]` name `shuyi` with `harness` and
+      no other engine crate; its `[dependencies]` entry doesn't name
+      `harness`.
 - [ ] `cargo xtask check-modules` passes.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).

@@ -7,7 +7,7 @@ tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
-blocked_by: []
+blocked_by: ["2850"]
 nick_input: none
 completed:
 ---
@@ -45,6 +45,13 @@ tests only the replacement.
 CI's `cargo xtask tutorial-steps --check` compares the folders with the
 patches. Nothing compares either with the pages.
 
+2850 comes first because it changes every step's files and the prose of
+steps 1, 2, 5 and 6: this comparison made before it would be made twice.
+Take the list above again from the check, not from this page.
+
+Amended 2026-12-22 (audit): blocked by 2850, a link to a folder no longer
+counts as showing a file, and the walk covers every step.
+
 ## Nick input
 
 None.
@@ -60,9 +67,12 @@ None.
 - **The guard:** `cargo xtask check-book` (`crates/xtask/src/book.rs`)
   compares each step's folder with the one before it. It fails on an
   added line of code that is neither in the page's text, nor in a snippet
-  the page includes, nor in a file the page links. It names the page, the
-  file and the line. Comments, blank lines, lock files and `ANCHOR` marks
-  don't count. A change a page tells in prose ("replace `UiAction` with
+  the page includes, nor in a file the page links. Only a link to the file
+  itself counts (`blob/main/site/tutorial/<step>/<file>`); a link to a
+  folder doesn't. Step 2's page links its whole folder twice
+  (`02-board.md:38` and `:437`), so it would pass with nothing shown.
+  The failure names the page, the file and the line. Comments, blank
+  lines, lock files and `ANCHOR` marks don't count. A change a page tells in prose ("replace `UiAction` with
   `Action`", step 5) is shown as one line of code.
 - **Hints:** step 1's says "in place of" alone. Read every other hint and
   try what it says. Where a hint offers two ways, `site/exercises/` tests
@@ -83,7 +93,7 @@ None.
 **Out (do not do):**
 - Explaining every line, or raising a page's word cap to fit
   (`tools/book-budget.ron`): link the file instead.
-- The pages against the game `shuyi new` writes today: 2850.
+- The steps' files against the game `shuyi new` writes (2850 does it).
 
 **Estimated size:** about 500 lines (code 170, tests 130, docs 200).
 
@@ -97,9 +107,9 @@ None.
 - [ ] **Guard:** `check-book` fails when a line of code is added to a
       step's folder and not to its page, and names the page, the file and
       the line. It passes on all ten pages.
-- [ ] A game typed from the pages alone, with step 9's `Cargo.toml`
-      lines, compiles at step 9 (walked once, said in the completion
-      notes).
+- [ ] A game made with step 1's `shuyi new` command and typed from the
+      pages alone compiles after each of steps 2 to 10 (walked once, said
+      in the completion notes).
 - [ ] Every hint, followed as written, passes its exercise, and
       `site/exercises/01-new.rs` covers the hint's own answer.
 - [ ] No page is over its cap in `tools/book-budget.ron`.
@@ -111,8 +121,8 @@ None.
 ## Tests required
 
 - Unit: the check on a fixture of two steps: a line shown, a line in a
-  linked file, a line in an included snippet, a comment, and a missing
-  line.
+  linked file, a line in an included snippet, a comment, a missing line,
+  and a line whose page links only the step's folder (it fails).
 - The exercises' tests for each way a hint gives.
 
 ## Completion notes

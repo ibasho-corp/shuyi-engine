@@ -33,6 +33,14 @@ completed:
 5. **An example from another genre:** a roguelike's tile sheet of 16×16
    cells; a platformer's item icons from a free pack.
 
+The game also has sheets that are no single grid: its kit, cards and
+portraits files map names to `(x, y, w, h)` on a sheet
+(`crates/game/src/skin/art.rs`), the shape of a UI kit or a hand-packed
+sheet.
+
+Amended 2026-12-22 (audit): a name in `sheet.ron` may be a rectangle as
+well as a cell.
+
 ## Nick input
 
 None.
@@ -53,10 +61,12 @@ None.
   Its fields: `image`, `cell: (w, h)`, `origin: (x, y)` (where the
   first cell starts), `gap: (x, y)` (between cells), both (0, 0) when left
   out, the names
-  (by row-major list, or by name to `(col, row)`), and `skip_empty`.
-- Errors, each with the file and line: a named cell outside the image, a
-  named cell that is empty (every pixel transparent), and a name used
-  twice.
+  (by row-major list, or by name to `(col, row)` or to a rectangle
+  `(x: , y: , w: , h: )` in pixels), and `skip_empty`. `cell` may be left
+  out when every name is a rectangle.
+- Errors, each with the file and line: a named cell or rectangle outside
+  the image, a rectangle 0 wide or high, a named cell or rectangle that is
+  empty (every pixel transparent), and a name used twice.
 - `AtlasSpec.recursive: bool` (default `false`), so an atlas may read
   the images of nested folders. `AtlasSpec` may grow (ADR-0039).
 - `PictureSetDef` values may name `sheet.ron#name`.
@@ -64,7 +74,7 @@ None.
 - A worked example in the `shuyi-import-art` skill.
 
 - **Settled by the cold read:**
-  - `origin` and `gap` are pairs of `u32` pixels, so a sheet whose rows and columns are spaced apart differently reads too (the game Wurmvor Idle has read its packs with these four fields, `SheetDef` in its `crates/game/src/skin/picture.rs`); the names are a list (row-major) or a map of name to `(col, row)`; `skip_empty` skips empty cells in a row-major list.
+  - `origin` and `gap` are pairs of `u32` pixels, so a sheet whose rows and columns are spaced apart differently reads too (the game Wurmvor Idle has read its packs with these four fields, `SheetDef` in its `crates/game/src/skin/picture.rs`); the names are a list (row-major) or a map of name to `(col, row)` or to a rectangle; `skip_empty` skips empty cells in a row-major list.
   - The format is matched by its file name `sheet.ron` (a name rule beside the extension rules); if the registry has no name rule yet, add one, as ADR-0007's `Format` allows a format to say what it reads.
   - A sheet's pictures are named `<sheet folder>/<name>` beside the loose images; `#` splits a file from a name in `sheet.ron#name`.
 
@@ -72,7 +82,7 @@ None.
 - Aseprite and TexturePacker sheets (1123); Tiled and LDtk (1124).
 - Trimming or rotating cells.
 
-**Estimated size:** about 1,000 lines (code 400, tests 400, docs 200).
+**Estimated size:** about 1,100 lines (code 450, tests 450, docs 200).
 
 **Split:** past 1,000 lines, split off `AtlasSpec.recursive` and the
 `import --print` line into a new ticket.
@@ -91,6 +101,8 @@ None.
 
 - [ ] A fixture sheet of 8×4 cells with a `sheet.ron` gives 32 pictures by name, equal pixel for pixel to cutting it by hand.
 - [ ] A named cell outside the image, an empty named cell and a duplicate name are each an error naming the file and line.
+- [ ] One fixture sheet with a grid part and free rectangles gives each picture by name; a `sheet.ron` of rectangles only reads with no `cell`.
+- [ ] A rectangle off the image or 0 wide is an error naming the file and line.
 - [ ] With `skip_empty`, empty cells in a row-major list are skipped, not named.
 - [ ] `PictureSetDef` resolves `sheet.ron#name`.
 - [ ] The golden row `atlas: sheet.ron` is equal on wasm32 (CI's `determinism` job).

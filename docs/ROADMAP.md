@@ -235,7 +235,7 @@ These tickets, in order:
 | 3518 (done) | A throwaway module built outside the workspace uses the extension API before it freezes, and an ADR decides how the extension traits are versioned |
 | 3520 (done) | The grid kit, dialogue, cinematics and bots sit behind default-on features |
 | 2020 (done) | Fuzzing in CI: cargo-fuzz over every registered format, the pack and the script sandbox, crash inputs kept as regression tests, and a threat model for untrusted files |
-| 2035 | cargo xtask golden --breaks: a changed or removed golden value fails CI's determinism job without a Breaking: line naming its table |
+| 2035 | Cargo xtask golden --breaks: a changed or removed golden value fails CI's tickets job without a Breaking: line naming its table |
 | 3529 (done) | Nick decides the project's legal stance: the EU Cyber Resilience Act, agent-written code, the starter code's license, the community files now, a trademark and the DCO |
 | 2847 (done) | Agent-written code has a provenance policy, and a PR that adds license text outside a notice file fails |
 | 3079 (done) | quad-snd is gone: the engine plays through its own sound output alone, so every crate builds from crates.io |
@@ -247,7 +247,7 @@ These tickets, in order:
 | 3933 (done) | `cargo xtask api` fails an argued exhaustive type with no `//` reason, and the ones argued before ADR-0195 are marked in a group that only shrinks |
 | 3934 | Public types likely to grow can do so without breaking a game, and every other exhaustive type says why it can't |
 | 2161 (done) | The level solver dedupes on a key the game gives, and the template's check warns instead of failing when a search hits its limit |
-| 3560 | Every file a crate builds in counts as code, in CI's path filter and in the local gates, and each local gate runs its CI job's steps |
+| 3560 | Each local gate and its CI job run the same commands, and the last embedded file CI calls website-only counts as code |
 | 2099 (done) | The ticket lint fails an open MVP ticket the first release doesn't wait for, and the roadmap lists what is left before the release |
 | 3282 (done) | Draw order in the frame: sprites and overlays carry a sort key (z, y, order), and every painter draws each layer by it |
 | 2139 (done) | A game gets deterministic fixed-point numbers, vectors, rects, angles, square roots and an arena from shuyi-core |
@@ -256,7 +256,7 @@ These tickets, in order:
 | 2359 (done) | Animated tiles and unit frames as data in the grid kit |
 | 2172 (done) | `Fx` products that round toward zero, so a speed slowed by friction stops both ways; directions that mirror; `F` at most 30 |
 | 2176 (done) | An angle's sine and cosine are `Fixed<16>`, the fraction type of ADR-0198 |
-| 3907 | The first release ships no `#[deprecated]` item, and `api-text --check` fails one |
+| 3907 | The first release ships no `#[deprecated]` item: a test fails one while the release is open |
 | 3761 (done) | A file an MCP tool writes stays inside the project, and a tool that replaces a file is marked destructive |
 | 2877 (done) | The skill pack, the preludes, the module list, the MCP tools and the glossary teach what 1.0 ships; an API change asks for a `Skills:` line |
 | 3905 (done) | Every push to `main` gets a CI verdict: runs on `main` are never cancelled |
@@ -356,7 +356,7 @@ The gaps with no ticket got these:
 
 | Ticket | What |
 | ------ | ---- |
-| 4064 | Each write through the contract answers with what `check` finds after it |
+| 4064 | `patch` answers with the errors it brought to the game's other files |
 | 4065 | `shuyi monkey` reports dead actions and silent cues |
 | 4066 | Notes pinned on a paused frame, handed to the agent |
 | 4067 | `compare --reference`: a frame against a reference picture |
@@ -603,7 +603,7 @@ tickets above and the amendments to open tickets its PR lists:
 | ------ | ---- |
 | 2623 (done) | A room bounds its catch-ups per peer, and a client that keeps diverging or falls far behind says so and resyncs |
 | 2639 (done) | The fault network stalls and cuts links, the reliable channel included, and the room tests say what network they run on (split from 2623) |
-| 3553 | CI's weekly and slow jobs finish and stay in budget: the full mutation run, eval, fast gates' times, and `crash --symbols` off by default |
+| 3553 | CI's weekly full mutation run is off, `eval` runs only when its inputs change, the gates' summary is pasted as printed, and `crash --symbols` is off by default |
 | 3555 | `mend-merges` writes clean split commits, keeps their trailers, and leaves a branch whose upstream is gone alone |
 | 3554 (done) | A split keeps its finished work, and a done ticket's title says only what shipped, along with three skill fixes |
 | 3557 | The docs rules fire on every format's source, a waiver names its rule and its reason, and a change to the template's base reaches the book's project |
@@ -630,12 +630,12 @@ tickets above and the amendments to open tickets its PR lists:
 
 | Ticket | What |
 | ------ | ---- |
-| 3908 | The sound matrix runs only when sound can change, and sound-give-up fails only on what giving up breaks |
+| 3908 | The sound matrix runs only when sound can change |
 | 4222 | After quad-snd, the sound gate checks the in-house sound alone, finishes in under 10 minutes, and keeps noisy speed checks off pull requests if Nick agrees |
 | 4258 | The sound gate records a scenario again when the test machine itself played its steps late, instead of calling the sound wrong |
 | 3909 | Coverage runs beside web-render again: the SonarCloud scan is a short job of its own |
 | 3910 | A corrupt `.profraw` or a SonarCloud outage no longer fails coverage |
-| 3915 | The ECS research harness builds with `--locked`, and only when what it builds changed |
+| 3915 | The ECS research harness leaves the repository, and the pages that cite it link the last commit that has it |
 | 3363 (done) | The macOS in-house sound's unowned gap is found, fixed and guarded |
 | 4228 (done) | The macOS recording job ends in bounded time on a runner whose machine keeps stopping, and is recorded again elsewhere |
 | 4234 (done) | A CI job that gives up its own runner is re-run on a fresh one without a ledger entry |
@@ -644,7 +644,7 @@ tickets above and the amendments to open tickets its PR lists:
 | 3376 (done) | The in-house sound on Windows costs at most twice quad-snd's CPU |
 | 3370 (done) | The in-house sound's output opens without holding the game's thread while its device wakes |
 | 3371 (done) | The in-house sound keeps a stop its full command queue refused, and sends it once there is room |
-| 3911 | One reader of ticket ids, PR titles, branches and ticket sections in xtask, and check-docs on the shared Rust lexer |
+| 3911 | One reader of ticket ids, PR titles, branches and ticket sections in xtask |
 | 3912 | A fix of what an earlier change broke names its guard, whatever its type: a `fixes:` field the ticket lint reads |
 | 3913 | Only Nick's decision or a follow-up of a listed ticket adds to 2005's `blocked_by`: each open blocker carries a `release:` reason |
 | 3914 | Research: the coordination tools show their worth over the 50 PRs after #830, and each that doesn't pay becomes advisory or is cut |
@@ -713,7 +713,7 @@ and the amendments to open tickets its PR lists:
 | ------ | ---- |
 | 3956 | The command hooks pass the ordinary commands they refuse today |
 | 3962 | The command guard's hook answers from a prebuilt binary, with no `cargo run` per shell call |
-| 3971 | Every `cargo xtask` call in workflows, hooks and scripts passes its usage check, and `pr-title --hook` reads commands with the guard's reader |
+| 3971 | Every `cargo xtask` call in workflows, hooks and scripts passes its usage check, and the PR hooks (`pr-title`, `pr-size`) read commands with the guard's reader |
 | 3373 | No hand-off the in-house sound's audio thread refuses is dropped or turned into an error, held by a test of behaviour |
 | 3374 | The headphone-unplug cell is shown red on the output from before 3365's fix, and a real-device sound check runs before each game pin bump |
 | 3957 | A PR never ticks a criterion that only a run on `main` can check |
@@ -754,17 +754,17 @@ Nick ran a sweep of the engine through Lauren Tan's four "delusional" prompts. T
 
 | Ticket | What |
 | ------ | ---- |
-| 2196 | The dead-end solver buckets states with a fast word-mixing hash, not the byte-wise state_hash |
+| 2196 | The level solver buckets states with a fast word-mixing hash, and a keyed search keeps keys, not every state |
 | 2197 (done) | TileSet works word by word: union by OR, iterate by trailing_zeros, strike rows as bit spans |
 | 2198 | The grid Dijkstra runs on a bucket queue, and flow fields keep no predecessor grid |
-| 2199 | A reusable PathScratch makes small reachable/find_path calls cost the tiles they touch, not the map |
+| 2199 | A small reach costs little on a big map, with no new API |
 | 3383 | A new game compiles the engine once, not once for `cargo run` and again for `cargo shuyi`, and the first `cargo shuyi` shows that it is compiling |
-| 3384 | Measure opt-level 1 for the engine crates in a game's dev profile, keeping the hot paths at 2 |
+| 3384 | Measure what a game's dev profile should optimize: the game's own crates, the crates only the build runs, and the engine's |
 | 3842 (done) | A pack read whole opens by its index and checks each file on its first read |
-| 3845 | A packed start reads no media bytes: bake the audio manifest and read picture sizes from their heads |
+| 3845 | A packed start reads no picture and no sound: the pack's index holds each picture's size, and the audio manifest is baked |
 | 4015 | The MCP server answers one-off game calls from a warm host instead of a `cargo run` per call |
-| 4016 | Clips and GIF/APNG encode in time proportional to what changed: no SipHash per pixel, changed-rectangle frames by default, fast deflate |
-| 4017 | The frame painter is built once per game, and tool-time PNG files encode at a fast level |
+| 4016 | clip and compare encode their GIF in time proportional to what changed: no SipHash per pixel, changed-rectangle frames, and half the pictures held |
+| 4017 | A session decodes each image its pictures draw once, and tool-time PNG files encode at a fast level |
 | 4018 | A session's step costs what is new, not the session's history; a scene builds its schema only when asked |
 | 4118 (done) | fill_rect cuts sprites in place: no new item list per fill and no Vec per edge sprite |
 | 4119 (done) | A debug or bench frame stops deep-cloning the whole frame: GlyphBuffer::clone_from reuses memory |
@@ -772,13 +772,13 @@ Nick ran a sweep of the engine through Lauren Tan's four "delusional" prompts. T
 | 4121 (done) | An outlined text run looks each glyph up once, not once a pass |
 | 4128 (done) | An outlined text run on a font with an outline page draws 3 sprites a glyph, not 10 |
 | 4122 | Shrink Item from 160 bytes by moving rare fields out of line |
-| 4201 | CI runs only the code jobs a diff's crates can reach (reverse-dependency closure), starting with xtask-only PRs |
+| 4201 | A pull request that changes only xtask's code and its data files skips the CI jobs that can't see it |
 | 4236 (done) | A docs-only push runs again the tests that read the docs it changed, instead of reusing their result |
 | 4239 (done) | A reused CI job runs no `cargo xtask` command whose result a docs push can change |
 | 4240 (done) | SonarCloud measures xtask's coverage again, from the job that runs its tests |
 | 4202 (done) | At most one macOS job per PR run: the macOS queue is the tail of slow PR runs |
-| 4203 | The engine lint and the imports check build no engine: the lint moves to a light shuyi-lint crate run by the light xtask |
-| 4204 | `cargo xtask api` lists and semver-checks only the API crates in the diff's closure, and caches the base's listings |
+| 4203 | No fast gate needs the engine: the lint and rust_lines move to a light crate, and four gates run in the light xtask |
+| 4204 | `cargo xtask api` lists and semver-checks only the API crates a diff can change, and reads the base's side from a cache |
 | 4205 | The golden-table helper moves to a leaf crate, and sound-out drops an unused dev-dependency on shuyi-assets |
 | 4206 | bench stops waiting for the exports before it builds, and ci-jobs holds the run's critical path |
 | 4207 | CI builds the examples' web releases once, and the site's demos are optimized as an exported game is |
@@ -802,19 +802,19 @@ Nick ran a sweep of the engine through Lauren Tan's four "delusional" prompts. T
 | 4011 | Each problem code is declared once: a codes! row gives the const, its doc, its class from the digit, and its page |
 | 4012 | One workflow leak checker: the template test calls check_leaks, and shuyi check-leaks gains the test copy's stricter rules |
 | 4013 | shuyi-cli's hand-written SHA-256 goes: its sha256 module wraps sha2, which the same crate already depends on |
-| 4014 | One op table in shuyi-cli: a row per contract op instead of nine parallel per-Op matches |
+| 4014 | One op table in shuyi-cli: a row per contract op instead of a dozen parallel per-Op matches |
 | 4021 | xtask reads every command's flags once, from usage.txt: main passes parsed Args, and the commands A to F lose their hand-written Options::parse |
 | 4023 | xtask's remaining commands (gates to update_locks, eval, ids, llms, site_data) read usage::Args, and xtask has no hand-written flag loop |
-| 4025 | One self-removing Scratch folder and a tree writer replace about 776 hand-written test teardowns in shuyi-cli and xtask |
+| 4025 | No test of shuyi-cli or xtask leaves a folder behind, passing or failing: one self-removing Scratch and a tree writer replace about 776 hand-written teardowns |
 | 4027 | xtask's rule-check tests become one table per check: about 1,550 near-twin test lines become about 650 |
-| 4030 | xtask's CLI tests: one table for 'takes no arguments', and no whole-repository runs that a unit real-repo test already makes |
+| 4030 | xtask's CLI tests start the binary only for what a unit test can't show |
 | 4032 | xtask reads Markdown fences one CommonMark way: one line iterator replaces about 10 naive ``` toggles that skip real ticket lines |
 | 4034 | No hand-written recursive file walker comes back after 3450: a guard, and the copy_tree helpers 3450 missed |
 | 4035 | The command guard's bash and PowerShell lexers share one Cursor: the fuel, peek and spent logic written once |
 | 4113 | The trivial with_<field> setters come from one with_fields! macro: the macro, its ADR-0039 amendment, and shuyi-ui's 65 setters |
 | 4114 | Every screen is found on the stack through trait upcasting, and every as_any and as_any_mut copy goes |
-| 4115 | shuyi-ui's tests share their probes: PointerInput hovering, resting and clicking constructors and AudioQueue::take_cues replace 8 sounds() and 9 pointer-helper copies |
-| 4116 | Each PanelKind has one engine look in shuyi-ui: the palette-only painters and the 14 hand-built PanelLook copies go |
+| 4115 | shuyi-ui's tests share their probes: PointerInput hovering, resting and clicking constructors and AudioQueue::take_cues replace the hand-written cue readers and pointer helpers |
+| 4116 | The engine's boxes in shuyi-ui take their look from two presets, and the palette-only painters and the hand-built PanelLook copies go |
 
 **Every fixed bug a property test.** Each class of bug fixed so far gets a property over generated inputs, with the bug's own input kept as a fixed case.
 
@@ -823,7 +823,7 @@ Nick ran a sweep of the engine through Lauren Tan's four "delusional" prompts. T
 | 2195 | Every shuyi-core serde type whose JSON shape is hand-written or set by attributes conforms to its own schema |
 | 2423 | Model-test every held-input store across suspend, resume, focus loss and a keymap change, at InputState and through the Harness |
 | 2424 | A skipped web frame never turns a press cut short by a focus loss into a click: a property over Held::take_input and every order of skipped and run polls |
-| 2425 | A model-based property of Ctx's keyboard layout across profiles, keymap reloads and a relaunch |
+| 2425 | A model-based property of Ctx's keyboard layout across profiles, settings changes, keymap reloads and a relaunch, and a saved layout the keymap lacks no longer erased |
 | 3378 | Property and state-machine tests for shuyi-sound-out's stream rules: Quiet's pacing, the Lead of silence, the Stall watch, TellOnce, Retry and buffer_size |
 | 3379 | A model test of the in-house sound's hand-offs: nothing kept is lost or overtaken with at most VOICES voices waiting, and no bank or stream place is lost while callbacks are withheld |
 | 3380 | Model properties for shuyi-sound: the command ring's hold and publish, a frame's commands reaching the mix together, and stream stalls losing nothing |
@@ -833,16 +833,16 @@ Nick ran a sweep of the engine through Lauren Tan's four "delusional" prompts. T
 | 3829 | lines_at_longest is a true upper bound, so a line the dialogue check passes fits the box with any player's name, held with oracle properties over the check and the player |
 | 4019 | check-keys flags a key name after a press verb in any wrapping or chord, held by a generated-sentence property, fixing four live ways round rule 8 |
 | 4020 | Two ticket-lint checks that two good PRs can break together warn on a PR and fail only on `main` |
-| 4022 | Prove rust_lines against proc_macro2 with a differential property, fix its misreads, and move workspace_builds' and no_std's lexers onto it |
-| 4024 | title_ids never reads a year as a ticket: a generated-title property against the references put in, and agreement with pr_kind and the branch reader |
+| 4022 | Prove the shared Rust scanner against proc_macro2 with a differential property, fix its misreads, and read workspace_builds and outline through it |
+| 4024 | title_ids never reads a bare year as a ticket |
 | 4026 | A skill pack that passes check-skills passes on every no-examples copy shuyi new makes: a metamorphic property, fixing two latent broken links |
 | 4029 | Model-check the MCP session's expect, frames and unframed refusal over generated sequences of operations |
 | 4031 | Script::try_play never panics on any generated script, and fails at step k after exactly the frames of the steps before it |
 | 4033 | check-pins refuses a matrix include that brings back an excluded value by only some of its keys, and one string masker goes |
 | 4038 | The engine lint refuses a message string that tells the reader to run a command the guard forbids, fixing mend-merges' git reset --hard hint |
 | 4039 | The worktrees tests read a real cargo build's target folder, so the next change of cargo's layout fails the bump-rust PR |
-| 4107 | A storage read that fails never lets the next write shrink the save: a model property over settings, key bindings, seen tips and the offered-crash marker, with the four losses it finds fixed |
-| 4108 | Every ready-made screen's layout holds as a property over console sizes and row counts, and Profiles no longer overflows on a 50 by 15 console |
+| 4107 | A storage read that fails never lets the next write shrink the save: a model property over the player profiles, settings, key bindings, seen tips, the debug view and the offered-crash marker, with the losses it finds fixed |
+| 4108 | Every ready-made screen's layout holds as a property over console sizes and row counts, and Profiles and the layout picker no longer run off a small console |
 | 4109 | The options skin paints every label whole with its arrows inside the panel, held by a property over generated views, fixing the overflow at labels of 38 cells or more |
 | 4110 | The power-cut suite cuts inside recover() and inside the sweep after a restart, and runs every pair of operations on two keys |
 | 4111 | A framed panel anywhere draws exactly the unbounded panel cut at the buffer's edge: an oracle property for panel_border, title_plate and nine_slice |
@@ -852,25 +852,25 @@ Nick ran a sweep of the engine through Lauren Tan's four "delusional" prompts. T
 
 | Ticket | What |
 | ------ | ---- |
-| 2188 | state_hash marks a skipped field, so SeatInput's pressed, held and released stop sharing one hash |
+| 2188 | state_hash marks a skipped field, so SeatInput's pressed, held and released stop sharing one hash, and it takes a word a step in the same break |
 | 2189 | Bound every recursion a script can drive: refuse deep returned values and cap call_depth and expression_depth |
 | 2190 | Make Pos arithmetic total, lint core's unguarded arithmetic, and test atan2_turn16's bound off one radius |
 | 2191 | Check core's stated invariants when saved types load: SimRng's odd increment, Run and Move steps, merged TickRecord runs, SeatInput lists |
 | 2192 | State and check the ECS's tick and schedule invariants: a load refuses future ticks, a self-loop gets its own error, a model proptest covers is_new and clamp |
 | 2193 | Make the script boundary exact: refuse view integers Rhai truncates, and make Value's Display re-parse as Rhai |
-| 2194 | Make an ECS world's dump and hash independent of a component's map iteration order |
-| 2427 | Make a keymap consistent and complete: fixed keys leave other actions' lists, and every required action has a key in each layout |
-| 2646 | Stop idle_close_s = 0 closing occupied rooms, and refuse server configs that lock everyone out |
+| 2194 | Two equal maps have one state hash, whatever order they iterate in, in an ECS world and in every other state |
+| 2427 | Make a keymap consistent and complete: fixed keys leave other actions' lists, and check --target names each layout that leaves a required action with no key |
+| 2646 | Quick play never locks players out: rooms with players stay open, room ids don't run out, a long build stamp is welcomed, and a config that admits nobody is refused |
 | 2647 | Make room ids never run out: after 65,536 rooms in a director's life, Play answers Busy forever |
 | 2648 | Fuzz the internet-facing room wire and director, with a canonical-bytes property and a MAX_SEATS const assert |
 | 2649 | Prove room and client agreement against hostile inputs: every Step decodes to what the room stepped with, and every client's hash matches |
-| 2650 | Turn lockstep's one-message fuzz into a scripted fuzz of the Exchange, assert its invariants after every event, and fix heard never going down |
+| 2650 | Turn lockstep's one-message fuzz into a scripted fuzz of the Exchange, assert its invariants after every event, and let a seat's next hello replace what it claimed to have |
 | 2651 | Stop the room wire's 255-byte stamp cut from making the server refuse clients of its own build |
-| 3831 | Validate what a pack holds: a baked FontAtlasDef with columns 0 decodes, then panics on use, and a path like `../x` opens |
+| 3831 | Baked bytes are checked as they are read: an invalid value, one nested too deep and a pack path like ../x are errors, never a panic or an abort |
 | 3833 | Fix the atlas padding overflow panic, prove the packer's invariants with a proptest, and give the formats fuzzer a dictionary |
-| 3836 | Make Bakeable mean it bakes: SfxDef and TerrainTilesDef have no binary form, 7 kinds are unpinned, a sparse fixture hides a change, and same_in misreports NaN |
+| 3836 | Make Bakeable mean it bakes: five engine kinds fail their bake, 7 are unpinned, a sparse fixture hides a change, and same_in misreports NaN |
 | 3837 | Make the fuzz drivers check ADR-0007's 'derived equals source' on every input, not only on fixtures |
-| 3841 | Refuse embedded paths that are one file, or no file, on another OS: NFC/NFD twins, Windows reserved names, trailing dots and reserved characters |
+| 3841 | Refuse embedded paths that are one file, or no file, on another OS: NFC/NFD twins, Windows reserved names, trailing dots and reserved characters; and a reserved name for the save folder |
 | 4028 | Close the float ban's holes: give each floats:false engine crate the disallowed-types the template's rules crate already has |
 | 4117 | Make UI text fit its width: cut overflows by one cell when the ellipsis is wide, wrap makes an empty first line on leading spaces, and a line break and a no-break space mean the same in every text path |
 
@@ -1352,6 +1352,352 @@ Of these, the release waits for 4247 to 4250, split out of 2005, and
 | 4253 | The check for clashing tickets names only what two tickets really share, and about 3,300 lines of a guess that was right one time in six are gone |
 | 4254 | Changing a word in the new-game template no longer changes a file of hashes, so fewer pull requests clash there |
 
+### From the audit of 2026-12-22
+
+Several hundred agents read the whole engine, its tests, its ADRs and its
+open tickets for one question: what makes making a game with an agent,
+and developing the engine, much faster, and what is written twice. Each
+finding was checked by a second agent, and again when its ticket was
+written. The same audit corrected about 500 tickets that were open
+already. In each table the tickets the audit valued most come first.
+
+**An agent making a game: the MCP server, the CLI, skills, templates and the first hour:**
+
+| Ticket | What |
+| ------ | ---- |
+| 4501 | playtest and autobalance give each try to the next free thread, so a slow bot is no longer held to a fixed share of the cores |
+| 4502 | shuyi check-leaks looks for the game's private English text (private/files/en.ron) and for table text that spans lines |
+| 4503 | A game that prints to stdout never hangs or loses an MCP call: no lock on stdout is held while the game runs, and a reply starts its own line |
+| 4504 | The MCP server reads a cancel while any call waits on a game: every such call leaves its loop, and a reply wakes it at once |
+| 4505 | Codex sees the picture frame_png paints: a tool result with an image carries its answer as text, not as structured content |
+| 4506 | replay answers the steps that matter once: a long record's answer is a window of steps, not every step of two equal runs |
+| 4507 | playtest and autobalance answer their verdicts and a few tries an entrant, not every try with its record |
+| 4508 | MCP's step and start answer the picture of the frame they end on, and start plays a first line of keys: a look at a screen is one call |
+| 4509 | The dialogue skill is back under the reading budget, and the docs search finds a section that moved into a skill's references |
+| 4510 | A new game and its private repository check text out with LF, so a Windows build has the same content stamp as the others |
+| 4511 | The README's and llms.txt's install lines work in one terminal on a bare machine, and CI runs those lines through to a game that runs |
+| 4512 | MCP `start` keeps the running game until the new one answers, so a compile error or a wrong argument loses no session |
+| 4513 | Research: can a prebuilt program play a folder of Rhai rules and data files, so a script game needs no Rust and no first build |
+| 4514 | `shuyi changes` works for a game on a released engine: the change feed learns a release's tag after the fact, and refuses a build older than its newest entry |
+| 4515 | A game's new worktree starts from the main checkout's build: the template's post-checkout hook seeds it |
+| 4516 | A grid game's `check` fails a walled-off goal at once, and its level proof searches on a key without the map |
+| 4517 | `shuyi solve --dead-ends` finds a level's soft lock, and `verify --complete` fails a level the solver proves can't be won |
+| 4518 | The balance skill's example bots draw their own luck and keep a record of each try, and its autobalance code compiles |
+| 4519 | `shuyi playtest --vary` plays the same seeds with several values of one number in a data file, in one call, and writes nothing |
+| 4520 | A Blender script that never ends no longer hangs the MCP server: blender has a time limit, answers as a task and can be cancelled |
+| 4521 | frame-png --count and --preview start and play the game once, not once per picture |
+| 4522 | clip and compare write an APNG when a GIF can't hold the colours, and their refusals name only what they take |
+| 4523 | A session or a clip shows a game's fades, shakes and flashes, or its answer says which it dropped |
+| 4524 | shuyi repos writes to no private repository that has commits, a failed key change repairs itself, and its report says what isn't there |
+| 4525 | shuyi reveal commit prints no digest whose salt it didn't keep, and the salts file and the recipients' ledger are replaced whole |
+| 4526 | shuyi reveal prepare reads every source before it empties the old kit, and a failed prepare can be run again |
+| 4527 | shuyi private-assets works offline when the pin is already here, and --pin checks the credits of the commit's files, not of what lies in the folder |
+| 4528 | A frame with more than 64 spans keeps its outer spans, and every perf answer says when spans were left out |
+| 4529 | shuyi crash with no file reads the game's newest crash report, and lists its other reports, logs and sessions with the command that reads each |
+| 4530 | An MCP call on a game that stopped making progress ends at a limit, with a problem code and the last frame it reached |
+| 4531 | An MCP task is polled soon at first and less often as it runs, so a two-second verify isn't read ten seconds later |
+| 4532 | A failed playtest, check or half-played step reaches the agent whole: only an answer with no result is an MCP error, and its text is compact JSON |
+| 4533 | A session's events stay whole when the game starts a new run or round: the session keeps the log, not the screen |
+| 4534 | A game's host ends when its MCP server dies in the middle of a call, so a killed server leaves no game running |
+| 4535 | shuyi mcp install never replaces a file it couldn't read, keeps every backup, and changes only its own lines |
+| 4536 | The MCP doctor checks the folder it is asked about, and answers without building the server it is checking |
+| 4537 | In an engine worktree the running MCP server answers docs and explain at once, and every call while the worktree would build the same server |
+| 4538 | The session's game shows inside the chat: the MCP server ships a page that draws the frame and plays the game's actions, in clients that show MCP Apps |
+| 4539 | replay takes a bot's try by its entrant and seed, with no record to copy into a file first |
+| 4540 | An answer's frame text leaves out the color layer and the padding unless asked, and a failed scenario shows the frame once |
+| 4541 | A session's scene_patch says a shifted list in two changes, and is never much longer than the scene it replaces |
+| 4542 | A perf summary names its slowest frames, with each one's parts and longest spans |
+| 4543 | run and step name each action the test Harness held back because the top screen doesn't declare it |
+| 4544 | An attached step, scene and picture each describe one frame of the build, and a long script or load no longer ends the session |
+| 4545 | patch and import read only the files a data file names, so a big folder no longer switches off their check and a patch of play.ron no longer reads target/ |
+| 4546 | One patch edits and creates several data files, checked together and written all or none, and an op can test the value it changes |
+| 4547 | An error that refuses a name says the right one: every SH2008 lists what it takes, the nearest first, and Is("…") says when to drop the quotes |
+| 4548 | One command adds an action or a screen to a game in every file that must name it, or changes nothing |
+| 4549 | Each hit of shuyi docs shows the word it was found by, and building the website changes no answer |
+| 4550 | shuyi docs answers in one call: the best match carries its section's text, and every hit and link names an address the agent can read |
+| 4551 | Every shipped skill has its own size cap, and the skills a first game reads keep their rare parts in files read on demand |
+| 4552 | The shuyi-screen skill shows a working menu in code, and docs and the glossary lead to it |
+| 4553 | A skill's Worked example section says what its example does: the balance-bots skill stops naming a removed command, and check-skills finds the next one |
+| 4554 | `shuyi setup` installs the one Rust a game pins, never runs rustup's installer over a rustup that is there, and `shuyi doctor` downloads nothing |
+| 4555 | On Windows' MSVC toolchain, `shuyi doctor` finds a missing linker and lists what `export windows` still needs |
+| 4556 | The install scripts say "no release yet" only when there is none, and name the network otherwise |
+| 4557 | A new grid game's tests play a map of their own, so its author's first new map fails one test, which says what to write |
+| 4558 | The checks every game must pass are one line from `shuyi-cli`, not about 400 copied test lines in the template, the examples and the book |
+| 4559 | A new game names its files in one line: the embed, the private layer, the pack, the build stamp and the build script are the engine's |
+| 4560 | `verify --complete` checks one part on request, runs `check` as a part, builds the export only when the cheap parts hold, and says what it never looked at |
+| 4561 | A passing verify proves something: a scenario fails when the game logged an error, and says so when its expectations held before it played |
+| 4562 | The ship bar fails a HUD that is never drawn and a restart that keeps the last run's values |
+| 4563 | `verify --rates 30,144` plays each scenario at other frame rates and names the ones whose verdict changes |
+| 4564 | Every contract operation's answer is checked against the output schema the MCP server lists, by one checker |
+| 4565 | An agent eval's grade always ends: a game that hangs fails the check it hangs in, and the run's record is kept |
+| 4566 | An eval run's cargo minutes include the builds the MCP server starts, and its log keeps failed and killed calls |
+| 4567 | The eval plays a graded game's own scenarios with `cargo shuyi verify`, and the tic-tac-toe reference's play guide is about tic-tac-toe |
+| 4568 | The agent eval can run one task on two engine commits in turn and say whether an agent got faster |
+| 4569 | Three short eval tasks start from a finished game and ask for one change: a bigger board, an undo, a planted bug |
+| 4570 | The book's last two games, a new grid game and Hello, Grid offer every tool a short-path game has: `compare`, `run --session`, `bake` and the font check |
+| 4571 | `shuyi changes` lists the API lines the game's code names, with where, and counts the rest |
+| 4572 | `cargo shuyi changes --issue` keeps a game's engine-changes issue, not 100 lines of shell each game copies |
+| 4573 | The reusable playtest workflow plays a game's stages in several jobs at once and judges them as one run |
+| 4574 | `shuyi changes` sets apart the lines that can't reach this game, searches the strings a line gives, and lists the workarounds a move ends |
+| 4575 | A game made by shuyi new takes the template's later fixes with one command, which merges them into the files the game changed |
+| 4576 | Codex finds a new game's skills by itself: shuyi new, add and skills write a loader for each in .agents/skills |
+| 4577 | frame-png --gallery draws a game's named states in one run and answers one picture of only those that changed |
+| 4578 | An agent that reads a chapter through `docs` or as an MCP resource sees the edit the page asks for |
+| 4579 | Measure what the debug heap counter costs a parallel playtest, and leave the pool's threads uncounted if it is over a tenth |
+| 4580 | shuyi sfx --cue puts a sound into the game in one call: the file written, its cue added to audio.ron, and the line that plays it answered |
+| 4581 | A new worktree of a game takes its private files from the main checkout instead of downloading them again |
+| 4582 | Cancelling a playtest in a worktree stops that call, not the worktree's MCP server with its running game |
+| 4583 | shuyi help <command> prints that command's usage for every command, and the help branches nothing reaches are gone |
+| 4584 | The grid stage's own tests and scenarios pass beside another stage, in either order, and CI builds both orders |
+| 4585 | `shuyi new` refuses a full folder and a name cargo can't build before it asks anything, and takes the crate's name for a game called 2048 |
+| 4586 | Try it and measure: the MCP server builds the game while the agent writes, so `start` waits only for the rest of the build |
+| 4587 | `shuyi lint` skips the whole of a generic test helper, and the line count keeps a file named `notice.rs` |
+| 4588 | Hello, Grid ends its stage on the engine's `RunOver` and centres its text with the engine's helpers |
+| 4589 | A game's tools fail with a typed ToolError: a broken file keeps its code and line, and "not offered" is no text prefix |
+| 4590 | A playtest plan adds lines of its own to the report: notes on the stage, and a table worked out from an entrant's tries |
+| 4591 | Two agents in one checkout: a second export waits for the first instead of deleting its files, and start says when it waits for another build |
+
+**Developing the engine: CI, build, tests, gates and what a session reads:**
+
+| Ticket | What |
+| ------ | ---- |
+| 4260 | A docs-only push to `main`, the index bot's commit first of all, takes the code jobs' results of the run before it |
+| 4261 | The sound gate's Linux and browser recordings start with the others, and a small job judges all four |
+| 4262 | A worktree inside the main checkout builds with the same linker flags as the main checkout, so the seed's units match |
+| 4263 | Property tests draw the same cases on every pull request, and a weekly job searches new ones |
+| 4264 | A push that only merges `main` into a pull request, with no conflict, reuses its last green CI run instead of starting every job again |
+| 4265 | A game's tool program leaves out 28 crates it rarely uses: the wizard's prompts, the TTF outlines and the web bridge are shuyi-cli features a new game turns off |
+| 4266 | A new game's tools and tests build without the window backend, so a headless Linux machine needs no sound or udev packages |
+| 4267 | A pull request's mutation shards hold about 10 mutants each and build the dependencies once: about 10 minutes, not 18 |
+| 4268 | `cargo xtask ci-jobs --yield` says what each CI job caught that no other did, and CodeQL's Rust analysis is judged by it first |
+| 4269 | The flaky ledger sees a job that hung and a test that fails alone on `main`, and no longer counts `reuse` as a flake |
+| 4270 | CI jobs that need no engine stop building or formatting it, and check-workflows holds them to it |
+| 4271 | CI runs xtask's sound tests and the sound budget's check once, against the branch's own base, and the reuse rule reads the workflows a job calls |
+| 4272 | The background trim runs once a day, passes a trimmed worktree without reading its build, and holds cargo's locks while it deletes |
+| 4273 | The light xtask is built once per version of its sources, and every worktree's hooks run that copy |
+| 4274 | An engine edit no longer recompiles xtask: the commands that need the engine move to a crate above it |
+| 4275 | An edit to a Learn page, a skill, the template or an example no longer recompiles shuyi-cli in the engine's checkout |
+| 4276 | Each build script watches what its crate embeds and nothing else: an added file is never missed, and a test edit recompiles no library |
+| 4277 | The engine's own dev profile is set by measurement: no line tables the linker throws away, and optimized test code in CI where it is faster |
+| 4278 | A new worktree's first clippy and first tests compile no third-party crate another worktree has built |
+| 4279 | Find out whether all cargo builds on one machine can share one limit on compilers, so parallel worktrees stop running it out of memory |
+| 4280 | A failed gate is run again on `origin/main`'s own files, so `the base fails too` is never said of a failure the branch caused |
+| 4281 | The command guard's hook ends at its own limit and refuses when its shell fails, and its tests hold both |
+| 4282 | The command guard follows `cd -`, `--work-tree` and a wrapper's options, and reads every tool that runs a shell command |
+| 4283 | `cargo xtask fix key` gives a CI log the same key as the same failure seen locally |
+| 4284 | `cargo xtask gates --only <gate>` runs one gate, and the skill's no-std and modules blocks go |
+| 4285 | `cargo xtask golden --bless` names every file it rewrote, and can bless one crate |
+| 4286 | `tickets ready --limit 10` prints a short list that says what each ticket opens and whether it needs Nick, and a waiting ticket says when a parked one holds it |
+| 4287 | A ticket that one of Nick's decisions holds is never offered as ready: the holds are data, and the ticket lint fails an open ticket that slips past one |
+| 4288 | `tickets doubt NNNN` reads the footprints of the tickets it needs, not of all 971, and a footprint finds a path without scanning every tracked file |
+| 4289 | Nothing of a ticket is dropped without a word: nested acceptance cases reach the worker, and the ticket lint fails a blank field, an unknown field and a `completed:` that is no date |
+| 4290 | `cargo xtask rules <topic>` prints Nick's rules in force from decisions.md, and a rule whose lead is only a label shows its sentence |
+| 4291 | The charter every worker gets names its rules one by one, each can be followed as printed, and a rule that is over can't stay in it |
+| 4292 | The docs map's *Where to start* has a row for every ticket block and names a section, not a 2,700-line file, and `outline` reads workflows |
+| 4293 | The book's CI checks build each game once: `tutorial-tries` step by step, and the exercises in the tutorial's job |
+| 4294 | The indexes bot's commit starts no website build, no game watcher and no Scorecard run |
+| 4295 | The website's build compiles the engine for the web once for the book's ten steps, through the script CI uses |
+| 4296 | The book's steps lock from the root's `Cargo.lock`: 13 kept copies go, and the steps are tested on the versions the engine is tested on |
+| 4297 | The changelog lists no `Breaking: none` as a break, groups tickets by today's number blocks, and counts only pull requests as pull requests |
+| 4298 | `cargo xtask contract` finds an answer that can now be another type, compares what stands beside a union, and counts from where the branch left main |
+| 4299 | shuyi-cli's public API is what a game's tools name: its internal modules leave it, and a new public module needs a reason |
+| 4701 | Two PRs that change the tool contract no longer always conflict: `schemas/versions.json` goes |
+| 4702 | The sound gate stops comparing one build with itself, and what served quad-snd alone leaves it |
+| 4703 | `cargo xtask set-version 0.1.1` raises the engine's version everywhere at once, and docs/releasing.md says when to run it |
+| 4704 | A GitHub Release opens with what it is and how to install it, the first one lists no ticket titles, and the monthly News posts keep their addresses |
+| 4705 | CI reuses an earlier run job by job: a merge whose tree its pull request tested, and a push that changes only tests |
+| 4706 | One fuzz job builds the fuzz crate once and runs its targets side by side, instead of a job and a build for each target |
+| 4707 | One tested script keeps a workflow's GitHub issue: the five copies of find, edit, comment and close call it, and the five planned ones will |
+| 4708 | The sound gate's marker search leaves an offset as soon as it can't win, and a test signal is made alone |
+| 4709 | One small workflow checks a pull request's title and body on each edit, and the machinery that re-runs CI after a retitle goes |
+| 4710 | Measure what dlltool costs a new game's first build on Windows GNU, and use a faster one if it is worth a package |
+| 4711 | Five groups of tests stop waiting for, starting and building what they don't check |
+| 4712 | The guards that scan test sources read the repository once and miss no test module |
+| 4713 | xtask's tests make their git repositories with one fixture, whatever the developer's own git settings |
+| 4714 | A golden picture is compared by its pixels, and a failure says how many moved, where, and shows them |
+| 4715 | The engine's unsafe code is checked: the Playdate release arm is compiled and linted, each block says why it holds, and Miri runs what it can |
+| 4716 | net, sound, guard, xtask and the front door link one integration-test program each, if a trial on net shows it pays |
+| 4717 | A `fix claim` the remote refuses says why, and old claims are deleted, so a push's renewal stays as cheap as today |
+| 4718 | `check-platform-facts`, `check-links` and `check-bpy` read the tree once |
+| 4719 | An ADR's header can't mislead: every crate is governed by an ADR, and no Status line says its tickets are parked |
+| 4720 | A weekly job fails when frames or a game's rebuild have grown past a margin since the last release |
+| 4721 | An engine crate's checked features are written once, in its manifest: a new feature is two edits in one file |
+| 4722 | A sound recording that ended early fails its timing, and one nobody reads repeats nothing |
+
+**Rules, simulation, bots, replays, saves and scripts:**
+
+| Ticket | What |
+| ------ | ---- |
+| 4322 | Every script run ends: what a closure does counts against the operation limit, and a script can't sleep |
+| 4323 | The level solver takes a bound on the moves left, so a puzzle's far win is found in fewer states and a lost position is dropped |
+| 4324 | A pilot that keeps an action held presses it once, so a playtest never plays input no player could give |
+| 4325 | The turn planner's beam holds each position once, not once for every order of the same commands |
+| 4326 | A playtest check that names a measure no try has, or a band nothing can meet, is said to the reader instead of being judged as if it were right |
+| 4327 | A script's own sort and dedup report the closure's error, and no text a script makes depends on the build |
+| 4328 | A read-only ECS query is a plain iterator: `for`, `find`, `any` and `single` work, a search stops at its match, and entities are read while it iterates |
+| 4329 | A move of the saves to My Games that is cut off part way is finished at the next start, and never hides the old saves |
+| 4330 | One copied or damaged file in the save folder no longer stops an export, an import or the deletion of a profile |
+| 4331 | A desktop file another program holds for a moment costs the player no save and the run no log, and a failed export leaves no broken file |
+| 4332 | A forgotten second copy of a running game never writes its old state over newer saves, on the desktop or in another browser tab |
+| 4333 | A debug build's session is on the disk as it is played, so a killed, hung or crashed run leaves a record that plays |
+| 4334 | Playing a session record back draws only the frames something reads, if a measurement shows drawing is half the time |
+| 4335 | One cursor in shuyi-assets plays a dialogue scene without changing it, for the player on screen and for tools with no screen |
+| 4336 | A tick game's record ends with the step that panicked, and Snake and Trails put theirs in a crash report |
+| 4337 | A grid game's rules stop on an integer overflow in a release build as they do in a debug one |
+| 4338 | `TurnPlay` holds a turn game's play in one field: its state, commands, undo, events and a record that names the command being applied |
+| 4339 | A save still loads after an update renames or removes a row it names: a table's row lists its old ids, and a save can keep an id no row has |
+| 4340 | The planning bots do a decision's fixed work once: one checked copy a seed, no second score of a stopped copy, and only the beam's states kept |
+| 4341 | An ECS query looks no part up that sits at its own place in the walk, and a `Changed` query over a column nothing wrote ends at once |
+| 4342 | `Arena::retain` moves a game's shots and enemies and drops the finished ones in one pass |
+
+**What a player sees, hears and touches:**
+
+| Ticket | What |
+| ------ | ---- |
+| 4165 | Cells of one background are painted as one rectangle a run, and filled and copied a row at a time |
+| 4166 | The window and the web canvas ask the GPU only for what a 2D frame uses |
+| 4167 | On the web, a browser frame the game isn't due for paints nothing |
+| 4168 | A setting saved by a shortcut never saves the Options screen's unkept changes with it, and Discard goes back to what is saved |
+| 4169 | The Key bindings screen says so when the new keys couldn't be saved, and every failed save of the engine's own is in the log |
+| 4170 | A player is told once when their progress isn't being saved, with no code in the game |
+| 4171 | A game paused without focus still takes the files changed on disk, so a hot reload shows beside the editor |
+| 4172 | run --watch reloads a short-path game's sounds: a saved .sfx.ron, sound file or audio.ron is heard at its next play |
+| 4173 | A web game's screen never goes black while its sounds load: the browser is asked about all of them together, and never about a WAV the engine made |
+| 4174 | A sound whose bytes arrive after a web game has started plays from then on, in place of staying silent for the whole run |
+| 4175 | A web game's music starts without the browser decoding the whole track first: the release build proves each track and voice clip, and the page compares a checksum |
+| 4176 | A voice clip a screen keeps is loaded once: one that fails isn't loaded again each frame, and one that is stopped or said again stays loaded |
+| 4177 | However many sound effects play, music and voice lines find a mixer voice, and the least important effect is dropped, not the newest |
+| 4178 | A sound that is stopped, cut, paused or resumed ramps over 8 ms, so it doesn't click |
+| 4179 | A sound device given up is tried again, and a machine with no sound card isn't asked for one ten times a second |
+| 4180 | The headless Speaker holds its music and voice clocks through a suspend, as every real backend does |
+| 4181 | The music clock follows the frames the mixer really played, so a slow frame on the web doesn't leave it ahead of the music |
+| 4182 | A looped sound has a place: a waterfall or an engine's hum fades and pans as it or the listener moves |
+| 4183 | A painted picture keeps the pixels its screen painted, through a fade and when it is removed and put in again |
+| 4184 | A picture or a scene many sprites share is compared, hashed and copied once a call, not once a sprite |
+| 4185 | Neighbouring sprites of one picture, blend and mask share a draw call and a texture lookup |
+| 4186 | The software raster visits only the pixels that land in the picture, fills by rows, and reads an atlas sprite from its page in place |
+| 4187 | The one-bit partial redraw is right after a language change, and a frame that changed all over is drawn as one region, not fifteen |
+| 4188 | A picture of a whole map has every tile under any skin, and point_px lands on the tile it names |
+| 4189 | A plain range tint gets stronger as its percent rises, a tile about to change gets no outline in either skin, and a slab casts no shadow on itself |
+| 4190 | A corner layer with a sheet of its own plays only that sheet's clips and counts its cells in its own picture size |
+| 4191 | A tall picture placed on a map tile can stand among the units: it hides the one behind it, and a range's tint doesn't cover it |
+| 4192 | Text in cells and text in a proportional font break lines by one rule, and the rule is right for Japanese, Chinese, Korean and French |
+| 4193 | check refuses a broken plural or select in a new game's en.ron, with its line |
+| 4194 | A key prompt says what is printed on the player's own key, and its words are in the player's language |
+| 4195 | A text font falls back to other fonts for a character it lacks, and a frame says which characters no font could draw |
+| 4196 | The engine's question, key-choice and name boxes hold their text: a long question wraps, a translated choice stays inside its box, and a refused name says why |
+| 4197 | A menu takes a whole frame's pointer and keys in one call, in one order, so no screen can forget the mouse |
+| 4198 | The mouse reaches every row of a scrolled list: the wheel scrolls Options, Key bindings and the level select, hover never moves the list, and a run of locked rows doesn't stop the wheel |
+| 4199 | The pause menu and the end of a run wear the game's panel frame, and the menu's text look its colours, as every other engine box does |
+| 4601 | The dialogue preview shows the line on screen after any reply, keeps its place when the file is saved, and its line box can be corrected with Backspace |
+| 4602 | A game ships the FLAC or MP3 decoder only when it turns the format on, with one feature of shuyi for the check and the player |
+| 4603 | A slow frame never turns one key press into several moves, and never loses a second tap on the Playdate |
+| 4604 | A game update that adds a required action keeps every key and button the player chose, and gives the new action a free one |
+| 4605 | A log line repeated every frame is written once with a count, in the crash report, the log file and a tool's answer |
+| 4606 | The lines a game logs in the frame that panics reach the crash report, the log file and the console |
+| 4607 | Steps played over the live link reach a game that pauses without focus, and each looks its action up as it plays |
+| 4608 | An agent attached to a running build reads the backend's own warnings: missing images and glyphs, sound, controllers, hot reload and other threads' panics |
+| 4609 | A panic the game's own code caused points at the game's line, not at the engine's |
+| 4610 | `Ctx`'s services each have a file of their own under `crates/ui/src/ctx/`, with no change to the public API |
+| 4611 | An atlas made again while the game runs is shown whole: its new picture is never drawn with its old map, nor its new map over the old picture |
+| 4612 | On the web, a mouse button let go outside the page and a key let go while Cmd is down are let go in the game |
+| 4613 | On the web, one click of the wheel scrolls one row and the picture stays sharp at any zoom and display scale |
+| 4614 | A game that can't open its window says so in a message box and in its log |
+| 4615 | After a crash, a new game's title says so once and opens the folder with the report |
+| 4616 | On Windows, Fullscreen fills the monitor the game is on, and the window never ends up off the screen |
+| 4617 | A game on the short path turns on key caps and paints the focused row with one builder call each |
+| 4618 | A FLAC or MP3 sound effect is decoded once, and a decoded sound holds only its own samples |
+| 4619 | Removing or replacing a run-time sound ends its handles in the queue, the player and the Speaker alike, and a long run's Speaker keeps no log |
+| 4620 | Uploading a painted picture costs what changed in it, not the whole picture and a copy of it |
+| 4621 | A drop over the limits on the Windows window is refused before its files are read, and each refusal is logged with its reason |
+| 4622 | Where the frame, a map's tiles and a game's storage are is said by one public type each: `console::Layout`, `glyph::Layout` and `storage::platform` go |
+| 4623 | Every one-bit pixel test checks the fast renderer and the reference, through one shared drawing helper |
+| 4624 | The mixer's golden script is written once, and action_set!'s test drops the hand-written set it was compared with |
+| 4625 | A picture not drawn for a while gives its texture back when textures pass a budget, instead of every picture ever drawn staying on the GPU |
+
+**Formats, loading and asset tools:**
+
+| Ticket | What |
+| ------ | ---- |
+| 3857 | A key written twice in a RON map is an error at its second place in every data file, not a value silently lost |
+| 3858 | A `.map` draws its pieces in the rows: one character can stand for a terrain and a feature, and a map answers where its hero, goal and boxes are |
+| 3859 | A CSV table loads in one pass over its text, and reads as a spreadsheet saves it: TRUE and FALSE, and rows left empty |
+| 3860 | A text asset saved with a UTF-8 byte order mark reads like any other, whatever its format |
+| 3861 | A map character missing from the legend is one error with its count, and every problem of a .map file the engine finds has a code |
+| 3862 | Every problem in a language file, a keymap or a map's header names its own line, read from the parsed RON tree instead of a text search |
+| 3863 | A .fnt that Hiero, Littera or AngelCode's tool writes with its usual options loads, as docs/formats.md says |
+| 3864 | An optional field is written bare in every data file a game writes in RON: one rule, not one per reader |
+| 3865 | Under run --watch, a file that appears reloads what was missing it: a level a list names, or a new file in a folder the game reads |
+| 3866 | A stopped shuyi voice make keeps every clip it made, and the voice manifest says what each clip really says |
+| 3867 | shuyi voice make loads the speech model once a run, not once a clip |
+| 3868 | font-atlas makes an atlas from a font with cells over 8 pixels wide, keeps the picture within 2048 pixels where it can, and finds a named wide font from any folder |
+| 3869 | A cast voice needs no recording: shuyi voice makes a speaker's sample from a written description |
+| 3870 | shuyi check --sounds measures every cue of a game and names the silent, clipped, late, unbalanced and badly looping ones |
+| 3871 | The manifest check accepts a WAV exactly when the player can play it: 24-bit and float files with an extensible header load, and a 64-bit one is refused by name |
+| 3872 | Cutting or renaming a source text never stops a game's languages from loading, and lang-status and the written-out-name check stop giving wrong answers |
+| 3873 | A player whose region has no pack starts in the nearest pack of their own language, not in English |
+| 3874 | A .dlg story can branch: @goto plays another scene, and a reply can show only when a test holds |
+| 3875 | A game links only the formats of the asset kinds it loads, if a measurement shows it is worth it |
+| 3876 | Every loader's error is ContentErrors, so `?` and `{e}` work on a failed load |
+| 3877 | One file over 16 MiB, or one that can't be read, no longer turns off hot reload for the whole game |
+| 3878 | A part set's, a sound effect's and a corner recipe's problems name the right line however the file is spelled or laid out |
+| 3879 | The RON text tools read every form ron reads, and a merge never cuts a comment or changes a string |
+| 3880 | A keymap gives a Playdate's buttons one way, in `targets`: the file's top-level `playdate` table and `KeymapDef::playdate` go |
+| 3881 | One scanner knows RON's white space, comments, strings and characters: the save bundle's layout and the map writer use `ron_text`'s |
+| 3882 | shuyi-assets' tests say each thing once: one set of sample types, one line a format, and tables for the keymap's errors |
+
+**The web build, exports and releases:**
+
+| Ticket | What |
+| ------ | ---- |
+| 3390 | A short-path game's web release waits for its streamed pack before it loads, instead of failing for good when the pack is late |
+| 3391 | After a panic on the web nothing calls into the dead program again: the crash report kept is the game's own, and the music stops |
+| 3392 | The Playdate loads a game's sounds a slice a callback, as it loads the game, and its run report counts them |
+| 3393 | The Playdate export reads sounds with shuyi-sound, so a short Ogg file ends where it says and an 8- or 24-bit WAV exports |
+| 3394 | shuyi bench on the Playdate counts the draw the device does: only what changed, and nothing on a still frame |
+| 3395 | A web build that can't replace web.dist leaves the last build whole, and the tools' file moves wait out a short Windows hold |
+| 3396 | CI fails a PR that grows Hello, Grid's .wasm past a cap in the repository, and the growth since November is accounted for |
+| 3397 | Research: which opt-level, LTO and wasm-opt settings give a web release the smallest download at the same frame time |
+| 3398 | shuyi web and shuyi export package the program cargo just built, wherever cargo's configuration puts its target folder |
+| 3399 | shuyi export says everything that will stop it before it bakes or compiles: the wrong system, every missing tool, a stale file beside the package, a bad web.dist |
+| 4801 | The Playdate export works with cargo's target folder on another drive, and a stopped audio bake never leaves a cut track for the next export |
+| 4802 | One shuyi export makes the copies of several recipients, and CI's export check builds Hello, Grid twice instead of four times |
+| 4803 | A security fix reaches every game on the current minor version, even when `main` already holds a break: it ships from a branch at the last release's tag |
+| 4804 | A player whose copy of a game is incomplete reads what to do, whole, in the window and in the package's note |
+| 4805 | A changed icon, name or publisher always reaches the exported Windows program, and an unchanged icon is never called out of date |
+| 4806 | shuyi-cli's export has one way to list a build's crates, one zip reader and one walk for the features it refuses |
+| 4807 | The Playdate's system menu follows the language the player picks |
+
+**Online play:**
+
+| Ticket | What |
+| ------ | ---- |
+| 2654 | Leaving and playing again can't make a server send a whole round's history every step |
+| 2655 | A panic in one room's rules closes that room and names its seed, and the server's other rooms play on |
+| 2656 | A player whose link dies silently is told within seconds, on desktop and the web, instead of watching a frozen room |
+| 2657 | A room plays every key its player holds or presses: one held before the seat came, and one pressed right after another was let go |
+| 2658 | A room's client that falls behind plays the steps it already holds, and is let go only when its game really differs |
+| 2659 | A lockstep match under way isn't ended by a stranger's wrong hello, and an end that stops closes its links so nobody waits for it |
+| 2660 | A lockstep match goes on from its saved record after every player has closed the game |
+| 2661 | shuyi-server's connection deadlines are tested on a paused clock, and a player cut for a text message gives its seat back at once |
+| 2662 | A desktop game connects and hears a close as the web's does: the same URLs, the same close codes, and the server's next address when the first hangs |
+| 2663 | shuyi-server has a testing feature: a server on a free port and a WebSocket client that every server test uses |
+
+**The book and the website:**
+
+| Ticket | What |
+| ------ | ---- |
+| 4401 | The plain-text API says what an enum variant's fields mean, and prints code as it is written |
+| 4402 | The book's Codespace builds its site from a clean clone: `book-pad` writes the guides and the how-to pages, as the site's build does |
+| 4403 | The quick start and step 1 show what the reader's own game does: the true answer, a first change seen as it is saved, and commands that run in PowerShell |
+| 4404 | Moon Garden plays from every chapter of the book, beside its data files, as a step's game does |
+| 4405 | Sound, fonts and text that chooses its words have headings of their own in the book, so a reader or `docs` lands on them |
+| 4406 | The page for people from Godot and Unity has the words they look for first, and says plainly what Shuyi lacks |
+| 4407 | After a release, every Learn and API page of the website says it describes `main` and links the released version's docs |
+| 4408 | llms.txt gives the problem codes one line instead of 75, and names the skills and the examples before them |
+| 4409 | The contract, the formats and every other page a game's agent reads name none of this repository's tickets, and check-links holds them to it |
+| 4410 | The book's exercises search levels with the engine's solver, and `TurnRules::outcome` says it is asked at every check |
+
 ### A game-vocabulary list (2026-12-20)
 
 Nick, 2026-12-20, of a public list of about 400 game-development terms
@@ -1554,7 +1900,7 @@ person says, not things an engine draws.
 | Ticket | What |
 | ------ | ---- |
 | 4059 | A shipped skill for how a game looks |
-| 4060 | Look lints |
+| 4060 | Look lints in the frame lint |
 | 4061 | Modelling conventions an agent can follow |
 
 ### Requests from Shuyi Crew
@@ -1909,11 +2255,11 @@ what its tools and short path promise.
 
 | Ticket | What |
 | ------ | ---- |
-| 2556 | `frame-png` takes `--script`, as `run` and `scene` do |
+| 2556 | One list of a script's step flags: frame-png takes --script, and run, scene and clip take --crank |
 | 2557 | `playtest`'s report prints a measure named `turns` once |
-| 2558 | `BasicTools` takes a short-path game's own formats, so `import` reads its own kinds |
+| 2558 | import and patch read a short-path game's keymap, English and palette as the game loads them, and the game's own kinds too |
 | 2237 | Problem codes on `.dlg` and cinematic errors, and a line on a cinematic's time and shot errors |
-| 2773 | The grid template's map errors keep their line, column and code in `check` |
+| 2773 | Every error of a stage's files names the file with its folder and its code in check: the grid template, Snake and Trails |
 | 2383 | A ready-made talk screen: a `.dlg` scene over the screen below, in the engine's text box, with replies |
 | 2384 | Music on the short path: `audio.ron`'s music cues played, checked and shipped, the music clock running, and a stage's own part checked against them (after 2225) |
 
@@ -1926,7 +2272,7 @@ checks that would have caught them.
 | Ticket | What |
 | ------ | ---- |
 | 3352 | The web build ships a game's FLAC and MP3 music tracks, not only its OGG ones (a bug) |
-| 2850 | The book's project starts from the game `shuyi new` makes today, and a check keeps step 1 equal to it |
+| 2850 | The book's project starts from the game shuyi new makes today: step 1 is made from the template, not copied by hand |
 | 2879 | check-imports reads the book's project, and its steps name the engine through the preludes |
 | 2851 | The book says what scales the window, and the glossary gets its missing words |
 | 3426 (done) | The MCP `new` tool lists the wizard's questions |

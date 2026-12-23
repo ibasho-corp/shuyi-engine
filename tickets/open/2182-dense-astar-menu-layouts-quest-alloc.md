@@ -25,10 +25,17 @@ checked on `main` at `18d91cff`:
   tile seen and a `Vec` of every tile expanded, beside a
   `RefCell<TileSet>` of the expanded tiles (line 309). Nothing limits the
   expansions: a goal walled off floods every tile the walker can reach
-  before `partial` picks the nearest. The grid's Dijkstra in the same
-  module (`dijkstra`, `crates/core/src/path.rs:244`) already runs on
-  dense arrays: `Grid<Option<u32>>` costs and `Grid<Option<Pos>>`
-  predecessors.
+  before `partial` picks the nearest. So does a goal nobody can enter
+  (a click on a wall): only `from` is checked first (line 302), and one
+  question to the cost function would answer it. And an eight-way step
+  asks for its corners again (`step_toward`, `path/topology.rs:201`): up
+  to 16 questions about 8 tiles.
+  The grid's Dijkstra in the same module (`dijkstra`,
+  `crates/core/src/path.rs:244`) runs on dense arrays: `Grid<Option<u32>>`
+  costs and `Grid<Option<Pos>>` predecessors, 8 and 12 bytes a tile. A\*
+  can't just copy them: on a 128 × 128 map that is 328 KB filled for each
+  call, while a 10-tile path pays today only for the few dozen tiles it
+  sees.
 - **The menu's text look** (#931, ticket 3297). `paint`
   (`crates/ui/src/widgets/menu/text.rs`, lines 118–196) words every
   item's label into a new `String` each frame (`labels`, 85–87, through
@@ -66,6 +73,10 @@ The game is not touched: its pin (`shuyi-engine.rev`, `670e4f93`, of
 
 **Either order with 2198:** if 2198 is done, `dijkstra` runs on its bucket queue, beside the dense A* here; if not, 2198 leaves A* alone.
 
+Amended 2026-12-22 (audit): a goal nobody can enter is answered at once,
+corners are asked once, a short path on a big map must not get slower, and a
+text run searches its font once a glyph.
+
 ## Nick input
 
 None.
@@ -74,12 +85,24 @@ None.
 
 **In:**
 - **`find_path` on dense arrays.** A private A\* over the grid's tiles
-  in `path/find.rs`: costs, predecessors and the expanded set in
-  `Grid`s and a `TileSet` of `width × height`, the queue a
+  in `path/find.rs`: a `Vec<u32>` of costs, a `Vec<u8>` of the direction
+  each tile was entered by (0: not seen), both made zeroed, and a
+  `TileSet` of the expanded ones, about 5 bytes a tile; the queue a
   `BinaryHeap` of `(f, h, y, x)`, which is the order `RowMajor` gives
   today, so every path is the one found today (the module docs'
   *A\** rules stay word for word). The generic `search` and `Found`
   stay as they are, public, for other node types.
+- **Short paths on big maps don't pay for the map.** Time a 10-tile path
+  on an open 256 × 256 map against today's body. If the dense search is
+  slower there, start with today's sparse one and begin again on the
+  arrays past a number of expansions, picked by that measurement. The
+  path is the same either way.
+- **A goal nobody can enter.** After the check of `from`: with `partial`
+  off and `from != to`, a `to` off the grid or whose cost is `None` gives
+  `None` at once. With `partial` on, nothing changes.
+- **Corners asked once.** The dense A\* asks about the four straight
+  tiles once per expanded tile, and its diagonals read those answers.
+  `dijkstra` is left alone.
 - **A limit.** `PathOptions` gains `max_expanded: Option<u32>`, `None`
   in `DEFAULT`, and `with_max_expanded(u32)`. The search stops after
   that many tiles are expanded. Then, as for a goal out of reach, it
@@ -107,6 +130,22 @@ None.
     words labels through a private `Cow<str>`, `Ctx::label` unchanged.
   The pixels don't change: every snapshot of `menu/text/` passes as it
   is.
+- **A text run finds each glyph in its font once.** Today a drawn glyph of
+  a wrapped run takes 6 searches of the font's `BTreeMap` (read from the
+  code): `shaped` does `contains_key` and `get`
+  (`crates/ui/src/frame/text.rs:185`, `194`), `wrap`'s fit test and its
+  `width` closure each do one (`377`, `359`), the placing loop one
+  (`274`), and `add_text_in` one (`frame/glyph_buffer/runs.rs:190`). An
+  unwrapped run takes 5. Give `ProportionalFont`
+  (`crates/assets/src/font/proportional.rs`) one method that returns the
+  `GlyphRef` and the `&Glyph` from a single search, and keep the glyphs in
+  a private list beside the shaped ones, not in the public `ShapedGlyph`
+  (it is `Copy`, `Eq` and `Hash`). `line_width` uses the same lookup.
+  Expected gain: about 5 to 8 us of the 66 us that a 434-character
+  outlined run took after 4121 on a 6-glyph font (estimated from 4121's
+  own before and after). First measure a third case with a font of about
+  3,000 glyphs in `crates/ui/tests/it/text_speed.rs`, and drop this part if
+  it gains under 10 % there.
 - **`QuestLog::update` allocates only for a new quest.** When `defs` is
   in strictly increasing id order (checked in one pass), it is read as
   it is, with no sorted copy; otherwise as today. The log's entry is
@@ -129,9 +168,8 @@ None.
   number before and after.
 
 **Out (do not do):**
-- a scratch kept between `find_path` calls (2199, after this one), and
-  a dense form of the
-  generic `search`: one dense pass per call is this ticket's;
+- a scratch kept between `find_path` calls (no ticket plans one), cheaper
+  small reaches (2199 does it), and a dense form of the generic `search`;
 - the glyph look of the menu (`menu/glyph.rs`), and caching a box's
   width between frames;
 - changing `QuestLog::update`'s signature (3824's Out line keeps the
@@ -140,23 +178,30 @@ None.
   (`crates/core/src/story/expr.rs`, lines 159–160), which stays;
 - the ECS world's hash: 2181.
 
-**Estimated size:** about 1,450 lines (code 520, tests 760, docs 170).
+**Estimated size:** about 1,600 lines (code 600, tests 830, docs 170).
 
-**Split:** past 900 lines, split off the text menu (steps 4 and 5, its
-heap test and its bench budget) into a new ticket.
+**Split:** past 900 lines, split off the text menu (steps 4 and 5) and
+then the quest log (step 6), each with its heap test and its bench
+budget, into new tickets. The four kits share no code, so the estimate
+says to do that before writing any: this ticket then keeps A\* and the
+store.
 
 ## Implementation steps
 
 1. Read `path.rs`'s module docs (*A\**, *Partial paths*), `find.rs`,
    `dijkstra` in `path.rs`, and `path/tests.rs`.
 2. Move today's `find_path` body into `path/tests.rs` as the oracle;
-   write the dense A\* and the limit; a property test holds the two
-   equal on random grids.
+   write the dense A\*, the early `None`, the shared corners and the
+   limit; a property test holds the two equal on random grids. Time the
+   short path. `each_tile_is_asked_about_once` (`path/tests/find.rs:234`)
+   compares the exact tiles asked: `find_path` now asks about the goal
+   first.
 3. Fix `Store::keep` and test it.
 4. Add `text::line_width` with its property test against `measure`, and
-   `GlyphBuffer::add_layout_in`.
+   `GlyphBuffer::add_layout_in`. Time the large-font case, then add the
+   one-search glyph method if it pays.
 5. Rework `menu/text.rs`'s `size_in` and `paint` to lay out each shown
-   item once; the snapshots stay.
+   item once; the snapshots stay. Count the glyph searches of one run.
 6. Rework `QuestLog::update` and `Entry::update`.
 7. Write the heap tests; set the bench budgets 3375 left; record the
    numbers.
@@ -171,12 +216,23 @@ heap test and its bench budget) into a new ticket.
       Some(1024)` expands 1,024 tiles, gives a `partial` path with
       `limited: true`, and `None` with `partial` off; with `max_expanded:
       None` it gives today's path with `limited: false`.
+- [ ] A goal on a wall in an open 128 × 128 map, `partial` off, asks the
+      cost function once. On `Square8` with `BothOpen`, a search asks it
+      at most 8 times per expanded tile, and once more for the goal.
+- [ ] A 10-tile path on an open 256 × 256 map takes no longer than the
+      oracle's (a timed test loop, median of 1,000); both numbers are in
+      the completion notes.
 - [ ] A `find_path` corner to corner on an open 128 × 128 map makes at
       most 64 heap calls, a number that doesn't follow the tiles
       expanded (today: at least one a tile, for its `BTreeMap` entry).
 - [ ] `text::line_width` equals `measure(..).w` for one-line runs over
       random strings, spaces and glyphs the font lacks included, in the
       tests' font (`frame::text::test_font`) (property test).
+- [ ] **Guard:** a test-only counter shows one glyph search per character
+      of a run laid out and drawn (the counter must be visible to the test
+      that reads it; a `cfg(test)` one in `shuyi-assets` isn't seen by
+      `shuyi-ui`'s tests). Or the notes give the large-font timing that
+      showed under 10 % and this part was dropped.
 - [ ] A warm paint of a 40-item menu of plain-text labels showing 8
       makes as many heap calls as one of 8 items, and the text look's
       snapshots are unchanged.

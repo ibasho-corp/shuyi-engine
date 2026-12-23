@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: todo
-blocked_by: ["3115", "3119", "3144"]
+blocked_by: ["3105", "3115", "3119", "3144"]
 nick_input: none
 completed:
 ---
@@ -24,7 +24,13 @@ Landscape Layers, Landscape Sculpting, Terrain Blending, Height Maps,
 Tessellation (terrain tiles by distance).
 
 3119's Out excludes terrain generation, and 3107 takes heights from a
-Tiled layer for HD-2D only. 3105 already collides with heightfields.
+Tiled layer for HD-2D only. 3105 makes the `Heightfield` that shapes and
+the character mover collide with, built from a mesh by casting rays down;
+this ticket fills one from the terrain's own heights.
+
+Amended 2026-12-22 (audit): 3105 is a blocker, since its `Heightfield` is
+what this ticket fills, and the docs have a snippet in place of a change
+to an example that no blocker brings.
 
 ## Nick input
 
@@ -39,8 +45,8 @@ None.
 - Drawn as tiles with distance levels and stitched edges; normals from
   the heights; things placed on it may blend into the ground at their
   base.
-- 3105's heightfield built from the same asset, so what is seen is what
-  is stood on.
+- 3105's `Heightfield` built from the same asset with no ray casts, a
+  height for each grid point, so what is seen is what is stood on.
 - `shuyi bake --terrain`: heights from 2118's noise with erosion steps,
   or edits as data (raise, lower, smooth, flatten at a rect) applied in
   order, so an agent sculpts by writing lines.
@@ -64,13 +70,14 @@ None.
 3. Draw the tiles with levels and stitching.
 4. Wire the heightfield.
 5. Add the bake.
-6. Write the docs page and extend the top-down 3D example.
+6. Write the docs page, with a compiled snippet in `site/snippets/` that
+   loads a small terrain, draws it and walks 3105's mover over it.
 
 ## Acceptance criteria
 
 - [ ] No crack shows between tiles of different levels in the golden.
-- [ ] A ball dropped on the terrain rests on the drawn surface within
-  one unit.
+- [ ] A sphere cast straight down on the terrain (3105's `shape_cast`)
+  stops on the drawn surface within one unit.
 - [ ] Two bakes with one seed are byte-equal; a `flatten` edit yields a
   flat rect at its height.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.

@@ -48,6 +48,8 @@ A request from the game.
    file, then checks the references over every crop that parsed, and
    reports a broken file and a dangling reference in one run.
 
+The audit of 2026-12-22 proposes to close this ticket: 2247 edits the same file and adds a not-UTF-8 step and an all-or-nothing helper to the same crate, so this ticket's scope, criteria and tests, with its game request, would go there as one PR.
+
 ## Nick input
 
 None.

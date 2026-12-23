@@ -25,6 +25,9 @@ over in `Held::take_input` (line 294). Its guards are three examples
 (the tests from line 459 on). Every other order of skipped and run polls
 around a focus loss is untested, and `crates/app` has no proptest.
 
+Amended 2026-12-22 (audit): 4167 removes the held-input path on the web,
+and with it the need for this property.
+
 ## Nick input
 
 None.
@@ -35,6 +38,10 @@ None.
 - `proptest` as a `shuyi-app` dev-dependency, if it isn't there yet.
 - A property over generated polls and skip masks for `take_input`.
 - 2422's three cases kept as fixed cases.
+- **Either order with 4167:** if 4167 is done, there is nothing to do:
+  the skip path this property tests is gone, and 4167's PR closes this
+  ticket as no longer needed. If not, do it as written, and 4167 removes
+  the property with the code it tests.
 
 **Out (do not do):**
 - The in-house sound's kept commands (3379).

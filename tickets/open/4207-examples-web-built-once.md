@@ -51,6 +51,14 @@ coverage job as 3909 left it, with the needle checks added here; if not,
 3909 keeps the needle checks in `web-render`'s loop when it moves
 coverage.
 
+**Either order with 4295:** if 4295 is done, `pages.yml` builds each of the
+book's steps through `site/build-step-web.sh`: put the check of the output
+for a missing or failed `wasm-opt` round the script's call; if not, put it
+in today's loop (`pages.yml:189-200`), and 4295 keeps it round its call.
+
+Amended 2026-12-22 (audit): the guard reads the artifacts only, not the
+shell loops.
+
 ## Nick input
 
 None.
@@ -103,7 +111,8 @@ About 25 lines removed, 3 added, and the comment above the step (ticket
 
 **Out (do not do):**
 - A faster `ci-web` profile (no LTO, more codegen units) for boot-only
-  checks: a separate, measured change if wanted; not here.
+  checks: a separate, measured change if wanted; not here (4295 tries it
+  on the book's steps).
 - What `pages.yml` builds, or when.
 
 ## Implementation steps
@@ -127,10 +136,11 @@ About 25 lines removed, 3 added, and the comment above the step (ticket
       needle (shown once on a scratch branch with a needle changed, or
       argued in the notes from the moved lines).
 - [ ] **Guard:** a `check-workflows` rule (`crates/xtask/src/workflows.rs`):
-      two jobs of one workflow may not both run `cargo shuyi web
-      --release` over the same example glob, and an uploaded artifact must
-      have a downloader in the repository's workflows or a `# kept for
-      people:` comment on the upload step (fixture tests for both).
+      an uploaded artifact must have a downloader in the repository's
+      workflows or a `# kept for people:` comment on the upload step
+      (fixture tests for both). No rule reads what a `run:` script does: a
+      loop over the examples is easily reworded, and `examples-web` had no
+      reader, which this rule sees.
 - [ ] The completion notes give the lines removed and the `wasm` job's
       minutes before and after (jobs API, this PR's run and the last
       `main` run).
@@ -141,7 +151,7 @@ About 25 lines removed, 3 added, and the comment above the step (ticket
 
 ## Tests required
 
-- Fixture tests of the two `check-workflows` rules.
+- Fixture tests of the `check-workflows` rule.
 - CI itself: `wasm` and `web-render` pass on this PR.
 
 ## Completion notes

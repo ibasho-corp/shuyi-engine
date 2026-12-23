@@ -39,6 +39,9 @@ An image costs an agent far more than text. This ticket lets it ask for
 less, skip a picture it has seen, and read where things are without
 looking.
 
+Amended 2026-12-22 (audit): a sheet too large to build is refused before
+the game plays on.
+
 ## Nick input
 
 None.
@@ -67,6 +70,21 @@ None.
   The answer's `width` and `height` are the served picture's, and
   `scaled_by` says the factor as a fraction (`{"num": 1, "den": 3}`),
   so boxes (below) are in served pixels.
+- **Either order with 4508:** if 4508 is done, add `crop` and `max_side`
+  to its `PictureInput` too, so a `step`'s or `start`'s picture is cut as
+  `frame_png`'s is; if not, nothing to do (4508 takes them).
+- **A sheet that would be too large is refused before the game plays
+  on.** `frame_png_of` (`crates/cli/src/mcp/host.rs`, about lines
+  660-672) idles and paints every frame, keeps every picture, and only
+  then calls `sheet::build`, which checks `MAX_SIDE` (16,384,
+  `crates/cli/src/frame_png/sheet.rs`). Read from the code: with a 320 x
+  180 frame, `scale: 8` and `count: 64` the sheet would be 8 x 2,562 + 2
+  = 20,498 pixels wide, so the call always fails, after holding 64
+  pictures of 14.7 MB (944 MB). The session has then moved 63 x `every`
+  frames, and the error doesn't say so, so the next `expect` is refused
+  with `SH0009`. After the first picture is painted, cropped and capped
+  by `max_side`, work out the sheet's layout from its size and refuse
+  before any `idle`.
 - **`if_changed: true`**: the host keeps a 64-bit hash
   (`shuyi_assets::fnv::Hasher`) of the last picture it served with its
   `crop`, `crop_to`, `scale` and `max_side`; when this one's is the same,
@@ -107,7 +125,7 @@ None.
 - A sheet over time (`every`, `count`) with `crop_to` or `boxes`: refused
   with `SH0001` for now; a sheet takes `crop` and `max_side`.
 - Depth sorting by anything but paint order.
-- The accessibility tree (2322, parked; 3526's question 4).
+- The accessibility tree (2322 does it).
 - Items over the link (they would need a link request; 3474's split
   names it).
 
@@ -124,6 +142,10 @@ into a ticket of their own.
    `crates/ui/src/frame/glyph_buffer.rs` (`Item`, `items`, `hits`),
    `frame/hit.rs`, and how a `Harness` reaches its game's buffer.
 2. Add `Crop` (or use 3446's), `crop`, `max_side` and the downscale.
+   Expose `sheet.rs`'s size check as a function of the cell's size, the
+   count and the columns, call it in `frame_png_of` after the first
+   picture, and in `build` too. Leave the rest of `build` alone: it takes
+   the largest cell, so a later frame of another size must not be cut.
 3. Add `if_changed` and the host's last hash.
 4. Add `FrameItems`, `Session::frame_items` and `Headless`'s.
 5. Add `boxes` and `crop_to`, mapping console pixels through the crop,
@@ -146,6 +168,9 @@ into a ticket of their own.
       moves something, an image again.
 - [ ] A crop outside the frame is `SH0001`; a `crop_to` naming no widget
       is `SH0005` listing the widgets on the frame.
+- [ ] `frame_png` with `count: 64, scale: 8` on a 320 x 180 session is
+      `SH0001`, and the session's frame count is unchanged: a `step` with
+      the last answer's `expect` still plays.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] All gates in the `run-gates` skill pass.

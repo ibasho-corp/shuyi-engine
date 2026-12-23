@@ -38,6 +38,9 @@ Found by the system audit of 2026-12-21, by making a blank game with
   "No key, no screen text in the code, and the rules kept pure"
   (`templates/shuyi-default/base/.github/workflows/ci.yml:80`).
 
+Amended 2026-12-22 (audit): the book's sentences about `lint` and a blank
+game's written words are in scope.
+
 ## Nick input
 
 None.
@@ -55,12 +58,16 @@ None.
   The grid part adds only its own `skip`.
 - The CI step's name says what `lint` checked. It names the rules' fence
   only where the game has a rules package.
-- **Either order with 2850:** if 2850 is done, its check holds
-  `site/tutorial/01-new` equal to the template, so change both and run
-  it; if not, change both by hand and 2850 finds them equal.
-- **Either order with 2543:** if 2543 is done, the template's `check-keys`
-  step is gone and only the `lint` step's name changes here; if not,
-  2543 removes that step and keeps the name this ticket gives `lint`'s.
+- The book follows. `site/content/learn/book/games-and-screens.md:302-304`
+  says that a `blank` game's `shuyi.ron` has no `check_text` yet, and that
+  sentence goes. Steps 1 (`box-pusher/01-new.md:134-135`) and 10
+  (`box-pusher/10-ship.md:58-59`) promise that `cargo shuyi lint` finds
+  words written in code, which is false for a blank game today and true
+  with this ticket: check both.
+- **Either order with 2850:** if 2850 is done, step 1 is made from the
+  template: change the template, run `cargo xtask tutorial-steps --write`,
+  and `--record` a step whose patch stops applying; if not, change both by
+  hand, and 2850 then makes step 1 from the template.
 - **Either order with 4083:** if 4083 is done, the title is the engine's
   menu, with its tests in `tests/it/main.rs`: move those to
   `tests/title.rs`. If not, 4083 changes `tests/title.rs`.

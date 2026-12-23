@@ -22,17 +22,18 @@ say otherwise. The README said it.
 
 **From 2843 (done):** the short README dropped those sentences. One
 sentence of status written by hand is left, in *What it is for*
-(`README.md:76-77`): "This release is for turn-based and grid games drawn
+(`README.md:80-81`): "This release is for turn-based and grid games drawn
 as pixel art", with real time and smooth 2D to "come in later releases".
 Nothing says which parts are built, being built or parked, and nothing
 checks the sentence.
 
 - The facts: Nick unparked all of these to tier 2 on 2026-11-28
-  (D-2026-11-28.28). Free movement and a 3D slice (1119, 1120, 1122,
-  3610, 3101, 3103, 4101) wait again since 2026-12-16
-  (`D-2026-12-16.6`), so the block shows them as parked. Online rooms are built: 2614, 2615, 2616 and 2621 are done, and
-  `examples/trails` ships a `trails-server` whose test client follows
-  300 steps over WebSocket.
+  (D-2026-11-28.28). The 3D slice (3101, 3103, 4101) is parked again
+  (`D-2026-12-21.4`), and free movement (1119, 1120, 1122, 3610) is open
+  and starts after 0.1.0 (`D-2026-12-21.3`), though `docs/modules.ron`
+  still calls it parked (3797 fixes the file). Online rooms are built:
+  2614, 2615, 2616 and 2621 are done, and `examples/trails` ships a
+  `trails-server` whose test client follows 300 steps over WebSocket.
 
 **The last time:** 2843 removed the sentences and left no check. 2924's PR
 (c3ae58b92) unparked 181 tickets and changed no line of `README.md`.
@@ -78,8 +79,15 @@ else it gets wrong today:
   (`D-2026-12-19.9`), with no lawyer (`D-2026-12-19.3`). They aren't
   written.
 
-The page is 159 lines. 2843 (done) made it a short front door, and it
-stays near 150.
+**The page's length.** 2843 (done) made it a short front door, and the
+docs map still says "under 150 lines" (`docs/README.md:29`), which nothing
+checks. It is 163 lines today. This ticket adds about 23, counted from its
+scope: the block 8, the crate rows 4, the code's section 5, the name's
+lines 4, and one each for the release and the first example. So the cap
+is 185 lines, written in one place and checked, and long lists go to
+`docs/repository.md`.
+
+Amended 2026-12-22 (audit): the page gets one cap that its additions can meet, the list of checks goes to `docs/repository.md`, and the facts on parked work follow Nick's decisions of 2026-12-21.
 
 ## Nick input
 
@@ -132,9 +140,8 @@ setting itself.
   `tickets/`.
   - If 3797 is done, the block reads those statuses, and one bot run
     writes both files.
-  - If it isn't, the block shows the file's statuses as they are. Add a
-    line to 3797's Scope in this PR saying that its rewrite runs before
-    the block is written, in the same run.
+  - If it isn't, the block shows the file's statuses as they are, and
+    3797 makes its rewrite run before the block is written.
 - **The crate table.** A row each for `shuyi-ecs` and `shuyi-procgen`
   ("A module: …", beside `shuyi-script` and `shuyi-net`),
   `shuyi-server` (after `shuyi-app`) and `shuyi-embed-macros` (after
@@ -148,31 +155,38 @@ setting itself.
   `workspace_members`. Each failure names the crate and says "add a row to
   README.md's *The crates*". `usage.txt`'s `check-docs` entry and the docs
   map's README row say so.
+- **The length.** `cargo xtask check-readme` fails a README of more than
+  185 lines, by a constant in `crates/xtask/src/readme.rs`, and the docs
+  map's README row names that check instead of a number. To make room, the
+  bullets of *What it is for* that repeat the page's opening (no window,
+  made for agents) shrink.
+  - **Either order with 2866:** if 2866 is done, keep its `mcp-name:` line
+    at the page's foot, as visible text; if not, nothing to do (2866 adds
+    the line within the cap).
 - **`## How the code is made and checked`,** just above `## Working on
-  the engine`, in as few lines as say it, the rest in
-  `docs/repository.md`:
-  - coding agents write almost all the code. Nick decides the product.
-    No person reads or reviews the code, by choice (`D-2026-12-16.1`), and
-    the checks stand in for it;
+  the engine`, is two or three sentences: coding agents write almost all
+  the code and Nick decides the product; no person reads or reviews the
+  code, by choice (`D-2026-12-16.1`), and the checks stand in for it. It
+  links a section of the same name in `docs/repository.md`, which holds:
   - what every change passes, each with a link to its ADR or workflow:
     tests with golden hashes, clippy pedantic, `forbid(unsafe_code)`
     outside the platform backends, the float ban (ADR-0032), the public
     API and semver checks (ADR-0038), mutation testing of the changed
     code, fuzzing (ADR-0172), CodeQL and SonarCloud. Check each name
     against `ci.yml`, and add one link to CI's runs on `main`;
-  - what hasn't been done, each item a link to its ticket or decision:
-    the weekly full mutation run (3553). The page and check on
+  - what isn't done, each item a link to its ticket or decision: no
+    mutation run has covered the whole code. The page and check on
     agent-written code are done (2847, ADR-0250): link the ADR;
-  - no count that goes stale: no lines, commits or coverage. `cargo xtask
-    check-readme` fails the words `ticket NNNN`, so an item's own words
-    are the link.
-  - `crates/shuyi/src/lib.rs`'s crate doc links the section, for docs.rs.
+  - no count that goes stale: no lines, commits or coverage.
+
+  `crates/shuyi/src/lib.rs`'s crate doc links the README's section, for
+  docs.rs.
   - **Either order with 2861:** if 2861 is done, the section links its
     page's *How it is built*, and both say the same; if not, nothing more
     (2861 links this section).
-  - **Either order with 3553:** if 3553 is done, the line says the full
-    run finishes each week and links it; if not, it says it hasn't
-    finished yet (3553 changes the line).
+  - **Either order with 3553:** if 3553 is done, the line says there is no
+    full mutation run, only each pull request's diff; if not, it says the
+    weekly full run hasn't finished yet (3553 changes the line).
 - **The name.** *The name* gains a few plain lines: a crate or module by
   someone else may use a `shuyi-*` name, and says in its description that
   it is unofficial, not made or endorsed by the project; "made with" and
@@ -243,11 +257,11 @@ setting itself.
 5. Write `readme_crates` and its tests first, and see it name the four
    missing crates. Then edit `README.md` once: the prose, the markers, the
    rows, the section, the name's lines, the install sentence and the first
-   example. Run `cargo xtask roadmap` to fill the block.
+   example. Run `cargo xtask roadmap` to fill the block. Then
+   `docs/repository.md`'s section, and the cap in `check-readme`.
 6. Edit the home page and add the cards, then run `cargo xtask
    site-data` and `site/check-build.sh`.
-7. Add the line to 3797's Scope, if 3797 is not done.
-8. The book's introduction, `site/llms-header.md`, Hello, Grid's README,
+7. The book's introduction, `site/llms-header.md`, Hello, Grid's README,
    and `cargo doc -p shuyi --no-deps` with `RUSTDOCFLAGS=-D warnings`.
 
 ## Acceptance criteria
@@ -271,16 +285,18 @@ setting itself.
       fails, naming the crate, for a crate with no row, a wrong folder and
       a row for no crate, and passes on the new README.
 - [ ] `## How the code is made and checked` stands just above `## Working
-      on the engine`. It says no person reviews the code, links each
-      check, lists what isn't done with links, and holds no count of
-      lines, commits or coverage.
+      on the engine`. It says no person reviews the code, and links the
+      section of `docs/repository.md` that links each check, lists what
+      isn't done with links, and holds no count of lines, commits or
+      coverage.
 - [ ] *The name* says that an outside `shuyi-*` module says it is
       unofficial, and that the name isn't registered.
 - [ ] While there is no release, the README and `llms.txt` give the
       build-from-source line beside the install line.
 - [ ] *The first example* names Snake as the short way in, and Hello,
       Grid's README opens by saying it is the long form.
-- [ ] The README is at most 165 lines.
+- [ ] `check-readme` fails a README of 186 lines and passes one of 185,
+      and the docs map gives no other number.
 - [ ] The completion notes have a `Guard:` line naming `cargo xtask
       roadmap --check`, the bot's run and `check-docs`' crate table, and
       say whether the topics are set.
@@ -304,6 +320,7 @@ setting itself.
   passes; a crate with no row, a wrong folder, a row for no crate and a
   README without the heading each fail once; `xtask` needs no row. On this
   repository it returns nothing.
+- Unit: `check-readme`'s cap, at 185 lines and one more.
 - Integration: a test that reads the repository's `README.md` and finds
   each marker line exactly once, in order.
 

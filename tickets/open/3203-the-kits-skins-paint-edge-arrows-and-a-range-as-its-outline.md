@@ -48,6 +48,9 @@ A request from the game.
    roguelike's dungeon view does the same. A city builder outlines a
    zone instead of tinting it, so the buildings stay readable.
 
+Amended 2026-12-22 (audit): the outline skips a tile about to change, as
+4189 rules for the other range overlays.
+
 ## Nick input
 
 None.
@@ -91,6 +94,12 @@ None.
 - The book's `site/content/learn/book/frame-and-skins.md` and
   `skills/shuyi-stage-grid/SKILL.md`: a line on each option.
 
+**Either order with 4189:** if 4189 is done, `RangeOutline` draws nothing
+on a tile whose `TileView::becomes` is set, as `RangeShow::overlays` does
+since 4189; if not, `RangeOutline` skips such a tile by its own check (the
+tile reads as terrain, not as a target: `grid/scene.rs:208`), and 4189 gives
+`overlays` the same rule.
+
 **Out (do not do):**
 - When a game sets `more`, and the camera (the game's).
 - The debug view's gizmo for `more` (2315 reads it on its own).
@@ -124,6 +133,7 @@ the same PR takes `RangeOutline`. Name it in game#1213.
       foot (a test at zoom 1 and 2).
 - [ ] An outlined range has a line on exactly the sides whose visible
       neighbor is outside it, and none at the view's edge (a test).
+- [ ] An outlined range has no line on a tile about to change (a test).
 - [ ] Every existing snapshot is unchanged (`PLAIN` has neither option).
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] All gates in the `run-gates` skill pass.

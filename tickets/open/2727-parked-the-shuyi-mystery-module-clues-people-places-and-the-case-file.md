@@ -46,6 +46,9 @@ actions, never keys (`input-actions` skill). Nothing from Visions of
 Shuyi and nothing from existing detective games goes into the crate or
 its fixtures.
 
+Amended 2026-12-22 (audit): `VnSave` is generic over its snapshots' state
+too.
+
 ## Nick input
 
 None.
@@ -144,8 +147,9 @@ None.
     trait that says whether a command is a choice, so both modules
     share it, with tests in `shuyi-vn`.
   - **Saves**: a case saves as its `MysteryCommand`s. If 2724 is done,
-    make `VnSave` generic over the command type (each command keeps its
-    `at_line` id), so a case uses it unchanged. If 2724 isn't done,
+    make `VnSave` generic over the command type and the state its
+    snapshots hold (each command keeps its `at_line` id), so a case uses
+    it unchanged. If 2724 isn't done,
     2724 does it when it lands (its scope says so).
   - `Event`s: `ClueFound`, `ClueUpdated`, `PersonMet`, `PersonUpdated`,
     plus the story's own.

@@ -70,7 +70,8 @@ None.
 - follow-ups written on 2026-12-20 for what the lines below leave out
   (`docs/ROADMAP.md`, *A game-vocabulary list*): 3124 (a 3D render graph
   on wgpu);
-- 3D (3104's painter is over miniquad; a 3D graph waits for 3D on wgpu);
+- 3D passes in the graph (3124 decides how the graph hosts them, and its
+  build tickets do it);
 - a visual editor for the graph.
 
 ## Implementation steps

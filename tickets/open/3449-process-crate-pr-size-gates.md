@@ -23,8 +23,9 @@ whether games get its tools.
 **What the game has.** Its `crates/xtask/src/pr_size.rs` (968 lines, 446
 before its tests) is a fork of the engine's `crates/xtask/src/pr_size.rs`
 (639). They share `numstat`, `untracked_lines`, `thousands`,
-`changed_files`, `repo_of`, `hook_input`, `hook_json`, `hook_answer` and
-`runs_a_pr_step`.
+`changed_files`, `repo_of`, `hook_input`, `hook_json`, `hook_answer` and,
+in the game's copy, `runs_a_pr_step` (the engine's is now `pr_step` in
+`crates/xtask/src/pr_size/command.rs`, ticket 3950).
 
 **The gates runner is ported already.** game#0145 is done: it ported the
 engine's runner (`crates/xtask/src/gates.rs`, engine 2054) into the game.
@@ -71,6 +72,9 @@ None. 3448 asks Nick whether games get these tools.
   pr-size` and `cargo xtask gates` give the same output before and
   after.
 - The game's adoption: game#1423.
+- `pr_step`, which reads the hook's shell command: it stays in xtask,
+  which passes the step and its directory to `shuyi-process`. That crate
+  has no shell reader and may not depend on `shuyi-guard` (3448's limit).
 
 ## Implementation steps
 

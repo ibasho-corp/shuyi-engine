@@ -45,18 +45,32 @@ a `landed` event and the wake. So this ticket dropped its own command
 (`cargo xtask tickets wait`), its lint warning and its ADR. What is left
 works today, as skill text. The `waits` reply came here from 3769.
 
+**The skill has no room for it.** `work-ticket`'s `SKILL.md` measured
+42,313 bytes on 2026-12-21, under a cap of 42,900
+(`tools/context-budget.ron`). `cargo xtask check-context` holds the cap in
+CI, not in `gates --fast`. So the text goes in a file of the skill's
+`reference/` folder, read only by a session that waits.
+
+Amended 2026-12-22 (audit): the text moves from `SKILL.md` to
+`reference/waits.md`, and the loop's end is named.
+
 ## Nick input
 
 None: his request above is the input.
 
 ## Scope
 
-**In:** the `work-ticket` skill only.
-- **§3, *Answering*, gains `waits`,** a fourth answer, and §2's `answer:`
-  line names it: `[shuyi-reply] 3912 → 3911: waits: #812 (merges main once
-  it lands)`. It says that the sender's branch waits for the receiver's PR
-  to land, and why. The receiver goes on with its own work. The sender
-  records it: `Coordinated: 3911 (waits for #812, then merges main)`.
+**In:** the `work-ticket` skill only: a new file,
+`.claude/skills/work-ticket/reference/waits.md`, which holds everything
+below. `SKILL.md` gains only `waits` in §2's `answer:` line, a line in §3's
+*Answering* that names the answer and links the file, and a line in §0.5
+that sends a branch with a `Waits on:` line to it: at most 400 bytes in
+all, and no cap raised.
+- **`waits`,** a fourth answer: `[shuyi-reply] 3912 → 3911: waits: #812
+  (merges main after it lands)`. It says that the sender's branch waits for
+  the receiver's PR to land, and why. The receiver goes on with its own
+  work. The sender records it: `Coordinated: 3911 (waits for #812, then
+  merges main)`.
 - **The line.** The waiter writes `Waits on: #N` in its PR body, one line
   a PR. With no PR of its own yet, it writes the line in its ticket's
   `## Progress`, and moves it to the PR body when it opens one.
@@ -66,18 +80,20 @@ None: his request above is the input.
   number.
 - **The wait.** The waiter starts one background command: a loop that
   runs `gh pr view <N> --json state --jq .state` once a minute and exits
-  when the answer isn't `OPEN`. Its exit wakes the session. The skill has
-  the loop, ready to copy.
+  when the answer isn't `OPEN`. Its exit wakes the session. The file has
+  the loop, ready to copy, and says that it goes when the pinned Shuyi
+  Crew wakes a waiter itself (crew#3752).
 - **Woken:** on a merge, merge `main` into the branch and drop the line.
   On a PR closed unmerged, ask the other session what replaces it, and
   keep the line until they agree. With more lines left, start the loop
   again.
-- **§0** (after a compaction, or a new chat on an existing branch) reads
-  the `Waits on:` lines and starts the loop again. **§6** drops a line once
-  its PR's outcome is handled.
+- **After a compaction, or in a new chat on an existing branch,** read
+  the `Waits on:` lines and start the loop again. A line is dropped when
+  its PR's outcome is handled, before the session's own PR is ready (§6).
 - **Either order with 3778:** if 3778 is done, `waits` is sent through
   Shuyi Crew's journal like §3's other answers; if not, nothing to do
-  (3778 moves it with them).
+  (3778 moves it with them, and drops the loop if the pinned Shuyi Crew
+  wakes a waiter).
 - `pwsh -File scripts/sync-agent-skills.ps1` after the edit.
 
 **Out (do not do):**
@@ -92,16 +108,20 @@ None: his request above is the input.
 ## Implementation steps
 
 1. Check on the day that a background loop's exit re-invokes an idle
-   Claude Code session, and what Codex does with one. Say it in the skill.
-2. Write §2, §3, §0 and §6, then sync the loaders.
+   Claude Code session, and what Codex does with one. Say it in the file.
+2. Write `reference/waits.md` and the three lines of `SKILL.md`, then sync
+   the loaders and run `cargo xtask check-context`.
 3. The trial: two sessions, one waiting on the other's PR.
 
 ## Acceptance criteria
 
-- [ ] §3 lists `waits` with its form and its `Coordinated:` line, and §2's
-      `answer:` line names it.
-- [ ] §0, §3 and §6 say how to write the line, how to wait, and what to do
-      when woken, for a merge, a close and a PR that isn't open yet.
+- [ ] §2's `answer:` line and §3 name `waits`, and §0.5 and §3 link
+      `reference/waits.md`.
+- [ ] `reference/waits.md` gives the answer's form and its `Coordinated:`
+      line, and says how to write the `Waits on:` line, how to wait, and
+      what to do when woken, for a merge, a close and a PR that isn't open
+      yet.
+- [ ] `cargo xtask check-context` passes with no cap raised.
 - [ ] In the trial, an idle waiter merges `main` within two minutes of the
       other PR's merge, with no message from anyone (in the notes).
 - [ ] `pwsh -File scripts/sync-agent-skills.ps1 -Check` passes.

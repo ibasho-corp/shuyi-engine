@@ -42,6 +42,9 @@ unit can see what is inside its own `sight` radius, behind a
 `SightCheck` trait, and 2713 swaps in the team's grid. The name
 isn't `Visibility`, which 2713 gives to its per-cell enum.
 
+Amended 2026-12-22 (audit): a holding unit is also fixed against pushes
+(2711), and the battle's cost per step is measured here.
+
 ## Nick input
 
 None.
@@ -82,7 +85,8 @@ None.
   - `AttackMove`: move to the point; in its bucket, if an enemy can be
     acquired, fight it; when that target dies or is lost, carry on to
     the point;
-  - `Hold`: fight what comes in range, never move;
+  - `Hold`: fight what comes in range, never move (2711 makes a unit with
+    `Hold` at its head fixed: no velocity, and no share of a push);
   - `Patrol`: an attack-move between its ends.
 - **Projectiles:** a `ProjectileTable` with the same column layout and
   serde, hash and dump: `pos`, `vel`, `target` (a unit or a point),
@@ -93,6 +97,10 @@ None.
 - **Events:** `Attacked`, `Died`, `ProjectileHit`.
 - **The README's combat section**: the settings, and what the bucket
   delay costs.
+- **The battle's cost:** instructions per step of 2 × 500 units under
+  `AttackMove`, with no computer players, counted as 2711 counts its
+  march and written in the completion notes. It gates nothing here (2718
+  does).
 
 **Out (do not do):**
 - the visibility grid and `TeamView` (2713);

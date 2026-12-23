@@ -28,6 +28,8 @@ it, 2159 points to 2702, and the DragonBones import (2216) refuses IK as
 a follow-up of 2105 that does not exist. 2702's solvers serve procedural
 limbs only.
 
+Amended 2026-12-22 (audit): the DragonBones import became an either-order clause, and Spine's constraints left the scope.
+
 ## Nick input
 
 None.
@@ -40,10 +42,13 @@ None.
   (moved to where both can call them, if the layers ask).
 - `FootPlacement`: 2124's cast down through the tile or shape collision
   under each foot bone; the foot rests on the ground and the hip lowers.
-- The DragonBones and Spine imports read their IK constraints into it,
-  lifting 2216's refusal.
+- **Either order with 2216:** if 2216 is done, its DragonBones reader
+  turns the file's IK constraints into `IkConstraint`s and stops refusing
+  them, with a hand-written fixture; if not, nothing to do (2216 reads
+  them).
 
 **Out (do not do):**
+- Spine's constraints (2217, parked);
 - 3D skeletons (3158);
 - physics on bones (4303);
 - transform and path constraints.
@@ -52,12 +57,12 @@ None.
 
 ## Implementation steps
 
-1. Read 2105, 2124, 2134, 2702 and 2216 and what they shipped (types, files,
+1. Read 2105, 2124, 2134 and 2702 and what they shipped (types, files,
    ADRs) before writing anything; where a name below differs from the
    shipped one, the shipped one wins.
 2. Add the constraint and its solve step.
 3. Add foot placement.
-4. Read the constraints in the imports.
+4. If the DragonBones import is there, read its constraints (Scope).
 5. Extend the skeletal page.
 
 ## Acceptance criteria
@@ -68,6 +73,8 @@ None.
   than on flat ground.
 - [ ] `mix` zero leaves the pose untouched; the pose hash is equal on
   wasm32.
+- [ ] If the DragonBones import is there, a fixture with one IK constraint
+  loads, and its posed foot reaches the target within one unit.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).

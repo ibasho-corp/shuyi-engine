@@ -1,25 +1,26 @@
 ---
 id: "3749"
-title: "check-keys and lint on a game's own action set: the help names check_keys.key_files, and an action's name isn't screen text"
+title: "SH2101 and SH2102 on an action set written by hand name shuyi::action_set!, and check_keys.key_files for a set the macro can't write"
 type: feature
 milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
-effort: medium
+effort: low
 status: todo
 blocked_by: []
 nick_input: none
 completed:
 ---
 
-# 3749 — check-keys and lint on a game's own action set
+# 3749 — SH2101 and SH2102 on an action set written by hand name the macro
 
 ## Context
 
 The first release smoke test (3459; `evals/smoke/91fefa9b.md`, miss 6)
 asked for an `Undo` action, so the fresh agent wrote the game's own
-`ActionSet` (`crates/game/src/stages/action.rs`), as the `shuyi-input`
-skill says. `cargo shuyi lint` then failed it with 10 errors:
+`ActionSet` by hand (`crates/game/src/stages/action.rs`), as the
+`shuyi-input` skill said then. `cargo shuyi lint` failed it with 10
+errors:
 
 - `SH2101` twice, on `Key::` and `Chord::` in the action set's default
   keys (Escape, the one key a player can't rebind), with the help "react
@@ -28,14 +29,22 @@ skill says. `cargo shuyi lint` then failed it with 10 errors:
 - `SH2102` on each action's name, `"Up"`… `"Undo"`, returned by the
   `ActionSet`'s name function, as "screen text written as a literal".
 
-Neither help says what an action set does about it. The agent read
-`crates/cli/src/check_keys.rs` and the `door` template part in cargo's
-checkout, found `check_keys: (key_files: [...])` in `shuyi.ron` and the
-marker comments, and used them. The book's box pusher says the same in
-*Undo: The game's own actions* (`docs` finds it), but the error is where
-the agent was.
+**From 4124 (done):** `shuyi::action_set!` writes the enum and its
+`ActionSet`, and a game that uses it passes `check-keys` and `lint` with
+neither code and no `key_files` line. The skill and the book's *Undo*
+chapter teach it first. So the cause is gone for most games.
+
+What is left is the error itself. An agent that writes the impl by hand
+is told neither of the macro nor, for a set the macro can't write
+(actions that share a key, a key no player rebinds), of
+`check_keys.key_files` in `shuyi.ron`. Each code has one fixed help
+(`crates/cli/src/contract/codes.rs`), and only `SH2102.md` gives a way
+out, its `// check-text: not player text` comment.
 
 Friction, not a break.
+
+Amended 2026-12-22 (audit): 4124's macro removed the cause, so the lint
+gets no exemption and only its words change.
 
 ## Nick input
 
@@ -44,40 +53,50 @@ Friction, not a break.
 ## Scope
 
 **In:**
-- `SH2101` on a file that implements `ActionSet` (or, simpler, on any
-  file, when the finding is a `Key::`/`Chord::` in a default binding)
-  gets a help line naming `check_keys.key_files` in `shuyi.ron`, with the
-  file's own path, and the book's page.
-- `SH2102` doesn't count the names an `ActionSet` impl returns as screen
-  text (they are ids the keymap and the contract use), or, if telling
-  them apart is unsafe, its help says how an action set's names are
-  marked.
-- `crates/cli/errors/SH2101.md` and `SH2102.md` say so.
+- **The help of a finding.** When the file a finding of `SH2101` or
+  `SH2102` is in holds `ActionSet for` (a hand-written impl), `cargo
+  shuyi lint` gives that finding a help of its own, one sentence with the
+  file's path:
+  - `SH2101`: write the set with `shuyi::action_set!`, or, for one it
+    can't write, list this file in `shuyi.ron`'s `check_keys.key_files`;
+  - `SH2102`: write the set with `shuyi::action_set!`, or mark the names
+    with `// check-text: not player text`.
+
+  `Finding::new` (`crates/cli/src/contract/lint.rs`) takes the help from
+  the code's row, so `lint` replaces it after reading the file.
+- **The error pages:** `crates/cli/errors/SH2101.md` and `SH2102.md` each
+  gain a paragraph on an action set that says the same.
 
 **Out (do not do):**
-- Loosening the lint for any other literal.
+- Teaching `check-text` to know an `ActionSet`'s names: it reads lines
+  and doesn't parse, and few games write the long form now.
+- Loosening the lint for any literal.
+- The `shuyi-input` skill: it already says both.
 - The engine's own crates' key rules (the `input-actions` skill).
 
 ## Implementation steps
 
-1. Find where `lint` decides `SH2101`/`SH2102` and whether it knows an
-   `ActionSet` impl.
-2. The help line; the name exemption with tests both ways.
-3. The error pages.
+1. In `lint.rs`, one function that gives a finding its action-set help,
+   used on the `check-keys` and `check-text` findings.
+2. The two error pages.
+3. The tests.
 
 ## Acceptance criteria
 
-- [ ] A game with its own action set naming Escape fails `check-keys`
-      with a help naming `key_files` and the file.
-- [ ] An `ActionSet`'s names don't fail `SH2102`; a literal elsewhere
-      still does.
+- [ ] On a fixture whose hand-written action set names Escape, `lint`'s
+      `SH2101` help names the macro, `key_files` and the file, and its
+      `SH2102` help names the macro and the comment.
+- [ ] The same key and literal in a file with no `ActionSet` impl keep
+      today's help, and the number of findings is the same as before in
+      both.
+- [ ] `cargo shuyi explain SH2101` and `SH2102` name the macro.
 - [ ] The skill pack (`skills/`) is updated for a changed problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
-- Unit: the lint over an action set's file, with and without the
-  `key_files` entry; a literal outside it still flagged.
+- Unit: `lint` over a file with a hand-written set and one without, for
+  both codes.
 
 ## Completion notes

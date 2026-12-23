@@ -34,6 +34,9 @@ It builds on 2707's units and kinds (`sight`) and 2708's grid.
 asks the grid instead of the sight radius. If not, 2712 uses the grid
 when it lands. The name `Visibility` stays this ticket's per-cell enum.
 
+Amended 2026-12-22 (audit): a unit whose stamp wouldn't change writes no
+cell.
+
 ## Nick input
 
 None.
@@ -53,10 +56,12 @@ None.
   cells), the offsets inside the circle (`dx² + dy² ≤ r²`), computed
   once, in a fixed order.
 - **Stamping in buckets** (`RtsSettings::vision_buckets`, default 4):
-  - each unit remembers where it last stamped (a column: the cell and
-    the stencil);
-  - in its bucket, it takes its old stamp off (counts down) and puts a
-    new one on at its position (counts up, sets `explored`);
+  - each unit remembers where it last stamped (a column: the team, the
+    cell and the stencil);
+  - in its bucket, a unit whose team, vision cell and stencil equal its
+    last stamp does nothing. Any other takes its old stamp off (counts
+    down) and puts a new one on at its position (counts up, sets
+    `explored`). So buildings and idle armies cost no cell writes;
   - a removed unit takes its stamp off when it is removed;
   - counts make the result independent of the order units stamp in.
 - **Whole-map vision:** `RtsSettings::sees_all: Vec<TeamId>`, empty by
@@ -113,6 +118,8 @@ None.
       by brute force (property test).
 - [ ] With the units standing still, bucket counts of 1 and 8 give the
       same grid after 8 steps (property test).
+- [ ] With every unit standing still, no cell is written after each has
+      stamped once (a counter in the test).
 - [ ] An explored cell stays explored (property test).
 - [ ] `TeamView` never returns an enemy unit in a cell that isn't
       visible (property test), and returns every own unit.
@@ -125,7 +132,8 @@ None.
 
 ## Tests required
 
-- Unit: stencils for radii 0 to 8; stamping on and off; removal.
+- Unit: stencils for radii 0 to 8; stamping on and off; a stamp that
+  doesn't change; removal.
 - Property: brute-force visibility; bucket independence; explored;
   `TeamView` hiding.
 - Integration: the boundary test; replay.

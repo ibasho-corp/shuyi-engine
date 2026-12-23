@@ -55,7 +55,7 @@ None.
   - `frames: Option<Frames>`: `Bob(dy)` or `Blink(layer index)`. Two frames side by side in one sheet, for idle animation.
   - `sprite::from_source(file, source) -> Result<SpriteRecipe, Vec<ContentError>>`: every problem at its line (`error::line_of`). A shape outside the size, an unknown colour, 0 or too many points.
   - `SpriteRecipe::render(&self, palette: &PaletteDef) -> Result<Image, Vec<ContentError>>`, by the pixel rule of `crates/assets/src/raster.rs`.
-- **The pixel rule.** **Either order with 2336:** if 2336 is done, use its runs from `crates/assets/src/raster.rs` and add `Rect`, `RoundRect` and `Ellipse` there. If not, write `raster.rs` here (lines, circles and polygons by 2336's rule as its ticket text specifies, plus rectangles, rounded rectangles and ellipses), and 2336 calls it (its amendment).
+- **The pixel rule.** **Either order with 2336:** if 2336 is done, use its runs from `crates/assets/src/raster.rs` and add `Rect`, `RoundRect` and `Ellipse` there. If not, write `raster.rs` here (lines, circles and polygons by 2336's rule as its ticket text specifies, over a plain half-open clip `x0, y0, x1, y1`, plus rectangles, rounded rectangles and ellipses), and 2336 moves `frame::shape`'s two runs onto it.
 - **Two formats**, registered by `Formats::register_standard` under `#[cfg(feature = "sprite-recipe")]`:
   - `SpriteRecipeRon` (id `sprite`, extension `ron`, name ending `.sprite.ron`) reads the recipe, with `Encode`;
   - `SpritePictureRon` reads the `Image` kind: the recipe rendered with the palette it names, read through `DecodeCx`. A name not ending `.sprite.ron` is an error.

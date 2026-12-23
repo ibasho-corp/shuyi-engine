@@ -49,6 +49,9 @@ the screen, so it should sound in the middle.
 Kinds of game that use it: any split-screen game with sounds in its
 world (racing, arena shooters, co-op platformers).
 
+Amended 2026-12-22 (audit): looped sounds get a place from 4182, so what
+split screen does with a placed loop is settled here by either order.
+
 ## Nick input
 
 None. Unparking is Nick's call, as for every parked ticket.
@@ -98,6 +101,10 @@ None. Unparking is Nick's call, as for every parked ticket.
   skill says) and the split-screen section of the `shuyi-stage-field`
   skill (2386 writes it) get the rule and the three pans.
   `check-skills` passes.
+- **Either order with 4182:** if 4182 is done, `Game::collect_audio`
+  resolves each placed loop with `spatial_mix_many` too, and a loop
+  changes its listener only in a frame where another hears it louder; if
+  not, nothing to do (4182 resolves placed loops for several listeners).
 
 **Out (do not do):**
 
@@ -107,7 +114,6 @@ None. Unparking is Nick's call, as for every parked ticket.
   player's own engine hum heard only by them): it needs 2344's handles
   and per-player output, which no target here has;
 - sound to each player's own headphones or pad speaker;
-- a looped sound that moves with a thing (2363's Out, after 2344);
 - captions saying which side a sound came from in split screen (2381,
   parked, reads the pan it is given; a follow-up if a game asks for
   captions per view).

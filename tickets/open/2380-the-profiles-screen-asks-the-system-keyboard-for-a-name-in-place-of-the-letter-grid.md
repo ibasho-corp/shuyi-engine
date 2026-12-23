@@ -53,6 +53,15 @@ completed:
 - Any game with the engine's profiles screen gets this, whatever its
   style: a farming game on a handheld, where the family names its
   profiles with a pad.
+- **An answer nobody took stays.** `SystemKeyboard::answer` keeps the
+  answer until some screen calls `take_answer`, and `ask` doesn't clear
+  it. If a screen is replaced from outside while the keyboard is open,
+  its answer waits, and the next text box to ask gets that old text
+  while its own keyboard is still open. This screen can't cause it (it
+  reads no actions while it waits), but it is the first engine screen to
+  ask, so it could receive a game's own box's old answer.
+
+Amended 2026-12-22 (audit): an ask also drops an answer nobody took.
 
 ## Nick input
 
@@ -115,7 +124,10 @@ None.
    - `ProfilesScreen::asking(&self) -> bool`: whether the name box
      waits for the system keyboard, for tests and a game's painter.
    - The view, the help line and the snapshots don't change.
-3. **Docs** (the `document` skill): the module docs of
+3. **An ask drops an old answer** (`crates/ui/src/system_keyboard.rs`):
+   an `ask` that gives `true` clears an answer nobody took, typed or
+   cancelled, and its doc says so. Every text box that asks gets it.
+4. **Docs** (the `document` skill): the module docs of
    `screens/profiles.rs` (a name is typed, spelled on the grid, or
    typed on the system's keyboard when a controller opens the box),
    `widgets/name_entry.rs` (the two new functions, for a game's own
@@ -160,6 +172,7 @@ No new public type (ADR-0039) and no new dependency.
    `examples/hello-grid/tests/it/profiles.rs`.
 2. `NameRules::accepts` and `NameRules::text_ask`, with doc comments,
    and their unit tests in `crates/ui/src/widgets/name_entry/tests.rs`.
+   Then the line in `SystemKeyboard::ask` (In, 3) and its test.
 3. The profiles screen:
    - `Naming` gains `asked: bool`: the system keyboard was asked for
      this box and hasn't answered;
@@ -183,7 +196,7 @@ No new public type (ADR-0039) and no new dependency.
    `Harness::on(hello_grid::game(hello_grid::ctx(0)),
    HeadlessPlatform::new().with_keyboard(ScriptedKeyboard::new(..)))`,
    then the tests below.
-6. The module docs (In, 3).
+6. The module docs (In, 4).
 7. Run the gates.
 
 ## Acceptance criteria
@@ -198,6 +211,10 @@ No new public type (ADR-0039) and no new dependency.
 - [ ] With a system keyboard, a controller's Confirm on Add asks once,
       with the prompt "Profile name", the text "" and `max_chars` 12;
       Rename asks with the profile's name (unit tests).
+- [ ] An ask answered `Typed("Abe")` that no screen took, then a second
+      `ask`: `take_answer` gives `None` until the second one is answered.
+      While the first is still open, the second `ask` is `false`, and the
+      profiles screen keeps its letter grid (unit tests).
 - [ ] While the ask waits, a controller's Confirm and Cancel change
       nothing: the name, the open box and the sounds stay as they were,
       and `asking()` is true (unit test).

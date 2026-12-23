@@ -28,6 +28,9 @@ step, and a fixed order. Quadtrees and bounding-volume trees lose
 
 It builds on 2707's `UnitTable` and `RtsSim`.
 
+Amended 2026-12-22 (audit): the default cell size counts only the kinds
+that move.
+
 ## Nick input
 
 None.
@@ -36,8 +39,10 @@ None.
 
 **In:**
 - **`shuyi_rts::space::SpatialGrid`:**
-  - the cell size in `Fx`: a setting in `RtsSettings`, by default the
-    largest radius of any loaded kind times two;
+  - the cell size in `Fx`: a setting in `RtsSettings`, by default twice
+    the largest radius among the loaded kinds whose speed is above 0, so
+    a large building doesn't make every cell large. ADR-0015 §4 says the
+    largest unit's diameter: amend it (`write-adr` skill);
   - the bounds: the map's size in world `Fx`. If 2709 is done, from its
     terrain grid; if not, from a new `RtsSettings::map_size`, which 2709
     replaces.

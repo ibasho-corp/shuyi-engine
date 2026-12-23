@@ -6,7 +6,7 @@ milestone: "Engine: networking"
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2789", "2640"]
+blocked_by: ["2789", "2640", "2654"]
 nick_input: setup
 completed:
 ---
@@ -25,6 +25,13 @@ the server sends only inputs, and a full catch-up only on join or
 resync. This ticket puts that binary on a free VM that Nick owns,
 behind TLS, so the GitHub Pages web build (2790) can reach it over
 `wss://`.
+
+2654 comes first. A catch-up also goes on every join, so it is not rare:
+a client that sends `Leave` and `Play` each step is sent the round's whole
+history each step. By arithmetic from ADR-0155 that is up to 480 KB/s a
+link at a round's end, and about half that on average, so the four links
+of one address could spend 2640's 1 TB budget in about 12 days. No limit
+or counter of the server sees it.
 
 **Research of 2026-11-25** (recorded here and in the hosting ADR). Only Oracle
 Cloud Infrastructure (OCI) Always Free has both a VM that is always on
@@ -95,6 +102,15 @@ stripped file named `trails-server` (built on `ubuntu-24.04` and
 (`.github/workflows/trails-server-release.yml`). `--config <file>` reads
 `ServerConfig`'s RON (`examples/trails/server.ron` is the dev default,
 field by field); `--version` prints the `Made`; SIGTERM stops it cleanly.
+
+The game's own join is 2790's client, which this ticket doesn't need: it
+proves the server with a hand-built handshake. Delve starts when trails
+runs on a real server and is played from its title screen
+(D-2026-12-21.7), so one of the two tickets has to check that join.
+
+Amended 2026-12-22 (audit): the first criterion no longer needs 2790's
+client, whichever ticket is done second checks the real join, and 2654
+became a blocker.
 
 ## Nick input
 
@@ -258,6 +274,10 @@ worked.
   xtask next-id adr`, written into the tickets that name "2618's ADR").
   It records the host choice, the rejected hosts with their numbers, the
   fallback, the paid exits and the caveats.
+- **Either order with 2790:** if 2790 is done, check that the published
+  web build, opened from the site in Chromium and in Firefox, rides in a
+  room on the live server, and that a second tab sees its rider; if not,
+  nothing to do (2790 makes that check when it lands).
 
 **Caveats the runbook and the hosting ADR state:**
 - (a) **Free terms change without notice.** Oracle halved the A1
@@ -329,9 +349,12 @@ the CI job 40, ADR 100, runbook 100).
 
 ## Acceptance criteria
 
-- [ ] The trails web build on GitHub Pages joins a room at
-      `wss://<ip>/play` with no certificate warning, in Chromium and
-      Firefox.
+- [ ] From an `https://` page in Chromium and in Firefox, a WebSocket to
+      `wss://<ip>/play` opens with no certificate warning, and the server
+      answers the bytes of a `ClientMsg::hello` of its own build (from
+      its `--version` stamp) with `Welcome`.
+- [ ] If 2790 is done: the published web build rides in a room on the
+      live server, in both browsers, and a second tab sees it.
 - [ ] `certbot renew --dry-run` passes, and the deploy hook runs in it
       (`--run-deploy-hooks`; check the flag on the day). After one
       forced renewal, the server serves the new certificate's serial
@@ -361,7 +384,8 @@ the CI job 40, ADR 100, runbook 100).
   and exits 0.
 - Manual, recorded in the completion notes: the setup run and its
   second run, the deploy, the rollback, the reboot, the forced
-  renewal, and the browser join.
+  renewal, the handshake from a browser page, and the web build's join
+  if 2790 is done.
 
 ## Completion notes
 

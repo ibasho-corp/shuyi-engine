@@ -70,7 +70,7 @@ None.
 **Out (do not do):**
 - Changing the error types of `BasicGame` or `GameTools`: it breaks the
   games that use them, and `GameTools::check` already returns the typed
-  errors.
+  errors (4589 does it).
 - Loaders' own messages: 2247.
 - The compiler's errors: 3415.
 
@@ -79,6 +79,9 @@ None.
   missing; if not, nothing to do (1123 takes its name out of the limit).
 - **Either order with 1124:** the same: if 1124 is done, the limit
   leaves its formats out; if not, nothing to do (1124 does that).
+- **Either order with 4589:** if 4589 is done, the start path reads the
+  code, file and line from `ToolError::Content` and doesn't run `check`
+  for them; if not, it asks `check` as above, and 4589 changes that.
 
 **Estimated size:** about 850 lines (code 350, tests 400, docs 100).
 

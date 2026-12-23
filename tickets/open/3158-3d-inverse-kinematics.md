@@ -26,6 +26,10 @@ IK (Inverse Kinematics), Foot IK / Foot Placement, Procedural Animation
 3110's Out lists inverse kinematics with no follow-up. 2702 solves
 two-bone and FABRIK chains for procedural 2D limbs.
 
+The pose it starts from is 3110's mix, sampled and blended in `Fx12` in
+`shuyi-3d`'s pure part (3104's ADR amends ADR-0011 §4, so rules may read
+it).
+
 ## Nick input
 
 None.

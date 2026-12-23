@@ -65,7 +65,7 @@ Nick's standing rules apply to every option: Shuyi runs no service and pays for 
    - the time per asset;
    - whether a fixed seed gives the same file twice, on one machine and across machines;
    - what a hosted API costs per asset.
-2. **A trial on our own content only:** the 2300 presets' subjects ("a 16 × 16 coin", "a slime"), the six 3802 tune moods, and three lines of the tutorial's text as voice. Each output goes through 3801's `palette fit` and 3494's `art-sheet` if they are done. Pictures go in the report next to the recipe-made versions.
+2. **A trial on our own content only:** the 2300 presets' subjects ("a 16 × 16 coin", "a slime"), 3827's tune presets, and three lines of the tutorial's text as voice. Each output goes through 3801's `palette fit` and 3494's `art-sheet` if they are done. Pictures go in the report next to the recipe-made versions.
 3. **A design** for an opt-in bridge that lives **outside the engine**, in a separate repository as 2901's frame does:
    - an MCP server or `shuyi` plugin that calls a backend the developer installs;
    - outputs written as normal files with `Origin::Generated` credits (2223's amendment);

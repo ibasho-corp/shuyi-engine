@@ -41,8 +41,12 @@ completed:
    neither `unsound` nor `unmaintained`, and cargo-deny's default for both
    is `workspace`: a crate deeper in the tree passes in silence. One does:
    `Cargo.lock` has rustix 1.1.5, and RUSTSEC-2026-0486 is fixed from
-   1.1.6 (reached only through `insta`, a test dependency, so it ships in
-   no game).
+   1.1.6. It is reached only through `tempfile`, which `insta` and
+   `shuyi-app`'s tests use, so it ships in no game: a gate that doesn't do
+   what its comment says, not a hole in a game. How many findings `all`
+   brings isn't known: nobody has run it.
+
+Amended 2026-12-22 (audit): the engine's half of the advisories is the first thing to split off, since it needs nothing of the template, and the other lock files it covers are named.
 
 ## Nick input
 
@@ -83,8 +87,11 @@ None.
 - **Every advisory, at any depth.** The engine's `deny.toml` sets
   `unsound = "all"` and `unmaintained = "all"`, and the template's carries
   both. rustix moves to 1.1.6 or later in `Cargo.lock`. Each finding that
-  remains is fixed, or ignored with its reason. `cargo xtask check-pins`
-  fails when either file lacks one of the two lines.
+  remains is fixed, or ignored with its reason. The engine's file also
+  judges each `site/tutorial/*/Cargo.toml` (`ci.yml`) and the fuzz
+  workspace (`fuzz.yml`): run the check on those too. `cargo xtask
+  check-pins` fails when either file lacks one of the two lines; it reads
+  no `deny.toml` today, so this is a new check.
 - `ci.yml` gains a `ci-result` job that needs every job of the
   workflow and fails when any failed or was cancelled (a skip by design
   passes), so one required check stands for CI. The template's
@@ -113,13 +120,18 @@ None.
 **Estimated size:** about 1,050 lines (YAML and TOML 470, tests 330,
 docs 250).
 
-**Split:** the estimate is just past 1,000 lines. If the work is too, split off CodeQL and Scorecard (the two
-code-scanning workflows) into a new ticket. The advisories part stays
-here, with `deny.toml`.
+**Split:** past 900 lines, or if `all` brings findings that need work of
+their own, split off the engine's half of *Every advisory, at any depth*
+into a bug ticket that lands first; here stay the template's two lines and
+their check. Past 1,000 lines still, split off CodeQL and Scorecard (the
+two code-scanning workflows) too.
 
 ## Implementation steps
 
-1. Read the engine's `.github/dependabot.yml`, `deny.toml`,
+1. Set `unsound` and `unmaintained` to `all` in the engine's `deny.toml`,
+   run the three checks (the workspace, each tutorial step, the fuzz
+   workspace), and settle what they find. Decide the split then. Next,
+   read the engine's `.github/dependabot.yml`, `deny.toml`,
    `security.yml`, `codeql.yml`, `scorecard.yml` and the `ci-result`
    job in `ci.yml`, and the template's base workflows and its tests
    (`crates/cli/src/template/tests.rs`).
@@ -137,7 +149,7 @@ here, with `deny.toml`.
 - [ ] `ci-result` fails when one needed job fails, and passes when a job is skipped by its `if:` (a test reading the YAML, and a note of one real run in the completion notes).
 - [ ] CodeQL's job is skipped on a private repository by its `if:`.
 - [ ] `cargo xtask check-pins` covers the template's new action pins.
-- [ ] Both `deny.toml` files set `unsound` and `unmaintained` to `all`, `check-pins` fails without either line, `cargo deny check` passes here, and `Cargo.lock` holds rustix 1.1.6 or later.
+- [ ] Both `deny.toml` files set `unsound` and `unmaintained` to `all`, `check-pins` fails without either line, `cargo deny check` passes here, for the tutorial's steps and for `fuzz/`, and `Cargo.lock` holds rustix 1.1.6 or later.
 - [ ] `cargo xtask template-lines --check` passes (no Rust is added to the template).
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).

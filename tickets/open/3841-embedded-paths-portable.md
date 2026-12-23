@@ -1,6 +1,6 @@
 ---
 id: "3841"
-title: "Refuse embedded paths that are one file, or no file, on another OS: NFC/NFD twins, Windows reserved names, trailing dots and reserved characters"
+title: "Refuse embedded paths that are one file, or no file, on another OS: NFC/NFD twins, Windows reserved names, trailing dots and reserved characters; and a reserved name for the save folder"
 type: bug
 milestone: After MVP
 tier: 2
@@ -12,7 +12,7 @@ nick_input: none
 completed:
 ---
 
-# 3841 — Refuse embedded paths that are one file, or no file, on another OS
+# 3841 — Refuse embedded paths, and a save folder's name, that are one file, or no file, on another OS
 
 ## Context
 
@@ -41,6 +41,20 @@ The matcher's worst case is exponential, but only on a pathological
 pattern a developer writes in their own build script: that half of the
 lead was dropped.
 
+**The save folder has the same hole.** `check_storage`
+(`crates/cli/src/app_info.rs:342`) says it checks that a name "can name a
+folder on every system", but it reads only the characters and the two
+ends: `aux`, `nul` and `com1` pass. With no `storage` the app's id names
+the folder, and `check_id` (`:306`) takes `com1.studio.game`, whose stem
+before the first dot is reserved. `data_dir`
+(`crates/app/src/storage/native.rs:171`) joins the name to `%APPDATA%`, so
+the game may keep no save on Windows. That failure is inferred from done
+ticket 3404's CI log (`nul/a`, os error 3), not reproduced for these
+names. `shuyi new` checks an id with `check_id` alone: `storage_of`
+(`crates/cli/src/contract/new.rs:522`) returns early with no `--storage`.
+
+Amended 2026-12-22 (audit): the reserved-name rule becomes one public function, and the save folder's check and `shuyi new` use it too.
+
 ## Nick input
 
 None.
@@ -53,6 +67,15 @@ None.
   `#[non_exhaustive]`, so it is additive): twins found by NFC plus case
   folding; reserved device names, a trailing dot or space, and the
   reserved characters refused, each with its reason.
+- The device-name rule is one public function of `shuyi-embed`, on one
+  part of a path (`is_device_name(part: &str) -> bool`; name to taste).
+  `shuyi-cli` depends on that crate already. `check_storage` calls it, and
+  so does the test helper `writable_everywhere`
+  (`crates/cli/src/export/disclosure/tests.rs:676`), in place of its own
+  list.
+- `shuyi new` runs `check_storage` on the id too when no storage is given,
+  in `storage_of` and in the wizard's id question
+  (`crates/cli/src/contract/new/prompts.rs:216`).
 - NFC through a small table or `unicode-normalization` (MIT OR
   Apache-2.0, checked with `cargo deny`): `shuyi-embed` runs in build
   scripts and the `files!` macro only, so no game grows (`AGENTS.md`
@@ -78,6 +101,9 @@ None.
    `grep -rn SameButCase`).
 3. In `matches`, make the decided rule hold, and say it in the doc.
 4. Update the module doc's *Refused* line.
+5. Call the device-name function from `check_storage` and
+   `writable_everywhere`, and `check_storage` from the two places of
+   `shuyi new`.
 
 ## Acceptance criteria
 
@@ -88,16 +114,24 @@ None.
       both, as on macOS).
 - [ ] `matches("dir/**", "dir")` returns the decided answer, documented
       and tested.
-- [ ] The completion notes have a `Behaviour:` line (more asset trees are
-      refused at build) and a `Guard:` line.
+- [ ] `check_storage` refuses `aux`, `Con`, `nul.saves` and
+      `com1.studio.game`, and takes `console`, `com0` and `com.example.a`.
+- [ ] `shuyi new --id com1.studio.game` with no `--storage` is refused,
+      naming the id.
+- [ ] The completion notes have a `Behaviour:` line for each (more asset
+      trees are refused at build; an app whose save folder would be a
+      device's name fails `check --target` and `app-info`) and a `Guard:`
+      line.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and `shuyi-embed`'s clippy and tests pass locally.
+- [ ] `gates --fast` and the clippy and tests of `shuyi-embed` and
+      `shuyi-cli` pass locally.
 
 ## Tests required
 
-- Unit: one per rule (above), and `matches` on `dir/**`.
+- Unit: one per rule (above), and `matches` on `dir/**`; the names above
+  in `the_storage_names_one_folder`; `shuyi new` with a reserved id.
 - Integration: the file-system NFC/NFD test.
 
 ## Completion notes

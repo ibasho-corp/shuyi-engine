@@ -26,6 +26,9 @@ Nick decided on 2026-12-14 that the engine makes no music with
 generative models: music comes from deterministic methods. Presets are
 our own output, made by code, so they raise no license question.
 
+Amended 2026-12-22 (audit): the presets are named, and 3802's `tune`
+command and op take them, with no second operation.
+
 ## Nick input
 
 `None.`
@@ -33,10 +36,13 @@ our own output, made by code, so they raise no license question.
 ## Scope
 
 **In:**
-- 6 to 8 presets in `crates/assets` (beside `crates/assets/src/sfx/presets`),
-  each with seeded variations (key, tempo, instruments).
-- A contract operation and MCP tool listing and writing them, beside
-  `crates/cli/src/contract/sfx.rs`.
+- `tune::PRESETS` and `tune::preset(name, seed)` in
+  `crates/assets/src/tune/presets/`, beside `sfx::preset(name, seed)`:
+  `title`, `level`, `battle`, `boss`, `shop`, `victory` and `game_over`,
+  each with seeded variations (key, tempo, instruments). `victory` and
+  `game_over` are jingles and don't loop.
+- 3802's `cargo shuyi tune` and its MCP op `tune` take a preset's name and a
+  `seed` in place of a file, and list the presets. No second op.
 - The template's `audio.ron` names a title tune and a level tune.
 - **Either order with 3611:** if 3611 is done, its title and levels cue
   the tunes; if not, 3611 does.
@@ -48,14 +54,15 @@ our own output, made by code, so they raise no license question.
 ## Implementation steps
 
 1. Write the presets and their tests (the same bytes for the same seed).
-2. Add the operation to the contract and the MCP tool list.
+2. Teach 3802's `tune` command and op the presets' names and a `seed`.
 3. Wire the template (and the shell, if 3611 is done) to cue them.
 
 ## Acceptance criteria
 
 - [ ] Each preset renders the same bytes on two runs and on wasm32.
 - [ ] A new game plays a title tune and a level tune with no file added by hand.
-- [ ] Each preset loops with no click at the seam (a sample test).
+- [ ] Each preset with a `loop_from` loops with no click at the seam (a
+      sample test); `victory` and `game_over` don't loop.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] `gates --fast` and the touched crates' clippy and tests pass locally.

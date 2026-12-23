@@ -22,11 +22,16 @@ From Nick's sweep of Lauren Tan's four delusional prompts (find all implicit inv
 
 - **Ticks.** `Tick::is_new` and the clamp (`crates/ecs/src/change.rs:13-55`)
   are right only while every stamp is within `MAX_AGE + CHECK_EVERY` of
-  the world's tick. A dump's load (`crates/ecs/src/dump.rs:385`, `self.tick
-  = head.tick`) checks no stamp's age. **The counterexample:** a dump
-  edited so a component's changed tick is ahead of the world's tick
-  loads, and `Changed<P>` is true on the next run with no write (the
-  finder's edited dump).
+  the world's tick, and every system's last run is too. A dump's load
+  (`crates/ecs/src/dump.rs:385-386`) copies `head.tick` and
+  `head.last_runs` and checks the age of neither. **Two
+  counterexamples**, both edited dumps:
+  - a component's changed tick ahead of the world's tick loads, and
+    `Changed<P>` is true on the next run with no write (the finder's
+    dump);
+  - `tick: 3` with `last_runs: {"count": 9}` loads. The next run is tick
+    4, so `since` wraps and is clamped to `MAX_AGE`, and the system sees
+    every component as `Added` and `Changed` (read from the code).
 - **Self-loop.** `ScheduleError::Cycle` (`crates/ecs/src/schedule.rs:36-38`)
   documents "at least two" systems. `Walk::visit` (`schedule.rs:286-296`)
   returns `path[start..]`, which is one system long for a system ordered
@@ -35,6 +40,10 @@ From Nick's sweep of Lauren Tan's four delusional prompts (find all implicit inv
 - **Dump errors.** `DumpError` promises a JSON pointer, but a RON-write
   failure (an `i128` component) gives none.
 
+Amended 2026-12-22 (audit): the load checks each system's last run as well
+as the stamps, the bound's reach is stated as it is, and 2155's resource
+stamps are covered in either order.
+
 ## Nick input
 
 None.
@@ -42,8 +51,10 @@ None.
 ## Scope
 
 **In:**
-- `dump.rs`'s load refuses a stamp whose age from the head's `tick`
-  exceeds `MAX_AGE + CHECK_EVERY - 1`, which includes every future tick.
+- `dump.rs`'s load refuses a component's stamp or a `last_runs` entry
+  whose age from the head's `tick` exceeds `MAX_AGE + CHECK_EVERY - 1`.
+  That includes a tick up to `CHECK_EVERY` ahead of the world's; one
+  further ahead is the same number as an old tick, and reads as old.
 - A new `ScheduleError::OrderedAfterItself { system }` (`ScheduleError`
   is `#[non_exhaustive]`; check, and if not, fix the `Cycle` doc and its
   message for one system instead).
@@ -51,9 +62,11 @@ None.
 - A model proptest of change detection and `check()` helpers in the
   existing proptests.
 - **Either order with 2155:** if 2155 is done, its set ordering reuses
-  the same walk: give a set ordered after itself the new error too; if
-  not, nothing to do (2155 reports a set's self-loop with
-  `OrderedAfterItself` when it lands).
+  the same walk and its dump has `resource_ticks`: give a set ordered
+  after itself the new error too, and check the resources' stamps as the
+  components' are; if not, nothing to do (2155 reports a set's self-loop
+  with `OrderedAfterItself`, and has the load check `resource_ticks`, when
+  it lands).
 
 **Out (do not do):**
 - A Kani harness (the model proptest covers it).
@@ -63,8 +76,9 @@ None.
 ## Implementation steps
 
 1. In `crates/ecs/src/dump.rs`, after reading the head, check each
-   stamp's age (`head.tick.wrapping_sub(stamp)`) and refuse one past the
-   bound with `LoadError::Broken` and the stamp's JSON pointer.
+   stamp's and each last run's age (`head.tick.wrapping_sub(tick)`) and
+   refuse one past the bound with `LoadError::Broken` and its JSON
+   pointer (`/last_runs/<name>` for a system's, through `escape`).
 2. In `crates/ecs/src/schedule.rs`, detect a one-system path in
    `Walk::visit`'s caller and return `ScheduleError::OrderedAfterItself`;
    its `Display` names the system.
@@ -81,6 +95,9 @@ None.
 - [ ] A dump with a changed tick ahead of its world's tick fails to load
       with `LoadError::Broken` and that stamp's pointer (fixed test from
       the edited dump).
+- [ ] A dump with `tick: 3` and `last_runs: {"count": 9}` fails to load
+      with `LoadError::Broken` at `/last_runs/count` (fixed test). One
+      whose last run is exactly at the bound loads.
 - [ ] `.after` on itself gives `OrderedAfterItself` (or a `Cycle` whose
       doc and message cover one system), tested.
 - [ ] Dumping an `i128` component that RON can't write gives an error
@@ -99,7 +116,7 @@ None.
 
 ## Tests required
 
-- Unit: the edited dump; the self-loop; the `i128` dump.
+- Unit: the two edited dumps; the self-loop; the `i128` dump.
 - Property: the model (generator: a sequence of writes, reads and tick
   advances of 1 to 2^32; property: `is_new` equals the `u64` oracle's
   answer; fixed inputs: a jump of exactly `CHECK_EVERY` and of

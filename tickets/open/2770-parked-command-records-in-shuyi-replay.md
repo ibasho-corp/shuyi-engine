@@ -54,6 +54,9 @@ seed and how to say its outcome.
 against the game's before it compares hashes. This ticket fills that
 field, so 2111 is needed first.
 
+Amended 2026-12-22 (audit): a long answer is cut by the tool for every kind
+of record, so the helper still returns every step.
+
 ## Nick input
 
 None.
@@ -117,8 +120,9 @@ None.
 - `playtest` over a command sim, and a soak of one: 2772 (parked)
   checks a `CommandRecord` in `shuyi_core::soak::command`, with no
   operation;
-- a shorter answer for long runs: every step is listed, as a tick
-  replay lists every tick;
+- a shorter answer for long runs (4506 cuts it in the tool, for every
+  kind of record: `replay::commands` still returns one `ReplayStep` per
+  step to `GameTools::replay`'s caller);
 - a new operation, or a new field in an answer.
 
 ## Implementation steps
@@ -177,7 +181,10 @@ None.
   `replay` calls `command_record` and `commands` (its required methods
   delegated to `Fake`, `crates/cli/src/contract/fake.rs`). One record
   run twice passes. A record beside its changed copy fails at the
-  changed command's step.
+  changed command's step. A test here that reads every step of a run
+  over 200 steps from the operation's answer sets `all_steps`, where the
+  answer is cut. The unit tests of `replay::commands` above stay as
+  they are.
 - Property: for random commands, the hashes of `commands` from step 1
   on equal `replay_commands`'.
 

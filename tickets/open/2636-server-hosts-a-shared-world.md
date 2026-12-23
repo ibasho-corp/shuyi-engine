@@ -31,6 +31,10 @@ completed:
   third kind beside these), 2550 and 2606 (parked, read against the
   crate) and this set. 2637 adds the files; 3606 is delve's binary.
 
+Amended 2026-12-22 (audit): a panic in the world's rules ends the
+process, a deletion leaves a banned account and its ban in place, and the
+world itself keeps the players who are away.
+
 **Who uses it**: every game of 2631's list that runs on a server.
 
 ## Nick input
@@ -50,20 +54,26 @@ that turns on `accounts` (2634).
 - **A connection's life:** `/play` upgrades as in 2616. Until it signs
   in or resumes (2634), a connection may send only `SignIn`, `Resume`
   and close; anything else closes it. Once signed in, its `AccountId` is
-  the `JoinKey` of `World::join` (2631), with the kept player state
-  (2637 loads it; until 2637 is done, a memory table). One account has
-  at most one connection: a second one takes over and the first is
+  the `JoinKey` of `World::join` (2631); the world itself keeps the state
+  of players who are away (2631), and 2637 saves it with the world. One
+  account has at most one connection: a second one takes over and the first is
   closed with a `Replaced` message.
 - **The clock:** an interval at `R::STEPS_PER_SECOND`, as 2616's tick
   loop (at most 3 steps caught up, the rest counted as skipped). Each
   step: the connections' messages to the world and to chat, `advance`,
   then each player's part of the `Outbox` and chat lines sent.
+- **A panic in the world's rules** (`WorldRules::apply` or `step`) ends
+  the process; it is not caught and carried on from, because a world whose
+  step stopped half way may be wrong and there is no other room to save.
+  The step runs where a panic unwinds out of `run_world`, not in a spawned
+  task, which would contain it. Nothing writes a snapshot of the panicked
+  world. The log line names the step and never a player; the service's
+  restart brings the world back from its files (2637 does them).
 - **Silence and leaving:** a connection silent for `silent_secs`
   (default 60) or closed leaves the world (`World::leave`); the player's
   state is kept for their return.
 - **Deleting an account** (`DeleteAccount` from 2634's wire): the world
-  removes the player (`depart`, then the kept state dropped), chat
-  `forget`s them, `Accounts::delete`, then `Deleted` and close.
+  removes the player (`World::forget`), chat `forget`s them, `Accounts::delete`, then `Deleted` and close.
 - **The operator's command:** a Unix socket at
   `<state_dir>/operator.sock` (mode 0600, the service's user only; on
   Windows, a named pipe or nothing, as the crate's docs say), and a
@@ -73,6 +83,10 @@ that turns on `accounts` (2634).
     (closes the connection; 2633's `ban`); `delete <name>` (as deleting
     an account); `save` (2637's snapshot now); `say <text>` (a world
     line from "the operator").
+  - `delete <name>` of a banned account removes the character and the
+    chat lists, keeps the account and its ban (2633's `delete` answers
+    `Banned`), and prints the account's number; `unban` takes a name or
+    that number, since the name is gone.
   - Each command is logged by its name and its target's character name
     only.
 - **`/stats`** gains the world's numbers: players connected, players
@@ -90,6 +104,8 @@ that turns on `accounts` (2634).
 **Out (do not do):**
 - Files: the snapshot, the journal, the backup (2637).
 - Delve's binary and rules (3606, 3603).
+- A panic in one room's rules on the room server, which closes that room
+  alone (2655 does it).
 - Several worlds in one process, zones, handing players between servers
   (1150, parked).
 - An operator web page: the command is local only.
@@ -118,9 +134,12 @@ then also waits for.
 - [ ] Two signed-in test clients see each other in `Tag`'s view, chat
       on `Near` and `World`, and a whisper reaches only its target.
 - [ ] A second connection of the same account replaces the first.
-- [ ] `operator ban` closes the banned player's connection and refuses
-      their `Resume` until `unban`; `operator delete` removes their
-      player, lists and account.
+- [ ] `operator ban` closes the banned player's connection, and refuses
+      both their `Resume` and a new sign-in through `FakeProvider` until
+      `unban`, after an `operator delete` too; `operator delete` of an
+      account that isn't banned removes its player, lists and account.
+- [ ] A `Tag` world whose rules panic on one command ends `run_world`, and
+      nothing is saved after the panic.
 - [ ] `DeleteAccount` from the client does the same, then closes.
 - [ ] `run`'s tests (2616) pass unchanged.
 - [ ] No log line holds a chat line, a token or an address.
@@ -133,6 +152,8 @@ then also waits for.
 
 - Integration: `crates/server/tests/world.rs` (each case above, over
   sockets).
+- Integration: a `Tag` world whose rules panic on one command ends
+  `run_world` without saving after the panic.
 - Unit: the operator's command parsing and its answers.
 
 ## Completion notes

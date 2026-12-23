@@ -38,6 +38,9 @@ presses slowly, has no say. Players can already rebind every action
 Rules: actions, never keys (`AGENTS.md` rule 8, the `input-actions`
 skill).
 
+Amended 2026-12-22 (audit): the per-action toggle row needs a shape of
+its own, as `RowValue`'s function pointers capture nothing.
+
 ## Nick input
 
 None.
@@ -83,8 +86,12 @@ None.
 - **Option rows:** `OptionRow::toggle(action)`, a row per `can_toggle`
   action ("Fast-forward: Hold / Toggle"); `OptionRow::repeat_speed()`;
   `OptionRow::chord_time()`. A game adds them to its options list.
-  **Either order with 2314:** if 2314 is done, they are enum option
-  rows; if not, stepped rows, and 2314 converts them.
+  **Either order with 2314:** if 2314 is done, `repeat_speed` and
+  `chord_time` are `OptionRow::choice` rows over a type each; if not,
+  they are written on `RowValue::choice`, and 2314 converts them.
+  `toggle(action)` names its action at run time, which `RowValue`'s
+  plain function pointers can't capture, so it needs a shape of its
+  own, chosen here.
   **Either order with 2351:** if it is done, the English of the keys
   these rows name goes in the engine's `crates/ui/lang/en/ui.ron`; if
   not, in the toy's `en.ron`, and 2351 moves it. A `toggle(action)`

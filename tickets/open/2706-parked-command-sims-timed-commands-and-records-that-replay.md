@@ -36,6 +36,9 @@ it. 2707 is its first user.
 It needs 2139's `Fx`, and 2137's `TickSim`, `TickRecord`, `replay`,
 `TickDriver` and the Harness's `steps(n)`, all done.
 
+Amended 2026-12-22 (audit): `replay_commands` takes the build's `Made` and
+returns a `Result`, as `replay` does.
+
 ## Nick input
 
 None.
@@ -54,9 +57,7 @@ None.
   - `CommandRecord<C> { format_version: u32, made: Made, seed: u64,
     steps: u64, commands: Vec<Timed<C>> }`:
     - `made` is 2111's stamp: the engine version, the game's stamp and
-      the content fingerprint. `replay_commands` takes the build's
-      `Made` too, and refuses a record whose `made` differs from it,
-      naming both (`Made::check`, done in 2111);
+      the content fingerprint;
     - `steps` is the run's length, so steps after the last command
       replay too;
     - `commands` are kept ordered by step, then player, then the order
@@ -75,10 +76,13 @@ None.
     - `take_due(step) -> Vec<Timed<C>>`, in record order, also appended
       to the queue's own `CommandRecord`.
   - `replay_commands<S: CommandSim>(sim: &mut S, record:
-    &CommandRecord<S::Command>) -> Vec<u64>`: steps `record.steps`
-    times, feeding each step its `due` slice, and returns the hash after
-    each step. It has the same shape as 2137's `replay`: the caller
-    builds `sim` from `record.seed`.
+    &CommandRecord<S::Command>, made: &Made) -> Result<Vec<u64>,
+    Mismatch>`: steps `record.steps` times, feeding each step its `due`
+    slice, and returns the hash after each step. A record whose `made`
+    isn't this build's is refused before anything steps
+    (`record.made.check(made)?`). It has the shape of 2137's `replay`
+    (`crates/core/src/tick.rs`): the caller builds `sim` from
+    `record.seed`.
   - A **text dump** of a record: a header line with the seed and the
     step count, then one line per command, `step player command`, the
     command in compact RON.
@@ -121,9 +125,9 @@ None.
 
 ## Implementation steps
 
-1. Add `Timed`, `CommandSim`, `CommandRecord` and `TooLate` to
-   `crates/core/src/tick.rs` (or a `tick/command.rs` submodule if
-   `tick.rs` passes 400 lines), with docs and a doc example.
+1. Add `Timed`, `CommandSim`, `CommandRecord` and `TooLate` in a new
+   `crates/core/src/tick/command.rs` (`tick.rs` is 456 lines already),
+   re-exported from `tick`, with docs and a doc example.
 2. Add `CommandQueue` and `replay_commands`.
 3. Add the text dump and serde, with a format version.
 4. Add `CommandDriver` in `crates/ui/src/tick.rs`, sharing the
@@ -137,6 +141,8 @@ None.
       test over random commands).
 - [ ] The hashes of a live Harness run equal `replay_commands` over the
       record the run produced (property test).
+- [ ] `replay_commands` refuses a record of another build, naming what
+      differs, and the sim hasn't stepped (unit test).
 - [ ] Commands pushed for one step in any order of players come out
       ordered by player, and two commands from one player keep the order
       they were sent (property test).
@@ -154,7 +160,8 @@ None.
 
 ## Tests required
 
-- Unit: `CommandRecord::push` and `due`; `TooLate`; the text dump.
+- Unit: `CommandRecord::push` and `due`; `TooLate`; a record of another
+  build; the text dump.
 - Property: replay determinism; live run equals replay; command order
   within a step; serde round trip.
 - Integration: the Harness drives `Beacons` through `CommandDriver`.

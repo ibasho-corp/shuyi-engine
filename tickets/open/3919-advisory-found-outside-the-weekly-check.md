@@ -31,6 +31,17 @@ body.
 The advisory can also be found by a local run of `cargo deny check
 advisories` (3920 adds one at a ticket's start), with the same gap.
 
+The audit of 2026-12-22 proposes to close this ticket: the workflow
+already does its job, and the skill's missing step goes to 3922.
+`security.yml` has `workflow_dispatch`, and its last step opens the
+`advisory` issue or comments on the open one, so `gh workflow run
+security.yml --ref main` files the issue with the right title and body,
+and with no new command. Today that run reads only the root's lock; 3922
+makes it read every kept lock.
+
+Amended 2026-12-22 (audit): the proposal to close it, above; its scope is
+unchanged.
+
 ## Nick input
 
 None.

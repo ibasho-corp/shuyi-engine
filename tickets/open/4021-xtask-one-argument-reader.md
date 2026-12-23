@@ -20,24 +20,33 @@ From Nick's sweep of Lauren Tan's four delusional prompts (delete half the codeb
 
 xtask parses each command's arguments twice:
 
-- `crates/xtask/src/usage.rs:120-146` `flags()` already reads each
+- `crates/xtask/src/usage.rs:123-148` `flags()` already reads each
   synopsis of `usage.txt` into `(flag, takes_value)`, and
-  `usage.rs:173-194` `unreadable()` already refuses an unknown flag, a
+  `usage.rs:176-195` `unreadable()` already refuses an unknown flag, a
   flag with no value, and any argument to a command that takes none,
-  before dispatch (`main.rs:194-201`, `usage::check`).
-- Then every command reads `argv` again by hand. `main.rs` has 39 uses
-  of `DONT_FIT` (`grep -c DONT_FIT crates/xtask/src/main.rs`), 37 of
-  them `return usage_error(DONT_FIT)` arms between lines 494 and 1432,
-  and 29 modules have their own `impl Options` with a `parse`
-  (`grep -rn "impl Options" crates/xtask/src`).
-- `main.rs:1-80` is an 80-line `//!` list of `cargo xtask` synopses that
-  copies `usage.txt` and has drifted from it: `usage.txt:140`
-  `check-context [--write]` and `:646` `flaky matrices` are missing, and
-  `main.rs:77` lists `seed-target --into <worktree>` while
-  `usage.txt:764` has its own entry.
+  before dispatch (`usage::check`, called by `answer_before_running`).
+- Then every command reads `argv` again by hand: each is a
+  `Command = fn(&Path, &[String]) -> ExitCode` (`main.rs:250`) in the
+  tables `light_command` and `engine_command` (`main.rs:351-432`).
+  `main.rs` has 43 lines with `DONT_FIT` (`grep -c`), most of them
+  `return usage_error(DONT_FIT)` arms, and 29 modules have their own
+  `impl Options` (`grep -rn "impl Options" crates/xtask/src`).
+- `main.rs:1-89` is a `//!` list of `cargo xtask` synopses that copies
+  `usage.txt` and has drifted from it: `check-context` and `flaky
+  matrices` are missing, and `seed-target` lacks its `--keep-lock`.
+
+What `unreadable()` lets through to those arms: a stray word given to a
+command that takes only flags (`check-context stray`), two flags of an
+either-or (`check-context --write --game`), and a repeated flag. The
+commands that match their arguments as a slice (`charter`,
+`check-context`, `roadmap`, `check-publish`, `contract`) refuse a repeat;
+those that loop (`check-merges`, `ticket-lint`) take the last. An arm goes
+only when something else still refuses what it refused.
 
 This ticket builds one reader and moves the first half of the commands
 onto it. 4023 moves the rest.
+
+Amended 2026-12-22 (audit): the example dropped refusals that only the arms make, so the reader now refuses stray words, a helper keeps the either-or rules, and a table test holds both.
 
 ## Nick input
 
@@ -47,21 +56,23 @@ None.
 
 **In:**
 - `usage::read(args) -> Result<Args, Stop>` (from `unreadable()`), and
-  `Args` with `flag`, `value`, `values` and `positionals`.
-- `main()` reads once and hands `&Args` to every command.
+  `Args` with `flag`, `value`, `values`, `positionals` and `at_most_one`.
+- `read` also refuses a word given to a command whose synopsis has no
+  positional, with today's `DONT_FIT` text. It doesn't read the either-or
+  groups out of the synopsis: some are nested (`api-text`,
+  `eval-reference`, `pr-title`), and a grammar for them would cost more
+  than the `validate()` lines it saves.
+- `main()` reads once and hands `&Args` to every command (`Command`'s
+  type changes with it).
 - The commands from `adr_index` through `exercises`/`flaky`
   (alphabetical first half) read fields of `&Args`: `api`, `api_text`,
   `book_pad`, `changelog`, `changes`, `compile_times`, `conflict_report`,
   `crew`, `docs_rs`, `docs_rules`, `exercises`, and their `main.rs`
   arms (`adrs_command`, `check_context`, `roadmap`, ...).
-- `main.rs:1-80` becomes one line pointing at `cargo xtask help`.
+- `main.rs:1-89` becomes one line pointing at `cargo xtask help`.
 - A `print(text) -> ExitCode` helper for the repeated
   `writeln!(stdout)` match blocks in `main.rs`.
 - **Behaviour:** none. Every refusal a user sees stays byte-identical.
-- **Either order with 4030:** if 4030 is done, `tests/cli.rs` has one
-  table test for "takes no arguments": keep it passing, and let it read
-  the entries the way the all-entries guard does; if not, nothing to do
-  here (4030 writes its table against this reader).
 
 **Out (do not do):**
 - The commands from `gates` to `update_locks`, `eval/*`, `ids`,
@@ -80,12 +91,13 @@ move the remaining first-half commands into 4023.
 
 ### Before and after
 
-Before (`main.rs`, one of 37 arms):
+Before (`main.rs`, one of the arms):
 
 ```rust
 fn check_context(root: &Path, args: &[String]) -> ExitCode {
     match args {
         [] => {}
+        [flag] if flag == "--game" => { ... }
         [flag] if flag == "--write" => match context::write(root) { ... },
         _ => return usage_error(DONT_FIT),
     }
@@ -97,6 +109,10 @@ After:
 
 ```rust
 fn check_context(root: &Path, args: &Args) -> ExitCode {
+    if !args.at_most_one(&["--write", "--game"]) {
+        return usage_error(DONT_FIT);
+    }
+    if args.flag("--game") { ... }
     if args.flag("--write") {
         match context::write(root) { ... }
     }
@@ -104,30 +120,34 @@ fn check_context(root: &Path, args: &Args) -> ExitCode {
 }
 ```
 
-The usage check already refused anything else, so the arm goes.
+`usage::read` has refused an unknown flag and a stray word;
+`at_most_one` refuses the two flags together, and one given twice.
 
 ## Implementation steps
 
 1. `crates/xtask/src/usage.rs`: turn `unreadable()` into
-   `pub(crate) fn read(entry, rest) -> Result<Args, Stop>`. `Args` holds
-   the entry, the positionals and a map flag -> values, with `flag(name)
-   -> bool`, `value(name) -> Option<&str>`, `values(name) -> &[String]`
-   and `positionals() -> &[String]`. Reading a name the entry's synopsis
-   doesn't list is a `debug_assert!` panic.
+   `pub(crate) fn read(entry, rest) -> Result<Args, Stop>`, which also
+   refuses a stray word as the Scope says. `Args` holds the entry, the
+   positionals and a map flag -> values, with `flag(name) -> bool`,
+   `value(name) -> Option<&str>` (the last one given), `values(name) ->
+   &[String]`, `positionals() -> &[String]` and `at_most_one(names) ->
+   bool` (at most one of them, given once). Reading a name the entry's
+   synopsis doesn't list is a `debug_assert!` panic. Write the refusal
+   table of the criteria first, on today's code.
 2. `main()`: call `usage::read` once and hand `&Args` to every command.
    Commands not yet moved get `args.raw()` (the old `&[String]`) until
    4023 moves them.
 3. Rewrite each first-half `Options::parse` as reads of `&Args` (a
    `from(&Args)` constructor). Keep only the semantic rules (a value
-   set, a range, either-or flags) as a `validate()` that returns the
-   command's usage text, as today.
-4. Replace `main.rs:1-80` with one `//!` line pointing at
+   set, a range, either-or flags, a repeat it refuses today, how many
+   positionals) as a `validate()` that returns the command's usage text,
+   as today.
+4. Replace `main.rs:1-89` with one `//!` line pointing at
    `cargo xtask help`, and add `print(text) -> ExitCode`.
 5. Delete these commands' unit tests of an unknown or missing flag; the
    reader's tests cover them.
-6. Rerun every xtask test (`cargo test -p xtask`): `ci.yml:1018` and the
-   sound give-up footprint (`tools/sound-parity/footprint.ron`) quote
-   `api.rs` lines.
+6. Run every xtask test in both builds: `cargo test -p xtask`, with and
+   without `--no-default-features` (ADR-0236).
 
 ## Acceptance criteria
 
@@ -140,6 +160,11 @@ The usage check already refused anything else, so the arm goes.
       value where it takes one), runs it through `usage::read` and the
       command's `from(&Args)`, and fails on a panic (a read of a name
       the synopsis lacks) or on a synopsis flag nothing reads.
+- [ ] Guard: `tests/cli.rs` has a table with one refused pair of flags for
+      each command whose synopsis has a `|` between flags, those of 4023
+      included, and a repeated flag for each command that refuses one
+      today. It is written first and passes on the code before the move,
+      and a command with a `|` and no row fails it.
 - [ ] A second test fails if `main.rs`'s `//!` holds a
       `cargo xtask <cmd>` synopsis line.
 - [ ] `crates/xtask/tests/cli.rs` keeps every user-facing refusal
@@ -153,10 +178,11 @@ The usage check already refused anything else, so the arm goes.
 ## Tests required
 
 - Unit: `usage::read` on an unknown flag, a missing value, a repeated
-  flag, positionals, a single-dash flag (`update-locks -p`) and
-  `--help` as a value.
+  flag, positionals, a stray word, a single-dash flag (`update-locks -p`)
+  and `--help` as a value; `at_most_one`.
 - The all-entries guard and the `//!` guard above.
-- Integration: `crates/xtask/tests/cli.rs` unchanged and green.
+- Integration: `crates/xtask/tests/cli.rs`'s existing tests unchanged and
+  green, and the table of refused pairs added.
 
 ## Completion notes
 

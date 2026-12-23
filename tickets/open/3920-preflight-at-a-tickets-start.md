@@ -6,7 +6,7 @@ milestone: After MVP
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
-blocked_by: ["3919"]
+blocked_by: []
 nick_input: none
 completed:
 ---
@@ -28,6 +28,15 @@ organization's Actions for several days. Nothing local runs
 The same holds for any job already red on `main`: a session finds it as
 a failure of its own PR and may spend a CI run, or a fix, on it.
 
+The audit of 2026-12-22 proposes to close this ticket: with 3922
+auditing every kept lock daily and filing the issue, and 3580 keeping a
+`main-red` issue, one `gh issue list` at a ticket's start shows both, and
+3580 already adds that call for `main-red` to `work-ticket` §1.
+
+Amended 2026-12-22 (audit): the proposal to close it, above, and it no
+longer needs 3919 first: `security.yml` can be started by hand and files
+the issue itself.
+
 ## Nick input
 
 None.
@@ -47,8 +56,8 @@ None.
   - on a failure: the advisory ids and crates, the open `advisory` issue
     and any open PR on an `advisory/` branch (`gh`), or, when neither
     exists, that one must be filed and worked first (the
-    `dependency-upkeep` skill's *An `advisory` issue*, which says how to
-    file it), and which of this PR's jobs will fail until it lands, if
+    `dependency-upkeep` skill's *An `advisory` issue*; how to file it is
+    in step 5), and which of this PR's jobs will fail until it lands, if
     they run (CI's path filters skip them for some diffs, a ticket-only
     PR's among them), by the lock: the root's fails `lint` (`ci.yml`),
     `fuzz/`'s the `fuzz` jobs (`fuzz.yml`), the tutorial steps' locks
@@ -72,13 +81,16 @@ by `lint`'s *Every kept lock's advisories* step
 `lint`, and no lock as checked by no job; if not, nothing to do (3922
 updates this report and its test when it lands after this ticket).
 
+**Either order with 4296:** if 4296 is done, the tutorial steps keep no
+`Cargo.lock`: `kept_locks` lists none of theirs, 4 locks in all, and the
+report has no row for a step's advisory; if not, report it as failing
+`lint`, and 4296 drops that row.
+
 **Out (do not do):**
 - Running advisories in `gates --fast` or the pre-push hook: an
   advisory isn't the push's fault, and refusing every push for it stops
   the fix too.
-- Filing the advisory issue: 3919, a blocker, adds `cargo xtask
-  advisory-issue` and the skill's steps for it, which the preflight and
-  the skill step below point at.
+- A command of its own that files the advisory issue: 3919 does it.
 - Updating the locks (3921).
 - Checking the tutorial locks in CI (3921).
 
@@ -109,7 +121,12 @@ it): use it, and report a tutorial step's advisory as failing `lint`.
    comment on the PR, and an issue filed as the `dependency-upkeep`
    skill says, which the PR's body then names; then go on, and expect the jobs the report names red until
    it merges; none: file the issue and work it first (its
-   own PR), then the ticket; a red job on `main`: don't spend a CI run
+   own PR), then the ticket. To file it, use the step the
+   `dependency-upkeep` skill has for an advisory with no issue; where it
+   has none, run `gh workflow run security.yml --ref main`, which files
+   the issue itself. That workflow reads only the root's lock today: for
+   an advisory in another lock it doesn't read, file the issue by hand
+   with its title, label and body. A red job on `main`: don't spend a CI run
    or a fix of this PR on it. Run `pwsh -File
    scripts/sync-agent-skills.ps1`.
 

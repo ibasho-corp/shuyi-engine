@@ -6,7 +6,7 @@ milestone: After MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["3007", "3008", "3010", "3028", "3090"]
+blocked_by: ["3007", "3008", "3010", "3028", "3090", "3394"]
 nick_input: setup
 completed:
 ---
@@ -40,6 +40,24 @@ copy took 136 to 169 ms on average (game#1078). Reading every data file
 took 3.7 s (game#1026). They suggest 2 M instructions a frame is too
 generous.
 
+**Measure the draw a player's build runs.** The run report's draw phases
+change it: with `RunReport::phases` on, the backend draws every changed
+frame whole through `onebit::render_marked`, where a shipped game redraws
+only the changed tiles through `render_changed`
+(`crates/playdate/src/display.rs:265-285`). A moving 16 × 16 sprite
+touches at most 12 of the screen's 750 tiles of 8 × 16 (3 × 2 where it
+was and 3 × 2 where it is), so a phases build's times would set a wrong
+budget.
+
+The bench's Playdate counts are of the device's own draw since 3394.
+Before it, the hook drew the whole screen with `to_one_bit` every frame,
+so a ratio of device ms to those counts compared two different jobs.
+`frame_instructions` is set from that ratio, so 3394 is a blocker.
+
+Amended 2026-12-22 (audit): frame and draw times come from runs with the
+phases off, a second run gives only the split between phases, and the
+ratio is taken against counts of the same draw.
+
 ## Nick input
 
 **Setup:**
@@ -59,11 +77,15 @@ check on the numbers.
 **In:**
 - **A bench build.** `shuyi export playdate --bench` builds the example
   with the bench scenarios (3008) built in. Each scenario runs from a
-  menu, and the build turns on the run report with the draw's phases
-  (`main!(start, report = RunReport::new().phases(true))`, from 3090:
-  it gives the times of `App::frame` and of the draw and flush, and the
-  stack mark), adding only per-frame times and the peak heap over the
-  SDK's console log. **From 2919 (done):** the peak heap is logged twice,
+  menu, and the build turns on the run report with the phases **off**
+  (`main!(start, report = RunReport::new())`, from 3090: it gives the
+  times of `App::frame` and of the draw and flush, and the stack mark),
+  adding only per-frame times and the peak heap over the SDK's console
+  log. Every time, dropped frame and calibration comes from these runs. A
+  second build with `.phases(true)` runs each scenario once more, only for
+  the split between the draw's phases, and its table says that each
+  changed frame was drawn whole.
+  **From 2919 (done):** the peak heap is logged twice,
   the load's (up to the game's first frame) and the play's (after it): on
   first read a load's peak sets the whole run's (ADR-0128 §2, 2906's
   0.6 MB for a 40 MB pack), so the two are told apart.
@@ -93,9 +115,14 @@ check on the numbers.
   - `frame_instructions` becomes (measured device ms ÷ x86
     instructions) applied to 33.3 ms, with 20 % headroom, taking the
     scenario with the worst ratio;
+  - the x86 count must be of the same draw as the device's, as 3394 makes
+    it. Read hello-grid's bench hook (`examples/hello-grid/src/tools.rs`)
+    first. If it still draws something else (other pictures, say), say so
+    beside the ratio and leave `frame_instructions` provisional;
   - at least one scenario is as heavy as the game's battle (its
-    `Game::frame` above), with update, draw and the one-bit conversion
-    timed apart. A light scene alone would set the budget too high;
+    `Game::frame` above), with the update and the draw timed apart (the
+    report's *Draw and flush* line, phases off, gives the draw). A light
+    scene alone would set the budget too high;
   - **Either order with 3009:** if 3009 is done, set
     `think_units_per_frame` from the measurements; if not, 3009 sets it
     from them.
@@ -140,7 +167,8 @@ check on the numbers.
    the frame times and any crash. If it crashes, fix that first.
 1. Add `--bench` and `--run --device` to the exporter, and the in-game
    scenario menu.
-2. Run every scenario five times, and keep the median run of each.
+2. Run every scenario five times with the phases off, and keep the median
+   run of each. Then run each once with the phases on.
 3. Write the report and calibrate the profile.
 4. Write the follow-up tickets.
 
@@ -150,9 +178,11 @@ check on the numbers.
       example on the device, and its log reaches the terminal
       (Completion notes).
 - [ ] `docs/targets/playdate.md` has every scenario's numbers, with the
-      hardware revision and the SDK version.
+      hardware revision and the SDK version. Its frame and draw times are
+      from runs with the phases off, and the phases have a table apart.
 - [ ] The `playdate` profile's budgets are set from the measurements, and
-      the PR shows the arithmetic.
+      the PR shows the arithmetic, or says why `frame_instructions` stays
+      provisional.
 - [ ] `targets/playdate.ron` is `status: Supported`, with the run
       recorded under `## On the device`, and a follow-up ticket exists
       for each scenario that misses 30 fps.

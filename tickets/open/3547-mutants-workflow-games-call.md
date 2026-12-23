@@ -71,6 +71,10 @@ None.
 - **Either order with 2055:** if 2055 is done, keep its verdict step
   in the called workflow. If not, 2055 writes it there (its clause says
   so).
+- **Either order with 3553:** if 3553 is done, the engine's
+  `mutants.yml` has no weekly jobs and no `schedule` trigger, so a game's
+  own weekly full run comes in behind an input; if not, keep the weekly
+  jobs as they are, and 3553 deletes them.
 - **The game's adoption is game#1425.**
 
 **From 3593 (done):** `mutants.yml` already has `workflow_call` with a

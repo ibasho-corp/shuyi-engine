@@ -1,6 +1,6 @@
 ---
 id: "3270"
-title: "Eased transitions between a widget's states in the look file, and ease::Chase for a value that trails a moving target, both drawn from time"
+title: "Eased transitions between a widget's states in the look file, and ease::Chase, a value that trails a moving target the same at any frame rate"
 type: feature
 milestone: After MVP
 model: sonnet-5.6 / gpt-6.1-terra
@@ -31,8 +31,19 @@ coverage*) found two common looks that need more:
   (`crates/bevy_math/src/common_traits.rs`;
   `examples/movement/smooth_follow.rs`).
 
-Both are presentation: drawn from time alone, so a frame-png of any
-moment is exact, and reduced motion (2340) makes each a cut.
+Both are presentation, and reduced motion (2340) makes each a cut. A
+transition is drawn from time alone. A chase is not: it is state a screen
+keeps and steps by the frame's time.
+
+**A chase over whole numbers must keep a fraction.** `Lerp` rounds an
+integer to the nearest (`mix_wide`, `crates/core/src/ease.rs`). At a
+200 ms half-life a 16 ms frame covers 1 − 2^(−0.08) = 5.4% of the gap, so
+9 px from its target a bar would move 0.49 px, round to 0 and stay there.
+At 8 ms frames it would stop 18 px away. Two types at hand are too coarse
+to hold the value: `Fx` has 8 fraction bits, and a `Lerp` step's fraction
+is in 1/65536, about 0.8% off for a 1 ms step at a 1,000 ms half-life.
+
+Amended 2026-12-22 (audit): `Chase` keeps its position and the time since its target last moved, in place of a step over any `Lerp` type that would stop short of the target.
 
 ## Nick input
 
@@ -41,15 +52,24 @@ None.
 ## Scope
 
 **In:**
-- **`ease::Chase { half_life_ms: u32 }`** in `shuyi_core::ease`, with
-  `step(current, target, dt_ms) -> T` for any `Lerp` type. The fraction
-  left after `dt` is `2^(-dt/half_life)` in integers: whole halvings by a
-  shift and the fraction from a 256-entry table with linear
-  interpolation (about 1 KB, small enough for the GBA and Playdate
-  targets), so every machine gets the same value; a `dt` of 2 equals two
-  steps of 1 within one unit; it lands on the target exactly when
-  within one unit, never creeping forever. An `f32` twin in
-  `shuyi_ui::ease` for skins.
+- **`ease::Chase`** in `shuyi_core::ease`, a value with a half-life in
+  milliseconds:
+  - it holds the place it started from as an `i64` in 1/65536 of a unit,
+    its target (an `i32`), and the milliseconds since the target last
+    moved;
+  - `step(&mut self, target, dt_ms)` adds the time. When the target moved,
+    the place it is at becomes the start, and the time starts over;
+  - the place is the target less `2^(−elapsed / half_life)` of the gap,
+    from the `exp2_down` that is already there, private, with its `EXP2`
+    table. No new table. While the target holds still, frames of any
+    length that add up to the same time give the same place exactly;
+  - `value()` is the place rounded to a whole unit, for painting. It is
+    the target once less than half a unit is left. After 40 half-lives
+    the place is the target itself, which also keeps `exp2_down`'s shift
+    in range;
+  - a point on the screen is two of them. A half-life of 0 is a cut.
+- **An `f32` twin** in `shuyi_ui::ease` for skins: one stateless step
+  over `f32`, where nothing rounds to a stop.
 - **Transitions in the look file:** per role, `transition: (ease:
   OutCubic, ms: 120)`. A widget's paint reads the time its state
   changed from the screen's own clock and eases colour (`Rgb` `Lerp`),
@@ -65,18 +85,23 @@ None.
 ## Implementation steps
 
 1. Read `crates/core/src/ease.rs`, 3235's look file and 2340's setting.
-2. Write `Chase` and its table, then the `f32` twin.
+2. Write `Chase` over `exp2_down`, then the `f32` twin.
 3. Add `transition` to the look file and ease the widget paint.
 4. Honour reduced motion.
 5. Write the docs page: a trailing health bar and a button that eases
-   on focus.
+   on focus. It says a chase is state the screen steps each frame.
 
 ## Acceptance criteria
 
-- [ ] After one half-life the gap is half, within one unit.
-- [ ] `step(dt=2)` equals two `step(dt=1)` within one unit, for random
-  values (property test).
-- [ ] A chase reaches its target exactly and stays there.
+- [ ] For gaps of 1 to 1,000 and half-lives of 50 to 1,000 ms, with the
+  target still: frames of 1, 8, 16 and 33 ms give the same `value()` at
+  every time they share, within one unit of the exact curve at that time
+  (property test).
+- [ ] With a target that moves every frame, the place stays between where
+  it was and the target, and never stops short once the target holds
+  still.
+- [ ] `value()` is the target 11 half-lives after the target last moved,
+  for a gap of 1,000 (1,000 / 2^11 is under a half), and stays there.
 - [ ] A frame-png 60 ms into a 120 ms focus transition equals its
   golden picture.
 - [ ] With reduced motion on, the first frame after a state change
@@ -88,8 +113,9 @@ None.
 
 ## Tests required
 
-- Unit: the table, `Chase`, the look file's parsing.
-- Property: the step-split law; monotone approach.
+- Unit: `Chase` at its bounds (a half-life of 0, the widest gap, the
+  longest time), the look file's parsing.
+- Property: the frame split; a monotone approach.
 - Snapshot / integration: frame-png goldens mid-transition; a golden
   row of `Chase` on wasm32.
 

@@ -7,12 +7,14 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2335", "2139"]
+blocked_by: ["2139", "2005"]
 nick_input: none
 completed:
 ---
 
 # 2122 — Curves in fixed point and a follower
+
+> **After 0.1.0** (`docs/decisions.md`, D-2026-12-21.3): real-time work starts once 0.1.0 is out. That decision's list doesn't name this ticket; its rule covers it, and 2005 in `blocked_by` holds it.
 
 > **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): real-time core moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
@@ -81,6 +83,9 @@ position. The two share one kind of data: 2106's route becomes a
 polyline `Curve` (below). A thing that nothing should stop uses
 `CurveFollower`, never a second follower.
 
+Amended 2026-12-22 (audit): it waits for the release (2005), and no
+longer for rotated sprites, as the `Angle` it needs came with 2139.
+
 ## Nick input
 
 None.
@@ -129,9 +134,7 @@ None.
       does).
     - A table piece of length 0 (a cusp can make one) is dropped.
     - Each piece's length is the floor of the root of `dx² + dy²` in
-      raw `Fx` units, worked in `i64` with `u64::isqrt`, so it never
-      overflows for the differences the point limit allows. 2139's
-      `FxVec2::length` is worked in `i64` this way: use it.
+      raw `Fx` units: 2139's `FxVec2::length`, which never overflows.
   - `Curve::length() -> Fx`.
   - `Curve::sample(distance: Fx) -> CurvePoint { pos: FxVec2, angle:
     Angle }`: a binary search in the table, then a straight step
@@ -282,8 +285,8 @@ None.
   nothing to do (1119 moves the dot and keeps the patrol).
 - **The module docs** say what needs no code here:
   - a camera rail is a follower that 1120's camera follows;
-  - a sprite turned along the curve takes `CurvePoint::angle` as
-    2335's sprite angle;
+  - `CurvePoint::angle` is the `shuyi_core::Angle` a sprite turned along
+    the curve takes (turning sprites is 2335's, see Out);
   - a skin draws a curve as lines over `pieces()` (2336's
     `Shape::line`, if 2336 is done).
 

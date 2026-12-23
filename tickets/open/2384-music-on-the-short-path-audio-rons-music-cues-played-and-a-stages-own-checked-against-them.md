@@ -47,6 +47,10 @@ the file. And SH2210's page tells the maker to add a `.wav`, which
 `audio.ron` refuses: a track is `.ogg`, `.flac` or `.mp3`
 (`TRACK_EXTENSIONS`, `crates/assets/src/audio.rs`).
 
+Amended 2026-12-22 (audit): a tune is rendered by the backend's music
+load, not by this ticket's music folder, and 4172's sound reload has its
+either-order clause here.
+
 ## Nick input
 
 None.
@@ -111,7 +115,16 @@ None.
   (`DialoguePlayer::take_music`). If not, nothing to do (2383 does it
   once this is done, by its own clause).
 
-- **Either order with 3802 (tunes):** if 3802 is done, `run_game`'s music folder reads each file through `audio::playable_music` (3802), so a `.tune.ron` cue plays as its rendered WAV. The test bundle also gets a `.tune.ron` cue, and its clock runs. If 3802 is not done, nothing to do: 3802 adds the call to the music folder this ticket gives `basic_config`.
+- **Either order with 3802 (tunes):** if 3802 is done, the test bundle
+  also gets a `.tune.ron` cue, and its clock runs. The music folder
+  gives the file as it is: the backend's music load renders it. If not,
+  nothing to do (3802 adds that cue).
+
+- **Either order with 4172:** if 4172 is done, sounds reload under
+  `run --watch`: a changed music track is loaded anew at its next start,
+  and the docs say that an own part reading `audio_of` starts the game
+  over when a sound changes, since its read is recorded with the own
+  part's; if not, nothing to do (4172 does both).
 
 **Out (do not do):**
 - MIDI, sequences and tracks (2205, 2206, parked) and a beat clock

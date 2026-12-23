@@ -7,14 +7,14 @@ tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
-blocked_by: ["2114", "2231", "2335", "2337"]
+blocked_by: ["2114", "2231", "2337"]
 nick_input: none
 completed:
 ---
 
 # 2103 — Particles: emitters as data, painted by the skin
 
-> **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): particles are a function of seed and time over 2139's `Fx` (done), so this no longer waits on 1119; its example uses examples/trails if 1119's tick example isn't there yet. World-pixel placement is either order with 1120 (1120's clause says so).
+> **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): particles are a function of seed and time over 2139's `Fx` (done), so this no longer waits on 1119; its example is in examples/trails. World-pixel placement is either order with 1120 (1120's clause says so).
 
 > **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): visual effects moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
@@ -27,17 +27,18 @@ through the `bevy_hanabi` crate), and no Shuyi ticket builds them.
 The rule is already decided. [ADR-0004](../../docs/adr/0004-assets-standard-files-in-the-engines-own-data-out-and-a-deterministic-movement-kit.md)
 §3: "an emitter's particles are a function of its seed and the time,
 never stored one by one". ADR-0005's skill table lists particles in the
-`shuyi-animate` skill beside clips. So a tick simulation (1119) stores
+`shuyi-animate` skill beside clips. So a tick simulation (2137) stores
 one small record per emitter, replays and rollback (1147) stay exact,
 and `frame-png` can draw any moment without running the steps before it.
 
-This ticket builds on:
+This ticket builds on, all done:
 
-- 1119: `Fx` and steps;
+- 2137: `TickSim` and its steps;
+- 2139: `Fx`, and `shuyi_core::Angle` (256 steps a turn) with `sin_fx`
+  and `cos_fx`;
 - 2114: `mix_at(seed, index)` in `shuyi_core::rng`, SplitMix64's
   `index`-th output with no state;
 - 2231: `AnimationClip` and `frame_at`, so a particle can be a clip;
-- 2335: the 256-step `Angle` and its sine table;
 - 2337: `Paint::Tinted` and `Blend`, so a particle's look can be tinted
   and added or multiplied.
 
@@ -45,6 +46,9 @@ Graphics are a skin (ADR-0002 §4, `AGENTS.md` rule 9). Logic says where
 the particles are, and the skin decides how they look: a glyph skin
 draws a character in a cell, a sprite skin draws a sprite on a world
 layer (1120).
+
+Amended 2026-12-22 (audit): 2335 leaves `blocked_by`, as the `Angle` it
+was wanted for came with 2139 and no particle is drawn turned.
 
 ## Nick input
 
@@ -60,13 +64,15 @@ None.
     - `duration_ms: Option<u32>`, how long it emits (`None` = forever);
     - `life_ms: (u32, u32)`, the range a particle lives;
     - `angle: (Angle, Angle)` and `speed: (Fx, Fx)` (pixels a second),
-      the ranges it starts with;
+      the ranges it starts with. The angles run clockwise from the
+      first to the second, wrapping past zero (`(240, 16)` is a 32-step
+      fan around zero), so no pair of angles is refused;
     - `accel: (Fx, Fx)`, pixels a second squared (gravity, wind);
     - `max_alive: u16`, a cap;
     - `look: Vec<LookKey>`, what the skin draws over the particle's
       life: each `(permille_of_life, look index)`.
   - `Emitter { origin: (Fx, Fx), seed: u64, start_step: u32 }`: all a
-    simulation stores. It is `Copy` and serde, like 1119's records.
+    simulation stores. It is `Copy` and serde.
   - `particles_at(def, emitter, step) -> impl Iterator<Item =
     Particle>`. The emitter's age is `ms_from_steps(step - start_step)`
     ms (the subtraction saturating), 2115's one rule from steps to ms in
@@ -85,7 +91,7 @@ None.
   reads it from RON, registered in `Formats::register_standard`, with
   its id, extension, size limit and a property test that random bytes
   never panic it. Errors name the file and line:
-  - a range whose minimum is above its maximum;
+  - a `life_ms` or `speed` range whose minimum is above its maximum;
   - look keys not in rising order, or a look index past the skin's list;
   - `rate × longest life` above `max_alive` (a warning: the cap drops
     particles).
@@ -104,8 +110,10 @@ None.
     can darken (`Blend::Multiply`);
   - snapshot lines for particles (`frame/snapshot.rs`), with positions
     rounded to pixels, and the format's doc comment updated.
-- **An example:** the tick example from 1119 (the dot) leaves a trail of
-  sparks while it moves. A test pins the snapshot at three steps.
+- **An example:** in `examples/trails`, each rider gives off sparks
+  while it rides. The screen makes the `Emitter` from the round it draws
+  and the rules don't change, so the records and golden tables stay as
+  they are. A test pins the snapshot at three steps.
 - **From 1134 (done)** (the skill pack): its `shuyi-animate` skill's
   (`skills/shuyi-animate/SKILL.md`) note that particles are to come
   becomes a section on emitters (`EmitterDef` and its `.ron` file,
@@ -116,6 +124,9 @@ None.
   example (`skills/shuyi-animate/example.ron`) gains a step with an
   emitter; if not, nothing to do (3759 adds that step when it writes the
   example).
+- **Either order with 4104:** if 4104 is done, add an optional emitter to
+  its impacts and a burst to each of its five defaults; if not, nothing to
+  do (4104 adds both).
 
 **Out (do not do):**
 - follow-ups written on 2026-12-20 for what the lines below leave out
@@ -144,14 +155,15 @@ None.
 
 ## Implementation steps
 
-1. Read ADR-0004 §3, 1119's `Fx`, 2335's `Angle`, and 2231's `anim`.
+1. Read ADR-0004 §3, 2139's `shuyi_core::fx` and `shuyi_core::angle`,
+   and 2231's `crates/assets/src/anim.rs`.
 2. Use `mix_at` from `shuyi_core::rng` (2114); write no second mix
    function.
 3. Write `EmitterDef`, `Emitter` and `particles_at`, with property tests.
 4. Write `EmitterRon` and register it; add fixtures (ours, CC0).
 5. Write the view, the glyph skin and, if 1120 is done, the sprite skin
    with its tints and blends (2337).
-6. Add the example's trail and its snapshots, and the `shuyi-animate`
+6. Add the example's sparks and their snapshots, and the `shuyi-animate`
    skill's section on particles (Scope).
 7. Run the gates.
 
@@ -159,8 +171,8 @@ None.
 
 - [ ] `particles_at` for a step gives the same particles whether or not
       earlier steps were computed (a property test).
-- [ ] The example's replay hash is the same with and without the trail
-      drawn (particles never change the simulation).
+- [ ] The example's golden tables and records pass unchanged (particles
+      never change the simulation).
 - [ ] No more than `max_alive` particles are ever returned.
 - [ ] Random bytes never panic `EmitterRon`; bad fixtures give errors
       naming the file and line.
@@ -172,11 +184,12 @@ None.
 ## Tests required
 
 - Unit: a burst of 3 at step 0; a rate of 10 a second over 1 s; a
-  particle dying exactly at its life's end; gravity bends the path.
+  particle dying exactly at its life's end; gravity bends the path; an
+  angle range that wraps past zero stays inside its fan.
 - Property: same inputs ⇒ same particles; particles never appear before
   their birth; the count never passes the cap; particle `i`'s numbers
   come only from `mix_at(seed, i)`.
-- Snapshot / integration: the example's trail at three steps; a
+- Snapshot / integration: the example's sparks at three steps; a
   determinism fixture holding the hash of the particles at ten steps.
 
 ## Completion notes

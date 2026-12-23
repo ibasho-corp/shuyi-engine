@@ -20,10 +20,15 @@ The pointer came to turn games and the engine's screens in 2405 (done,
 and the mouse and touches reach it from `shuyi-app` in 2413 (done).
 What a screen sees each frame is `PointerInput`
 (`crates/ui/src/input/pointer.rs`): `at`, `moved`, `pressed`,
-`released`, `down_at`, `over`, `clicked` and `wheel`. `Pointer::frame`
-folds the frame's `RawInputEvent`s into it, looking hit areas up with
-`GlyphBuffer::hit_at`. A click is a press and a release on the same
+`released`, `down_at`, `over`, `clicked`, `wheel`, `wheel_x`,
+`repeats` (a press held over its hit repeats as a key does),
+`double_clicked`, and `held` (the actions held as the press began).
+`Pointer::frame_after` folds the frame's `RawInputEvent`s into it,
+looking hit areas up with `GlyphBuffer::hit_at`; `frame` and
+`frame_holding` call it. A click is a press and a release on the same
 hit (`Hit::same_target`, `crates/ui/src/frame/hit.rs`).
+`CursorShape::Grab` ("something is held and dragged") exists, and a
+screen asks for it with `Ctx::set_cursor`; no drag does yet.
 
 Nothing drags. Every plan leaves it out, and none takes it:
 
@@ -55,6 +60,16 @@ Pointer events are already in session records: they are
 (`crates/platform/tests/it/session.rs`). A drag is folded from them, so
 it replays as itself with nothing new recorded.
 
+On the web the vendored bundle (`crates/cli/web/mq_js_bundle.js`) hears
+moves and releases on the canvas alone (`canvas.onmousemove`,
+`canvas.onmouseup`). So a drag stops at the edge of the page or of
+itch.io's frame, and a release outside it never reaches the game.
+
+Amended 2026-12-22 (audit): says how a drag meets the double click, the
+held-press repeat and the grab cursor, which came later, records marked
+hits with `add_hit`, and leaves the web's lost moves and releases to
+4612.
+
 ## Nick input
 
 None.
@@ -64,7 +79,10 @@ None.
 **In:**
 - A drag in `PointerInput`: a press on a hit marked draggable that then
   moves at least `DRAG_THRESHOLD_PX` console pixels while held. From
-  then on the press is a drag, and its release is no click.
+  then on the press is a drag: its release is no click, it repeats no
+  more, and it is no double click's first press.
+- The cursor is `CursorShape::Grab` while a drag is on, unless a screen
+  asks for another shape that frame.
 - A hit marked draggable or a drop target (`Hit::draggable`,
   `Hit::drop_target`). Presses on other hits behave exactly as now.
 - `DragAndDrop<P>` in `shuyi_ui::input::drag`: what is carried (a
@@ -116,7 +134,7 @@ while carrying; if not, the cursor keys step through the drop targets
 in the order the frame recorded them (Up or Left back, Down or Right
 on, no wrap), and 2355 moves that onto `FocusMap`.
 
-**Estimated size:** about 1,400 lines (code 600, tests 550, docs 250).
+**Estimated size:** about 1,450 lines (code 620, tests 580, docs 250).
 
 **Split:** past 1,000 lines, split off step 7 (the volume bar as the
 first user) into a new ticket; the fixture screen in the tests stays
@@ -140,6 +158,8 @@ the proof.
   a game asks.
 - Moving the pointer on the platform side: `shuyi-app` already sends a
   touch's motion as `PointerMoved` (`crates/app/src/pointer.rs`).
+- On the web, the capture that keeps a drag's moves and release coming
+  outside the page (4612 does it).
 - Animation of a returned item flying home: the screen paints what it
   likes.
 
@@ -154,9 +174,11 @@ the proof.
 2. **Mark hits.** In `frame/hit.rs`, add to `Hit` a field saying what
    it takes (a `HitTakes` set: `drag` and `drop`, both off by default),
    with `Hit::draggable(self) -> Self` and `Hit::drop_target(self) ->
-   Self`. `same_target` ignores it. Add `GlyphBuffer::push_hit(Hit)` so
-   a painter records a marked hit; `hit` and `hit_cells` are unchanged.
-3. **Fold a drag** in `Pointer::frame`:
+   Self`. `same_target` ignores it, and it combines with
+   `Hit::drawn_as`. A painter records a marked hit with
+   `GlyphBuffer::add_hit`, which already takes a `Hit` and keeps sorted
+   items' hits in draw order.
+3. **Fold a drag** in `Pointer::frame_after`:
    - `pub const DRAG_THRESHOLD_PX: i32 = 4;`, the larger of the x and
      y distances from `down_at`, in console pixels.
    - A press on a draggable hit that reaches the threshold while held
@@ -171,6 +193,16 @@ the proof.
    - The pointer leaving the frame keeps the drag; a release outside
      ends it over nothing. `Pointer::forget` (the window lost focus)
      ends a drag as `DragPhase::Cancelled`.
+   - The frame a drag begins clears `Pointer`'s `first` and gives
+     `repeats` 0, as every frame of the drag does; `held` stays the
+     press's.
+   - Several of these can fall in one frame, whose events are read in
+     order. A frame that already has a click, a double click or a drag's
+     end begins no drag: a press still held past the threshold begins it
+     in the next frame. After a drag's end, a press and a release in the
+     same frame give no `clicked`.
+   - `Game::cursor` gives `CursorShape::Grab` while the pointer drags,
+     after a screen's own ask and before `CursorShape::over`.
 4. **Carry and drop** in a new `crates/ui/src/input/drag.rs`, re-exported
    from `shuyi_ui::input`:
    - `DragAndDrop<P: Clone>`: idle, or carrying `P` from a source `Hit`,
@@ -231,6 +263,17 @@ the proof.
 - [ ] A drag whose pointer leaves the frame and is released there ends
       over nothing; `Pointer::forget` mid-drag gives `Cancelled`, and
       the next release is no click.
+- [ ] A drag released near where it began, then a press on the same hit
+      within the double click's time, gives no `double_clicked`.
+- [ ] A drag held over its own hit past the repeat delay gives
+      `repeats` 0 on every frame.
+- [ ] A double click's second press that also moves 4 pixels in its
+      frame gives `double_clicked` that frame and `DragPhase::Began` the
+      next; a click, then a press that moves 4 pixels, in one frame,
+      gives `clicked` that frame and `Began` the next.
+- [ ] Through the Harness, `cursor_shape()` is `Grab` during a drag and
+      the hand or the arrow after it; a screen that asks for another
+      shape gets it.
 - [ ] On a fixture screen with two sources and two targets, one
       refusing the payload: a drop onto the accepting target is
       `Dropped` with that `onto`; onto the refusing one, onto a hit
@@ -256,8 +299,8 @@ the proof.
   tests; `DragAndDrop` in `input/drag.rs`'s tests, by pointer and by
   pad; the volume's pixel-to-level rule at both ends, the middle and
   past each end.
-- Property: for any sequence of pointer events, a frame never has both
-  `clicked` and a `drag`, and every drag that begins ends exactly once
+- Property: for any sequence of pointer events, a frame with a `drag`
+  has no `clicked`, no `double_clicked` and `repeats` 0, and every drag that begins ends exactly once
   (`Ended` or `Cancelled`).
 - Integration: `crates/ui/tests/it/pointer.rs` for the fixture screen
   through the Harness's `drag` and `drag_text`; the options screen's

@@ -70,20 +70,23 @@ and, as the `document` skill says, each tool's description in
 `crates/cli/src/mcp.rs`. Two things a client reads are behind:
 
 - The server's `INSTRUCTIONS` (`crates/cli/src/mcp/server.rs`, lines
-  76–94), the first text a client gets, names the session tools,
+  80–98), the first text a client gets, names the session tools,
   `explain` and `docs`, and not `verify`'s `guide` (3475, #908: "read it
   first", as the `verify` tool's own description says,
-  `crates/cli/src/mcp.rs` `VERIFY`, about line 1157), nor `patch`
+  `crates/cli/src/mcp.rs` `VERIFY`, about line 1234), nor `patch`
   (3773, #919), the way to edit a data file against its hash. The docs
   map names no home for `INSTRUCTIONS`.
 - 3785 (#935) gave `playtest` a `time` input (stop after that many
   seconds; `crates/cli/schemas/playtest.input.json`, line 69;
-  `docs/contract.md`, line 624). Its description (`mcp.rs`, about lines
-  1308–1315) still says each bot "plays `tries` tries", while
+  `docs/contract.md`, line 624). Its description (`mcp.rs`, about line
+  1379) still says each bot "plays `tries` tries", while
   `autobalance`'s names its `time`. A client does see `time` in the
   input schema (`tool_listing` keeps the input's descriptions; only the
-  output schema is compacted, `mcp.rs` about line 1420), so this one is
+  output schema is compacted, `mcp.rs` about line 1491), so this one is
   a wrong sentence, not a hidden field.
+
+Amended 2026-12-22 (audit): the lookups and the finish line come first in
+`INSTRUCTIONS`, and the text's length is left to the ticket that caps it.
 
 ## Nick input
 
@@ -120,13 +123,29 @@ None.
   `verify` with `guide` first on a game, for its play guide (its
   controls from the keymap, how it is won and lost, its scenarios), and
   `verify` to have the engine judge them; and edit a data file with
-  `patch` (a first call with no `ops` answers the file's `hash`).
+  `patch` (a first call with no `ops` answers the file's `hash`). The text
+  is about 1,650 characters today (counted by hand), and stays short.
+  - **The order.** A client may read only the start of a long text (Codex's
+    MCP page advises keeping the first 512 characters self-contained; not
+    checked in this audit), so the lookups and the finish line come first.
+    The first 512 characters hold, as whole sentences: what the server is
+    and `project`; call `verify` with `guide` first; call `docs` before
+    guessing a name; `start`, `step`, `scene`, `frame_png` and `stop` to
+    play; a failed answer has a `code`, which `explain` reads. The rest
+    follows: `answer: "new"`, `expect`, `link`, `patch`, the resources.
+    Today `explain` starts near character 775 and the sentence on `docs`
+    near 970 (counted by hand). Count on the text as it is on the day:
+    other changes rewrite sentences near the front.
 - **A test pins it** (in `crates/cli/src/mcp/server/tests.rs`, beside
   the `initialize` tests that read `instructions`): `INSTRUCTIONS` names
   in backticks each tool of a list in the test (`start`, `step`,
   `scene`, `frame_png`, `events`, `perf`, `reset`, `stop`, `explain`,
   `docs`, `verify`, `patch`), and each of them is a tool the server lists
-  (the one-off and the session tools), so a renamed tool fails it.
+  (the one-off and the session tools), so a renamed tool fails it. Leave
+  out a name the server no longer lists on the day. It also asserts that
+  `docs`, `explain`, `verify`, `start` and `step` each appear before
+  character 512, and that the sentence holding the last of them ends there
+  or earlier (the text is ASCII, so bytes will do).
 - **`playtest`'s description** says it stops at `time` seconds when
   given, with the seeds every entrant finished, as `autobalance`'s does.
 - **The docs map's "The tool contract" row** names as its homes, beside
@@ -143,6 +162,8 @@ None.
 - Who takes `project` in `INSTRUCTIONS` and `contract.md`, the stale
   `export` and `doctor` descriptions, and the `contract-mcp` docs rule:
   3427's.
+- A cap on the length of `INSTRUCTIONS` and of the tools' descriptions
+  (3789 does it, with a test).
 - One mark per rule and waivers with a reason: 3557's.
 - Changing what any backend reads: this ticket writes down what it does.
 - Checking every input field is named in its tool's description: the
@@ -153,6 +174,10 @@ who takes `project`: add the first steps to its words, and its
 `contract-mcp` rule may fire on this PR's `mcp.rs` change (satisfied by
 it); if not, nothing to do for 3427 (it rewrites the `project` sentence
 and keeps the first steps and the test this ticket adds).
+
+**Either order with 4546:** if 4546 is done, `INSTRUCTIONS` teaches one
+`patch` call with a `test` on the value read, not a first call with no
+`ops`; if not, write the sentence as above (4546 changes it).
 
 ## Implementation steps
 
@@ -183,9 +208,11 @@ and keeps the first steps and the test this ticket adds).
       `crates/app/src/pointer.rs` and not `docs/platform-backends.md`
       fails `cargo xtask docs-rules` under `platform-boundary` without a
       `Backends:` line (a case in `docs_rules/tests.rs`).
-- [ ] `INSTRUCTIONS` names `verify`, its `guide` and `patch`, and the
-      test fails when one of its listed tools is dropped or isn't a tool
-      (shown in the completion notes).
+- [ ] `INSTRUCTIONS` names `verify`, its `guide` (before `start`) and
+      `patch`, and the test fails when one of its listed tools is dropped
+      or isn't a tool (shown in the completion notes).
+- [ ] The test fails when `docs`, `explain`, `verify`, `start` or `step`
+      first appears past character 512, or its sentence ends past it.
 - [ ] `playtest`'s description names `time`.
 - [ ] The docs map's contract row names the tools' descriptions and
       `INSTRUCTIONS`; the `document` skill names `INSTRUCTIONS`;

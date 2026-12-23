@@ -1,6 +1,6 @@
 ---
 id: "3526"
-title: "Nick decides the editor's path: what it is built with now, visual scripting on grid-game blocks, its groundwork before the first release, and the accessibility tree and text size"
+title: "Nick decides the editor's path: its research now, visual scripting on grid-game blocks, and three groundwork tickets before the first release"
 type: decision
 milestone: After MVP
 model: opus-5.6 / gpt-6.2-sol
@@ -11,13 +11,13 @@ nick_input: decision
 completed:
 ---
 
-# 3526 — Nick decides the editor's path, and the accessibility tree and text size
+# 3526 — Nick decides the editor's path
 
 ## Context
 
-The blind-spot audit of 2026-11-23 found four questions about the
-editor and the UI that only Nick can answer. Each one unparks work he
-parked, or moves work ahead of the first release (2005).
+The blind-spot audit of 2026-11-23 found questions about the editor
+that only Nick can answer. Three are still open. Each one unparks work
+he parked, or moves work ahead of the first release (2005).
 
 What exists today:
 
@@ -48,13 +48,13 @@ What exists today:
     usual shortcuts.
   - 2506 doesn't measure `egui-miniquad`, which draws `egui` on the
     engine's present backend.
-- **Visual scripting waits for the game's launch.** 1135 is blocked by
-  2101 (done), 2907 (done), 1125 and 1127. 1125 (a walkable town) and
-  1127 (a platformer) are parked "after Visions of Shuyi launches, not
-  only after the MVP" (Nick, 2026-10-20). 1135 takes its first nodes
-  from those two examples. 2508's sign-off is a door and a switch in
-  the platformer. Yet everything a first graph compiles to already
-  exists in turn games:
+- **Visual scripting waits for two real-time examples.** 1135 is blocked
+  by 2101 (done), 2907 (done), 1125 (a walkable town) and 1127 (a
+  platformer). Both are unparked (D-2026-11-28.28), but they need the
+  movement work that starts only after the first release
+  (D-2026-12-21.3). 1135 takes its first nodes from those two examples.
+  2508's sign-off is a door and a switch in the platformer. Yet
+  everything a first graph compiles to already exists in turn games:
   - dialogue branches (`.dlg`);
   - scripts (2101, Rhai);
   - the `hello-grid` example and the box-pushing tutorial (2803);
@@ -66,36 +66,27 @@ What exists today:
   such blocks.
 - **The editor's groundwork isn't ordered before the first release.**
   Nick wants no run of breaking versions after the MVP
-  (`docs/decisions.md`, 2026-11-14). These open, unparked tickets add
+  (`docs/decisions.md`, 2026-11-14). Three open, unparked tickets add
   public shapes the editor and agents both use:
-  - 2244, a comment-keeping RON editor;
-  - 3773, one `patch` operation addressed by JSON Pointer (its pointer
-    edits in `ron_text`, 3417, are done);
   - 2515, every kind with its schema;
   - 3418, inspector hints and a game's own panels as data;
-  - 3416, frame items that record the file they came from;
-  - 2316, the debug view in real time.
+  - 3416, frame items that record the file they came from.
 
-  All are `After MVP`. Landing them after 1.0 risks a break, or a shape
-  bent to avoid one. ADR-0039 (`#[non_exhaustive]` types) softens this
-  but doesn't remove it.
-- **The accessibility tree (2322) and text size (2323) are parked**
-  because "the game doesn't ask for it" (2322's Parked note). Both
-  need nothing parked: 2322's blocker 2405 is done, and 2323's
-  blockers 2209, 2018 and 2392 are done. 2322 is headless. Only 3035
-  and 3058 (sending the tree to a screen reader) need the platform
-  work of PR #532 (ADR-0136). Each screen and widget added before the
-  tree exists is one more to retrofit. 2322 lists five engine
-  screens and four widgets now. The tree would also give agents a list of what is
-  on screen by meaning, not pixels. Today `Harness::click_text` matches
-  visible text, and the contract has no answer about the UI. 2340
-  (reduced motion and flashing) is open; text size is not.
+  All are `After MVP`. The other groundwork is done: the comment-keeping
+  RON editor (2244), the `patch` operation (3417, 3773) and the debug
+  view in real time (2316). Landing the three after the release risks a
+  break, or a shape bent to avoid one. ADR-0039 (`#[non_exhaustive]`
+  types) softens this but doesn't remove it.
 
 Shuyi Studio, an app of our own, is the north star's tier 3 (Nick, 2026-11-28, `docs/decisions.md`, *the north star*): its research, crew#3718 (parked), blocks on this ticket, because question 1's answer may host it. Nothing in this ticket's questions changes for it.
 
+Amended 2026-12-22 (audit): the question on the accessibility tree and
+text size is gone (answered by D-2026-11-28.28), and questions 2 and 3
+name only what is still open.
+
 ## Nick input
 
-**Decision:** four questions, asked with the `ask-nick` skill, one at a
+**Decision:** three questions, asked with the `ask-nick` skill, one at a
 time, in the words below. None is technical.
 
 1. **May the editor's research start now, while building it stays
@@ -116,41 +107,30 @@ time, in the words below. None is technical.
    - **No.** As today. The menu work goes ahead and the editor adapts
      to it later.
 2. **Should visual scripting be built from turn-based game pieces, so
-   it doesn't wait for Visions of Shuyi to launch?** Today its first
-   building blocks come from a walking town and a platformer, both
-   parked until after the launch. Turn-based pieces exist now: dialogue
-   choices, switches and doors on a grid, quests, story flags and
-   scripts. Moving pieces for free movement come later.
+   it doesn't wait for games with free movement?** Today its first
+   building blocks come from a walking town and a platformer, which
+   start only after the first release. Turn-based pieces exist now:
+   dialogue choices, switches and doors on a grid, quests, story flags
+   and scripts. Pieces for free movement come later.
    - **Yes, and unpark the research (1135) now.**
    - **Yes, but it stays parked with the editor.** It no longer waits for
-     the launch, only for Nick to unpark the editor's track.
+     those two games, only for Nick to unpark the editor's track.
    - **No.** As today.
-3. **Should the editor's groundwork land before the first release, so
-   it never forces a breaking version later?** It is six open tickets
-   that agents use today too: editing data files without losing
-   comments, one shared way to change a value in a file, a description
-   of every file's fields, hints that say how a field is shown, a
-   record of which file a thing on screen came from, and the real-time
-   debug view. The cost: the first release waits for about six more
-   tickets.
-   - **Yes, all six before the first release.**
+3. **Should the rest of the editor's groundwork land before the first
+   release, so it never forces a breaking version later?** It is three
+   open tickets that agents would use too: a description of every
+   file's fields, hints that say how a field is shown, and a record of
+   which file a thing on screen came from. The cost: the first release
+   waits for three more tickets.
+   - **Yes, all three before the first release.**
    - **Only their shapes before the release.** The shapes are settled
      so they can grow without a break; they are built afterwards.
    - **No.** After the release, accepting a possible break.
-4. **Should screens describe themselves for screen readers, and should
-   players pick their text size, be unparked now?** Neither changes
-   what the game gets. The described screens also let agents read
-   what is on screen by meaning, not pixels. Talking to an actual
-   screen reader stays parked with the window work.
-   - **Both** (2322 and 2323).
-   - **Only the described screens** (2322).
-   - **Only text size** (2323).
-   - **Neither.** As today.
 
 ## Scope
 
 **In:**
-- Ask the four questions and record each answer in Nick's words in
+- Ask the three questions and record each answer in Nick's words in
   `docs/decisions.md`.
 - Apply each answer to the tickets, as below. For each ticket it
   unparks, set `status: todo`, drop `Parked:` from the title and the
@@ -186,26 +166,20 @@ time, in the words below. None is technical.
     dialogue, story variables (2140), event sequences (2141), quests
     (2177) and scripts (2101).
     Add 2145 (scripts that reload) to `blocked_by`: the graph compiles
-    to scripts, and editing it live needs them to reload. Add 2177
-    (quests) to `blocked_by` too: its quest nodes need the quest API. Free-movement
-    nodes become later node-kind tickets, parked with 1125 and 1127.
+    to scripts, and editing it live needs them to reload. Free-movement
+    nodes become later node-kind tickets, `blocked_by` 1125 and 1127.
   - 2508: its example and sign-off become a switch that opens a door in
     a grid game.
   - For "Yes, and unpark": unpark 1135 too.
 - **Question 3:**
-  - "Yes": set 2244, 3773, 2515, 3418, 3416 and 2316 to `milestone:
-    MVP`, and add them to 2005's `blocked_by`.
+  - "Yes": set 2515, 3418 and 3416 to `milestone: MVP`, and add them to
+    2005's `blocked_by`.
   - "Only their shapes": write one ticket (`write-ticket`) that 2005
-    needs. It settles each shape as ADR-0039 says: the path model
-    (JSON Pointer), the reserved schema-hint keys and the frame item's
-    optional `source` field. The six tickets stay `After MVP`.
-  - **From 3528 (done):** its answer moved none of the six into the
-    MVP, so ask about all six as written.
-- **Question 4:**
-  - 2322 (if unparked): add to its scope a contract answer that lists
-    the tree as JSON, and harness steps that find a node by its id.
-    3035 and 3058 stay parked.
-  - 2323 (if unparked): nothing else changes.
+    needs. It settles each shape as ADR-0039 says: what a kind's schema
+    answer holds, the reserved schema-hint keys and the frame item's
+    optional `source` field. The three tickets stay `After MVP`.
+  - **From 3528 (done):** its answer moved none of the three into the
+    MVP.
 
 **Out (do not do):**
 - Building any of the tickets named here, or writing 2506's ADR.
@@ -214,19 +188,20 @@ time, in the words below. None is technical.
 - Whether a game's whole rules can be a script (2146): 3525 answered
   it (2026-12-01: yes, after the first release).
   The graph doesn't wait for it.
-- Sending the tree to a screen reader (3035, 3058): parked with the
-  platform work (ADR-0136).
-- Unparking 2507, 2508, 1125 or 1127.
+- The accessibility tree (2322 does it) and the text size a player picks
+  (2323 does it): both are unparked.
+- Unparking 2507 or 2508.
 - Editing `AGENTS.md`'s rule 8. If 2506's ADR exempts the editor, that
   ADR's ticket adds the line.
 
 ## Implementation steps
 
-1. Read `docs/decisions.md` (2026-10-14, 2026-10-19, 2026-10-20 and
-   2026-11-14), and 2506, 2507, 2508, 1135, 2322 and 2323 as they are
-   then. Check that each fact in the Context still holds (blockers done,
-   tickets still parked) and correct a question that has gone stale.
-2. Ask the four questions with `ask-nick`, one at a time, in the words
+1. Read `docs/decisions.md` (2026-10-14, 2026-10-19, 2026-11-14,
+   2026-11-28 and 2026-12-21), and 2506, 2507, 2508, 1135, 2515, 3416
+   and 3418 as they are then. Check that each fact in the Context still
+   holds (blockers done, tickets still parked) and correct a question
+   that has gone stale.
+2. Ask the three questions with `ask-nick`, one at a time, in the words
    above.
 3. Record each answer verbatim in `docs/decisions.md`.
 4. Apply each answer to the tickets as the Scope says, and write the
@@ -235,7 +210,7 @@ time, in the words below. None is technical.
 
 ## Acceptance criteria
 
-- [ ] `docs/decisions.md` has the four answers in Nick's words.
+- [ ] `docs/decisions.md` has the three answers in Nick's words.
 - [ ] Each ticket an answer unparks has `status: todo`, no `Parked:`
       prefix and no Parked note, and `docs/ROADMAP.md` agrees.
 - [ ] Each "Yes" has its ticket edits or new ticket, as the Scope says.

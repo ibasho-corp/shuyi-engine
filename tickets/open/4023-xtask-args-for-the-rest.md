@@ -27,6 +27,9 @@ moves the rest. The parsers left include `ids.rs` (51 lines),
 `template_lines`, `ticket_commands`, `tickets/peers`, `tries`,
 `update_locks` and `eval/{grade,plan,record}`
 (`grep -rn "impl Options" crates/xtask/src`).
+`fix.rs`'s `Request::parse` is left too, and so are parsers that are no
+`while let` loop: `tries.rs` (`for arg in args`), and `ids.rs`,
+`ci_jobs.rs`, `site_data.rs` and `tutorial_steps.rs` (slice patterns).
 
 The eval commands refuse with `REFUSED` (exit 2) from their own parsers,
 not the usage error's code: their exit codes must stay.
@@ -93,7 +96,9 @@ let options = Options { base: args.value("--base").map(str::to_owned), check: ar
 - [ ] Guard (AGENTS.md rule 14): a test scans `crates/xtask/src`
       (tests excluded) and fails on a `while let Some(arg) =` flag loop
       outside `usage.rs`, with an allowlist (the scan as `pr_base`'s
-      allowlist scan does it).
+      allowlist scan does it). It also fails on `for arg in args`, `match
+      args {` and `let [..] = args` over a `&[String]`. 4021's table of
+      refused pairs in `tests/cli.rs` stays green.
 - [ ] 4021's all-entries test covers every command, and passes.
 - [ ] `crates/xtask/tests/cli.rs` and the eval tests pass unchanged,
       exit codes included.

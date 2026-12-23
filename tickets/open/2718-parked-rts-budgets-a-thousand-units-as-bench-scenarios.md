@@ -40,6 +40,20 @@ and every number is provisional until the Steam Deck device ticket
 The module also states its `needs` (ADR-0012 §1). It doesn't fit the
 Playdate, the GBA or the DS at a thousand units.
 
+2711's completion notes hold the first number: the march's instructions
+per step, measured when steering landed. This ticket turns it into a
+gate and adds the scenarios that need the AI.
+
+Two facts about `shuyi bench` today (read from `crates/cli/src/bench.rs`,
+2026-12-22): its `Scenario` has no `targets` and no `gate` field, and it
+plays a game's tool program from start options and an input script. It
+doesn't play a `CommandRecord`. So the bench stage is a small game whose
+start option names the record, which it loads and feeds to `RtsSim`.
+
+Amended 2026-12-22 (audit): the bench stage is a small game that feeds
+the record itself, the two scenario fields are known to be missing, and
+the march's first number comes from 2711.
+
 ## Nick input
 
 None.
@@ -47,21 +61,22 @@ None.
 ## Scope
 
 **In:**
-- **A bench stage** in `crates/rts/benches/` (or an example folder 3008
-  can run, whichever 3008's scenario format expects): a 256 × 256 map
-  made in code, the fixture kinds, a fixture commander, and a setup per
-  scenario. Nothing from 2719's example, so this ticket doesn't wait for
-  it.
+- **A bench stage**, a small game of its own that `shuyi bench` can run
+  (a tool program over `GameTools`): a 256 × 256 map made in code, the
+  fixture kinds, a fixture commander, and a setup per scenario. A start
+  option names the scenario's checked-in `CommandRecord`, which the stage
+  feeds to `RtsSim` step by step. Nothing from 2719's example, so this
+  ticket doesn't need it.
 - **The four scenarios** as `.bench.ron` files (3008's format), each
-  playing a checked-in `CommandRecord`:
+  naming its record:
   - `rts-march-1k`: one player's 1 000 units ordered in 10 groups to the
     far side, measured over every step until they arrive;
   - `rts-battle-1k`: two computer players with 500 units each, from the
     first contact for 1 800 steps;
   - `rts-battle-5k`: the same with 2 500 each;
   - `rts-ai-think`: four computer players, 250 units each.
-- **What 3008's format needs**, added here if missing (a version bump
-  with defaults):
+- **What 3008's format lacks**, two fields added to `Scenario` with
+  `#[serde(default)]`, so today's scenario files still load:
   - `targets`: the profiles a scenario is checked against
     (`rts-march-1k` and `rts-battle-1k` against `steam-deck` and
     `desktop` only, never `playdate`);
@@ -104,9 +119,11 @@ None.
 
 ## Implementation steps
 
-1. Write the bench stage and record the four `CommandRecord`s.
-2. Add `targets` and `gate` to 3008's scenario format, if missing.
-3. Write the four `.bench.ron` files and the `rts-ai-think` check.
+1. Add `targets` and `gate` to 3008's scenario format.
+2. Write the bench stage with `rts-march-1k` alone, and gate it before
+   the battles are written.
+3. Record the other three `CommandRecord`s, and write their `.bench.ron`
+   files and the `rts-ai-think` check.
 4. Run `shuyi bench` in CI and tune until the gated scenarios pass.
 5. Set the `needs`, or add to 3017. Run on the Deck, or add to 3013.
 6. Write the README's numbers.
@@ -117,6 +134,8 @@ None.
       against `steam-deck` in CI.
 - [ ] `rts-battle-5k`'s numbers appear in the CI table and don't fail
       the job.
+- [ ] A scenario file without `targets` and `gate` loads and is gated as
+      before (unit test).
 - [ ] `rts-ai-think` fails on a fixture commander set to use more units
       than its budget, and passes on the real one.
 - [ ] Two CI runs on one commit give the same instruction counts (3008's

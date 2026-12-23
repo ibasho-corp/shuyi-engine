@@ -51,6 +51,21 @@ to build. The retro of PRs #838–#941 (2026-12-14, its 2.4) asked for a
 prebuilt binary, rebuilt only when the guard's sources change, that
 falls back to the last good binary when a change doesn't build.
 
+**The watchdog costs the rest.** The table's last row is about 70 ms over
+the binary alone. The script finds its root with `$(…)` and `dirname`,
+starts the guard in the background, and starts a subshell that runs `sleep
+1` in a loop, each a new process in Git Bash; the last `sleep` outlives the
+guard by up to a second. The guard waits only on its input, git and `gh`,
+so a thread inside it can hold the same limit with no process at all.
+
+**A shell that dies lets the command run.** The script turns every ending
+of the guard into 0 or 2, but not its own: a harness reads any other code
+as a non-blocking error. The transcripts of 2026-12-14 to 12-20 hold 12
+such errors of this hook (exit 66 four times, 1 four times, 45 three times,
+126 once; counted by the audit of 2026-12-22). Some are `sh` itself failing
+to start, which no change here mends; the cause of the 45s and 66s isn't
+known. Fewer processes per call give fewer chances of it.
+
 A shell-side fingerprint of the sources costs too much on Windows:
 `find … | sort | xargs cat | cksum` over the guard's files took about
 100 ms in Git Bash, half the saving, because each program is a new
@@ -66,6 +81,17 @@ hook), and that mode keeps working unchanged: neither needs anything
 from this ticket, in either order.
 
 **Either order with 4015:** if 4015 is done, reuse its direct exec of a fresh recorded executable (`run_in_game_program`); if not, 4015 may reuse this ticket's prebuilt-binary pattern.
+
+**Either order with 4281:** if 4281 is done, keep its trap (every ending
+but a decided 0 or 2 is 2), its end of the guard's children at the limit,
+and their tests on every path of the rewritten script (on the fast path,
+where the limit is the guard's own thread, that thread ends them); if not,
+4281 adds them to whatever script it finds.
+
+Amended 2026-12-22 (audit): on the fast path the script starts only the
+guard, whose own thread holds the time limit; the false claim that the PR
+hooks run only on PR steps is corrected; and Codex on Windows is checked
+first.
 
 ## Nick input
 
@@ -134,19 +160,35 @@ None.
   deleted under it. `rm -f` errors are ignored (Windows refuses to delete a
   running program), and the old copies are found with `find good -name
   'shuyi-guard-*' -mmin +10` on the slow path only.
-- **The fast path runs no cargo:** a fresh install answers with only
-  `sh`'s own tests, `read` of `good/current`, and the binary.
+- **The fast path starts one program, the guard.** A fresh install answers
+  with only `sh`'s own tests, `read` of `good/current`, and the binary:
+  - the root comes from the shell's own expansion of `$0` (`${0%/*}/..`,
+    and `..` when `$0` has no `/`), with no `$(…)` and no `dirname`. Only
+    the slow path needs it absolute;
+  - the binary runs in the foreground on the hook's own input: no
+    background job, no subshell, no `sleep`, no stamp file;
+  - never `exec`: the script keeps its `case` on the exit code, so a copy
+    that can't start (126, 127) or a guard that crashes is still refused.
+- **The time limit moves into the guard.** `main()` starts a thread that,
+  after `SHUYI_GUARD_SECONDS` (240 by default), prints the script's
+  message for 124 on stderr and exits 2. The shell's watchdog stays where
+  the guard may be older or cargo runs: the slow path, and a game's mode.
+- **The header says what is true:** the hook fails closed once `sh` has
+  started. A shell that can't start is the harness's to handle, and the
+  pre-push hook still refuses a forced push.
 - **Worktrees:** `<root>` is the script's own checkout. Claude Code runs
   the main checkout's script for a session in any worktree
   (`$CLAUDE_PROJECT_DIR`; seen on 2026-12-21, a worktree with no
   `target/guard`), so one binary answers for them all there. Codex and
   Cursor run each worktree's own, which it builds once.
-- **The three harness entries stay as they are** (`.claude/settings.json`,
-  `.codex/config.toml`, `.cursor/hooks.json`). A worktree's settings can be
+- **The guard's three harness entries stay as they are**
+  (`.claude/settings.json`, `.codex/config.toml`, `.cursor/hooks.json`). A worktree's settings can be
   newer than the main checkout's script, which only a pull moves: an entry
   with a new flag would reach an old script, which would run the flag as a
   program and refuse every shell command. With today's words, an old script
-  runs them with cargo, and a new one answers from the binary.
+  runs them with cargo, and a new one answers from the binary. One
+  exception: if Codex on Windows doesn't run its command (step 1), its
+  entry may gain one more key with a Windows command.
 - The `run-gates` skill's `reference/hooks.md` sentence "which refuses the command too
   when the guard can't build or run" becomes that a guard that doesn't
   build answers with the last good build, and that with none the command
@@ -161,20 +203,46 @@ None.
 **Out (do not do):**
 - A game's hook and its install line: 3765 and crew#3719.
 - How the guard reads commands: 3956.
-- Making the watchdog cheaper. Its subshell is most of the 130 ms
-  left, and a guard that hangs must still be stopped before the
-  harness's timeout lets the command run.
-- `cargo xtask pr-size --hook` and `pr-title --hook`, which also run
-  through cargo: they run only on `git commit`, `git push` and `gh pr`
-  calls, not on every call.
+- The ten `pr-size --hook` and `pr-title --hook` entries of
+  `.claude/settings.json`, which start `cargo xtask-process`. They run on
+  more than PR steps: their `if` rules also fire on a command Claude Code
+  can't analyze, such as one with a `$VAR` or a `$(…)` (`pr_step`'s doc
+  comment, `crates/xtask/src/pr_size/command.rs`). So such a call may still
+  start up to five of them, or two if the harness merges entries with the
+  same command. How many start isn't measured, and joining them in one is
+  a ticket of its own. What the audit found for that ticket (counted from
+  transcripts): `git add && git commit && git push && gh pr create`
+  matches three entries, and since 2026-12-16, 96 calls got 164 copies of
+  the `pr-size` paragraph, 68 of them redundant. One run per call must
+  give one answer, with a test that counts starts: 0 for `echo $HOME`, a
+  here-doc and a loop, exactly 1 for the four-step line. Today the hook's
+  own `cargo xtask-process` run is what keeps the main checkout's
+  `target/process/debug/xtask` current. A hook that stops calling cargo
+  must say who rebuilds it, since `pr-title` denies a command and an old
+  binary could refuse a good title. It can't claim an end to the 180 s
+  timeouts: all 43 recorded date from before 3963's light build.
+- Teaching the check of hook commands a new Codex key, if step 1 adds
+  one: add a line to 3971's ticket, whose check reads each `command` of
+  `.codex/config.toml` as bash.
 
 ## Implementation steps
 
-1. `scripts/guard-hook.sh`: read the `cargo run` words and `--sources`; the
-   source list; the freshness test; the build, install and fallback;
-   keep the watchdog around both the build and the run.
-2. Nothing in the three harness entries.
-3. `crates/guard/tests/hook.rs`: the tests below, each in a temporary
+1. Find out whether the guard runs in Codex on Windows at all. Its command
+   (`.codex/config.toml:29`) is POSIX text with `$(git rev-parse
+   --show-toplevel)`, and which shell Codex runs it in on Windows isn't
+   known. In a trusted Codex session on Windows, `git stash pop` must be
+   refused. Write the shell and the result in the notes. If it isn't
+   refused, add a Windows command under one more key (said to be
+   `command_windows`: read Codex's documentation first). What goes
+   unchecked without it: the stash rules, the hard reset, the forced
+   clean and `--no-verify`; a plain forced push is still refused by
+   `scripts/git-hooks/pre-push`.
+2. `scripts/guard-hook.sh`: read the `cargo run` words and `--sources`; the
+   source list; the freshness test; the fast path; the build, install and
+   fallback, with the watchdog around both the build and the run there.
+3. `crates/guard/src/main.rs`: the limit's thread. Nothing in the three
+   harness entries but step 1's key, if needed.
+4. `crates/guard/tests/hook.rs`: the tests below, each in a temporary
    root (`common::scratch`) holding a copy of `scripts/guard-hook.sh`,
    so no test writes the real `target/guard`. The fast-path and
    fallback tests install the test's own guard
@@ -190,23 +258,33 @@ None.
    once on a stale source, so both build and install while the other
    may be running a copy, and asserts both answer and `current` names
    an existing copy.
-4. `run-gates`' `reference/hooks.md` and the script's header.
-5. Measure the four rows of the Context's table again, on Nick's
-   machine or the one the session runs on, and write them in the
-   completion notes with the machine.
+5. `run-gates`' `reference/hooks.md` and the script's header.
+6. Measure the four rows of the Context's table again, on Nick's
+   machine or the one the session runs on, with a fifth for the fast path
+   as built, and write them in the completion notes with the machine. The
+   audit's estimate for the fifth is 70–100 ms, not measured.
 
 ## Acceptance criteria
 
 - [ ] With a fresh install and `CARGO` a script that records each call,
       the hook, called with `.claude/settings.json`'s words, answers 2 for
       `git stash drop` and 0 for `echo hi`, and cargo is never called.
+- [ ] The script's fast path holds no `&` job, `$(…)`, `sleep` or
+      `dirname` (read in the review, and said in the notes).
+- [ ] On the fast path, each of these answers 2: a guard that hangs (its
+      input held open, `SHUYI_GUARD_SECONDS=1`), within 10 seconds; a
+      good copy that can't start; and a good copy that exits 3.
 - [ ] After a source file is touched, the next call rebuilds and
       installs a new copy, and `good/current` names it.
 - [ ] When the install can't replace `good/current`, the next call builds
       and installs again.
-- [ ] The harness entries are unchanged, and a test passes their words to
-      the script as it was before this ticket (a kept copy) and as it is
-      now: both answer 2 for `git stash drop` and 0 for `echo hi`.
+- [ ] The guard's harness entries are unchanged (but for Codex's Windows
+      key, if step 1 needed one), and a test passes their words to the
+      script as it was before this ticket (a kept copy) and as it is now:
+      both answer 2 for `git stash drop` and 0 for `echo hi`.
+- [ ] The notes say which shell Codex runs its hook in on Windows, and
+      that `git stash pop` is refused there. A test takes Codex's command
+      line from `.codex/config.toml` and runs it with a refused command.
 - [ ] A source touched while cargo builds (a `CARGO` script that
       touches it, then copies the test's guard into
       `target/guard/debug/` and exits 0) is newer than the installed
@@ -239,7 +317,8 @@ None.
 ## Tests required
 
 - Integration (`crates/guard/tests/hook.rs`): the fast path without
-  cargo; a rebuild after a touch; a failed install, tried again; a source edited during the build; the fallback to the
+  cargo; its three refusals (a hang, a copy that can't start, a crash); a
+  rebuild after a touch; a failed install, tried again; a source edited during the build; the fallback to the
   last good build;
   the refusal with none; two hooks at once; two installs interleaved
   (B's `current` then A's); the

@@ -37,6 +37,10 @@ completed:
   a fixture; a follow-up may make it one if another game wants it, and
   3605's completion notes say whether).
 
+Amended 2026-12-22 (audit): the pictures are checked on a contact sheet
+and a test map, as delve has no screens yet; the battle snapshots are
+3605's.
+
 ## Nick input
 
 None. (Nick signed off the look in 3601's design.)
@@ -52,15 +56,18 @@ None. (Nick signed off the look in 3601's design.)
   `art/`, writes `files/pictures/*.png`, and fails on a character not in
   the legend, a ragged row, or a size other than the one its kind needs.
   CI's delve test checks the PNG files equal what the tool makes (no drift).
+  It writes a contact sheet too, for review: every corridor piece per
+  look, every monster, every place.
 - **The corridor:** for each look the design names (the fixed floor's
   and each deeper floor's), every slot piece 2743's skin asks for at
   depths 0–3, left, centre and right: walls, doors (shut and open), the
   floor and ceiling, and the specials the design uses (stairs up and
   down, a dark cell, a chest). 2743's missing-pieces check passes with
-  no missing piece.
+  no missing piece. `mirror: true` may serve the right side.
 - **Monsters:** one picture from the front per monster the design lists,
-  at the size 2749's battle screen shows; an "unknown" silhouette per
-  kind of shape.
+  at the size 3601's look section gives (if it gives none, choose one
+  that fits the 400 × 240 frame, and add it to the design); an
+  "unknown" silhouette per kind of shape.
 - **The town:** a picture per place (inn, shop, temple, hall) behind its
   menu.
 - **Others in the corridor:** a small figure the view shows for another
@@ -69,10 +76,12 @@ None. (Nick signed off the look in 3601's design.)
 - **The one-bit look**, if 3601 says delve goes to the Playdate: each
   picture's one-bit form, as snake's `palette@onebit.ron` does for
   colours.
-- `frame-png` snapshots of a corridor at each look and a battle with
-  each floor's monsters, for review.
+- A snapshot per look of 2743's `PictureSkin` painted on a small test map,
+  for review.
 
 **Out (do not do):**
+- Snapshots of delve's own screens, a battle with each floor's monsters
+  among them (3605 does them).
 - An engine format for text pictures (above).
 - Animation beyond 2743's steps and turns (its `CrawlMotion`).
 - Third-party art of any license.
@@ -83,11 +92,11 @@ generated and not counted).
 
 ## Implementation steps
 
-1. Read 3601's look section, 2743's `crawlskin` format and its slot
-   sizes, 2749's enemy picture size.
-2. Write the tool and its tests.
-3. Draw the fixed floor's look first and check it in the game's frame
-   (`frame-png`), then the others, the monsters and the town.
+1. Read 3601's look section, and 2743's `crawlskin` format and its slot
+   sizes.
+2. Write the tool and its tests, with the contact sheet.
+3. Draw the fixed floor's look first and check it as `PictureSkin` paints
+   it on the test map, then the others, the monsters and the town.
 4. Snapshots; the README's "Pictures" section (how to change one).
 
 ## Acceptance criteria
@@ -96,8 +105,8 @@ generated and not counted).
 - [ ] Every monster and place in the design has its picture.
 - [ ] The tool refuses a bad source with its file and line; CI fails a
       PNG that differs from its source.
-- [ ] Snapshots of each look and each floor's battle exist, and a
-      reviewer finds nothing copied from another game.
+- [ ] A snapshot of each look on the test map and the contact sheet exist,
+      and a reviewer finds nothing in them copied from another game.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not (2871).
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not.
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
@@ -106,6 +115,6 @@ generated and not counted).
 ## Tests required
 
 - Unit: the tool's refusals; a source to PNG round trip.
-- Snapshot: `frame-png` of each look and battle.
+- Snapshot: `PictureSkin` on the test map, one per look.
 
 ## Completion notes

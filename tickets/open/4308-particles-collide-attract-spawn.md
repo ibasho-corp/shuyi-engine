@@ -27,6 +27,9 @@ that land), Impact Effects.
 cannot collide. Its Out leaves attractors and sub-emitters to a
 follow-up, and names none.
 
+Amended 2026-12-22 (audit): the wind is an either-order clause with 4313,
+and the stateful kind gets an ADR that amends ADR-0004 §3.
+
 ## Nick input
 
 None.
@@ -39,10 +42,17 @@ None.
   stays the default.
 - `collide: Tiles | Shapes` with bounce, friction and die-on-hit,
   through 2124's queries over 1122's `TileCollision`.
-- `fields: [Attractor, Vortex, Drag, Turbulence(seed)]` and 4313's wind.
+- `fields: [Attractor, Vortex, Drag, Turbulence(seed)]`.
+- **Either order with 4313:** if 4313 is done, a stateful particle reads
+  the wind at its own place on each step, as one more field; if not,
+  nothing to do (4313 wires it).
 - `on_death` and `on_hit`: a named emitter spawned at the particle's
   place.
 - Look-only unless a game puts the emitter in its rules.
+- A new ADR amends ADR-0004 §3 ("never stored one by one"): the pure kind
+  stays the rule and the default, and a stateful emitter is the
+  exception, in the state hash only when a game puts it in its rules.
+  `frame-png` at a step plays the steps before it for such an emitter.
 
 **Out (do not do):**
 - particles on the GPU (4141);
@@ -58,7 +68,7 @@ None.
    the shipped one wins.
 2. Add the stateful kind and its step.
 3. Add collision, then fields, then sub-emitters.
-4. Extend the particles page.
+4. Write the ADR and extend the particles page.
 
 ## Acceptance criteria
 
@@ -68,6 +78,9 @@ None.
   speed clamp.
 - [ ] A sub-emitter fires once per death, never more.
 - [ ] One seed gives the same particles on wasm32.
+- [ ] `frame-png` at a step shows a stateful emitter as a run stepped to
+  that step does.
+- [ ] The ADR that amends ADR-0004 §3 is in `docs/adr/`.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).

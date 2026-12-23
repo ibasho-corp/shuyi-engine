@@ -30,8 +30,9 @@ one browser engine: Chromium.
   `every_apt_update_lets_the_install_run_after_it_fails` fails any
   `--with-deps` in a workflow or script.
 - `tools/web-check/check.py` launches only
-  `playwright.chromium.launch(args=CHROMIUM_ARGS)` (line 380). Its modes
-  are `boot`, `capture`, `fixtures` and `frame` (3505).
+  `playwright.chromium.launch(args=CHROMIUM_ARGS)` (line 567). Its modes
+  are `boot`, `capture`, `fixtures`, `frame` (3505) and `js-tests` (3598,
+  the shell's own JS tests, which `web-render` runs on `crates/cli/web`).
 - **From 2093 (done):** the cold rules' browser replay
   (`browser_smoke.py`) left the engine with the other research scripts
   ([`shuyi-engine-research`](https://github.com/ibasho-corp/shuyi-engine-research)),
@@ -70,6 +71,10 @@ package ecosystem.
 Source: the blind-spot audit of 2026-11-22, candidate 76, checked
 against the files above for this ticket.
 
+Amended 2026-12-22 (audit): each browser also runs the shell's JS tests,
+coverage stays Chromium's, and 4261's split of the sound jobs has a
+clause.
+
 ## Nick input
 
 None.
@@ -80,7 +85,8 @@ None.
 - `check.py --browser chromium|firefox|webkit` (Chromium unless given),
   for every mode. Each browser starts with what it needs to draw WebGL
   without a GPU, written as a constant beside `CHROMIUM_ARGS` with a
-  comment saying why.
+  comment saying why. Coverage stays Chromium's alone: it is measured over
+  the DevTools protocol, which Firefox and WebKit don't have.
 - A new CI job, `web-browsers`, with a matrix of `firefox` and `webkit`.
   It runs the same page checks `web-render` runs on the pages
   `web-render` built, without building them again. It is in
@@ -144,6 +150,11 @@ and fails its copy without the plugin, as `web-render` does; if not,
 nothing to do (3229's `lose` mode takes the `--browser` this ticket
 adds, and runs in `web-browsers` beside the other modes).
 
+**Either order with 4261:** if 4261 is done, the Firefox recording goes in
+`sound-parity-browser` and its folder in that job's artifact, and
+`retry.py` is gone; if not, the step goes in `sound-parity` as step 9
+says.
+
 **Estimated size:** about 1,500 lines (code 800, tests 300, docs 400).
 
 **Split:** past 900 lines, split off steps 7–10 (the web sound in
@@ -161,6 +172,9 @@ Firefox) into a new ticket that names this one.
    start without a gesture. Each option gets a comment saying why. The
    first line printed names the browser and its version, as the
    Chromium line does now. Update the module's docstring.
+   `js_tests` calls `start_coverage` on every run, and it opens a CDP
+   session that only Chromium has: with another browser, `js_tests` only
+   reads the console, and `boot` takes no coverage.
 2. **Known differences.** Add `BROWSER_GAPS: dict[tuple[str, str], str]`
    beside `ALLOWED_CONSOLE_ERRORS`: the key is the browser and the
    check (`boot <page>`, `capture <page>`, `frame`, …), the value the
@@ -189,6 +203,8 @@ Firefox) into a new ticket that names this one.
    `web-pages`, and runs with
    `--browser ${{ matrix.browser }}`:
    - `check.py fixtures`;
+   - `check.py js-tests crates/cli/web` (from the checkout, not from
+     `web-pages`);
    - `check.py boot` on every example page;
    - the copy without `var register_plugin;`, which must fail;
    - `check.py frame` on Hello, Grid and the copy that takes no focus on
@@ -226,9 +242,10 @@ Firefox) into a new ticket that names this one.
    `browser-firefox`.
 9. **The workflow.** In `sound-parity.yml`, install `chromium firefox`,
    and add a step after "Record the web backend on its real loader"
-   that records the quad-snd page in Firefox. `retry.py`'s `HERE` needs
-   no Firefox: its timings are not judged. The port-ready step checks
-   `browser-firefox` too.
+   that records the same web page (`target/sound-parity-page`) in
+   Firefox. `retry.py`'s `HERE` needs no Firefox: its timings are not
+   judged. The port-ready step checks `browser-firefox` too. (4261's
+   clause in the Scope says where this goes if it landed first.)
 10. **The sound's tests.** In `crates/xtask/src/sound_parity/tests.rs`,
     an `Untimed` platform's matrix: its capture and parity cells are
     mandatory and judged, a missing recording fails it, and its timing
@@ -258,6 +275,9 @@ Firefox) into a new ticket that names this one.
 - [ ] The `web-browsers` job runs on a PR that changes code, in two
       cells, `firefox` and `webkit`, on the pages `web-render` built, and
       `ci-result` fails when either cell fails.
+- [ ] In each cell `check.py js-tests crates/cli/web` passes, or is in
+      `BROWSER_GAPS` with its bug ticket; in Chromium it still writes its
+      coverage.
 - [ ] In each cell: every example page boots, the page without `var
       register_plugin;` fails, the frame check passes on Hello, Grid and
       fails on its copy, the packed export boots, both capture plans

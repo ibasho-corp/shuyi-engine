@@ -7,7 +7,7 @@ tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
-blocked_by: ["2774", "2502", "2503", "1122", "3424"]
+blocked_by: ["2774", "2502", "2503", "3610", "3424"]
 nick_input: none
 completed:
 ---
@@ -35,6 +35,11 @@ Kinds of game that use it: any top-down free-moving game for two to
 four local players (arena, racing seen from above, co-op shooters), and
 platformers through `stage-side-view` (the clause with 1127 below).
 
+The stage it extends, `stage-top-down`, is 3610's. The sprint of
+2026-12-15 moved it there from 1122.
+
+Amended 2026-12-22 (audit): it is blocked by 3610, which builds the `stage-top-down` part, in place of 1122.
+
 ## Nick input
 
 None. Unparking is Nick's call, as for every parked ticket.
@@ -59,13 +64,15 @@ None. Unparking is Nick's call, as for every parked ticket.
 - **The part** `local-players-split` in the built-in template
   (`templates/shuyi-default/template.ron`, its files in
   `templates/shuyi-default/local-players/split/`), with `when`
-  holding for `split-screen` on a `stage-top-down` stage (1122, 2503):
+  holding for `split-screen` on a `stage-top-down` stage (3610, 2503).
+  Copy the rest of the `when` from 3610's part as it landed, its `time`
+  answer among it:
   - the stage's input read per seat (`FrameInput::seat`), seats under
     `JoinOnPress` with `join` and `leave` actions in the keymap, and a
     `split_keyboard` (WASD and the arrows);
   - the stage's layers through `SplitScreen::layers`, each camera
     following its seat's mover, a HUD line per view, and the listeners
-    (2387);
+    (2387). They take the place of the stage's own single view;
   - the options screen's split layout rows (2385);
   - `GameControls::with_seats(1, 4)` and a `min_view`;
   - a Harness test in the new game: two pads join and each moves its
@@ -93,7 +100,7 @@ None. Unparking is Nick's call, as for every parked ticket.
 ## Implementation steps
 
 1. Read 2501's `template.ron` format, 2502's questions, 2503's stage
-   parts, 1122's `stage-top-down` part and `examples/couch-gems`
+   parts, 3610's `stage-top-down` part and `examples/couch-gems`
    (2774).
 2. Add the concern to the catalog.
 3. Write the two parts from the example's code, with their tests.
@@ -104,7 +111,8 @@ None. Unparking is Nick's call, as for every parked ticket.
 ## Acceptance criteria
 
 - [ ] `shuyi new demo --perspective top-down --local-players
-      split-screen --no-input` writes a game whose `cargo test` passes,
+      split-screen --no-input` (with the `time` answer 3610's stage needs,
+      if it isn't the default) writes a game whose `cargo test` passes,
       including its two-pad Harness test.
 - [ ] The same with `--local-players shared-screen` passes its own
       test.

@@ -1,6 +1,6 @@
 ---
 id: "3908"
-title: "The sound matrix runs only when sound can change, and sound-give-up fails only on what giving up breaks"
+title: "The sound matrix runs only when sound can change"
 type: infra
 milestone: "Engine: in-house platform"
 tier: 2
@@ -45,30 +45,21 @@ the 30 would skip them.
 not about sound. The wasted cost is agent sessions as well as runner
 minutes.
 
-**`sound-give-up` fails on what giving up doesn't touch.** Its step "What
-is left passes its checks" (`ci.yml`, about line 1096) runs `cargo test -p
-shuyi-app -p xtask`, the lint of the real `tickets/` and roadmap
-included, which `xtask-tests` runs on the same commit. Runs 47284844676
-(`main`) and 47313479479 failed there on
-`tickets::tests::real_repo_tickets_pass`, nothing of the sound chain.
-Giving up never edits `tickets/`, `docs/ROADMAP.md` or
-`docs/decisions.md`.
-
 **The `changes.yml` header.** 4243 made `scripts/install-rust.sh`,
 `scripts/install-tool.sh` and `scripts/sha256.sh` `macos` paths, and left
 the header alone: `changes.yml` is a `sound` path, so changing it would
 have taken the macOS leg that PR needed. The rules below end that trap, so
 4244, which was to fix the header, was folded in here.
 
-**Either order with 4201:** if 4201 is done, the narrowed `sound` output still gates the sound jobs and they need no `builds:` row; if not, nothing to do (4201 leaves `sound` alone).
-
 **From 4202 (done):** keep `ports: false` on pull requests (`ci.yml`'s `sound-parity` call). `cargo xtask check-workflows`' rule 6 (ADR-0239) holds a pull request to one macOS runner whatever the filter.
 
 **Either order with 4206:** if 4206 is done, the sound jobs' chain counts in its critical-path ceiling as it is; if not, nothing to do.
 
-**Either order with 4222:** if 4222 is done, narrow the filter of the sound jobs 4222 left; if not, nothing to do (4222 starts from this ticket's filter, and gives the Linux leg no `needs`).
+**Either order with 4222:** if 4222 is done, narrow the filter of the sound jobs 4222 left; if not, nothing to do (4222 starts from this ticket's filter).
 
-**From 3079 (done):** the give-up chain is gone with its footprint and CI's `sound-give-up` job: leave out `sound_chain`, the `sound-give-up` step and the `footprint.ron` edits, and do the rest.
+**From 3079 (done):** quad-snd is gone, with the chain that could give the in-house sound up, its `footprint.ron` and CI's `sound-give-up` job. The sound's outside crates are now `cpal` (`crates/sound-out`) and `claxon` (`crates/sound`).
+
+Amended 2026-12-22 (audit): the parts about the give-up chain are gone, and the lock check no longer starts from `quad-snd`, which `Cargo.lock` doesn't have.
 
 ## Nick input
 
@@ -81,49 +72,42 @@ None.
   `backend.rs`, `crates/app/Cargo.toml`, the root `Cargo.toml` and
   `scripts/setup-linux.sh` set `sound` only when a changed line that is
   not a comment names sound (`audio`, `sound`, `voice`), a sound library
-  (`quad-snd`, `cpal`, `alsa`, `pulse` and the like) or a build profile.
+  (`cpal`, `claxon`, `alsa`, `pulse` and the like) or a build profile.
   One function holds it, for all of them. For `lib.rs` it reads the hunk's
   three context lines too: an attribute added above
-  `pub use crate::audio::Chosen as SoundProbeBackend` (line 259) or `mod
-  audio;` (line 188) names no sound word itself.
+  `pub use crate::audio::in_house::InHouse as SoundProbeBackend` (line
+  259) or `mod audio;` (line 188) names no sound word itself.
 - **`Cargo.lock`** counts only when a package in the closure of the sound
   crates changed its version or source. A script,
   `tools/sound-parity/lock_closure.py`, walks both locks from
-  `shuyi-sound`, `shuyi-sound-out`, `quad-snd`, `macroquad` and
-  `miniquad`, and prints `true` or `false`.
+  `shuyi-sound`, `shuyi-sound-out`, `macroquad` and `miniquad`, and prints
+  `true` or `false`.
 - `rust-toolchain.toml` still counts. `crates/cli/web/*.md` no longer
   does.
-- **`footprint.ron` and `crates/xtask/src/sound_parity/give_up.rs`** no
-  longer set `sound`. A new output, `sound_chain`, is true for them and
-  whenever `sound` is, and `sound-give-up` runs on it.
-- **`sound-give-up`** passes `--skip real_repo_tickets_pass` to xtask's
-  tests, with a comment saying why.
 - `changes.yml`'s header says the new rules, and its `macos` paragraph
   names the three scripts of 4243 and why.
-- `footprint.ron` covers the new lines.
 
 **Out (do not do):**
-- The Linux leg recording beside the others, and the gate's length or
-  shape: 4222.
+- The Linux and browser recordings beside the others: 4261. The gate's
+  length or shape: 4222.
 - The gate's limits: 4222.
-- Which jobs other crates' changes start: 4201.
+- Which jobs a change to xtask alone skips: 4201.
 - Fewer cells or a looser limit (`AGENTS.md`, rule 6). A push to `main`
   is filtered as a pull request is, as now.
 
-**Estimated size:** about 400 lines (scripts 150, tests 180, docs 70).
+**Estimated size:** about 300 lines (scripts 110, tests 140, docs 50).
 
 ## Implementation steps
 
-1. `scripts/ci-changes.sh`: the shared files' function, `sound_chain`,
-   and the `Cargo.lock` call. `crates/xtask/src/gates.rs`'s `classify`
+1. `scripts/ci-changes.sh`: the shared files' function and the
+   `Cargo.lock` call. `crates/xtask/src/gates.rs`'s `classify`
    reads this script's `case "$path"` arms, so keep the paths in arms and
    the reading of lines outside them. `scripts/ci-reuse.sh` reads
    `ci_classify` too.
 2. `lock_closure.py` and its test: a bump inside the closure, one outside,
    a package added, one removed, a root missing from the lock (it fails
-   loudly).
-3. `ci.yml`'s `sound-give-up`, `changes.yml`'s output and header, and
-   `footprint.ron`. Run `cargo xtask sound-parity give-up`.
+   loudly), and the repository's own `Cargo.lock`, which has every root.
+3. `changes.yml`'s header.
 4. The replay: run the old and the new classifier over each merged PR's
    diff of #1037 to #1109, and keep the file lists that matter as the
    test's fixture.
@@ -138,15 +122,11 @@ None.
       the classifier).
 - [ ] A bump of `cpal`, `claxon` or `miniquad` in `Cargo.lock` sets
       `sound`. An attribute alone above `SoundProbeBackend` sets it.
-- [ ] A change to `footprint.ron` alone runs `sound-give-up` and not the
-      matrix.
-- [ ] `sound-give-up` doesn't fail on a ticket or roadmap lint.
 - [ ] The notes say, for the PRs of 3945, 2430, 3511, 3980, 3513, 4231
       and 4236, whether the matrix would still start, and why.
 - [ ] `check-workflows`' rule 6 still holds a PR to one macOS runner.
 - [ ] The header's `macos` paragraph names each script of the `macos`
       rule in `scripts/ci-changes.sh`.
-- [ ] `cargo xtask sound-parity give-up` passes.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).

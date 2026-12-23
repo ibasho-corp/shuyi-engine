@@ -25,6 +25,8 @@ after 2711) and the ARPG chain (2757). Weapons (a rifle, a shotgun's
 spread, a sidearm) and a boss's attack patterns are all emitters. 2738's
 vertical shooter reuses this (its note says so).
 
+Amended 2026-12-22 (audit): a shot ends on what it hits.
+
 ## Nick input
 
 `None.`
@@ -36,6 +38,16 @@ vertical shooter reuses this (its note says so).
   left, a 2185 `Hitbox`), `step_shots(&mut Vec<Shot>, &TileCollision)
   -> Vec<ShotEvent>` moving each shot through 1122's tile collision and
   ending it at a wall or when its steps run out.
+- **A shot ends on what it hits.** Each shot is one 2185 strike, so it
+  hurts a target once. `Shot` gains `pierce: u16`, the targets it goes
+  through before it ends (default 0: it ends on the first). A function
+  takes the step's `HitEvent`s and ends each shot that has hit
+  `pierce + 1` targets, with a `ShotEvent` naming the last. `step_shots`
+  hands `resolve` boxes along the shot's path of the step, all of one
+  strike, so a fast shot skips no hurtbox. 2185's `resolve` orders events
+  by id, not by distance: when one step's path reaches more targets than
+  the shot may take, the worker keeps the nearest along the path, and the
+  others are neither hurt nor remembered.
 - Emitter patterns from `Angle` and `Fx`: aimed, spread (n over an arc),
   ring (n), spiral (a turn a step), burst (n with a cooldown).
 - The `.volley.ron` asset kind in `crates/assets` (ADR-0007: RON is the
@@ -48,7 +60,7 @@ vertical shooter reuses this (its note says so).
 - Homing, physics bodies, lasers and segment casts (2124).
 - Particles (2103). Sounds (played by the game from events).
 
-**Estimated size:** about 1,100 lines (code 450, tests 450, docs 200).
+**Estimated size:** about 1,250 lines (code 510, tests 540, docs 200).
 
 **Split:** past 1,000 lines, split off the asset kind and its hot reload into a new ticket.
 
@@ -63,6 +75,9 @@ vertical shooter reuses this (its note says so).
 
 - [ ] A ring of 8 fires at exactly 45-degree `Angle` steps.
 - [ ] A shot never passes a one-tile wall at any speed up to 8 pixels a step (property test).
+- [ ] A shot with `pierce: 0` hurts the first of two enemies in line and
+      ends; with `pierce: 1` it hurts both.
+- [ ] A shot at 8 pixels a step doesn't skip a hurtbox 4 pixels wide.
 - [ ] Changing a `.volley.ron` while the game runs changes the next volley (hot-reload test).
 - [ ] The golden table has the `volley: ron` row, checked on wasm32.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.

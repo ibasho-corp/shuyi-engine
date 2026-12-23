@@ -31,6 +31,9 @@ MOBAs, twin-stick shooters, action roguelites, platformers' abilities
 It builds on 2756 (hitboxes, strikes, `ActionMath`) and 2750
 (`abilities.ron`, `Known`, costs from pools).
 
+Amended 2026-12-22 (audit): this ticket adds the dependency on `shuyi-rpg`,
+which 2756 left out.
+
 ## Nick input
 
 None.
@@ -60,6 +63,10 @@ None.
   (an event says why, for the HUD).
 - **Projectiles** as arena entities, stepped in the tick, in id order.
 - The golden fixture of the format gains rows with the new fields.
+- **The dependency on `shuyi-rpg`:** 2756 made `shuyi-action` without
+  it. This ticket adds `shuyi-rpg` (for 2750's `AbilityDefs`) to
+  `crates/action/Cargo.toml`, its edge in `tools/layers.ron`, and
+  `shuyi-rpg` to the `action-rpg` answer in `docs/modules.ron`.
 
 **Out (do not do):**
 - what skills do: the game's;

@@ -31,6 +31,16 @@ check them against Joar Jakobsson's talks on Rain World's animation, and
 write what differs in the Completion notes. Copy nothing from the game:
 no names, creatures, art, or numbers taken from its files.
 
+A `Distance` error can grow: with Verlet integration a correction carries
+on as velocity. Two equal points of rest length L, stretched by 8 px,
+stiffness 0.5, one iteration, no damping: after each step the gap is
+L + 4, L, then L − 2, so the error goes from 0 to 2 px. The criteria
+below ask for what does hold.
+
+Amended 2026-12-22 (audit): `Distance` has the ADR's `stiffness`, and
+"errors never grow", which is false, became two properties and one
+hand-worked test.
+
 ## Nick input
 
 None.
@@ -57,7 +67,8 @@ None.
 - **`Body`** (ADR-0010 §2):
   - points with a position, a previous position, a radius and an
     inverse mass;
-  - the rules `Distance` (with its rope form), `Bend` and `Pin`;
+  - the rules `Distance` (with its `stiffness` and its rope form), `Bend`
+    and `Pin`;
   - `push(point, force)`;
   - `step(&mut self, level: &TileCollision)`: move, satisfy the rules
     `iterations` times in the order added, then collide each point as a
@@ -103,8 +114,18 @@ None.
 - [ ] A pinned point never moves, over random pushes (property test).
 - [ ] After `step`, no point's circle overlaps a solid tile, starting
       from any position outside solids (property test, 10,000 cases).
-- [ ] With no gravity or pushes, `Distance` errors never grow from one
-      step to the next (property test).
+- [ ] A body made at rest, touching no tile, with every rule satisfied
+      (each `Distance` length is the one the engine computes with
+      `FxVec2::length` for its two points), never moves with no gravity
+      or pushes (property test).
+- [ ] Two points under one `Distance` rule, started stretched by up to
+      its length, with no gravity or pushes and damping at or below a
+      stated factor, end within a stated error after a stated number of
+      steps (property test). The three numbers are measured and written
+      in the Completion notes.
+- [ ] The two points of the Context's example are at the hand-worked
+      positions after each of three steps, which pins the order: move,
+      then rules (unit test).
 - [ ] Two runs with the same pushes give the same hash list.
 - [ ] Each bad RON fixture gives an error naming the file and line.
 - [ ] `cargo xtask check-modules` passes.
@@ -112,8 +133,10 @@ None.
 
 ## Tests required
 
-- Property: pins, collision, constraint errors, determinism.
-- Unit: the hand-made bodies; the RON errors.
+- Property: pins, collision, a body at rest, a stretched pair settling,
+  determinism.
+- Unit: the hand-made bodies; the three hand-worked steps; the RON
+  errors.
 - Snapshot: the text dump of the rope after 120 steps.
 
 ## Completion notes

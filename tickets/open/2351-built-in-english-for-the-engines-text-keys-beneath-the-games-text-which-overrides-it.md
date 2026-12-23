@@ -40,6 +40,13 @@ Shuyi today (checked 2026-10-21):
   `keys.`, `text_box.`, `options.`, `key_bindings.`, `layout_picker.`,
   `profile.` or `name_entry.`, and 3275's overlays
   (`screens/run.rs`) add the seven keys of `pause.` and `over.`.
+- Three prefixes came later or were missed in that count (read from the
+  code, 2026-12-22): the level select's four `levels.*`
+  (`screens/levels.rs`), the dialogue preview's `preview.*`
+  (`dialogue/preview.rs` and `preview/view.rs`), and `crank.unfold`
+  (`CRANK_HINT`, `crates/ui/src/game.rs`), the one key with English of
+  its own in the code (`CRANK_HINT_ENGLISH`). A list of prefixes kept by
+  hand misses the next one too, so the test below finds an unknown one.
 - The engine has no words for them that a game can use.
   `Lang::text` (`crates/assets/src/lang.rs:229`) returns the bare key
   when the game's English lacks it, and `Ctx::text`
@@ -77,6 +84,10 @@ Why it matters:
 The engine's other languages are 2352 (parked, a question for Nick).
 This ticket is English only.
 
+Amended 2026-12-22 (audit): added the `levels.`, `preview.` and `crank.`
+keys, and a test that fails on an engine key with a prefix it doesn't
+know.
+
 ## Nick input
 
 None.
@@ -88,9 +99,12 @@ None.
   text in the shape of a game's `en/ui.ron` (`docs/formats.md`). It is
   not a new format: it is read with
   `shuyi_assets::lang::english_from_source`. It holds exactly the keys
-  the engine's own code names (87 today), **moved** from
-  `crates/ui/src/toy/en.ron` and the toy's `ENGLISH` array with the
-  same words, so the toy's snapshots stay the same.
+  the engine's own code names (as many as the test finds on the day),
+  **moved** from `crates/ui/src/toy/en.ron` and the toy's `ENGLISH` array
+  with the same words, so the toy's snapshots stay the same. The four
+  `levels.*` and the `preview.*` keys are in the toy's `en.ron` too;
+  `crank.unfold` takes `CRANK_HINT_ENGLISH`'s words, which stays for a
+  game that doesn't take the engine's English.
   `shuyi_ui::text::engine_english() -> BTreeMap<String, String>` reads
   it (`include_str!("../lang/en/ui.ron")` in `crates/ui/src/text.rs`;
   it works without `std`). If the file doesn't parse it panics with the
@@ -147,8 +161,8 @@ None.
   - hello-grid: `Hello::load_from`
     (`examples/hello-grid/src/lib.rs:180`) builds its `Lang` (line 222)
     with `with_engine_english(shuyi_ui::text::engine_english())`, and
-    `files/en.ron` drops each engine key whose words equal the engine's
-    (82 today). Its comments say which engine keys it keeps and why. It
+    `files/en.ron` drops each engine key whose words equal the engine's.
+    Its comments say which engine keys it keeps and why. It
     keeps its own words for `profile.title` ("Profiles") and
     `profile.question.delete`, which shows that a game's key wins;
   - the template (`templates/shuyi-default`). Every game it makes loads
@@ -158,14 +172,20 @@ None.
     `over.*` line equal to the engine's. The stages' `en.ron` hold no
     `keys.*`. `layout.arrows` stays: it names their keymap's layout
     (`files/keymap.ron`). This also gives a new game's first profile
-    its name, "Player 1".
+    its name, "Player 1". A game that lacks
+    `preview.note.no_scenes_drop` then shows the engine's drop note, so
+    `a_game_whose_text_lacks_the_drop_note_shows_the_folders`
+    (`crates/platform/src/basic/tests.rs`) changes to expect it.
 - **An ADR** (the next free number, `write-adr` skill): the engine's
   screens bring their own English beneath the game's; the game's key
   wins; the engine's keys are exactly those its code names; a game opts
   in with one call, since a `Lang` is the game's and `Ctx` has no
   globals; how this sits with ADR-0020 (labels are keys).
 - `docs/formats.md`, its **A language pack** bullet: one sentence on
-  `LangPackRon::with_engine_english`.
+  `LangPackRon::with_engine_english`. The skills that tell a game to
+  write the engine's keys (`skills/shuyi-screen`, the level select;
+  `skills/shuyi-dialogue`, the preview) say it need only write the ones
+  it words itself.
 - **Either order:**
   - **4163:** if 4163 is done, one function in `shuyi_assets::lang` reads
     a game's English and its packs: lay the engine's English beneath the
@@ -173,6 +193,16 @@ None.
   - **4083:** if 4083 is done, move the English of its title menu and
     credits here too. If not, nothing to
     do: 4083 then finds the engine's English and copies no text.
+  - **4588:** if 4588 is done, `examples/hello-grid/files/en.ron` has
+    `over.again`, `over.title` and `over.help`: drop those equal to the
+    engine's with the others. If not, nothing to do: 4588 then adds
+    none.
+  - **Either order with 3872:** if 3872 is done, a pack's entry for a
+    key the source lacks is listed as unused and refuses nothing, so the
+    test and the acceptance box that say the plain `from_files` and
+    `LangPackRon` refuse a pack's engine key ("no such key in English")
+    expect the key in `LangStatus::unused` instead. If not, nothing to do
+    (3872 changes that test).
   - **2511** (done): `BasicData::load` builds its `Lang` with
     `with_engine_english`, as the bullet above says.
   - **From 2226 (done)** (language tags and a source language the game
@@ -280,6 +310,9 @@ None.
   is the game's, so they are the game's keys and stay where they are.
 - Deleting the game's copies of the engine's keys: a game PR after its
   pin moves, if Nick's game wants the engine's words.
+- The tutorial's `levels.*` lines (`site/tutorial/06-levels` to
+  `10-ship`): its chapter 6 teaches a game to word the select itself, and
+  its try `menu-words` (`site/tutorial/tries.toml`) edits one of them.
 - Checking that a game's own code names only keys its English has
   (`check-text` counts literals; it doesn't resolve keys).
 
@@ -316,10 +349,15 @@ None.
 - [ ] `crates/ui/lang/en/ui.ron` holds exactly the text keys the
       engine's code names: the string literals that start with an
       engine prefix (`keys.`, `text_box.`, `options.`, `key_bindings.`,
-      `layout_picker.`, `profile.`, `name_entry.`, `pause.`, `over.`) in the non-test,
+      `layout_picker.`, `profile.`, `name_entry.`, `pause.`, `over.`,
+      `levels.`, `preview.`, `crank.`) in the non-test,
       non-toy code under `crates/ui/src`, leaving out comments,
       `#[cfg(test)]` items and literals with a `{` in them. No key
       missing, none extra (a test, both ways).
+- [ ] In the same code, a literal shaped like a text key (lower-case
+      words joined by dots) under no known prefix fails the test, which
+      names the file and the literal. A scratch source text with
+      `"newscreen.title"` shows it.
 - [ ] The toy's `en.ron` and `ENGLISH` hold none of the engine file's
       keys, every toy test passes, and no frame snapshot changes.
 - [ ] With `with_engine_english`, a key both have gives the game's text,
@@ -365,7 +403,11 @@ None.
   of its braces, as `check-keys` does (`settings.rs`'s test module
   builds `format!("options.value.{name}")`). It also skips a literal
   with a `{` in it. It checks the keys it found are exactly the keys of
-  `crates/ui/lang/en/ui.ron`. It is under `tests/`, so
+  `crates/ui/lang/en/ui.ron`. It also collects every other literal
+  shaped like a text key, `word.word` in lower case, and fails on one
+  that is neither under an engine prefix, nor a file's name by a known
+  extension (`en.ron`, `keymap.ron` in `basic.rs`), nor on a short list
+  of exceptions, each with its reason. It is under `tests/`, so
   `cargo xtask check-no-std` (which reads `src/`) doesn't see its
   `std::fs`.
 - Snapshot: the toy's and hello-grid's frame snapshots, unchanged.

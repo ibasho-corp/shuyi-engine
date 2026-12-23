@@ -35,6 +35,10 @@ resets a worktree.
 lint (`cargo run -p shuyi-cli -- lint`, `gates --fast`'s *engine lint*)
 for runs of spaces; this rule reads the same literals.
 
+The audit of 2026-12-22 proposes to close this ticket: its rule would
+ship in the lint games run, and 3578 now holds it as rule 2 of `cargo
+xtask check-strings`, with `mend.rs`'s hint and both fixtures.
+
 ## Nick input
 
 None.

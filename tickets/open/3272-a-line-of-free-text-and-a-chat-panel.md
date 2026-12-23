@@ -6,7 +6,7 @@ milestone: After MVP
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
-blocked_by: ["2766", "2618", "2790"]
+blocked_by: ["2766", "2618", "2790", "3232"]
 nick_input: none
 completed:
 ---
@@ -33,12 +33,18 @@ completed:
   role, a cap, repeats folded, the last lines in a rectangle, and a
   history screen. Chat lines are a log's lines with a speaker, a channel
   and the player's text as an argument, so the panel is built on it.
-- **From 2346 (done):** the line takes every letter the font draws, as
-  the name box does (`char::is_alphabetic` and `Ctx::font_draws`; a
-  wide letter two cells, `text_width` over `Ctx::widths`), and calls
-  `Ctx::takes_text` each frame it has focus, so the IME is on only
-  then; its skin sets the frame's text caret
-  (`GlyphBuffer::set_text_caret`) where the next letter goes.
+- 3232 builds `TextField`, the one editing core of every text box: a
+  caret, a selection, deletes, undo, paste, a cap, a view that scrolls to
+  keep the caret seen, and its glyph look with the frame's text caret.
+  The line here is that field, not a second editor.
+- **Its editing keys are fixed keys, never actions** (3232's ADR). Typing
+  on actions can't work: Hello, Grid's keymap binds Left to `a`, Right to
+  `d`, and Confirm to Space and `z`
+  (`examples/hello-grid/files/keymap.ron`), so a typed `d` would move the
+  caret and a space would submit.
+- **From 2346 (done):** a box takes every letter the font draws
+  (`Ctx::font_draws`), and calls `Ctx::takes_text` each frame it has
+  focus, so the IME is on only then.
 - `grep -rnw` over `tickets/open` for `TextLine`, `ChatPanel`,
   `TextEntry`: none.
 
@@ -46,6 +52,8 @@ completed:
 console where the player types commands, a game that asks for a
 sentence (a sign's text in a building game, a note on a map: 2744's
 notes on cells).
+
+Amended 2026-12-22 (audit): `TextLine` holds 3232's `TextField` and its fixed keys, in place of an editor of its own moved by actions.
 
 ## Nick input
 
@@ -55,21 +63,21 @@ None.
 
 **In:** in `shuyi_ui::widgets`.
 
-- **`TextLine`**, a one-line entry for free text:
-  - any printable character (as the either-order clause above says),
-    spaces and punctuation; a cap in characters set by the screen
-    (delve: 200, 2635's);
-  - a caret moved by `UiAction`s (left, right, start, end), delete
-    before and after, and paste where the platform gives typed text (no
-    clipboard work here);
-  - longer than its rectangle, it scrolls sideways to keep the caret
-    seen;
-  - on a device without keys (`ctx.platform`, ADR-0060), Confirm opens
-    the system keyboard (`TextAsk` with the cap) instead of typing;
-  - `Submit(String)` on Confirm, `Cancelled` on Cancel; Confirm on an
-    empty line is `Cancelled`, never an empty `Submit`;
-  - a key never named in code (`AGENTS.md` rule 8): the actions come
-    from the keymap; the hint text names keys through it.
+- **`TextLine`**, a one-line entry for free text. It holds a `TextField`
+  (3232), which does the editing and the painting, and adds only:
+  - what it takes: any printable character the font draws, spaces and
+    punctuation, up to a cap in characters set by the screen (delve: 200,
+    2635's). The field's own check has no `Ctx`, so the font is asked as
+    3232's `NameBox` asks it;
+  - `Submit(String)` when the field is done, `Cancelled` when it is
+    cancelled; done on an empty line is `Cancelled`, never an empty
+    `Submit`. While it takes typed text, no action is read;
+  - on a device without keys (`ctx.platform`, ADR-0060), the Confirm
+    action opens the system keyboard (`TextAsk` with the cap), whose
+    answer becomes the line, and the Cancel action closes it;
+  - a hint that names the field's fixed keys as the name box's does
+    (`text_key_names`), and any action's through the keymap (`AGENTS.md`
+    rule 8).
 - **`ChatPanel`**, over 2766's `MessageLog`:
   - a line is `ChatEntry { channel: ChatStyle, from: String, text:
     String }`, shown as the game's text key (`chat.line`: `"{from}:
@@ -80,8 +88,8 @@ None.
   - a filter of which styles show, set by the screen (a "party only"
     tab);
   - the panel and a `TextLine` under it, opened by an action ("talk")
-    and closed by Cancel; while it is open, the screen's other actions
-    are not taken (focus);
+    and closed when the line is cancelled; while it is open, the
+    screen's other actions are not taken (focus);
   - an unread count while closed.
 - Harness tests and `frame-png` snapshots of the panel at 400 × 240.
 
@@ -90,34 +98,36 @@ None.
   what was submitted; 2635 and 3607 send and receive.
 - Speech bubbles over the world (2766's Out says so too).
 - A word filter (Nick's decision; 1149 for games that want one).
-- Clipboard copy and selection with the mouse (a follow-up if a game
-  asks).
+- Editing itself: the caret, the deletes, paste and copy (3232 does it),
+  and selection with the mouse (4136 does it).
 
 `ChatEntry` and `ChatStyle` are `#[non_exhaustive]`.
 
-**Estimated size:** about 900 lines (code 450, tests 350, docs 100).
+**Estimated size:** about 700 lines (code 330, tests 280, docs 90).
 
 ## Implementation steps
 
-1. Read `name_entry.rs`, `system_keyboard.rs`, and 2766's
-   `message_log` once it is done.
-2. `TextLine`: characters, caret, scrolling, the system keyboard.
+1. Read 3232's `text_field.rs` and how `NameBox` uses it,
+   `system_keyboard.rs`, and 2766's `message_log`.
+2. `TextLine` over `TextField`: what it takes, its events, the system
+   keyboard.
 3. `ChatPanel` over `MessageLog`: styles, filter, focus, unread.
 4. Tests and snapshots; the widget's page in the docs.
 
 ## Acceptance criteria
 
-- [ ] "follow me, the door is left!" is typed, kept and submitted whole;
-      a 201st character is not taken at a cap of 200.
-- [ ] The caret's moves and both deletes work at the start, middle and
-      end of a line longer than the rectangle, which scrolls to keep the
-      caret in view.
+- [ ] "follow me, the door is left!" is typed, kept and submitted whole.
+      At a cap of 200 a 201st typed character is not taken, and a paste
+      that would pass the cap is refused whole.
+- [ ] With Hello, Grid's keymap, "add a zebra" is typed whole: no letter
+      or space moves the caret back, submits or cancels.
+- [ ] `text_line.rs` has no caret, delete or scrolling code of its own.
 - [ ] On a platform without keys, Confirm opens the system keyboard and
       its answer becomes the line.
 - [ ] A chat line whose text is `{from}` or a text key's name shows as
       typed, not formatted.
 - [ ] While the panel is open, a screen's movement action is not taken;
-      Cancel closes it.
+      cancelling the line closes it.
 - [ ] `cargo shuyi check-keys` passes for the widgets' hints.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).

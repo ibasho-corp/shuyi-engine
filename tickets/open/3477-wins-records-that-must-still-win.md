@@ -43,8 +43,9 @@ None.
 - **A `Scenario`** (`crates/cli/src/contract/verify.rs`) takes `record:
   "wins/stage-1.record"` in place of `steps:`, with:
   - `outcome: "Won"`, required with `record:`: the game's word for how
-    the run ends, as `replay`'s answer names it (the outcome's variant
-    for a turn game, `replay::ticks`' words for a tick game);
+    the run ends: the whole text of `ReplayRun::outcome`, or for a turn
+    game its name up to its fields (`replay` answers `Won { turn: 12 }`);
+    a tick game's words are compared whole;
   - `within: 40`, optional: the most steps it may take.
   - `record:` with `steps:`, `start:` or `until:` is refused, naming the
     scenario.
@@ -72,7 +73,9 @@ None.
   nothing passes between the two. If 3472 is done or not, a record holds
   the rules' commands, never a script's steps.
 - **Either order with 3476** (`shuyi solve`): if 3476 is done, a test
-  writes a scenario from its `record`; if not, 3476 adds that test.
+  writes a scenario from its `record`, and the outcome is compared with
+  its `outcome_matches`; if not, 3476 adds that test, and the comparison
+  is written here, for 3476 to use.
 - **Either order with 3485** (the playtest agent's skill): if 3485 is
   done, check that its text on `verify` is right about records; if not,
   nothing to do (3485 writes it when it lands).
@@ -100,6 +103,8 @@ None.
 - [ ] Hello, Grid's two wins pass. With the goal tile made a wall in a
       test copy of the stage, the first fails, naming the step play
       stopped at and that there was no outcome.
+- [ ] `outcome: "Won"` passes on Hello, Grid, whose outcome is
+      `Won { turn }`.
 - [ ] A record stamped by an older build plays, and its stamp shows in the
       answer.
 - [ ] A scenario with both `record:` and `steps:` is refused by name.

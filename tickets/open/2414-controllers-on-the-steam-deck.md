@@ -29,6 +29,9 @@ the Deck's controls reported as `PadKind::SteamDeck`.
 button by position, the sticks, the triggers, both motors and an unplug,
 and logs what the library reported. The report says what it measured.
 
+Amended 2026-12-22 (audit): the Deck runs also record the signs 3012
+reads to choose its target.
+
 ## Nick input
 
 **Setup:** copy one file to the Deck (USB stick or your own way), add it
@@ -54,6 +57,12 @@ About 2 minutes a run, six runs.
   tell `PadKind::SteamDeck` apart (3012).
 - Add a section to the 2903 report with the facts dated, and write what
   2402 and 3012 must change into their tickets.
+- The probe also prints what could tell a game it is on a Deck: the
+  environment variables `SteamDeck` and `XDG_CURRENT_DESKTOP`, and the
+  vendor and product names under `/sys/class/dmi/id`, in Game Mode and
+  in Desktop Mode. **Either order with 3012:** if 3012 is done, correct
+  its `is_deck` through a ticket if the signs differ; if not, write them
+  into 3012, which takes them.
 
 **Out (do not do):**
 - Changing the engine's code.

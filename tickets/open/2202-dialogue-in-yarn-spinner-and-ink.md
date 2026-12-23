@@ -34,6 +34,9 @@ against the game's rules after loading. The work is mapping each
 format's features onto our scene model, or saying clearly what isn't
 supported.
 
+Amended 2026-12-22 (audit): jumps between scenes and a condition on one
+reply are on the feature list, mapped onto what 3874 adds to `.dlg`.
+
 ## Nick input
 
 None.
@@ -44,13 +47,15 @@ None.
 1. **Research first**, written in `docs/formats/dialogue.md`. For each
    format, list its features and how each maps to our scenes:
    - lines with speakers;
-   - choices;
+   - choices, and a condition on one reply, which maps onto
+     `* <tone> if <test>:`;
+   - nodes and jumps (Yarn's `<<jump>>`, Ink's knots and diverts), which
+     map onto `@goto <scene>`;
    - variables and conditions, onto `shuyi_core::story` (2140): Yarn's
      `<<declare>>`, `<<set>>` and `<<if>>`, Ink's `VAR`, `~ x = …` and
      conditionals; a fractional number is refused with the file and
-     line. Say whether a condition on one reply option, or a variable's
-     value shown in a line (`{$gold}`), is in common use, and if so
-     write the follow-up ticket;
+     line. Say whether a variable's value shown in a line (`{$gold}`) is
+     in common use, and if so write the follow-up ticket;
    - commands (our `@music`, portraits). For Ink, write the rule that
      tells a tag that is a command from any other tag (metadata, say);
    - line ids for voice and translation (game ADR-0045, game ADR-0046);
@@ -90,6 +95,10 @@ None.
    in Yarn Spinner and one in Ink, so each format's stage directions
    run in CI, and drop the line in its README that says `.dlg` only.
    If not, nothing to do (2726 does it).
+7. **Either order with 3874:** if 3874 is done, map jumps onto
+   `@goto <scene>` and a condition on one reply onto
+   `* <tone> if <test>:`. If not, refuse both with the file and line, and
+   3874 adds the mapping.
 
 **Out (do not do):**
 - an editor;

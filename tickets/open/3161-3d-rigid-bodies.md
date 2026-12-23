@@ -26,6 +26,9 @@ Rigid Body Physics (in 3D), Debris (bodies that settle).
 ADR-0011 lists it as not ticketed yet. 1128 puts rapier2d behind
 `shuyi-physics`.
 
+Amended 2026-12-22 (audit): `dim3` builds without the 2D half, and the joint
+description is shared with 4305.
+
 ## Nick input
 
 None.
@@ -42,6 +45,13 @@ None.
 - Determinism as 1128 states it for 2D: rapier's `enhanced-determinism`,
   with the cross-platform hash test on wasm32; the simulation's own
   state stays in `Fx12` and the conversion is at the module's edge.
+- `dim3` works with `default-features = false`, without 1128's `2d`
+  feature, and the `shuyi` crate gets a 3D switch of its own beside
+  `physics`, so a 3D game doesn't build rapier2d.
+- **Either order with 4305:** if 4305 is done, use its joint description
+  (kind, stiffness, damping) and add 3D's axes, limits and the spherical
+  kind; if not, define that description here for both dimensions, and 4305
+  maps it to 2D.
 - A line in `tools/layers.ron`.
 
 **Out (do not do):**
@@ -69,6 +79,9 @@ None.
   the desktop and on wasm32.
 - [ ] With the feature off, no `rapier3d` crate is in the build (`cargo
   tree`).
+- [ ] `cargo tree` shows no `rapier2d` with `dim3` alone and no `rapier3d`
+  with `2d` alone, and both together build. The notes give the build time
+  with and without `2d`.
 - [ ] `cargo xtask check-layers` passes.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).

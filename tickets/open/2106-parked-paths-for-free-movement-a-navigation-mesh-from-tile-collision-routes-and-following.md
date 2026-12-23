@@ -40,6 +40,24 @@ The mesh is axis-aligned rectangles, because the walls come from tiles:
 rectangles cover a tile map exactly, merge in a fixed order, and need no
 triangulation library.
 
+**The walls are grown first, then the mover is a point.** Covering the
+raw tiles and moving each portal's ends inward by a radius doesn't keep
+a mover clear of walls (worked by hand, 16 px tiles):
+
+- A narrow place inside one rectangle is never tested. Row 0 is open in
+  columns 0 to 10, row 1 in columns 0 to 2 and 8 to 10, and the rest is
+  solid. Row 0 is one rectangle with a 48 px portal at each end, so a
+  mover 20 px tall is sent along a row 16 px tall.
+- A portal end moved in by `r` is `r` from the corner along the portal,
+  but a segment crossing there at 45 degrees passes `0.71 r` from it.
+
+Growing every solid tile by the mover's half extents answers both, and
+is exact for 1122's movers, which are boxes. The price is one mesh for
+each size of mover.
+
+Amended 2026-12-22 (audit): the mesh is built from walls grown by the
+mover's box, in place of portals shrunk by a radius at each query.
+
 ## Nick input
 
 None.
@@ -48,32 +66,42 @@ None.
 
 **In:**
 - **`shuyi_core::nav`**, beside `path` (pure, `no_std`, in `Fx`):
-  - `NavMesh::from_tiles(&TileCollision) -> NavMesh`:
-    - walkable tiles are covered by rectangles, merged greedily in row
-      order (widest run first, then as many rows down as fit), so the
-      same map always gives the same mesh;
+  - `NavMesh::from_tiles(&TileCollision, half: FxVec2) -> NavMesh`, for
+    a mover whose box is `2 * half`:
+    - each solid tile grows by `half` on every side, and the map's edge
+      comes in by `half`. What is left is where the box's centre may
+      be;
+    - that space is cut along the sorted edges of the grown tiles and
+      covered by rectangles, merged greedily in row order (widest run
+      first, then as many rows down as fit), so the same map always
+      gives the same mesh;
+    - edges are inclusive: a mover resting against a wall has its centre
+      on one. So a corridor exactly as wide as the box is a rectangle of
+      zero width, which is kept, and a portal may have zero length;
     - one-way tiles count as solid (they are a side-view thing;
       documented);
     - a **portal** is the shared edge of two touching rectangles.
   - `NavMesh::locate(point) -> Option<RectId>` and
-    `nearest_walkable(point) -> Option<(Fx, Fx)>`.
-  - `NavMesh::route(from, to, radius_px) -> Option<Path>`:
+    `nearest_walkable(point) -> Option<(Fx, Fx)>`, both of the box's
+    centre in that space.
+  - `NavMesh::route(from, to) -> Option<Path>`, for the box's centre:
     - A* over rectangles; a step costs the distance between portal
       midpoints, and the heuristic is the straight distance. Ties break
       by `(f, g, rect id)`;
-    - **clearance:** each portal end that meets a wall moves inward by
-      the radius. A portal shorter than twice the radius is closed;
     - the corridor of portals becomes corner points with the funnel
       algorithm ("simple stupid funnel", Mikko Mononen, 2010, from
       its description);
-    - `None` when `from` or `to` is not walkable or they aren't
+    - `None` when the box doesn't fit at `from` or `to`, or they aren't
       connected.
   - **Square roots. From 2139 (done):** `Fx::sqrt` exists: use it.
   - `Path { points: Vec<(Fx, Fx)> }` and `Path::follow(&mut self, pos,
     speed) -> (Fx, Fx)`: the motion for this step toward the next
     point, dropping a point when it is reached and slowing to stop
     exactly on the last one. A game passes the motion to 1122's
-    `Mover`.
+    `Mover`, which steps x then y in whole pixels: it can leave a
+    diagonal segment by up to a step and slide on a corner, and
+    `follow` steers on from where it is. The docs say that the path
+    is clear, not each pixel the mover takes.
   - **Either order with 2122:** if 2122 is done, `Path` holds a
     polyline `shuyi_core::curve::Curve` (`Curve::lines(points, false)`)
     instead of its own `points`, and `follow` reads its corners from
@@ -85,7 +113,10 @@ None.
     collision can stop, and 2122's `CurveFollower` (which moves by
     distance, and nothing stops) doesn't do that.
 - **Changes to the map:** rebuild the mesh. Document the cost
-  (measured on a 256 × 256 map in a test), and nothing incremental.
+  (measured on a 256 × 256 map in a test: the time, the rectangles and
+  the bytes of one mesh), and nothing incremental. A game with movers of
+  several sizes builds one mesh a size, and the docs say so beside the
+  cost.
 - **The debug view (from 2315, done; ADR-0085):** a `nav` channel
   helper, `shuyi_ui::debug::nav::gizmos(&NavMesh, Option<&Path>, to_px,
   &mut Gizmos)`: rectangles (`Bounds`), portals and the path (`Path`).
@@ -118,30 +149,36 @@ node's order) rather than writing a search here.
 1. Read 1122's `collide`, `shuyi_core::path` (its determinism rules),
    2709's text for the A* tie-breaks it chose, and 2122's
    `shuyi_core::curve` if it is done.
-2. Write the rectangle merge and portals, with tests on hand-drawn maps.
-3. Write `route` with clearance and the funnel.
+2. Write the grown walls, the rectangle merge and the portals, with
+   tests on hand-drawn maps.
+3. Write `route` with the funnel.
 4. Write `Path::follow`.
 5. Add the debug helper and the example.
 6. Run the gates.
 
 ## Acceptance criteria
 
-- [ ] Every rectangle covers only walkable tiles, and together they
-      cover all of them, with no overlap (a property test).
-- [ ] A route's segments, checked every pixel, keep `radius` clear of
-      every solid tile (a property test on random maps).
-- [ ] A route exists exactly when a flood fill of the eroded map joins
-      the two points.
+- [ ] The rectangles cover exactly the places where the box's centre may
+      be, and their insides don't overlap (a property test).
+- [ ] The box, swept along each segment of a route, overlaps no solid
+      tile; touching one is allowed (a property test on random maps and
+      box sizes).
+- [ ] A route exists exactly when a flood fill joins the two points. The
+      test's flood fill is its own: every whole-pixel place where the
+      box overlaps no solid tile, on maps and boxes of even pixel sizes.
 - [ ] The same map, start and goal give the same points on every run.
-- [ ] A corridor narrower than twice the radius gives `None`.
+- [ ] A corridor narrower than the box gives `None`, and one exactly as
+      wide gives a route.
 - [ ] The example's replay hash is stable across runs and builds.
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
-- Unit: a U-shaped wall; a corridor exactly as wide as the agent; a
-  start inside a wall; a goal in a closed room.
-- Property: cover and no overlap; clearance; determinism; `follow`
+- Unit: a U-shaped wall; a corridor exactly as wide as the box; a
+  start inside a wall; a goal in a closed room; Context's row 0 map,
+  which gives `None` for a box 20 px tall; a route past a corner at 45
+  degrees.
+- Property: cover and no overlap; the swept box; determinism; `follow`
   never overshoots the last point.
 - Snapshot / integration: the example, and the `nav` channel's
   snapshot.

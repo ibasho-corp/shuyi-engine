@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: todo
-blocked_by: ["1120", "1121", "1122", "1123", "1124", "2360"]
+blocked_by: ["1120", "1121", "1122", "1123", "1124", "2360", "3610"]
 nick_input: none
 completed:
 ---
@@ -29,6 +29,13 @@ CI. This example claims two things at once:
 0060 decides whether our game uses it. The example doesn't wait for that
 answer.
 
+3610 makes the walking controller (`shuyi_core::controllers::top_down`)
+and the `stage-top-down` template part that this ticket's move is added
+to. Neither is there yet (`templates/shuyi-default/template.ron` has
+only `stage-top-down-grid`), so 3610 is a blocker.
+
+Amended 2026-12-22 (audit): 3610 is a blocker, and the player walks with its controller.
+
 ## Nick input
 
 None. If 0060's answer is B–D, show Nick the example running in the
@@ -42,7 +49,9 @@ for him, not a sign-off.
   (Kenney's top-down packs, or similar, credited in
   `THIRD_PARTY_ASSETS.md`):
   - a Tiled town map (1124), drawn by 2360's tile-layer items;
-  - a walking, animated player (1123) with analog movement (1121) and
+  - a walking, animated player (1123), moved by 3610's `top_down`
+    controller with its own numbers in RON, never by a controller of
+    the example's, with analog movement (1121) and
     collision (1122), followed by a camera (1120) with damped follow (a
     follow fraction under `(1, 1)`);
   - **Either order with 2362:** if 2362 is done, the camera reads a
@@ -72,7 +81,7 @@ for him, not a sign-off.
 - The new-game wizard (ADR-0013 §4). **From 2503 (done):** add the
   move `top-down → top-down-grid` to the built-in template, as a small
   version of this example's touch-to-battle: a `Move(from: "top-down",
-  to: "top-down-grid", files: …)` on the `stage-top-down` part, whose
+  to: "top-down-grid", files: …)` on 3610's `stage-top-down` part, whose
   files give `crates/game/src/stages/moves/top_down_to_top_down_grid.rs`
   (`leaves`) and its steps, `crates/game/tests/moves/top-down-to-top-down-grid.rs`
   (`cross`), as `docs/templates.md`'s *The flow and its moves* says.

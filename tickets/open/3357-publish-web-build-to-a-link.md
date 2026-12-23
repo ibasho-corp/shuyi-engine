@@ -43,10 +43,21 @@ until the developer picks where*): "we should absolutely not publish to public
 github pages by default". So nothing here publishes unless the developer names
 the place, each time (`--to`) or once (the repository variable).
 
+Pages builds in CI, from a pushed commit, not from the folder the agent
+tested. So `--to pages` has to refuse work that isn't pushed, or an older
+game goes up under the version just checked. What this ticket says of
+GitHub's side is from its documentation, not tried here; step 4 tries it.
+
+Amended 2026-12-22 (audit): `--to pages` refuses what CI wouldn't build and
+a repository with Pages off, follows its own run, and answers from that
+run's result.
+
 ## Nick input
 
 None. Every place is the developer's own account (itch.io, GitHub), free, and
-off by default. The engine runs no service and holds no key.
+off by default. The engine runs no service and holds no key. The session asks
+once, while it works, whether it may make a scratch repository for step 4's
+real run; a no doesn't stop the ticket.
 
 ## Scope
 
@@ -74,19 +85,39 @@ off by default. The engine runs no service and holds no key.
     pushes nothing.
 - **`shuyi publish --to pages [--dry-run]`**:
   - needs `gh` (already a `doctor` row, `crates/cli/src/contract/doctor.rs`)
-    and a GitHub remote; reads `gh repo view --json visibility,nameWithOwner`;
-  - refuses (`SH1002`) unless the repository variable `PUBLISH_ON_PAGES` is
-    `true`, with the message naming `shuyi repos` (3410) or `gh variable set
-    PUBLISH_ON_PAGES --body true`, so Pages is never turned on by accident;
-  - runs `gh workflow run pages.yml --ref <current branch>`, then `gh run
-    watch` on it; the answer's `url` is `gh api repos/<o>/<r>/pages --jq
-    .html_url`, `checked: true` when `gh api repos/<o>/<r>/pages/builds/latest
-    --jq .status` is `built`;
+    and a GitHub remote; reads `gh repo view --json
+    visibility,nameWithOwner,defaultBranchRef`;
+  - refuses (`SH1002`), before it starts anything, each with the command
+    that fixes it:
+    - a dirty tree, a branch other than the default one (GitHub's
+      `github-pages` environment lets only that one deploy, by default),
+      or a `HEAD` that isn't the default branch's head on GitHub;
+    - the repository variable `PUBLISH_ON_PAGES` not `true` (`gh variable
+      set PUBLISH_ON_PAGES --body true`), so Pages is never turned on by
+      accident;
+    - Pages off: `gh api repos/<o>/<r>/pages` answers 404, or its
+      `build_type` isn't `workflow` (`gh api -X POST repos/<o>/<r>/pages -f
+      build_type=workflow`). The variable alone doesn't turn Pages on, and
+      the deploy would fail;
+  - runs `gh workflow run pages.yml --ref <default branch>` and finds that
+    run's id: from what `gh` or the dispatch API answers, if the current one
+    answers it (check first), else by a `request` input the workflow echoes
+    in its `run-name`. Then `gh run watch <id> --exit-status`;
+  - the answer's `url` is the `html_url` of the Pages answer above, its
+    `commit` the one published, and `checked: true` when that run ended in
+    success. A page that answers 200 proves nothing: it may be the older
+    game;
   - a private repository gets a limit line: Pages there needs a paid GitHub
     plan, and the run's own error is passed on as it is.
 - **The template's `pages.yml`** in `templates/shuyi-default/base/.github/workflows/`:
   - `on: workflow_dispatch` and `push: tags: ["v*"]`; each job has `if: ${{
     vars.PUBLISH_ON_PAGES == 'true' }}`;
+  - a tag deploys only if the `github-pages` environment allows it, and the
+    one GitHub makes allows the default branch alone. The base's README
+    gives the commands that add a rule for `v*` tags to it (its
+    `deployment-branch-policies` in GitHub's API), and `shuyi publish`
+    needs none. Not `workflow_run`, which zizmor flags as a dangerous
+    trigger;
   - job `export` calls the base's `export.yml` with `target: web`;
   - job `deploy` downloads `package-web`, unzips it, uploads it with
     `actions/upload-pages-artifact` and deploys with `actions/deploy-pages`
@@ -116,7 +147,9 @@ off by default. The engine runs no service and holds no key.
   short route by hand is there: replace it; if not, write the section, and
   2898 leaves it.
 - **Either order with 3410:** if 3410 is done, add GitHub Pages to its places
-  (its amended Scope); if not, nothing to do (3410 adds it when it lands).
+  (its amended Scope: the variable, Pages turned on, and the `v*` tag rule),
+  and name `shuyi repos` in the refusals above; if not, nothing to do (3410
+  adds it when it lands).
 - **Either order with 3052:** if 3052 is done, its "Putting a web build
   online" section links `shuyi publish`; if not, nothing to do (3052 links it).
 
@@ -128,7 +161,7 @@ off by default. The engine runs no service and holds no key.
 - Store pictures (3493) and remix links (3496).
 - Touch controls on phones (2407, parked).
 
-**Estimated size:** about 1,300 lines (code 550, tests 450, workflow 100, docs 200).
+**Estimated size:** about 1,400 lines (code 600, tests 500, workflow 100, docs 200).
 
 **Split:** past 1,000 lines, split off `--to pages` and `pages.yml` into a new
 ticket; `--to itch` stays here.
@@ -141,14 +174,17 @@ ticket; `--to itch` stays here.
    (`write-adr`): a local publish op; places named each time; no keys read.
 2. Add `crates/cli/src/contract/publish.rs` with `Publish { to: Place,
    game: Option<String>, channel: String, dry_run: bool }` and
-   `PublishAnswer { place, url, version, bytes, checked, limits }`
+   `PublishAnswer { place, url, version, commit, bytes, checked, limits }`
    (`#[non_exhaustive]`, schema'd like the other answers). Register `publish`
    in the contract's dispatch and usage text (`crates/cli/src/lib.rs`
    `CONTRACT`).
 3. The itch path: check, export, unpack (reuse `crates/cli/src/export/archive.rs`),
    run butler through the faked runner, poll status, build the answer.
-4. The Pages path: the `gh` calls through the same runner, the variable
-   check, the watch, the URL.
+4. The Pages path: the refusals, then the `gh` calls through the same
+   runner, the run's id, the watch, the URL. The fakes prove only the
+   command lines, so run it once for real on a scratch repository, made
+   only with Nick's yes (as 3406's was), and correct what this ticket
+   says of GitHub where it differs.
 5. `pages.yml` in the base part; the `templates` job runs actionlint and
    zizmor over it; the test that keeps the engine's `export.yml` equal to the
    base's still passes.
@@ -165,6 +201,13 @@ ticket; `--to itch` stays here.
 - [ ] No butler on `PATH`: `SH1003`, naming the install page and `butler login`.
 - [ ] A game with a content error is refused before anything is exported.
 - [ ] `--to pages` without `PUBLISH_ON_PAGES` is refused and names how to set it.
+- [ ] A dirty tree, an unpushed `HEAD`, a branch other than the default one
+      and Pages turned off are each refused before the workflow is started.
+- [ ] The answer names the published commit, and `checked` follows the
+      result of the run this call started, not another run's (a fake with
+      two runs).
+- [ ] One real `--to pages` on a scratch repository is linked in the
+      completion notes, or they say Nick didn't want one.
 - [ ] A made game's `pages.yml` passes actionlint and zizmor, and its jobs are
       skipped when the variable isn't `true`.
 - [ ] Someone who made the box pusher with step 1's command reaches a

@@ -38,6 +38,9 @@ carries no `code` of its own") and `skills/shuyi-cinematic/SKILL.md`
 (*When it fails*: a problem of the times or the shots names the shot)
 teach messages, where every other format's skill teaches codes.
 
+Amended 2026-12-22 (audit): where 3862 is done, the cinematic lines come
+from the parsed tree, not from a text search.
+
 ## Nick input
 
 None.
@@ -76,6 +79,11 @@ None.
     `error::line_of` or a helper like the keymap's `line_of_quoted`. A
     problem the game's `ShotCheck` reports for shot *n* goes on shot
     *n*'s line too, with no code. `from_source` calls `check_in`.
+- **Either order with 3862:** if 3862 is done, `check_in` finds its lines
+  with `ron_text`'s `Spans` (the parsed tree), and `line_of_quoted` is
+  gone; if not, write it with `error::line_of` or `line_of_quoted` as
+  above, and 3862 moves it onto `Spans`. A text search is wrong for a
+  section written on one line and for a name quoted earlier in the file.
 - **The docs:** `docs/formats.md`, *Checks after loading*, names the
   codes of the `.dlg` and cinematic checks, and `check_in` beside
   `cinematic::check`. Each code's page in `crates/cli/errors/` already

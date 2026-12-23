@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
-blocked_by: ["1124", "2221"]
+blocked_by: ["1124"]
 nick_input: none
 completed:
 ---
@@ -27,6 +27,9 @@ loads), Open World Streaming, Modular Assets.
 Nothing lets one place have a day and a night dressing, or a house built
 once and placed ten times as a level.
 
+Amended 2026-12-22 (audit): this is about maps only, so ECS scenes (2221)
+are neither in scope nor a blocker, and 3343 has an either-order clause.
+
 ## Nick input
 
 None.
@@ -34,17 +37,20 @@ None.
 ## Scope
 
 **In:**
-- `layers: [{ name, on }]` in a map or scene: every object and tile
+- `layers: [{ name, on }]` in a map: every object and tile
   layer belongs to one; a game turns a layer on or off by a command, and
   an off layer's things do not exist for the rules.
 - `LevelInstance { level, at, turn }`: a level placed in another, loaded
   with it, its ids made unique by a prefix; nested to a fixed depth.
 - Tiled's and LDtk's own layer and world features map onto them where
   they can (said in the docs).
-- 3343's streaming loads only the layers that are on.
+- **Either order with 3343:** if 3343 is done, its level loading skips
+  the layers that are off, read from the game's state and never from the
+  camera; if not, nothing to do (3343 skips them).
 
 **Out (do not do):**
-- a scene that inherits another and overrides parts;
+- instances and nesting of ECS scenes (2221) and overrides (2294);
+- named layers in ECS scenes, a follow-up of 2221 if a game asks;
 - 3D scenes beyond what 3115 reads;
 - editing.
 
@@ -52,9 +58,9 @@ None.
 
 ## Implementation steps
 
-1. Read 1124, 2221 and 3343 and what they shipped (types, files, ADRs)
-   before writing anything; where a name below differs from the shipped
-   one, the shipped one wins.
+1. Read 1124, and 3343 if it is done, and what they shipped (types,
+   files, ADRs) before writing anything; where a name below differs from
+   the shipped one, the shipped one wins.
 2. Add layers to the formats and the command.
 3. Add level instances.
 4. Document both.

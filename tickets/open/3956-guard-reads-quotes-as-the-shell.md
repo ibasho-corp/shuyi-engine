@@ -59,9 +59,24 @@ The causes, in the code:
   `Set-Location` inside `(…)` holds after it. The guard puts the old folder
   back.
 
+**More forms that look refused**, found by reading the code on 2026-12-22,
+not run. Nobody has counted how often agents type them, so each is fixed
+only if step 1's transcripts hold it:
+
+| Form | Why it is refused |
+| ---- | ----------------- |
+| `[[ $x =~ ^(a\|b)$ ]]`, `local files=(a b)`, `declare -A m=([k]=v)` | `bash.rs`'s `list` takes a `(` after a word as an error |
+| `Start-Process python -ArgumentList $args`, `start "" "$file"` | `start_process_inner` refuses any argument known only at run time, whatever the program |
+| `if ($sub -eq 'commit') {}` (PowerShell) | `$sub` is read as an unknown program and `commit` as its subcommand (`unknown_program`) |
+| `bash build.sh -C "$dir"` | `shell` looks for `-c` among the script's own arguments too |
+| `git push -u origin "$branch"` | refused on purpose, but the message says only "write the value out" |
+
 This ticket was planned at 900 lines, with a generated corpus checked
 against live shells. The audit of 2026-12-21 cut it to what agents really
 type, and took in 4037.
+
+Amended 2026-12-22 (audit): five more refused forms to look for in the
+transcripts, and the transcripts are read first.
 
 ## Nick input
 
@@ -84,6 +99,24 @@ None.
   `{…}` block that moved, the folder is unknown.
 - **`pr-title --hook`** gives no answer for a PR of another repository:
   neither its title nor its body is checked.
+- **The forms of the Context's second table that the transcripts hold**,
+  each fixed so:
+  - `[[` reads to its `]]` as words, and an assignment's `(` (after
+    `declare`, `local`, `export` and `readonly` too) reads an array. A
+    `$(…)` inside either is still judged;
+  - `Start-Process` lets run-time arguments through only when its program
+    is known, and is none of git, gh, a shell, `cmd`, `eval` and the like,
+    or a wrapper that runs another program (`env`, `xargs`, `sudo`,
+    `nohup`, `timeout`). `Start-Process git -ArgumentList "push $flags"`
+    stays refused;
+  - in PowerShell, a first word known only at run time followed by a
+    comparison (`-eq`, `-ne`, `-match`, `-like`, `-in`, `-contains`, their
+    `c` and `i` forms and their `not` forms) is an expression, not a
+    program;
+  - `shell` stops at the script's name, and reads the value of `-o` and
+    `--rcfile` before it;
+  - the refusal of a run-time branch in a push names the allowed form,
+    `git push -u origin HEAD`.
 - **The test is what agents typed:** about 40 real commands the hooks
   refused and shouldn't have, collected from this machine's session
   transcripts, with paths and names made plain, and one line each on what
@@ -97,26 +130,34 @@ replaced `pr_title.rs:697`; if not, 3971 keeps it when it moves the reader.
 - A generated corpus, or a test that runs the real shells.
 - `$'…'`'s hex and octal escapes, PowerShell's typographic quotes and its
   `` `u{…} `` escapes: nobody types a command that way by accident.
-- New rules, or a rule that refuses less.
+- New rules, or a rule that refuses less than *In* says.
 - The hook's speed and how it is built: 3962.
 
-**Estimated size:** about 450 lines (code 180, tests 250, docs 20).
+**Estimated size:** about 450 lines (code 180, tests 250, docs 20), and up
+to 650 if every form of the second table is in the transcripts.
 
 ## Implementation steps
 
-1. `bash.rs`: give `dollar()` the context it is read in. Add the two forms.
-2. `rules.rs`: a `Place` that holds two folders after `cd <literal>;`, read
-   by the rename's rule alone; and the PowerShell group.
-3. `pr_title.rs`: `elsewhere` makes the hook silent.
-4. Collect the refused commands: each harness keeps its transcripts under
+1. Collect the refused commands: each harness keeps its transcripts under
    the user's folder. Keep no ticket text, name or secret in a fixture.
-5. Write them into `crates/guard/tests/forms.rs` and
+   Note which forms of the second table they hold, and how often.
+2. `bash.rs`: give `dollar()` the context it is read in. Add the two forms.
+3. `rules.rs`: a `Place` that holds two folders after `cd <literal>;`, read
+   by the rename's rule alone; the PowerShell group; and the fixes step 1
+   called for.
+4. `pr_title.rs`: `elsewhere` makes the hook silent.
+5. Write the commands into `crates/guard/tests/forms.rs` and
    `crates/xtask/src/pr_title/tests.rs`. `bash.rs`'s and `powershell.rs`'s
    module docs list the forms they read.
 
 ## Acceptance criteria
 
-- [ ] Each line of the Context's table gets the answer in its last column.
+- [ ] Each line of the Context's first table gets the answer in its last
+      column.
+- [ ] The notes say how often the transcripts hold each form of the second
+      table. Each form they hold is fixed and in the table of real
+      commands, and `Start-Process git -ArgumentList "push $flags"` and
+      `Start-Process env -ArgumentList $args` are still refused.
 - [ ] The real refused commands pass, about 40 of them, in one table that a
       new false refusal is added to.
 - [ ] `cd <literal>; git branch -m x` is refused when either folder's branch

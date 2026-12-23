@@ -70,6 +70,10 @@ None.
   checked like its other saved forms. If not, 2110 adds the check.
 - **Either order with 3043:** if 3043 is done, its setting moves in with
   the others. If not, 3043 adds it in one place.
+- **Either order with 4168:** if 4168 is done, the Options screen keeps no
+  copy of the settings, so the bullet on a fresh copy and step 3 are done:
+  keep only the test of two profiles; if not, do them (4168 removes the
+  copy).
 
 **Out (do not do):**
 - New settings.

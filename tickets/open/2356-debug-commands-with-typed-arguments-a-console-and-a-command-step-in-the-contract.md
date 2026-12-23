@@ -286,6 +286,12 @@ None.
       not routed to it.
     - The look is a skin (rule 9): a `ConsoleView` plain-data struct,
       painted by `debug::glyph::paint_console`.
+  - **Either order with 2375:** if 2375 is done,
+    `Ctx::push_recent_log` also writes each `Warn` and `Error` log line
+    to the console as its `ascii_line`, marked as a log line and painted
+    in `EngineColor::Warning`, with a unit test and a snapshot; `Info`
+    and `Debug` lines stay out. If not, nothing to do (2375 adds them
+    when it lands).
   - **While paused. From 2316 (done):** the console still takes typing
     and runs commands. `Game::pace` runs a debug tools' screen on top
     as usual on a paused game, with the frame's input (`debug_on_top`
@@ -331,9 +337,6 @@ None.
   chosen with Confirm) on pad-only targets, and the system's own
   keyboard (`Ctx::system_keyboard`, done 3003) for the console on a
   Steam Deck. Write a ticket when a debug build there needs it.
-- The log's recent lines in the console, and a way for a screen to
-  read App's lines: 2375, after this ticket (from 3040, done). This
-  ticket's console shows commands and replies only.
 - Keeping the game running under the console: 2367 (parked) lets the
   console pass time to the screen below (its clause says so). If 2367
   is done first, do it here as its clause describes.
@@ -387,8 +390,8 @@ None.
      skill, the next free 23xx number, After MVP, `blocked_by:
      ["2356"]`) with the console's part of this Scope and its tests, and
      land the rest. Point 2367's clause on the console at that ticket,
-     and add it to the `blocked_by` of 2375, which shows the log in
-     the console.
+     and move the clause on 2375 to it, and point 2375's clause at
+     it.
 10. Run the gates.
 
 ## Acceptance criteria

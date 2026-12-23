@@ -6,14 +6,14 @@ milestone: "Parked: community"
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: blocked
-blocked_by: ["2859", "2867", "2119", "2120"]
+blocked_by: ["2859", "2119", "2120"]
 nick_input: setup
 completed:
 ---
 
 # 2868 — Enter 7DRL 2027 with a small original roguelike
 
-> **Parked** (2026-11-28, written from Nick's ask for "some devs who might wanna try it out for a weekend"): it waits for Nick's yes to 7DRL in 2859, and needs the roguelike pieces 2119 and 2120, parked until Visions of Shuyi launches (`docs/decisions.md`, 2026-10-22). Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Parked** (2026-11-28, written from Nick's ask for "some devs who might wanna try it out for a weekend"): it waits only for Nick's yes to 7DRL, a question of 2859. The roguelike pieces it needs, 2119 and 2120, are not parked: he unparked both on 2026-11-28 (`D-2026-11-28.28`), and every ticket they name as a blocker is done. New genre work otherwise waits for Shuyi Crew and Shuyi Studio (`D-2026-12-16.3`), and his yes covers that too. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
 
 ## Context
 
@@ -34,6 +34,12 @@ its own: nothing of Visions of Shuyi (`AGENTS.md`, rule 4), and not in
 this repository (it is a game, not an example). GMTK's jam is out because
 it bars generative AI for parts of an entry; Ludum Dare is out because its
 theme may need free movement and it costs more hours for few trials.
+
+The jam's date is fixed: late February to early March 2027, by its past
+years. A yes after mid-January leaves no time for step 1, the plan and
+the gap tickets.
+
+Amended 2026-12-22 (audit): the page on what to post after the launch no longer blocks it, and the note says that 2119 and 2120 are open work.
 
 ## Nick input
 

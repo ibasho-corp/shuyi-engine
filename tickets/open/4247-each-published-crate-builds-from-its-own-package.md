@@ -21,11 +21,20 @@ release does (`D-2026-12-14.3`).
 
 What crates.io gets is a crate's package: the files in its own folder
 and nothing else. No engine crate has ever been compiled from one.
-`.github/workflows/ci.yml`'s step *Package the engine crates together*
-(the only `cargo package` in CI) runs with `--no-verify`, and its comment
-says why: "the packages build only once 2005 moves templates/, targets/
-and skills/ into them". `cargo publish` compiles each package before it
-uploads it, so release day would find the missing files one at a time.
+`.github/workflows/ci.yml`'s step *Package the engine crates together* and
+`.github/workflows/release.yml`'s `package` job (`cargo publish --dry-run
+--workspace --locked --no-verify`) both skip the build, and their comments
+say it is for this ticket to turn on. `cargo publish` compiles each package
+before it uploads it, so release day would find the missing files one at a
+time.
+
+It would find them in the wrong place too. `release.yml`'s `publish` job
+gets the crates.io token first, then compiles xtask (`check-publish
+--order`), then runs `cargo publish --workspace --locked` without
+`--no-verify`. So the first build from the packages comes after the owner's
+approval, and every dependency's build script and proc macro runs in the
+one job that holds the token. ADR-0251 §1 says that everything that can
+fail before the publish runs before it.
 
 These are the files published crates read from outside their own folder
 when they build, read on 2026-12-21. Tests and doc examples are left
@@ -52,16 +61,14 @@ folder holds a license file. Ten of the 18 have neither a README of their
 own nor a `readme` line in `Cargo.toml`, so their crates.io page would be
 empty.
 
-Two crates can't be compiled from their packages yet. `shuyi-app` pulls
-in quad-snd and CPAL, which both say `links = "alsa"`, and only the
-root's `[patch.crates-io]` settles it (ADR-0142, ADR-0152). `shuyi`
-depends on `shuyi-app`. `cargo tree` with every feature shows that no
-other published crate, `shuyi-cli` included, reaches either one.
+No crate is held back: 3079 removed quad-snd and the root's
+`[patch.crates-io]`, and all 18 crates package with `--locked`.
+
+Amended 2026-12-22 (audit): `shuyi-app` and `shuyi` are compiled like the rest and the path rule for them is gone, and the release's `publish` job uploads without compiling.
 
 ## Nick input
 
-None. quad-snd goes before the release (3079, `D-2026-12-21.2`), and this
-ticket works in either order with it.
+None.
 
 ## Scope
 
@@ -72,6 +79,11 @@ ticket works in either order with it.
   - `targets/` goes into `shuyi-assets`, which owns `TargetProfile`.
     `shuyi-app`, `shuyi-playdate` and `shuyi-cli` read the profiles from
     that crate, not by a path into its folder.
+    - **Either order with 3091:** if 3091 is done, `BUILTIN` and
+      `builtin(id)` are in `crates/assets/src/target.rs`: move the folder
+      and `BUILTIN`'s paths with it; if not, write both here (each
+      profile's id and source, and a profile by its id), and 3091 adds
+      `PlatformFacts::builtin` and moves the test files onto them.
   - `skills/` stays at the root, where the plugin's marketplace entry
     and the skill installers read it. So do `site/`, `examples/` and the
     docs' files. Their package copies are made, never edited by hand.
@@ -83,16 +95,25 @@ ticket works in either order with it.
   - Hidden files are easy to lose. A test names one from each:
     `.cargo/`, `.github/`, `.devcontainer/devcontainer.json`, and
     `scripts/setup-linux.sh`.
-- **CI's package step compiles the packages.** `--no-verify` goes for
-  every crate but `shuyi-app` and `shuyi`. Those two keep it, in a
-  command of their own, with the reason (the two `links = "alsa"`) in the
-  step's comment. That build is this ticket's guard: a file read from
-  outside a crate can't be there, so it fails.
-- **What the build can't see:** `shuyi-app` and `shuyi` aren't compiled,
-  so the guard misses them. `cargo xtask check-publish` fails when their
-  `src/` or `build.rs` has an `include_str!`, `include_bytes!` or
-  `shuyi_embed` path, outside tests, that leaves the crate's folder. It
-  goes when they join the compiled step.
+- **CI's package step compiles the packages.** `--no-verify` goes, for
+  every crate, from `ci.yml`'s step and from `release.yml`'s `package`
+  job, with the comments that explain it. That build is this ticket's
+  guard: a file read from outside a crate can't be there, so it fails.
+  - `release.yml`'s `package` job installs only Rust today. Compiling
+    `shuyi-app` needs ALSA's and udev's headers, so it runs
+    `scripts/setup-linux.sh` first, as `ci.yml`'s `checks` job does.
+  - The notes give the minutes this adds to `checks`, whose timeout is 45.
+- **The job with the token compiles nothing.** `release.yml`'s `publish`
+  runs `cargo publish --workspace --locked --no-verify`: `package` has
+  built the same commit and lockfile, and `draft`, which `publish` needs,
+  waits for it. `plan`, which builds xtask already, hands over
+  `check-publish --order`'s list as an output, and the token step is the
+  last before the upload. A re-run still leaves out the crates that are
+  live.
+  - A test reads `release.yml`: in the job that uses
+    `crates-io-auth-action`, every `cargo publish` has `--no-verify` and no
+    other `cargo` command runs; `package` has no `--no-verify`.
+  - ADR-0251 gets one sentence on it.
 - **`shuyi` works from its package.** Compiled from the unpacked
   package, in a folder outside any checkout, it answers `new`, `docs` and
   `modules`.
@@ -100,43 +121,54 @@ ticket works in either order with it.
   `categories`, `readme` and `documentation` for each published crate,
   and both license files in each package. `check-publish` fails a
   published crate that lacks one.
+- **Each published crate's README says what the crate does.** crates.io
+  shows the README inside the package, and a version can't be replaced, so
+  the words must be right before the first release. Each README opens with
+  one line on what the crate does today and, for an early one (`shuyi-net`,
+  `shuyi-playdate`), what it doesn't do yet. The ten crates with none get a
+  short one: that line, that a game names `shuyi`, and the link to the
+  docs. `shuyi` and `shuyi-cli` use the root `README.md`, which passes as
+  it is. A unit test checks that every published crate names a README, and
+  that its first paragraph has none of these words, listed in the test:
+  "revolutionary", "the first", "production-ready", "battle-tested",
+  "community-driven", "contributions welcome", "faster than".
 
 **Out (do not do):**
-- What the crates' READMEs say (2862). A crate with none gets three
-  lines: what it is, that a game names `shuyi`, and the link to the docs.
+- Reading the published pages after the release (2862 does it).
 - `shuyi modules` and `shuyi add` on a game whose engine comes from
   crates.io (4249).
   - **Either order with 4249:** if 4249 is done, its tests' registry
     stops passing `--no-verify`; if not, nothing to do.
-- The release workflow's other jobs.
-  - **From 4250 (done):** the workspace's `publish` is on, and CI's
-    package step has no `sed` and no `--allow-dirty`. `release.yml`'s
-    `package` job runs `cargo publish --dry-run --no-verify` without
-    `shuyi-app` and `shuyi`: take its `--no-verify` out here.
-- Removing the old sound library (3079).
-  - **From 3079 (done):** nothing says `links = "alsa"` twice, and no
-    root patches a crate: `shuyi-app` and `shuyi` join the compiled step
-    from the start, and `check-publish`'s path rule above isn't needed.
+- The release workflow's jobs but `plan`, `package` and `publish`.
 
-**Estimated size:** about 600 lines (code about 200, tests about 150, docs about 60, metadata and workflow about 190), moved and copied files aside.
+**Estimated size:** about 650 lines (code about 150, tests about 160, docs and READMEs about 130, metadata and workflow about 210), moved and copied files aside.
 
 ## Implementation steps
 
 1. Move `targets/` into `shuyi-assets` first. It is the only shared one.
+   What reads the folder by path moves too: `GAME_FOLDERS` in
+   `crates/xtask/src/gates.rs`, `crates/cli/src/mcp/forward/origin.rs`, the
+   workflows and the docs' links.
 2. Pick how `shuyi-cli`'s copies are made (a step before `cargo package`
    that fills a git-ignored folder `build.rs` reads when it is there, or
    files kept in the crate) and write it in ADR-0152 as an amendment.
-3. Drop `--no-verify` and fix what the build finds, crate by crate.
-4. The metadata, the licenses and the short READMEs.
-5. The test that runs the packaged `shuyi`.
+3. Drop `--no-verify` in `ci.yml` and fix what the build finds, crate by
+   crate.
+4. `release.yml`'s `package`, `plan` and `publish`, and the test that
+   reads them. 2005's rehearsal runs them.
+5. The metadata, the licenses, the READMEs and their test.
+6. The test that runs the packaged `shuyi`.
 
 ## Acceptance criteria
 
-- [ ] CI's package step compiles the package of every published crate
-      but `shuyi-app` and `shuyi`, and the step says why those two wait.
-- [ ] A path that leaves its crate, put into `crates/cli/src` as a
-      trial, fails the step. One put into `crates/app/src` fails
-      `check-publish`.
+- [ ] CI's package step and `release.yml`'s `package` job compile the
+      package of every published crate, and neither says `--no-verify`
+      (the PR's `checks` log shows all 18).
+- [ ] A path that leaves its crate, put as a trial into `crates/cli/src`
+      and then into `crates/app/src`, fails CI's step.
+- [ ] `release.yml`'s `publish` job compiles nothing: the test fails when
+      `--no-verify` is taken from it, added to `package`, or another
+      `cargo` command joins the job.
 - [ ] `cargo package --list` of `shuyi-cli` names one skill's
       `SKILL.md`, a page of `crates/cli/errors/` and the template's four
       hidden or script files above.
@@ -144,6 +176,9 @@ ticket works in either order with it.
       `new`, `docs` and `modules`.
 - [ ] Each published crate's package has both licenses and a README,
       and its `Cargo.toml` has the five metadata fields.
+- [ ] Every published crate's README opens with what it does today, the
+      early ones say what they don't do yet, and the README test fails a
+      crate with no README and one with a listed word.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
@@ -151,8 +186,8 @@ ticket works in either order with it.
 
 ## Tests required
 
-- Unit: `check-publish` on a manifest with each field missing, and on a
-  source line whose path leaves the crate, in a test and outside one.
+- Unit: `check-publish` on a manifest with each field missing, and the
+  check of `release.yml` on it and on the three bad copies above.
 - Property: none.
 - Snapshot / integration: CI's package step, and the packaged `shuyi`
   run in a temporary folder.

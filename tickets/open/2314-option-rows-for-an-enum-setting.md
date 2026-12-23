@@ -1,11 +1,11 @@
 ---
 id: "2314"
-title: "Option rows for an enum setting: one call from the values, their text keys and a getter and setter"
+title: "Option rows for an enum setting: one call over its values, their text keys and two closures, and option rows hold closures"
 type: feature
 milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
-effort: low
+effort: medium
 status: todo
 blocked_by: []
 nick_input: none
@@ -29,14 +29,31 @@ completed:
   index lookups both ways; to share that it wrote a `Named` trait, five
   impls and a `choice()` helper (84 lines). The engine's own
   `OptionRow::text_speed` writes the same lookup by hand.
-- **The generic shape:** a trait `ChoiceSetting: Copy + PartialEq +
-  'static` with `const ALL: &'static [Self]` and `fn key(self) ->
-  &'static str`, and `OptionRow::choice::<T: ChoiceSetting>(key, get:
-  fn(&Ctx<G>) -> T, set: fn(&mut Ctx<G>, T))` building the
-  `RowValue::Choice` (the index plumbing in one place, `set` returning
-  whether it changed).
+- **The generic shape:** one call over the values with their text keys, a
+  closure that reads the setting and one that writes it, and option rows
+  that hold closures:
+
+  ```rust
+  // On OptionRow<G>:
+  pub fn choice<T: Copy + PartialEq + 'static>(
+      key: &'static str,
+      values: &'static [(T, &'static str)],
+      get: impl Fn(&Ctx<G>) -> T + 'static,
+      set: impl Fn(&mut Ctx<G>, T) -> bool + 'static,
+  ) -> Self
+  ```
+
+- **Why closures, not a trait.** A trait covers only values a type knows.
+  Rows known at run time stay written by hand, and 2404 plans
+  `OptionRow::toggle(action)`, which has to carry its action; a `fn`
+  pointer can't. `DebugEntry` went to boxed closures for the same reason
+  (3284, `crates/ui/src/debug.rs`).
 - **Outside tactics:** any game's difficulty, text speed, window mode
   or color theme.
+
+Amended 2026-12-22 (audit): option rows take closures, in place of a
+`ChoiceSetting` trait over `fn` pointers, which couldn't carry a row's own
+data.
 
 ## Nick input
 
@@ -45,43 +62,51 @@ None.
 ## Scope
 
 **In:**
-- The trait and the builder, documented.
-- `text_speed` (and any other engine row of the same shape) uses it.
-- **From 3240 (done):** its `OptionRow::scale` (over `ScaleMode::ALL`
-  and `ScaleMode::key`, built by hand on `RowValue::choice`) moves onto
-  `OptionRow::choice` too if the builder can say what it does: it shows
-  `Ctx::scale_mode`, and sets `Settings::scale` (an `Option`) to `None`
-  when the game's own scale is picked. Its tests stay unchanged.
-- **From 2340 (done):** its `OptionRow::motion` (built by hand on
-  `RowValue::choice`) moves onto `OptionRow::choice` too, and `Motion`
-  implements `ChoiceSetting`.
+- In `crates/ui/src/screens/options.rs`, the functions that option rows
+  hold become `Rc<dyn Fn…>`: `RowValue`'s variants, `Question::yes` and
+  `Rows`. Their constructors (`RowValue::toggle`, `choice`, `choice_shown`,
+  `names`, `volume`, `action`, `Question::new`, `OptionsScreen::new`) take
+  `impl Fn(…) + 'static` and are no longer `const`. `Question` loses `Copy`
+  and keeps `Clone`.
+- `OptionRow::choice`, as in Context, with no trait, documented, the docs
+  with a game's own three-value enum. A value not in `values` shows as the
+  first, and an index past the end changes nothing, as today's rows do.
+- The engine's three rows of this shape are each one call: `text_speed`
+  (`TextSpeed`), `motion` (`Motion`) and `scale` (`ScaleMode`). `scale`
+  reads `Ctx::scale_mode`, and its write sets `Settings::scale` to `None`
+  when the game's own scale is picked.
 - **Either order with 2404 (parked):** if 2404 is done, move its
   `OptionRow::repeat_speed` and `OptionRow::chord_time` onto
-  `OptionRow::choice`, and `OptionRow::toggle(action)` too if it has
-  their shape; if not, nothing to do (2404 builds them on it).
+  `OptionRow::choice`; if not, nothing to do (2404 builds them on it).
 
 **Out (do not do):**
-- Closures in `RowValue` (a bigger change; the trait covers the case
-  found).
+- The level select, the profiles, the key bindings, the painters and
+  `Start`'s hooks: nobody has reported friction there.
 - Any game's rows.
-- The frame cap row (2321's `OptionRow::frame_cap`, on
-  `RowValue::choice_shown`) and the text size row (2323): their values
-  come from the game, not from a type's `ALL`, so they stay written by
-  hand.
 
-**For the game:** additive. The game's PR that moves its pin follows
-this one (game#1168).
+**For the game:** a `Breaking:` line in the completion notes. A call site
+that passes closures or functions compiles unchanged; one that needs a
+constructor to be `const`, or copies a `Question`, does not. The game's PR
+that moves its pin follows this one (game#1168).
 
 ## Implementation steps
 
-1. Write the trait and `OptionRow::choice`.
-2. Move `text_speed` onto it; its tests and snapshots unchanged.
+1. Make `RowValue`'s variants, `Question::yes` and `Rows` hold
+   `Rc<dyn Fn…>`, and change their constructors.
+2. Write `OptionRow::choice`.
+3. Move `text_speed`, `motion` and `scale` onto it; their tests and
+   snapshots unchanged.
 
 ## Acceptance criteria
 
-- [ ] A test builds a row from a three-value test enum, steps it both
-      ways and reads it back through `get`.
+- [ ] A test builds a row from a three-value enum whose closures reach a
+      field of the test game, steps it both ways and reads it back.
+- [ ] A test builds three rows in a loop, each capturing its own key, and
+      each reads and writes its own value.
+- [ ] `text_speed`, `motion` and `scale` are each one `OptionRow::choice`
+      call.
 - [ ] The options screen's tests and snapshots are unchanged.
+- [ ] The completion notes have the `Breaking:` line.
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required

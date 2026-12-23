@@ -192,11 +192,6 @@ None.
   ticks per quarter note, bars from its time signature (4/4 if it keeps
   none), so a screen keeps time with MIDI and recorded music the same
   way. If not, 2205 adds it when it is worked (it gets an edit).
-- **Either order with 2218:** if 2218 is done, its `AudioManifestRon`
-  writer writes a music cue's `tempo` when it has one, in the file's
-  form (`bpm` as a number, so `bpm_milli` 92 500 is `bpm: 92.5`), and
-  its round trip covers a cue with a tempo. If not, 2218 does it (its
-  clause says so).
 - **From 2397 (done):** a looped `MusicCue` may name a loop region
   (`loop_start_ms`, `loop_end_ms`, `MusicCue::loop_region`), or its Ogg
   file may (`LOOPSTART`, `LOOPLENGTH`). The platform reports a track that

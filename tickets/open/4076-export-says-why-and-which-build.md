@@ -10,7 +10,7 @@ status: todo
 blocked_by: []
 nick_input: none
 completed:
-touches: ["crates/cli/src/web.rs", "crates/cli/src/export.rs", "crates/cli/src/contract/export.rs", "crates/cli/src/contract/doctor.rs", "docs/contract.md"]
+touches: ["crates/cli/src/web.rs", "crates/cli/src/export.rs", "crates/cli/src/contract/export.rs", "crates/cli/src/contract/doctor.rs", "crates/cli/src/bench.rs", "docs/contract.md"]
 ---
 
 # 4076 — An export says why it failed and which build it made
@@ -51,6 +51,15 @@ it was, and `export-report.json` has no field for it. A debug desktop
 build is slow, opens a console window, and skipped the search for this
 machine's paths.
 
+**Either order with 3395:** if 3395 is done, `run_wasm_opt`
+(`crates/cli/src/web.rs:722`) has an outcome of its own for an optimized
+binary that couldn't be put in place: keep it apart from the new
+`wasm-opt` error, and don't retry `wasm-opt` for it; if not, nothing to do
+(3395 adds that outcome).
+
+Amended 2026-12-22 (audit): a debug export gets a folder of its own, so
+that it and a release export don't refuse each other.
+
 ## Nick input
 
 None.
@@ -70,13 +79,33 @@ None.
   `WASM_OPT_HELP`), crashing, or working on one core only. Each says what
   to do. It never fails `doctor`, as the other optional checks don't.
 - **The debug name.** A debug package and the folder in it end in
-  `-debug` (`moon-1.0.0-windows-debug.zip`).
+  `-debug` (`moon-1.0.0-windows-debug.zip`), and without `--out` a debug
+  export goes in `dist/export/<target>-debug` (an edition's in
+  `dist/export/<edition>/<target>-debug`; `ExportCx`,
+  `crates/cli/src/export.rs:441-444`). So whoever uploads
+  `dist/export/<target>` never uploads a debug build, and neither export
+  refuses the other: for a game with a `disclosure` part, any file in the
+  export's folder that the export didn't make is a `Beside` finding
+  (`inspect`, `crates/cli/src/export/disclosure.rs:833-843`). Hello, Grid
+  has such a part (`examples/hello-grid/shuyi.ron:144`). One `--out` for
+  both still refuses the second.
+- **`bench`.** `packages` (`crates/cli/src/bench.rs:921`) reads every
+  `dist/export/*/export-report.json`: it skips one whose `release` is
+  false. A report without the field reads as a release one
+  (`#[serde(default = ...)]`, as `ExportOutput` denies unknown fields).
 - **The answer and `export-report.json`** gain `release: true` or
   `false`. A debug export's text ends with one line: this build isn't for
   players, add `--release`.
 - `docs/contract.md`'s `export` and `doctor` parts, `docs/targets/desktop.md`,
   the book's export chapter and `skills/shuyi-ship/SKILL.md`.
-- A `Breaking:` line for a debug package's new name.
+- A `Breaking:` line for a debug package's new name and folder.
+- **Either order with 3399:** if 3399 is done, the early try of `wasm-opt`
+  goes in the web exporter's `ready`, so its failure is listed with the
+  other missing tools; if not, put it before `live_link::refuse` in
+  `contract::export::build`, and 3399 moves it.
+- **Either order with 4086:** if 4086 is done, a debug package's folder
+  (`…-debug`) goes in its list of the folders an export made, like any
+  other; if not, nothing to do (4086 lists it).
 
 **Out (do not do):**
 - Shipping or downloading `wasm-opt`, or an optimizer of our own.
@@ -91,7 +120,8 @@ None.
 
 1. Let the `WasmOpt` trait give back the exit status and the output. Put
    the retry above it, so a fake can test it.
-2. Change `base()`. Search `.github/workflows`, `templates/`, `skills/`
+2. Change `base()` and the default folder, and `bench`'s `packages`.
+   Search `.github/workflows`, `templates/`, `skills/`
    and `tools/` for anything that builds a package's name itself. The
    export workflows run `--release`, so their names don't move.
 
@@ -100,7 +130,8 @@ None.
 - [ ] With a fake that crashes unless `BINARYEN_CORES=1` is set, a release web export succeeds and says it retried.
 - [ ] With a fake that always fails, the error holds the command, the exit status and the tool's last output line, and the game wasn't compiled.
 - [ ] `doctor` tells the three states apart, and none of them fails it.
-- [ ] A debug export and a release export of one game leave two packages in `dist/export/<target>`, on a desktop target and on the web.
+- [ ] A debug and a release export of one game leave two packages, in `dist/export/<target>-debug` and `dist/export/<target>`, on a desktop target and on the web, also for a game with a `disclosure` part.
+- [ ] `bench` measures the release package when a debug export is beside it.
 - [ ] `export-report.json` and the JSON answer hold `release`, and a debug export's text ends with the line above.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).

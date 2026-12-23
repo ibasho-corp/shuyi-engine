@@ -18,7 +18,7 @@ completed:
 
 ## Context
 
-2185 (parked) gives real-time hits and hurts as plain values, `Hitbox`
+2185 gives real-time hits and hurts as plain values, `Hitbox`
 and `Hurtbox` in `shuyi_core::hits`. `shuyi-action` (2756) builds its
 module on them and names beat-'em-ups among its users. The
 Bevy coverage audit of 2026-11-28 (`docs/ROADMAP.md`, *Bevy's game
@@ -31,7 +31,7 @@ input crates make one (`crates/bevy_time/src/fixed.rs`,
 `examples/input/gamepad_input.rs`, `keyboard_input_events.rs`).
 
 Shuyi's tick sims are deterministic, so a fighting game's state is
-ready for rollback netplay (1147, parked) by construction.
+ready for rollback netplay by construction.
 
 ## Nick input
 
@@ -65,7 +65,7 @@ None.
   tests.
 
 **Out (do not do):**
-- rollback netplay itself (1147, parked);
+- rollback netplay itself (1147);
 - a training mode's frame-data display (a follow-up);
 - 3D fighters.
 
