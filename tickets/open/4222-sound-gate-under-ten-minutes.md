@@ -6,8 +6,8 @@ milestone: "Engine: in-house platform"
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["3079"]
-nick_input: decision
+blocked_by: ["3079", "3908"]
+nick_input: none
 completed:
 ---
 
@@ -69,7 +69,7 @@ fails such a change. 2926 was to work that out with a noise model for each
 cell, half of them quad-snd's, which 3079 deletes. It is folded in here,
 for the timing cells that stay on a pull request.
 
-**Either order with 3908:** if 3908 is done, start from its narrowed `sound` filter; if not, leave the filter to 3908. Either way this ticket gives the Linux leg no `needs`.
+**After 3908:** start from its narrowed `sound` filter. Nick keeps every check on a pull request because only a change to sound runs the gate (below). This ticket gives the Linux leg no `needs`.
 
 **Either order with 4258:** if 4258 is done, every path that records a scenario from a real device keeps its refusal of a step the runner played late (`refuse_late_steps`); if not, nothing to do (4258 adds it to the gate it finds).
 
@@ -77,23 +77,11 @@ for the timing cells that stay on a pull request.
 
 ## Nick input
 
-**Decision**, before the gate is built (step 3's ADR has the numbers).
-Nick set the target (under 10 minutes, 2026-12-17). How the gate meets it
-is technical but for one thing, which is Nick's, as `AGENTS.md` rule 6
-says a gate is never weakened:
-
-> Today every change to sound is checked for being right and for being
-> fast. The right-or-wrong checks give the same answer every time. The
-> speed checks vary with the machine, and often fail a change that did
-> nothing. May the speed checks (delay, processor and memory use) run once
-> a week on `main` instead of on each change?
-
-- **A (recommended):** yes. Each change is still checked for wrong or
-  missing sound. A change that makes sound slower or later could sit on
-  `main` for up to a week before an issue says so.
-- **B:** no, every check stays on each change. The gate then takes longer
-  than ten minutes, or keeps failing changes that did nothing, and the
-  ADR says by how much.
+None: Nick answered on 2026-12-22 ([decision](../../docs/decisions.md#2026-12-22-the-sound-speed-checks-stay-on-every-pull-request-that-changes-sound),
+`D-2026-12-22.1` and `D-2026-12-22.2`). Every check, the speed checks
+(delay, processor and memory use) included, stays on each pull request that
+can change sound. A speed check that now and then fails such a change for
+nothing is accepted. The target (under 10 minutes, 2026-12-17) stands.
 
 ## Open questions
 
@@ -101,7 +89,7 @@ says a gate is never weakened:
 - Q2 [fact] How is the critical path, queue left out, measured? | default: from the jobs API, the longest `needs` chain of `completed_at` less `started_at` | settled by agent: Scope, *The target, measured*
 - Q3 [fact] May a GPL tool such as valgrind run in the gate? | default: yes, a CI tool isn't shipped; the ADR names its license | settled by agent: Scope, *A tool the gate runs on CI*
 - Q4 [technical] What does the worker do if no shape keeps every PR-breakable cell on the PR and meets 10 minutes? | default: the ADR says by how much, and Nick is asked before building | settled by agent: Scope, *If the target can't be met*
-- Q5 [product] May the timing cells run weekly on `main` instead of on each pull request? | default: yes, with an issue on a failure | open
+- Q5 [product] May the timing cells run weekly on `main` instead of on each pull request? | default: yes, with an issue on a failure | settled by nick: 2026-12-22: the sound speed checks stay on every pull request that changes sound
 
 ## Scope
 
@@ -144,11 +132,9 @@ says a gate is never weakened:
   - **What runs where, the shape to start from.** A pull request runs
     the checks that give the same answer every time (the mixer and the
     decoders, bit-exact on the null output), and one short recording per
-    system and in the browser: is it heard, with no gap? If Nick says yes
-    (Q5), the CPU, memory, latency and spread cells run weekly on `main`,
-    and a failure opens one issue, as `security.yml` does for `advisory`.
-    The ADR says what a pull request could then break unseen for up to a
-    week. If the answer is no, a cell a PR's change can break stays on the PR.
+    system and in the browser: is it heard, with no gap? The CPU, memory,
+    latency and spread cells stay on the pull request too (Q5), so the time
+    is saved by the moves above, not by running a cell less often.
   - **A timing cell that stays on a pull request** states its false-fail
     rate, worked out from its stored runs, and how many runs its limit
     needs (from 2926).
@@ -169,7 +155,7 @@ says a gate is never weakened:
   (or its renamed entry) is lowered to what those runs measured, so
   CI holds the new time from here on.
 - **No mandatory cell lost.** Every mandatory cell 3079 leaves is checked
-  after this ticket, on the PR or where the ADR moved it. The ADR's table
+  after this ticket, on each PR that runs the gate. The ADR's table
   maps each old cell to its new check. No limit in `budget.ron` is
   loosened (a moved cell keeps its number, or a count replaces a time
   with its own measured limit and a `raises` entry where the check needs
@@ -227,9 +213,8 @@ this one, with the ADR and the target staying here.
    correctness cells, a counted-instruction measure of the decoders and
    mixer, a cached corpus and a shared build. Note each one's minutes
    and what it checks.
-3. Write the ADR: the map of cells, what runs on each PR, what runs on
-   `main` or on a schedule and why, the measured minutes, and the
-   rejected options with their numbers.
+3. Write the ADR: the map of cells, what checks each one on a PR, the
+   measured minutes, and the rejected options with their numbers.
 4. Reshape `sound-parity.yml` and the xtask judge (`sound_parity.rs`,
    `sound_parity/`) as the ADR says. Move the cells, delete the
    scenarios that serve none, and make the legs parallel.
@@ -247,10 +232,10 @@ this one, with the ADR and the target staying here.
 
 - [ ] An ADR records the gate's shape, the map from every mandatory cell 3079 left to its new check, and the minutes measured for each option.
 - [ ] Three ordinary runs, each with a critical path under 10 minutes, queue time left out (the runs and the minutes in the notes).
-- [ ] Nick's answer to Q5 is in `docs/decisions.md`, and the gate follows it.
+- [ ] Every speed check runs on each pull request that runs the gate (`D-2026-12-22.1`).
 - [ ] Each timing cell left on a pull request has its false-fail rate and its number of runs beside its limit.
 - [ ] The retry, noise and spread code that only the moved cells used is gone, and the notes give the gate's lines before and after.
-- [ ] Every mandatory cell is checked on the PR or where the ADR moved it, and a job that runs off the PR opens an issue when it fails.
+- [ ] Every mandatory cell 3079 left on pull requests is still checked on each one that runs the gate.
 - [ ] No limit in `budget.ron` is loosened; a new count's limit comes from measured runs.
 - [ ] `tools/ci-jobs.ron` holds the new time for the sound gate.
 - [ ] An injected slowdown and an injected wrong sample still fail the gate (the gate's own tests, as for the old one).
