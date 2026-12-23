@@ -35,13 +35,14 @@ jobs:
       - run: bash scripts/install-rust.sh
       # Fetched with retries, then checked offline (ticket 4232).
       - uses: ./.github/actions/cargo-deny
-        with:
-          manifests: |
-            Cargo.toml
-            tools/crew/Cargo.toml
       - name: Check the advisories
         run: cargo deny --offline --all-features check advisories
-      # Shuyi Crew's pin has a lock of its own (ADR-0255).
+      # Shuyi Crew's pin has a lock of its own (ADR-0255), fetched after the
+      # engine's check, so a failed fetch of it can't skip that one.
+      - uses: ./.github/actions/cargo-deny
+        if: ${{ !cancelled() }}
+        with:
+          manifests: tools/crew/Cargo.toml
       - name: Check the pinned Shuyi Crew's advisories
         if: ${{ !cancelled() }}
         run: cargo deny --offline --all-features --manifest-path tools/crew/Cargo.toml --config deny.toml check advisories

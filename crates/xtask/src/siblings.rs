@@ -176,9 +176,11 @@ pub fn run(root: &Path) -> Vec<String> {
             }
         }
     }
-    // A tree with no lock at its root (a test's) has nothing to hold.
-    if let Ok(lock) = fs::read_to_string(root.join(ENGINE_LOCK)) {
-        errors.extend(engine_lock_problems(&lock));
+    match fs::read_to_string(root.join(ENGINE_LOCK)) {
+        Ok(lock) => errors.extend(engine_lock_problems(&lock)),
+        // A tree with no lock at its root (a test's) has nothing to hold.
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => errors.push(format!("{ENGINE_LOCK}: {e}")),
     }
     errors
 }
@@ -1089,6 +1091,10 @@ mod tests {
         );
         let broken = errors("lock", &[("Cargo.lock", "[[package")]);
         assert!(broken[0].starts_with("Cargo.lock: "), "{broken:?}");
+        // A lock that is there and can't be read (here, a folder) fails.
+        let unread = errors("lock", &[("Cargo.lock/x", "")]);
+        assert_eq!(unread.len(), 1, "{unread:?}");
+        assert!(unread[0].starts_with("Cargo.lock: "), "{unread:?}");
     }
 
     #[test]

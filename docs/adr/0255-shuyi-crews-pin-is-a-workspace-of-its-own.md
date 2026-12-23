@@ -47,8 +47,9 @@ purpose. Ticket 4259 has the counts by job.
    than `tools/crew/Cargo.toml` that names the packages, and an engine's
    `Cargo.lock` that holds one, whatever brought it there.
 
-The rest of ADR-0232 stands: one release, required exactly, moved only by
-a `Crew pin:` PR.
+The rest of ADR-0232 stands: one release, required exactly, moved by a
+`Crew pin:` PR, or by the PR of a ticket that breaks a command Shuyi Crew
+reads, which moves the pin with it (`docs/crew-pins.md`).
 
 ## Consequences
 

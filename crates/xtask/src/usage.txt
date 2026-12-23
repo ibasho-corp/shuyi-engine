@@ -383,8 +383,10 @@ cargo xtask check-siblings
     Check that nothing the engine ships names or needs Shuyi Crew or
     Shuyi Studio (ADR-0214): no crate but xtask and no template names
     them, a pack skill names them only in a step that opens "If Shuyi
-    Crew is installed,", and no Cargo.toml but xtask's names their
+    Crew is installed,", and no Cargo.toml but tools/crew's names their
     packages, which it pins as one release required exactly (=X.Y.Z).
+    The engine's Cargo.lock holds none of them, so no job that resolves
+    the engine downloads them (ADR-0255).
     The engine's own hooks, workflows, gates and
     .claude/skills/ may run them, and are not read.
 
