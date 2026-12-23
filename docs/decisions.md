@@ -3025,6 +3025,7 @@ answered:
   rooms bound what a peer can make them send (2623), and its public
   types follow ADR-0039 (3556, then 3904 for its last two). 2005 doesn't wait for 2623: if it isn't
   done by the release, `shuyi-net` stays unpublished for that release.
+  **Narrowed by:** D-2026-12-23.3.
 - **The backlog may grow.** `D-2026-11-28.51` (process) A retro or an audit files every ticket and
   amendment it needs, combining small related ones. No cap.
 
@@ -4506,7 +4507,7 @@ the machine and often fail a change that did nothing:
   (sound, process) The first rule rests on this: 3908 narrows what starts
   the gate, and 4222 waits for it.
 
-## 2026-12-23: four bugs of the audit join 0.1.0, and the server's history bug doesn't
+## 2026-12-23: four bugs of the audit join 0.1.0, and online play ships with its server's bug named
 
 Source: Nick, in the session of the audit of 2026-12-22 (#1125). Asked
 "Should 3390, 4322, 2654, 4514 and 3857 join the 0.1.0 release list?":
@@ -4518,6 +4519,16 @@ make a server resend the whole round every step":
 
 > "not 0.1.0"
 
+`D-2026-11-28.50` then left `shuyi-net` unpublished, and `shuyi`'s `net`
+feature needs it. Asked whether 0.1.0 ships it with a warning, or leaves
+online play out, which means taking the feature out of `shuyi` before the
+release and putting it back after:
+
+> "would prefer this route only if it can be done in a non messy way... if
+> its overly messy, we can note the bug and ship w 0.1.0"
+
+"This route" was leaving online play out.
+
 **Rules:**
 
 - **Four bugs join the first release.** `D-2026-12-23.1` (releases) 3390 (a
@@ -4525,7 +4536,13 @@ make a server resend the whole round every step":
   run ends), 4514 (`shuyi changes` works on a released engine) and 3857 (a
   key written twice is an error) join 2005's `blocked_by`.
 - **2654 isn't for 0.1.0.** `D-2026-12-23.2` (releases, networking) 2005
-  doesn't wait for it. D-2026-11-28.50 stands: `shuyi-net` publishes only
-  when its rooms bound what a peer can make them send. What that means for
-  the crates that depend on it (`shuyi`'s `net` feature, `shuyi-server`)
-  is still to be asked.
+  doesn't wait for it.
+- **`shuyi-net` ships in 0.1.0 with that bug named.** `D-2026-12-23.3`
+  (releases, networking) Leaving online play out is the messy way, so his
+  second choice holds. The front door depends on the crate, so its `net`
+  feature, its module and its test would go. Two examples reach online play
+  through it, the publish check lets no engine crate stay behind, and the
+  skill pack and the module catalog offer it. All of it would come back
+  after the release. Until 2654 is done, the docs of `shuyi-net` and
+  `shuyi-server` say what a client can do, and that a server isn't for the
+  open internet.

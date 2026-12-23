@@ -170,10 +170,11 @@ which join `blocked_by` as splits (`D-2026-12-14.3`):
 test (3459) found in a new agent's first hour.
 
 Amended 2026-12-22 (audit): the texts that freeze at the tag change before
-it, with a guard, and `shuyi-net` publishes only with 2654's fix.
+it, with a guard.
 
 3390, 4322, 4514 and 3857, bugs that audit found, joined on 2026-12-23 by
-Nick's answer (`D-2026-12-23.1`). He kept 2654 out (`D-2026-12-23.2`).
+Nick's answer (`D-2026-12-23.1`). He kept 2654 out (`D-2026-12-23.2`), so
+`shuyi-net` ships with that bug named (`D-2026-12-23.3`).
 
 ## Nick input
 
@@ -245,18 +246,17 @@ The sign-off also:
     release commit.
 - **The tag and the publish,** once Nick says go. A run that stops part
   way follows [`docs/releasing.md`](../../docs/releasing.md).
-  `shuyi-net` publishes with the rest only if its rooms bound what a
-  peer can make them send (`D-2026-11-28.50`). 2623 (done) bounded
-  resyncs and not joins.
-  - **Either order with 2654:** if 2654 is done, `shuyi-net` publishes;
-    if not, `shuyi-net` stays unpublished in this release, and 2654's PR
-    says that it may publish in the next one. Nick keeps 2654 out of
-    0.1.0 (`D-2026-12-23.2`), so the second case is the one to plan for.
-  - Before leaving it out, check what else in the release depends on it:
-    `shuyi-server`, and the front door's `net` feature
-    (`crates/shuyi/Cargo.toml`, an optional dependency). A crate can't be
-    published over a dependency that isn't on crates.io, so if one of
-    them is on the publish list, ask Nick (`ask-nick`).
+  `shuyi-net` and `shuyi-server` publish with the rest, with a known hole
+  named (`D-2026-12-23.3`): a client that leaves and joins again, or opens
+  links again and again, can make a server send a round's whole history
+  each step. 2623 (done) bounded resyncs and not joins.
+  - **Either order with 2654:** if 2654 is done, there is nothing to
+    name; if not, before the tag, say it in five places: the crate docs
+    and the `README.md` of `crates/net` and of `crates/server`, and
+    `skills/shuyi-net/SKILL.md`. Two sentences: what a client can do, and
+    that a server isn't for the open internet before the release that
+    fixes it. The GitHub Release's text says it too, and 2654 takes all of
+    it out again.
   - crates.io lets a crate trust a workflow only once the crate exists.
     They exist since the 0.0.0 placeholders, so the first real version
     goes out through the workflow too, with no publish by hand. Check
@@ -418,6 +418,8 @@ The sign-off also:
 - [ ] `shuyi` and every `shuyi-*` crate this release publishes are on
       crates.io at the first version, with their README, licenses and
       docs: 3510's publish list on the day.
+- [ ] 2654 is done, or `shuyi-net` and `shuyi-server` name its hole in
+      their docs, their READMEs, the skill and the Release's text.
 - [ ] A tag publishes a release through CI.
 - [ ] The rehearsal is linked: a green dry run of `release.yml`, and an
       eval run with each ready task once.
