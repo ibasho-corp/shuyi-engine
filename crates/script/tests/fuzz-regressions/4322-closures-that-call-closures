@@ -1,0 +1,2 @@
+fn f(d) { if d > 0 { let a = []; a.pad(1000, 0); a.for_each(|i| f(d - 1)); } }
+f(5)
