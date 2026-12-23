@@ -158,7 +158,7 @@ None.
 
 ## Completion notes
 
-A later build fills in a release's `tag` on an earlier entry; a build that
+The next build fills in a release's `tag` on an earlier entry; a build that
 doesn't descend from the feed's last one, or over two builds' files, fails
 and writes nothing; the CLI passes over an entry with no commit; the feed
 is fetched compressed, with a stall limit (ADR-0256).
