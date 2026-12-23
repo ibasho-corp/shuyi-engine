@@ -30,6 +30,9 @@ GitHub's settings page. The 2026-11-12 decision (*`shuyi new` sets up a
 game's repositories*) says the setup asks and makes what the builds need
 ([ADR-0112](../../docs/adr/0112-shuyi-repos-makes-a-games-repositories-keys-and-secrets.md)).
 
+Amended 2026-12-22 (audit): a yes to Pages also lets release tags deploy
+there.
+
 ## Nick input
 
 None: the default (nowhere) and the options are decided.
@@ -59,7 +62,10 @@ None: the default (nowhere) and the options are decided.
   game's web build at `https://<owner>.github.io/<repo>/`. A yes sets the
   repository variable `PUBLISH_ON_PAGES` to `true` and turns Pages on with
   the source "GitHub Actions" (`gh api -X POST repos/<owner>/<repo>/pages -f
-  build_type=workflow`; a repository that has it already is left alone). In a
+  build_type=workflow`; a repository that has it already is left alone). It
+  also lets `v*` tags deploy to the `github-pages` environment, which by
+  GitHub's default allows only the default branch (check it on a real
+  repository first), or a release's Pages job is refused. In a
   private repository the question says Pages needs a paid GitHub plan there
   and asks again whether to set it, since the job fails plainly without one.
   **Either order with 3357:** if 3357 is done, its `pages.yml` reads

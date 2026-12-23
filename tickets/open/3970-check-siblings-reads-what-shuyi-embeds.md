@@ -6,7 +6,7 @@ milestone: After MVP
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
-blocked_by: ["3560"]
+blocked_by: []
 nick_input: none
 completed:
 ---
@@ -71,18 +71,17 @@ folders drifts from it whenever a table or an include is added. The
 `examples` and `tutorial` tables came with the `docs` corpus (ADR-0154),
 after the guard's list was written.
 
-**3560 is needed first.** 3560 (open) adds
-`crates/xtask/src/embeds.rs` with `embedded(root)`, which lists every
-file a crate compiles in, for the `code` arm of `scripts/ci-changes.sh`. It gets that
-list two ways:
-- each literal `include_str!` and `include_bytes!`;
-- each `shuyi_embed::Table::new(…).dir("…")` it parses out of a
-  `build.rs`.
+This ticket writes `crates/xtask/src/embeds.rs` itself:
+`embedded(root)` lists every file a crate compiles in, with the file and
+line that embeds it, from each literal `include_str!` and
+`include_bytes!` and from `build.rs`'s tables, which this ticket makes
+data both sides read. The literals can be read with `ci_reuse.rs`'s
+`path_literals` and `folded` (4236). Parsing `build.rs` would not do for
+the tables: it builds `examples` from a walk of `../../examples`,
+written under `$OUT_DIR`, and calls `.dir(&text)` with no literal.
 
-Parsing misses the `examples` table: `build.rs` builds it from a walk
-of `../../examples`, written under `$OUT_DIR`, and calls `.dir(&text)`
-with no literal. This ticket gives `build.rs` its tables as data that
-both sides read, and uses 3560's `embedded` for the guard.
+Amended 2026-12-22 (audit): the scan of embedded files is written here,
+as 3560 no longer writes it, so this ticket has no blocker.
 
 ## Nick input
 
@@ -110,16 +109,16 @@ None.
   it reads the folder and its skips from changes. The tables `shuyi`
   embeds stay exactly what they are today, in content as well as in
   count.
-- **3560's `embeds.rs` reads the list** instead of parsing `.dir("…")`
-  calls. It uses `#[path = "../../cli/embedded.rs"]`, as
+- **`embeds.rs` reads the list**, with no parsing of `.dir("…")` calls.
+  It uses `#[path = "../../cli/embedded.rs"]`, as
   `crates/xtask/src/main.rs:143` already reads
   `../../cli/src/test_exe.rs`. Each table's files are those that
-  `shuyi_embed::walk(root.join(dir), skip)` lists (xtask already
-  depends on `shuyi-embed`), keeping only `.rs` and `.md` for a
-  text-only table. So `embedded(root)` gains the `examples` table, and
-  3560's `embedded_files_class_as_code` keeps passing (`examples/` is
-  `code` already). The literal `include_*!` half stays as 3560 wrote
-  it.
+  `shuyi_embed`'s `walk(root.join(dir), skip)` lists, keeping only `.rs`
+  and `.md` for a text-only table. The literal `include_str!` and
+  `include_bytes!` half is written here too.
+- The walk works in the light build (`cargo xtask-process
+  check-siblings`, CI's `tickets` job): include `crates/embed`'s walk by
+  `#[path]`, as `shuyi-embed` is optional behind `engine` (ADR-0236).
 - **The guard reads the class.** `siblings::run` gets a pass over
   `embeds::embedded(root)`. It checks each listed file except two
   kinds:
@@ -155,8 +154,8 @@ None.
 - Changing what `shuyi` embeds, or any table's skips.
 - `SHIPPED`'s `templates` entry: it stays the whole folder, wider than
   the embedded `templates/shuyi-default`.
-- 3560's arm of `scripts/ci-changes.sh` and its gates' steps test (3560's own
-  work).
+- The `code` arm of `scripts/ci-changes.sh` and the test of the gates'
+  steps (3560 does them).
 - **From 3775 and 4259 (done):** `tools/crew/Cargo.toml` alone may name
   Shuyi Crew's packages, as one release required exactly
   (`crew::requirement_problems`), and `tools/crew/src/lib.rs` names
@@ -164,7 +163,7 @@ None.
   the guard doesn't read. The `_` fold leaves `NO_PACKAGE`'s list and
   that exception as they are.
 
-**Estimated size:** about 650 lines (code 200, tests 350, docs 100).
+**Estimated size:** about 800 lines (code 300, tests 400, docs 100).
 
 ## Implementation steps
 
@@ -179,9 +178,9 @@ None.
    (each table's paths) and `examples-text/` (the staged text). The
    two copies must be byte-identical (`diff -r`). Write each table's
    file count on both sides in the notes.
-3. `crates/xtask/src/embeds.rs` (3560's): read `TABLES` through
-   `#[path]`, and drop the parse of `.dir("…")` in `build.rs`. Each
-   `Embedded` keeps the file and line (or table) that embeds it.
+3. `crates/xtask/src/embeds.rs`: read `TABLES` through `#[path]`, and
+   each literal `include_str!` and `include_bytes!`. Each `Embedded`
+   keeps the file and line (or table) that embeds it.
 4. `crates/xtask/src/siblings.rs`: add the pass, the `_` fold in
    `names()`, and the fold for `NO_PACKAGE`.
 5. Update the docs of *Scope*. Run `cargo xtask check-siblings` and
@@ -213,6 +212,7 @@ None.
       `check-siblings`. A table or an include added later is then
       checked with no edit to `siblings.rs`.
 - [ ] `cargo xtask check-siblings` passes on the repository.
+- [ ] `cargo xtask-process check-siblings` passes.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] All gates in the `run-gates` skill pass.
@@ -223,7 +223,8 @@ None.
   with `_`, `-` and spaces; `NO_PACKAGE` with `_`, and `shuyi_crewmate`
   passing it (`has_word`'s boundary).
 - Unit (`embeds.rs`): the `examples` table's files from a fixture
-  folder, its `.ron` left out; a table's skip leaves its files out.
+  folder, its `.ron` left out; a table's skip leaves its files out; a
+  literal `include_str!` and `include_bytes!`, with its line.
 - Repository: every embedded file is read by the guard (*the guard*
   criterion).
 

@@ -26,6 +26,9 @@ Dynamic Mixing.
 sidechain compression and snapshots, each 'a ticket when a game asks',
 and none was filed.
 
+Amended 2026-12-22 (audit): a snapshot holds group gains and effect
+levels, as 3238's buses carry no volume.
+
 ## Nick input
 
 None.
@@ -36,9 +39,11 @@ None.
 - `Compressor { threshold, ratio, attack, release, key: Some(bus) }`
   among 3238's bus effects: an envelope follower in integers; with a
   key, the music breathes under gunfire or speech.
-- `snapshots` in the audio manifest: named sets of bus volumes and
-  effect values (`combat`, `paused`, `underwater`); `mix.to(name,
-  steps)` blends to one.
+- `snapshots` in the audio manifest: named sets of group gains
+  (multiplied with the player's volumes and ducking, as 3238's buses carry
+  no volume) and of effect levels (3238's `Ctx::set_effect_level`), such
+  as `combat`, `paused` and `underwater`; `mix.to(name, steps)` blends to
+  one.
 - A pause snapshot applied by the engine's pause, unless a game opts
   out.
 

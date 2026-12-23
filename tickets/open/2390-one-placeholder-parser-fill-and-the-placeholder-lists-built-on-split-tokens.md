@@ -15,10 +15,20 @@ completed:
 
 ## Context
 
+The audit of 2026-12-22 proposes to close this ticket: 3218, 2347 and
+2348 (all done) already joined the parsers. `split_once('{')` is left
+only in `crates/core/src/text.rs`; `fill` and `tip::placeholders` fall
+back on `split_tokens`; and the language packs' check
+(`crates/assets/src/lang/messages.rs`) compares `Message::names`. What is
+left is `tokens`, a public function whose one caller would be a
+five-line filter in `tip.rs`. The one useful piece, the property that
+`fill` gives a text without message syntax back unchanged, goes to
+2353's tests. The text below is kept as the record of what was planned.
+
 Found by an analysis of the engine for areas that do the same job twice
 (2026-10-27). Text names what is filled in when it is shown between
 braces (`Press {Confirm}`, `{n:hero}`, `Hello, {name}.`), and three
-places find those braces, each with its own loop:
+places found those braces, each with its own loop:
 
 - **`shuyi_core::text::split_tokens`** (`crates/core/src/text.rs`): the
   shared one. It cuts text into `Part::Text`, `Part::Token` and
@@ -42,6 +52,8 @@ it is plain text; `{}` is a token named nothing; `{a{b}` is the token
 parser (ICU messages, `shuyi_assets::message`); 3218 (done) built
 `fill` on it, whose fallback for text that doesn't parse fills "simple
 placeholders only" on `split_tokens`.
+
+Amended 2026-12-22 (audit): proposed for closing, since its work is done.
 
 ## Nick input
 

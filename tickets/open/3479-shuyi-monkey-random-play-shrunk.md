@@ -67,10 +67,11 @@ None.
   - **Shrinking:** ddmin over the try's steps, at most 300 candidate
     runs. A candidate counts only if it gives the same finding kind on
     the same screen. 2527's `shrink` is over commands; share its chunk
-    loop if 2527 is done (**either order with 2527:** if done, use
-    `soak`'s ddmin helper, made public as
-    `shuyi_core::soak::ddmin<T>(items, fails: impl FnMut(&[T]) -> bool,
-    runs)`; if not, write `ddmin` in `crates/core/src/shrink.rs` and 2527
+    loop (**either order with 2527:** if 2527 is done, call its
+    `shuyi_core::shrink::ddmin<T: Clone>(items: Vec<T>, runs: u32,
+    fails: impl FnMut(&[T]) -> Option<Vec<T>>) -> (Vec<T>, bool)`, whose
+    callback returns the list that really failed, or `None`; if not,
+    write it with that signature in `crates/core/src/shrink.rs`, and 2527
     uses it).
   - `MonkeyOutput { tries, steps, findings: Vec<MonkeyFinding> }`: each
     with seed, kind, screen, detail, `played`, `shrunk`, and `script`

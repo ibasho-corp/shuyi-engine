@@ -22,8 +22,8 @@ away. ADR-0021 §5 says the old crate leaves in the PR of its last
 replacement, and `cargo tree` shows it gone.
 
 [ADR-0136](../../docs/adr/0136-replacing-macroquad-winit-wgpu-and-wasm-bindgen.md)
-§16 takes it out once the game has run on the default, as 3079 does for
-quad-snd (ADR-0068 §6).
+§16 takes it out once the game has run on the default, as 3079 did for
+quad-snd (ADR-0252 §4).
 
 **Start only when** the game's pin includes 3332 and the game has
 shipped a build on the winit backend: its ticket from 3332 is done.
@@ -43,7 +43,7 @@ None.
     of `keys.rs` and `focus.rs`, `readback.rs`'s macroquad read, the
     macroquad loop in `lib.rs`, and every `cfg` naming the `macroquad`
     feature.
-  - The `macroquad` feature stays, doing nothing, as ADR-0068 §8 keeps
+  - The `macroquad` feature stays, doing nothing, as ADR-0252 §2 keeps
     `in-house-sound`.
   - `winit` stays a default that does nothing more than it does today.
 - **The web shell:** `mq_js_bundle.js`, `sapp_jsutils.js`, their license
@@ -92,7 +92,7 @@ the Linux lists into a new ticket.
 
 ## Implementation steps
 
-1. Read ADR-0021 §5, ADR-0136 §14 and §16, ADR-0068 §6, 2513's
+1. Read ADR-0021 §5, ADR-0136 §14 and §16, ADR-0252 §4, 2513's
    `doctor` table and `setup-linux.sh`.
 2. The removal commit: manifests, code, the shell's files, CI's runs.
 3. The Linux lists, the clause with 3071.

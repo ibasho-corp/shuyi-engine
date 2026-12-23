@@ -27,6 +27,9 @@ Overdraw Reduction.
 distance. Its Out leaves occlusion culling until a measured scene needs
 it, with no ticket. A city or an interior is the measured scene.
 
+Amended 2026-12-22 (audit): occlusion culls the camera's pass only, and
+the test must pay for its own frame time or be off by default.
+
 ## Nick input
 
 None.
@@ -39,6 +42,9 @@ None.
 - A CPU hierarchical depth buffer from the scene's marked occluders
   (software, small, in integers), tested against each draw's bounds;
   `occluder: true` on a mesh.
+- The occlusion test takes draws out of the camera's pass only (3119's
+  `visible`): a hidden draw still casts its shadow and still shows in a
+  mirror.
 - `max_distance` on a draw and on `MeshInstances`, with a fade band.
 - The debug view (2320) shows what was culled and why.
 - Opaque draws sorted front to back.
@@ -63,7 +69,10 @@ None.
 ## Acceptance criteria
 
 - [ ] In the bench, draws submitted fall by more than half and the
-  picture is pixel-equal to the unculled one.
+  picture is pixel-equal to the unculled one, in random scenes with a
+  shadow-casting sun too, and the bench's frame time, the test's own cost
+  included, is below the recorded one, or occlusion is off by default
+  with the numbers in the notes.
 - [ ] A thing seen through a gap one pixel wide is never culled (a
   conservative test).
 - [ ] A draw past `max_distance` plus the band is not submitted.

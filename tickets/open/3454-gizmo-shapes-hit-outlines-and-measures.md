@@ -6,7 +6,7 @@ milestone: After MVP
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
-blocked_by: ["2336"]
+blocked_by: []
 nick_input: none
 completed:
 ---
@@ -15,9 +15,14 @@ completed:
 
 ## Context
 
-The debug view (2315, done; ADR-0085) draws `GizmoShape`s over the
-frame (`crates/ui/src/frame/gizmo.rs`: rectangles, lines, crosses,
-circles and labels) on channels turned on from the debug menu. Frame
+The debug view (2315, done; ADR-0085) draws shapes over the frame
+(rectangles, lines, crosses, circles and labels) on channels turned on
+from the debug menu. A shape has two types. A screen pushes a `Gizmo`
+(`crates/ui/src/debug/gizmo.rs`) with `Gizmos::push`; `paint_gizmos`
+(`crates/ui/src/debug/glyph.rs`) turns it into a `GizmoShape`
+(`crates/ui/src/frame/gizmo.rs`), which lies inside the frame's `Item`
+and so must stay `Copy` and small. A shape added to `GizmoShape` alone
+would be out of a screen's reach. Frame
 records (3063, done) keep spans a game marks with `Ctx::span`
 (`crates/ui/src/ctx.rs`). The Bevy coverage audit of 2026-11-28
 (`docs/ROADMAP.md`, *Bevy's game coverage*) found three debug aids
@@ -34,6 +39,10 @@ Bevy has that Shuyi lacks, each useful to any game while it is made:
   `examples/diagnostics/custom_diagnostic.rs`): units alive, nodes a bot
   searched (3009), particles.
 
+Amended 2026-12-22 (audit): the new shapes go on the `Gizmo` a screen
+pushes and are painted as lines, so the frame's `Item` doesn't grow and
+2336 no longer blocks.
+
 ## Nick input
 
 None.
@@ -41,11 +50,18 @@ None.
 ## Scope
 
 **In:**
-- **Gizmos:** `GizmoShape::Arrow { from, to, head }`, `Polyline` (up to
-  16 points), `Polygon`, `Arc` and `Grid { origin, cell, count }`, drawn
-  with 2336's line and circle runs, coloured by `GizmoRole`, culled to
-  the view, listed in the debug snapshot. `GizmoShape` grows additively
-  (ADR-0039).
+- **Gizmos:** `Gizmo::Arrow { from, to, head }`, `Polyline { points }`,
+  `Polygon { points }` (closed, its outline only), `Arc { center,
+  radius, from, steps }` (from a `shuyi_core` `Angle`, over that many of
+  its 256 steps) and `Grid { origin, cell, count }`. `Gizmo` is
+  `#[non_exhaustive]`, so they are additive (ADR-0039).
+- **They are painted as lines.** `paint_gizmos` turns each into the
+  `GizmoShape::Line`s it is made of (an arc into chords, with
+  `Angle::sin` and `cos`), in its `GizmoRole`'s colour, and leaves out a
+  line that misses the frame. `GizmoShape`, `Item`, the renderers and the
+  snapshot's `gizmo … line` form don't change: 16 points of two `i32`s
+  would add 128 bytes to every `Item` of every frame. ADR-0085 gets a
+  short amendment saying so.
 - **A hits channel:** outlines each hit of the frame's list (ADR-0134)
   and labels the widget key and item under the pointer. It is painted
   as a debug overlay, never in the frame's snapshot. The contract's
@@ -62,20 +78,24 @@ None.
 - the frame profiler's graph (2325, parked), which reads measurements
   when it is unparked.
 
-**Estimated size:** about 900 lines (code 400, tests 350, docs 150).
+**Estimated size:** about 800 lines (code 350, tests 300, docs 150).
 
 ## Implementation steps
 
-1. Read `frame/gizmo.rs`, ADR-0085, 2336's runs, `hit.rs`, `ctx.rs`,
+1. Read `debug/gizmo.rs`, `debug/glyph.rs` (`paint_gizmos`),
+   `frame/gizmo.rs`, ADR-0085, `frame/hit.rs`, `ctx.rs`,
    `shuyi_ui::perf` and 2553's trace.
-2. Add the five gizmo shapes and their runs and snapshot lines.
+2. Add the five shapes to `Gizmo` and their lines to `paint_gizmos`.
 3. Add the hits channel.
 4. Add `Ctx::measure` to frame records, the trace and the readout.
 5. Write the docs page.
 
 ## Acceptance criteria
 
-- [ ] Each new gizmo shape's snapshot line and frame-png golden match.
+- [ ] Each new shape, pushed from a fixture screen's `debug_draw`, gives
+  its lines in the snapshot and matches its frame-png golden.
+- [ ] `Item` is no bigger than before (`size_of`, before and after, in the
+  completion notes).
 - [ ] With the hits channel on, every hit of a fixture screen is
   outlined, and the label names the widget under a scripted pointer.
 - [ ] A measurement appears in the trace's JSON lines and the readout.
@@ -87,7 +107,8 @@ None.
 
 ## Tests required
 
-- Unit: each shape's bounds and culling; `measure` storage.
+- Unit: each shape's lines, and those off the frame left out; `measure`
+  storage.
 - Snapshot / integration: gizmo goldens; the hits overlay; a trace.
 
 ## Completion notes

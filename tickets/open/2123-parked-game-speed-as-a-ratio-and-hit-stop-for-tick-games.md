@@ -253,8 +253,11 @@ None.
   the freeze ends.
 - **Either order with 4317:** if 4317 is done, `TickClock` starts and
   resets a quarter of a step in, not at 0: keep it a quarter of `STEP`,
-  whatever the speed, and count the tests' first frames from there; if
-  not, nothing to do (4317 sets the quarter).
+  whatever the speed, keep its 0.15 margin a part of `STEP` too, and ask
+  whether a frame is near a whole number of steps of the time after the
+  speed is applied (2 steps at `DOUBLE`; at `HALF` a 60 Hz frame is never
+  near one); and count the tests' first frames from there. If not,
+  nothing to do (4317 sets the quarter).
 - **Either order with 1119:** if 1119 is done, the dot moves in `FxVec2`
   with inertia: the freeze holds its speed too; if not, nothing to do
   (1119 moves the dot and keeps the freeze).

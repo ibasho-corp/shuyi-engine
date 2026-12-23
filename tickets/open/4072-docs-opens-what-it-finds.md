@@ -33,6 +33,8 @@ Found by the audit of 2026-12-21.
 3745 sends an agent to `docs` first, and 3439 makes API items hits. This
 ticket makes `docs` enough once it has found the page.
 
+Amended 2026-12-22 (audit): a resource's address takes an anchor too.
+
 ## Nick input
 
 None.
@@ -44,6 +46,12 @@ None.
   it: the section, or the whole file when no anchor is given. An unknown
   path or anchor is `SH0001`, naming the nearest ones. The MCP `docs`
   tool takes the same field.
+- **`resources/read` takes the anchor too:**
+  `shuyi://learn/<path>#<anchor>` answers that section, on the same reader
+  as `--read`. Today `resources::text`
+  (`crates/cli/src/mcp/resources.rs:169`) passes everything after
+  `shuyi://learn/` to `corpus::learn_page`, so an address with an anchor
+  reads as an unknown resource.
 - **The examples' source files** are readable this way, each as it is in
   the repository. The completion notes say how many bytes `shuyi` grows.
   All `.rs` files under `examples/*/src` and `tests/it` are about 450 KB
@@ -60,6 +68,8 @@ None.
 - The ranking and what is searched: 4071.
 - API items as hits: 3439.
 - Files outside the embedded corpus, or a path on disk.
+- The best match's text in the answer, a `uri` on each hit, and links
+  inside a page's text: 4550.
 
 **Estimated size:** about 700 lines (code 300, tests 300, docs 100).
 
@@ -82,6 +92,9 @@ None.
   in the repository.
 - [ ] A misspelt path is `SH0001` and names the right one.
 - [ ] The MCP `docs` tool with the same field gives the same text.
+- [ ] Every Learn chunk's `shuyi://learn/<path>#<anchor>` reads through
+  `resources/read`, and an unknown anchor is an error with the URI in
+  `data`.
 - [ ] `TOOLS_LIST_BUDGET` isn't raised.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).

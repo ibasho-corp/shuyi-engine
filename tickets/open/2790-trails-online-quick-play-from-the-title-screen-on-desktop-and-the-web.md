@@ -48,10 +48,11 @@ What it builds on:
 - **From 2621 (done):** what the screen calls on a `RoomClient<Trails>`
   (`shuyi_net::room`).
   - `on_frame(&bytes)` for each `Reliable` message from the server;
-    `advance()` once a step of the screen's tick driver, which answers
+    `advance()` once a step of the room, 15 a second for Trails (2653's
+    `InputSteps` gives one `SeatInput` for each), which answers
     `Advance::Stepped(n)`, `Waiting`, `Resync(bytes)` (send them) or
     `Closed`.
-  - Each step: send `input(&seat_input)` when it is `Some`, else
+  - Each step of the room: send `input(&seat_input)` when it is `Some`, else
     `alive()` when it is `Some`; `leave()` on the way out.
   - To draw: `sim()`, `my_seat()`, `place()`, `roster()`, `wins()`,
     `round()`; `events()` holds what the last `advance` applied, so
@@ -106,6 +107,10 @@ What it builds on:
   default in `shuyi-app`; trails turns it on for its own desktop and
   web builds and says what it costs.
 
+Amended 2026-12-22 (audit): the screen steps the client at the room's
+rate, not the game's, and whichever of this ticket and 2618 is done
+second checks the join on the live server.
+
 ## Nick input
 
 None.
@@ -122,8 +127,9 @@ None.
 - **`src/online.rs`** (a folder `src/online/` if it grows), behind
   `online`:
   - it opens the transport to the address below and hands it to 2653's
-    client for `Trails`, once a step, with the arena's actions as seat
-    0's `SeatInput`, as offline;
+    client for `Trails`, once for each `SeatInput` that
+    `shuyi_ui::tick::InputSteps` (2653) gives at the room's 15 steps a
+    second, from the arena's actions;
   - the screens draw that client's state, and the room's `Round` with
     2788's scene and skin. No state machine of its own.
 - **Screens**:
@@ -158,6 +164,10 @@ None.
 
   A `ws://` address from a page served over `https://` is refused with
   a message (browsers block it); `wss://` is required there.
+- **Either order with 2618:** if 2618 is done, check that the published
+  web build, opened from the site in Chromium and in Firefox, rides in a
+  room on the live server, and that a second tab sees its rider; if not,
+  nothing to do (2618 makes that check when it lands).
 - **README**: "Play online": how to point a build at a local server
   (`--server`, `?server=`), and the sizes measured above.
 - `Book:` and `Skills:` lines in the completion notes (2854's chapter
@@ -207,8 +217,10 @@ docs 70).
       `OtherBuild` shows its line and does not retry.
 - [ ] `online::address` picks the launch's address, then `server.ron`,
       then the default, and refuses `ws://` from an `https://` page.
-- [ ] A native end-to-end test plays 300 steps against `trails-server`
+- [ ] A native end-to-end test plays 60 steps against `trails-server`
       on 127.0.0.1 in Linux CI.
+- [ ] If 2618 is done: the published web build rides in a room on the
+      live server, in both browsers, and a second tab sees it.
 - [ ] Two browser tabs of the web build on a local `trails-server` ride
       in one room and see each other's riders (checked by hand in the
       browser pane, as 1142's note above says; recorded in the completion

@@ -40,6 +40,9 @@ It builds on every crawler ticket: 2741–2744 (the labyrinth), 2745–2752
 (guides). 2753 (3D) and 2755 (the explorer bot and playtest) come
 after; see *Out*.
 
+Amended 2026-12-22 (audit): the example's rules share the map and save only
+its hash.
+
 ## Nick input
 
 **Sign-off:** Nick plays the example in the browser (the link is in
@@ -79,7 +82,9 @@ he likes. His comments become tickets.
     (the light) to the `Explorer`;
   - **the game's rules** as one `TurnRules` holding exploring, battles,
     chests and the hub as modes (ADR-0033 §9), so a run is one seed and
-    one list of commands;
+    one list of commands. That one `TurnRules` holds 2741's
+    `SharedMap`, never a map of its own, and saves only the map's
+    hash;
   - **looks**: the lines skin (2743) by default, a pictures skin made
     for the example as an option in settings, the corner map and the
     map screen with travel (2744);

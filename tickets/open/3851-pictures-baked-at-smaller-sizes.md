@@ -43,7 +43,7 @@ None.
 
 - Q1 [fact] What does `downscale` do with alpha? | default: as it does; 3072's tests pin it | settled by doc: `crates/cli/src/app_info.rs:248`
 - Q2 [fact] Where is the picture `.meta` read? | default: `crates/assets/src/image.rs` | settled by agent: Scope, *Settled by the cold read*
-- Q3 [technical] (needs Q2) Where are the sizes kept, and what is measured? | default: `ImageTable`; the longer side | settled by agent: Scope, *Settled by the cold read*
+- Q3 [technical] (needs Q2) Where are the sizes kept, and what is measured? | default: the worker settles where first; the longer side | settled by agent: Scope, *Settled by the cold read*
 - Q4 [technical] (needs Q2) A size not smaller than the source? | default: an error | settled by agent: Scope, *Settled by the cold read*
 
 ## Scope
@@ -64,7 +64,8 @@ None.
 - **Settled by the cold read:**
   - `downscale` works on RGBA; read its alpha handling in `crates/cli/src/app_info.rs` and keep it, as 3072's tests pin it.
   - `sizes` is a new optional field of the picture's `.meta` struct in `crates/assets/src/image.rs`.
-  - The made sizes are kept by `ImageTable` per picture, sorted; the destination size is the longer side of the draw rectangle.
+  - The moved filter takes `(out_w, out_h)`: `downscale` always gives `size × size`, which squashes a picture that isn't square. The window icon calls it with a square. Settle first where the made pixels live: `ImageTable` holds only sizes by path, and an extra file in a pack fails `Bake::check` ("the pack has this file and the sources don't"), so the check must know derived files. A run from loose files makes a size on its first draw, not at start.
+  - The destination size is the longer side of the draw rectangle.
   - A listed size at or above the source is an error naming the file.
 
 **Out (do not do):**
@@ -87,6 +88,7 @@ None.
 - [ ] A 64-pixel picture with `sizes: (px: [32, 16])` drawn at 32 pixels shows the 32-pixel bake, equal pixel for pixel to `downscale`'s output.
 - [ ] Drawn at 20 pixels it uses the 32-pixel size; drawn at 64 it uses the source.
 - [ ] `frame-png` and the window give the same pixels for the case above.
+- [ ] A 64×32 picture at size 32 gives 32×16.
 - [ ] 3072's window icon tests pass after the move.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).

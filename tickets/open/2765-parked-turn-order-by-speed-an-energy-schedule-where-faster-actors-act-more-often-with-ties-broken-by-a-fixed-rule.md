@@ -34,6 +34,8 @@ clocks.
 
 It is pure bookkeeping in `shuyi-core`; no other ticket is needed first.
 
+Amended 2026-12-22 (audit): `next` answers `None` when nobody can act, where the first text had no answer.
+
 ## Nick input
 
 None.
@@ -44,10 +46,22 @@ None.
 - **`Schedule<K>`** in `shuyi_core::schedule`, over the game's actor
   keys `K: Ord + Copy`:
   - `add(key, speed: u16)`, `remove(key)`, `set_speed(key, speed)`;
-  - `next() -> K`: advances game time until an actor's energy reaches
-    the threshold (a setting, default 100), and returns it; the caller
-    then calls `spent(key, cost)` with its action's cost (default the
-    threshold), so a quick action costs less;
+  - `next() -> Option<K>`: advances game time to the moment an actor's
+    energy reaches the threshold (a setting, default 100, 0 refused by
+    the constructor), and returns it. It is `None`, and no time passes,
+    when no actor is at the threshold and none has a speed above 0: the
+    last foe is gone, or everyone left is stunned;
+  - it jumps, never steps tick by tick: the least `ceil((threshold -
+    energy) / speed)` over the actors with a speed (0 for one already at
+    the threshold), then `speed * ticks` added to each. One call is one
+    or two passes over the actors, whatever the numbers;
+  - an actor at speed 0 keeps its energy and gains none;
+  - the caller then calls `spent(key, cost)` with its action's cost
+    (default the threshold), so a quick action costs less. A cost of 0
+    is an error, since the same actor would act forever. A cost over the
+    threshold leaves the energy below zero, so it is an `i64`;
+  - `next` again before `spent` returns the same actor, and no time
+    passes;
   - ties: the actor with the most energy first, then by a fixed rule:
     the order added (default) or the key's order;
   - `time()`: the game time so far;
@@ -70,6 +84,10 @@ None.
 
 - [ ] Over 10 000 actions, an actor at twice another's speed acts
       twice as often (exactly, with the default threshold).
+- [ ] An empty schedule, and one whose actors all have speed 0, give
+      `None`, and `time()` doesn't move.
+- [ ] `next` twice without `spent` gives the same actor; `spent(key, 0)`
+      and a threshold of 0 are refused.
 - [ ] Ties follow the documented rule (tests).
 - [ ] The same adds and costs give the same order and hash.
 - [ ] All gates in the `run-gates` skill pass.
@@ -78,7 +96,9 @@ None.
 
 - Unit: speeds, costs, ties, removal mid-round.
 - Property: no actor waits more than `threshold / speed + 1` ticks of
-  game time between actions with the default cost.
+  game time between actions with the default cost. For random speeds and
+  costs, the order and `time()` equal those of a tick-by-tick schedule
+  written in the test.
 
 ## Completion notes
 

@@ -42,9 +42,8 @@ What it builds on:
   §3–§4), the catalog and the `shuyi` crate (2003), and the layers
   file ([ADR-0032](../../docs/adr/0032-the-layers-as-data-checked-over-cargo-metadata-a-float-ban-in-the-simulations-and-a-new-games-rules-crate-kept-pure.md)).
 
-**Either order with 2218:** if 2218 is done, write the `crawl-ron`
-writer here, and its round-trip test (read, write, read gives the same
-map and the same text). If not, 2218 adds it with the other writers.
+This ticket writes the `crawl-ron` writer (`Encode`) and its round-trip
+test (read, write, read gives the same map and the same text).
 
 **Either order with 2750:** if 2750 is done, an ability reaches the
 explorer as its `AbilityEvent::ExplorerEffect { name, steps }`, which
@@ -56,6 +55,18 @@ the example 2754, the explorer bot 2755. The party, battles and items
 are `shuyi-rpg` (2745–2752).
 
 **Who uses it** (ADR-0033 §17's bar for engine work): first-person crawler RPGs (Wizardry, Etrian Odyssey, Labyrinth of Refrain), first-person labyrinth puzzle games with no fights, and escape-room and horror games that step through rooms on a grid. A real-time crawler later reuses the map (ADR-0033, *Consequences*).
+
+**Who owns the map matters.** `shuyi_core::history::History` keeps and
+serializes its first state, `History::replay` clones the state before
+every command, and the bots clone it for their playouts. The map never
+changes: opened doors, found secrets and done events are the
+explorer's. An owned 50 × 50 floor (2,500 cells and 5,100 edges, at 30
+to 50 bytes each: an estimate) would be about 0.2 to 0.4 MB in every
+clone and every save. So the rules share it.
+
+Amended 2026-12-22 (audit): the rules share the map and save only its
+hash, `legal_commands` says what it leaves out, the `building` status is
+there already, and the `crawl-ron` writer is this ticket's.
 
 ## Nick input
 
@@ -77,14 +88,7 @@ None.
     `docs/modules.md` set to building with tickets 2741–2744, 2753–2755;
   - in `docs/modules.ron`: the `dungeon-crawler` answer of `kind` and
     the `first-person grid` answer of the Perspective concern, from
-    parked to building;
-  - **the building status:** 2003's catalog has none
-    (`shuyi_cli::catalog::Status` is ready, planned or parked). If it
-    still has none, add `Status::Building`, named `building`, with its
-    doc, the `status` line of `docs/modules.ron`'s header, *How to read
-    it* in `docs/modules.md` and the `modules` schema. `Status` is
-    `#[non_exhaustive]` since 2086 (done), so the new variant is no
-    break;
+    parked to building (`shuyi_cli::catalog::Status::Building` exists);
   - the README's first two sections in ADR-0009 §4's order. 2754
     finishes it;
   - the `shuyi-crawl` skill. **From 1134 (done):** a short skill,
@@ -100,7 +104,8 @@ None.
   `first-person-grid`. It implements `Perspective` alone, not the 2D
   trait `Perspective2d`.
 - **The map** in `shuyi_crawl::map`:
-  - `Facing`: the four ways, with `left()`, `right()`, `back()`, and
+  - `Facing`: the four ways (`Copy` and `Ord`: 2744 searches over it),
+    with `left()`, `right()`, `back()`, and
     `to_dir()`/`from_dir()` to the grid kit's `Dir` (north is `Dir::Up`);
   - `EdgeKind::{Open, Wall, Door { lock: Option<KeyId> }, Secret { lock:
     Option<KeyId> }, OneWay(Facing)}`, and `Edge { kind, look: u16 }`.
@@ -117,7 +122,8 @@ None.
   - `CrawlMap { floors }`, built by `CrawlMap::build(...) -> Result<Self,
     Vec<ContentError>>`, which checks every teleport and stairs target
     exists and is inside its floor;
-  - `hash()` over stable bytes for each type.
+  - `hash()` over stable bytes for each type. `CrawlMap::build` works
+    the map's out and keeps it, so asking costs nothing.
 - **The format** `*.crawl.ron`, asset kind `CrawlMap`, format
   `crawl-ron`:
   - per floor: `id`, `layout` (a multi-line string as ADR-0033 §2
@@ -137,6 +143,7 @@ None.
     layouts never panic); a determinism fixture as a row of
     `crates/crawl/tests/golden/formats.ron` (2116);
   - registered by the module's `register(&mut Formats)`;
+  - a writer (`Encode`), with the round-trip test;
   - a page `docs/formats/crawl.md` (or a section of `docs/formats.md`,
     where the docs map says format pages go) with the grammar and one
     small map.
@@ -145,13 +152,24 @@ None.
     steps: u64, opened: BTreeSet<EdgeRef>, found: BTreeSet<EdgeRef>,
     flags: BTreeSet<EventId> }` (the steps an effect lasts, doors
     opened, secrets found, one-time messages and events done). The seen
-    set is 2744's;
+    set is 2744's, kept beside the explorer;
   - effects the module knows: `light` (2742 reads it), `float` (pits
     and chutes do nothing), `compass` (a flag the skin shows); a game's
     own by name;
   - a text dump, one fact per line, and `hash()`.
-- **`CrawlRules: TurnRules`** in `shuyi_crawl::rules`, over a map, an
-  explorer and a `SimRng`:
+- **`CrawlRules: TurnRules`** in `shuyi_crawl::rules`, over a shared
+  map, an explorer and a `SimRng`:
+  - **the map is shared:** `SharedMap`, a handle over
+    `alloc::sync::Arc<CrawlMap>`, or `alloc::rc::Rc` on a target
+    without pointer atomics (`target_has_atomic = "ptr"`). Cloning the
+    rules clones the handle;
+  - **a save holds the map's hash, never the map:** `Serialize` and
+    `Deserialize` are written by hand for it. A loaded run has no map
+    and refuses every command (`CrawlError::NoMap`) before the game
+    gives it back with `attach_map(SharedMap) -> Result<(),
+    CrawlError>`, which refuses a map with another hash
+    (`CrawlError::OtherMap`). A loaded history gets it through
+    `History::initial_mut`, which exists for what a save leaves out;
   - commands `Forward`, `Back`, `StrafeLeft`, `StrafeRight`,
     `TurnLeft`, `TurnRight`, `TurnAround`, `Open`, `Search`,
     `Take(index)` (a stairs or elevator choice), `Wait`;
@@ -168,8 +186,9 @@ None.
   - `Search` finds an unfound secret edge in front with the chance from
     `CrawlHooks::search_chance()` (a `u8` out of 256), on the RNG;
   - spinners pick a facing from the RNG and say so only in `Spun`;
-  - `legal_commands()` lists exactly the commands `check` accepts, in a
-    fixed order; `outcome()` is `None` (a labyrinth has no end of its
+  - `legal_commands()` lists only commands `check` accepts, in a fixed
+    order. Its doc names each kind of command it leaves out, as
+    `TurnRules` asks: none of this ticket's; `outcome()` is `None` (a labyrinth has no end of its
     own; a game's rules decide);
   - `CrawlHooks` is a trait with defaults (no keys, a chance of 64), so
     a test needs no game.
@@ -179,6 +198,9 @@ None.
   beside its party and battles (ADR-0033 §9).
 - **CI**: `-p shuyi-crawl` joins the wasm32 `cargo test` of the
   `determinism` job (2116).
+- **Either order with 2218:** if 2218 is done, its `--print` answers a
+  `crawl-ron` file as its text, so this ticket writes no writer for it; if
+  not, nothing to do (2218 prints the file's own text).
 
 **Out (do not do):**
 - the view (2742), the skins (2743, 2753), the automap and travel
@@ -214,8 +236,15 @@ None.
 - [ ] A step into a wall, a closed door, an unfound secret and a
       one-way edge the wrong way is refused and changes nothing (the
       hash is the same).
-- [ ] `legal_commands()` equals the commands `check` accepts, on every
-      cell of the test map and every facing (a property test).
+- [ ] On every cell of the test map and every facing, `check` accepts
+      every listed command, and every command it accepts is listed or of
+      a kind the doc of `legal_commands` names (a property test).
+- [ ] Cloning `CrawlRules` over a three-floor 50 × 50 map makes no more
+      allocations than cloning its `Explorer` (counted with
+      `crates/alloc-count`), and a serialized run holds no cell of the
+      map.
+- [ ] A loaded history plays on to the same hashes once its map is
+      attached, and a map with another hash is refused.
 - [ ] A spinner's facing comes from the seed: the same seed and
       commands give the same explorer hash.
 - [ ] Format errors name file, line and column (one test per error).
@@ -226,9 +255,10 @@ None.
 ## Tests required
 
 - Unit: `Facing`, `edge()` from both sides, the layout parser's errors,
-  each special, each refusal, effects counting down.
+  each special, each refusal, effects counting down, a map attached and
+  refused.
 - Property: `legal_commands` agrees with `check`; random layouts never
-  panic; a parsed map written and read again (if 2218 is done) is equal.
+  panic; a parsed map written and read again is equal.
 - Integration: the golden table on native and wasm32.
 
 ## Completion notes

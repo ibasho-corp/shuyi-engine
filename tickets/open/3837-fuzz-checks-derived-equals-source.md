@@ -24,11 +24,14 @@ ADR-0007 says an optimized format is derived from the text source and
 passes agree (`same`): never a baked round trip, never an `Encode` round
 trip. The `Encode` contract (`crates/assets/src/format.rs:242`) has 4
 impls, checked by hand-written proptests or fixtures only. 3836 shows
-what fixture-only checks miss: two `Bakeable` kinds that never round
-trip, unnoticed because no fixture had a skipped field.
+what fixture-only checks miss: five `Bakeable` kinds that fail their
+bake, unnoticed because no fixture had a skipped field.
 
 It waits for 3836, which makes every kind round-trip first; before
 that, this check would fail on `SfxDef` and `TerrainTilesDef` at once.
+
+Amended 2026-12-22 (audit): the baked round trip compares the decoded
+value by `==` first, as bytes alone would hide a skipped field.
 
 ## Nick input
 
@@ -38,8 +41,10 @@ None.
 
 **In:**
 - In `fuzz::pass`, for each `Ok` result of a baked kind: postcard-encode,
-  decode through `Packed<K>`, encode again, and compare the two encodes
-  bytewise.
+  decode through `Packed<K>`, encode again, and compare. Compare the
+  decoded value with the original by `==` first, and the two encodes
+  bytewise only for a kind with floats: a field the binary form skips is
+  in neither encode, so bytes alone would hide it.
 - For each format with `Encode`: `state_hash(decode(encode(a))) ==
   state_hash(a)`, allowing the documented normalisations (`Json` writes
   `Some(None)` as `None`): compare `decode(encode(decode(x)))` with

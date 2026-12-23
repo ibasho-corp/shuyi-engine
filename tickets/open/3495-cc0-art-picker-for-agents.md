@@ -30,6 +30,9 @@ What Shuyi has:
 
 Nothing finds art for a game.
 
+Amended 2026-12-22 (audit): the list is built into `shuyi-cli`, and the
+search by file name is 3854's.
+
 ## Nick input
 
 **Decision** (the `ask-nick` skill, at the start; record it in `docs/decisions.md`):
@@ -42,7 +45,7 @@ A no to 1 ends this ticket: it becomes the picker over packs the person has alre
 ## Scope
 
 **In:**
-- `tools/art-packs.ron`: one entry per pack, with `id`, `title`, `author`, `url` (the author's page), `download` (a direct zip link), `sha256`, `license` (`CC0-1.0`), `kinds` (sprites, tiles, sounds, music, fonts) and `tile_size`. It starts with about 15 Kenney packs, each checked by hand on the day. `cargo xtask check-art-packs` checks the file's form and that every `license` is in 2223's art list. CI never fetches.
+- `tools/art-packs.ron`: one entry per pack, with `id`, `title`, `author`, `url` (the author's page), `download` (a direct zip link), `sha256`, `license` (`CC0-1.0`), `kinds` (sprites, tiles, sounds, music, fonts) and `tile_size`. It starts with about 15 Kenney packs, each checked by hand on the day. `cargo xtask check-art-packs` checks the file's form and that every `license` is in 2223's art list. CI never fetches. The list is built into `shuyi-cli`, so an installed CLI has it without this repository.
 - **`cargo shuyi art-pick [--pack <id>…] [--from <folder>] [--sounds]`** (`crates/cli/src/art_pick.rs`):
   - it downloads a pack only with the person's yes at the prompt, naming the file, the source and its size. It checks the SHA-256, then unpacks into the user's cache, never into the game;
   - it serves a local page (on the `preview` server's code path, bound to 127.0.0.1) of the pack's pictures at 2× and its sounds with play buttons. The person picks and presses *Done*;
@@ -57,6 +60,8 @@ A no to 1 ends this ticket: it becomes the picker over packs the person has alre
   bought packs copied into a game's private files are 4053's, which waits
   for this ticket.
 - Any pack's files in this repository.
+- Searching the packs by their files' names, and the index of those names:
+  3854 does it.
 - Writing a game's loading code (the skill shows it).
 
 **Estimated size:** about 1,100 lines (code 550, tests 300, docs and data 250).

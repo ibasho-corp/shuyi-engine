@@ -6,7 +6,7 @@ milestone: After MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
-blocked_by: ["2333"]
+blocked_by: []
 nick_input: none
 completed:
 ---
@@ -18,13 +18,32 @@ completed:
 Split off 2333 at its step 7 (its PR passed about 600 counted lines
 without it). 2333 made `shuyi-app` draw a `ScaleMode::Fit` frame at a
 whole `draw_scale` into a render target (`Stretch` in
-`crates/app/src/render.rs`), then stretch it into the window (ADR-0140).
-The capture mode (`shuyi-app`'s `capture` feature,
-`crates/app/src/capture.rs`, from 2018) compares the window with the
-raster in CI's `render` job, and CI's `web-render` job runs the same
-plan in headless Chromium (2019), but only at whole scales: a mistake in
-the render-target path (the picture upside down, the backdrop's
-viewport rows on the target) would pass CI today.
+`crates/app/src/render/target.rs`), then stretch it into the window
+(ADR-0140). When this was written, the captures of the `render` and
+`web-render` jobs ran only at whole scales, so a mistake in the
+render-target path (the picture upside down, the backdrop's viewport rows
+on the target) would have passed CI.
+
+3291 (done) closed that. `capture_fraction` in
+`crates/app/examples/render_card.rs` draws the render card with
+`ScaleMode::Fit`, fails if it comes out at a whole scale, and compares
+every console pixel away from an edge with the raster's
+(`card-fraction`). The card has a backdrop at zoom 2, so a flipped target
+or a misplaced viewport moves such pixels. Both jobs run it.
+
+The audit of 2026-12-22 proposes to close this ticket: 3291's
+`card-fraction` capture covers what it was for, and nothing is blocked by
+it. Dropped, not covered: the target's own pixels compared before the
+stretch, a `Fit` entry in a capture plan
+(`capture::window_layout` always takes the whole-scale layout, so a plan
+of a game shown at a fraction can't run), and a half-size backdrop at a
+fraction. Each is a ticket when a game needs it. The closing PR strikes
+each criterion below (`(not done: dropped, 3291's card-fraction capture
+covers it)`), and leaves ADR-0140's lines and 3242's Out line that name
+this ticket pointing at 3291.
+
+Amended 2026-12-22 (audit): says what 3291 already checks, and proposes
+to close.
 
 ## Nick input
 

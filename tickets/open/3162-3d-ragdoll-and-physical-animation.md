@@ -20,9 +20,17 @@ From the game-vocabulary list of 2026-12-13 (`docs/ROADMAP.md`, *A
 game-vocabulary list*): a public list of about 400 terms that people
 hand to an agent so a game looks and feels right. Nick, 2026-12-20: "we
 need all of this ticketed", after the MVP. This ticket takes its terms:
-Ragdoll, Physical Animation, Secondary Motion (on 3D bones).
+Ragdoll, Physical Animation.
 
 ADR-0010 §7 hands ragdolls to `shuyi-physics`, whose tickets scope none.
+
+Amended 2026-12-22 (audit): spring chains on 3D bones went to 3165, whose
+hair needs the same chain, so a tail no longer waits for rigid bodies it
+doesn't use.
+
+The animated pose the bodies follow is 3110's mix, sampled and
+blended in `Fx12` in `shuyi-3d`'s pure part (3104's ADR amends ADR-0011 §4,
+so rules may read it).
 
 ## Nick input
 
@@ -39,17 +47,14 @@ None.
   reaction on one arm by a bone mask).
 - `get_up`: the pose read back from the bodies and cross-faded into a
   clip chosen by which way the hips face.
-- `SpringBone { chain, stiffness, damping }` for tails and antennae on
-  an animated skeleton, with no rigid bodies.
 
 **Out (do not do):**
 - 2D ragdolls (4305);
-- cloth and hair (3165);
+- cloth, hair, and spring chains for tails and antennae, which need no
+  rigid bodies (3165 does them);
 - dismemberment.
 
-**Estimated size:** about 1,100 lines (code 650, tests 300, docs 150).
-
-**Split:** past 1,000 lines, split off spring bones into a new ticket.
+**Estimated size:** about 950 lines (code 550, tests 260, docs 140).
 
 ## Implementation steps
 
@@ -58,8 +63,7 @@ None.
    the shipped one wins.
 2. Build the ragdoll from a skeleton.
 3. Add the drives and the blend back.
-4. Add spring bones.
-5. Write the docs page.
+4. Write the docs page.
 
 ## Acceptance criteria
 

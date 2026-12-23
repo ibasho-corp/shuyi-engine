@@ -70,12 +70,11 @@ None.
 - Step 1 matching what `shuyi new` makes today: 2850.
 - Any change to what a step's game does.
 
-**Either order with 2850:** if 2850 is done, step 1's files are copies
-of the template's, whose deep imports are allowed only at the
-template's paths: give those entries `site/tutorial` too, as the scope
-says, with steps 02–10; if not, do the same for step 1's files as they
-are, and 2850 then keeps them passing as it copies the template in
-(its clause with this ticket says so).
+**Either order with 2850:** if 2850 is done, step 1's files are made from
+the template by `cargo xtask tutorial-steps --write`, so a path is fixed
+in the template, never in `01-new`, and the deep imports left get
+`site/tutorial` in their entries' `in`; if not, do the same for step 1's
+files as they are, and 2850 then keeps them passing.
 
 ## Implementation steps
 

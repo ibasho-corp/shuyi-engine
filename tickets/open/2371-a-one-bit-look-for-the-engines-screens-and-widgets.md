@@ -42,9 +42,9 @@ A request from the game.
    painter, `onebit`, beside `glyph`, for a one-bit target's ground and
    ink (white ground, black text, a double frame, the focused row as an
    inverted bar, what can't be chosen in a dotted role, a long list
-   scrolled with `Scroll::Centered` and its `▲`/`▼` marks); a game picks
-   it with the screens' existing `painted_by`, and the target profile
-   (3001) can name it as the default for a one-bit target. The widget
+   scrolled with `Scroll::Centered` and its `▲`/`▼` marks); a screen
+   takes it by itself on a one-bit screen, and a game's own `painted_by`
+   still wins. The widget
    painters take a **look** (box style, the roles of the frame, the
    focus bar, disabled text and the note rule) so that a game's own
    menus can use the same painter in either look. The game/engine
@@ -62,6 +62,15 @@ A request from the game.
    Playdate needs its Options and Key bindings screens and a "Quit?"
    question; a farming game's one-bit handheld build needs Profiles and
    name entry. Each would write the same painters.
+
+The game's platform facts already say which screen it is on:
+`PlatformFacts::screen` (`ScreenColor::Color` or `OneBit`,
+`crates/ui/src/platform_facts.rs`) is filled from the profile's display
+colour, and `Ctx::key_caps` chooses by it.
+
+Amended 2026-12-22 (audit): the look is chosen by the screen's colour,
+with no new profile field; Key bindings already fits a small console,
+while the layout picker and the name entry grid don't.
 
 ## Nick input
 
@@ -81,14 +90,35 @@ None.
   **The screen painters take the same `WidgetLook`** (the redundancy sweep of 2026-11-28) and
   size themselves from the buffer, rather than each getting a second
   `onebit` painter. Options' `panel()` already fits the buffer and
-  scrolls. key_bindings' fixed `PANEL` (96×29) is the main gap. Write a
-  separate `onebit` painter only for a screen whose one-bit layout
-  differs in structure (likely key_bindings, with fewer slot columns on
-  50 cells), and say which in the completion notes.
-- The target profile (3001) names a default painter set (`glyph` or
-  `onebit`) that the screens use when the game gives none. It reaches
-  a running game through 3053's facts (3053 is done): `PlatformFacts::from_profile`
-  copies it, and the screens read it from `ctx.platform`.
+  scrolls, and so does Key bindings' `Layout`: it narrows the panel,
+  cuts long key names and scrolls its rows. Write a separate `onebit`
+  painter only for a screen whose one-bit layout differs in structure,
+  and say which in the completion notes.
+- **The layout picker** paints fixed panels of 76 × 13 cells, one under
+  the other (`screens/layout_picker/glyph.rs`), so two layouts need 76
+  columns and 30 rows, and Hello, Grid's Playdate console is 50 × 15.
+  Give it the smallest layout that fits 50 × 15: the focused layout's
+  panel alone, its legend under the keys. Keep it small: a target with
+  no keyboard, such as the Playdate, never opens this screen as its
+  first-key screen. It has no `painted_by`, and this ticket adds none.
+  If 4108 is done, the picker already narrows its panel, puts the legend
+  under the keys, leaves the picture out where both don't fit, and
+  scrolls with the focus: keep that layout and only make it fit 50 × 15.
+- **The name entry's letter grid** doesn't fit either. `grid_height`
+  (`widgets/name_entry/glyph.rs`) is 4 + 2 × 6 = 16 rows. On Hello,
+  Grid's 50 × 15 Playdate console, `middle`
+  (`screens/profiles/glyph.rs`) puts the box at row 0, so its last row of
+  letters, with Done, is row 14, and the help line is painted on that
+  same row. Add a compact form for any console too short for the tall
+  one: one row per row of letters (a box of 10 rows), with the hit areas
+  on the same step. `grid_height` is public and takes only the grid, so
+  add a sibling that takes the room.
+- **The default look:** `Ctx::widget_look()` gives `WidgetLook::ONE_BIT`
+  where `ctx.platform.screen` is `ScreenColor::OneBit`, else
+  `WidgetLook::GLYPH`, and the engine's default painters ask it. No
+  field is added to the target profile, so its baked form and
+  `pack::VERSION` don't change. A game that wants the glyph look on a
+  one-bit screen gives its own painter with `painted_by`.
 - Snapshots of every one-bit painter, as cells and as a one-bit frame
   (`frame/onebit.rs` `to_one_bit`).
 - The menu painter's frame, in every look: `widgets/menu/glyph.rs` gets
@@ -163,10 +193,10 @@ so).
 `WidgetLook`, with `ONE_BIT` and a one-bit snapshot each. If not,
 nothing to do (3234 gives them a `WidgetLook`).
 
-**Either order with 4108:** if 4108 is done, lift the size floor its
-layout property keeps for Key bindings' fixed 96 by 29 panel, and add
-the one-bit look to its generator; if not, nothing to do (4108 keeps a
-documented floor and generates the one-bit look if this is done).
+**Either order with 4108:** if 4108 is done, add the one-bit look to its
+layout property's generator, and lower the size floor it keeps for any
+screen this ticket makes fit; if not, give the picker its small layout
+here (4108 starts from it and generates the one-bit look).
 
 **The game's look as the reference:** the game's one-bit skins
 (`crates/ui/src/screens/playdate.rs`, `options/playdate.rs`,
@@ -191,17 +221,22 @@ entry and the layout picker.
    `widgets/name_entry/glyph.rs`, `widgets/list.rs` (`Scroll`), the four
    screens' `glyph.rs` and `view.rs`, `frame/draw.rs` (`panel`,
    `PanelLook`, `BoxStyle`), `frame/onebit.rs` and `frame/onebit/roles.rs`,
-   3001's target profiles, and the game's one-bit skins named above.
+   `PlatformFacts::screen`, `Ctx::key_caps`, and the game's one-bit
+   skins named above.
 2. **`WidgetLook`** and the widget paints taking it; `GLYPH` keeps every
    snapshot. Then **`MenuFrame`** (`size_in`, `paint_in`): title,
    footer and `fitting(rows)`, in both looks.
 3. **The screens in the one-bit look**, one screen at a time, each with snapshots: the look passed to the screen's painter, and a separate `onebit` painter only where the layout differs.
-4. **The profile's default painter set**.
+4. **`Ctx::widget_look()`**, asked by the screens' and widgets' default
+   painters.
 5. **Docs**.
 
 ## Acceptance criteria
 
-- [ ] Every existing glyph snapshot is unchanged.
+- [ ] Every existing glyph snapshot is unchanged, but one of a name grid
+      that didn't fit its console.
+- [ ] In the painted 50 × 15 frame of the profiles' name grid, the word
+      Done and the help line are both readable (a snapshot).
 - [ ] Each of the four screens and three widgets has a one-bit snapshot
       (cells and one-bit frame) that fits the one-bit frame.
 - [ ] A menu longer than its window scrolls with `Scroll::Centered` and
@@ -212,14 +247,17 @@ entry and the layout picker.
 - [ ] A 12-item menu painted with `fitting(6)` and its focus on item 7
       shows the rows `ListCursor::window` gives under `Scroll::Centered`
       for that focus and room, with both marks (a test).
-- [ ] A game whose target profile names `onebit` gets the one-bit Options
-      screen without calling `painted_by` (a test with a fake game).
+- [ ] A fake game on facts whose `screen` is `OneBit` gets the one-bit
+      Options screen without calling `painted_by`; with its own
+      `painted_by`, that painter is used; on `Color`, the glyph look
+      (tests).
+- [ ] No target profile and no `pack::VERSION` changes.
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
 - Snapshot: the one-bit painters.
-- Unit: `WidgetLook` roles; the default painter set from a profile;
+- Unit: `WidgetLook` roles; `Ctx::widget_look()` on each `ScreenColor`;
   `MenuFrame`'s width with a title and footer, and its clamped rows.
 
 ## Completion notes

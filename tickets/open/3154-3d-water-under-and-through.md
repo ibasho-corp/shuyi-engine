@@ -26,6 +26,9 @@ Refraction, Water Caustics, Underwater Fog, FFT Ocean, Transmission
 3153 draws the surface from above. A pool's floor that does not bend,
 and a camera that dives and sees clear air, break the picture.
 
+Amended 2026-12-22 (audit): the rules' height over the ocean spectrum undoes
+the sideways move, as 3153's does over its waves.
+
 ## Nick input
 
 None.
@@ -44,6 +47,9 @@ None.
 - `waves: Spectrum(id)`: `shuyi bake --ocean` computes a looping set of
   displacement pictures from a wind spectrum by FFT in the tool; the
   painter and the rules sample the same pictures.
+  The pictures move points sideways too, so the rules' height undoes that
+  move as 3153's `wave_at` does, with the same property test over displaced
+  points.
 
 **Out (do not do):**
 - ray-traced caustics (2911);

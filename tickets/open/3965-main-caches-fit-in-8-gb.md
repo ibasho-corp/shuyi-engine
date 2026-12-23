@@ -72,11 +72,33 @@ Why the rare ones go:
   request's run reads it in between (a PR's run reads `main`'s caches,
   ADR-0207).
 
-The cost lands on pull requests: `mutants.yml`'s PR shards share the
-`mutants` key with the weekly run (#873, ticket 3923), and only the
-weekly run saves it, so every PR's mutation shards build cold. The
-sound gate's jobs, which run only when the sound's paths change, do the
-same.
+The cost lands on pull requests: the sound gate's jobs, which run only
+when the sound's paths change, start cold. `mutants.yml`'s PR shards
+build cold too, but a saved key would not warm them. They share the
+`mutants` key with the weekly run (#873, ticket 3923), which alone saves
+it. cargo-mutants builds in copies under `/tmp`, and `mutants.yml` passes
+no `--copy-target`, so a restored `target/` is never used: the cache
+gives the shards the registry only.
+
+**Two inputs of the key change no build.** The key's middle part hashes
+what rust-cache lists as `Environment considered`:
+
+- **The image's own Rust.** A `test` job's log of 2026-12-22 lists 1.100.0,
+  the pin, and 1.100.1, the stable that GitHub's image comes with. So a
+  new image changes every key though nothing changed here. While an image
+  rolls out, old and new runners probably look for different keys (not
+  seen in a log).
+- **`CARGO_TARGET_DIR`.** `skills` and `tutorial` set it for the whole job,
+  to the `target` folder cargo uses anyway. That alone gives them the hash
+  `6d6601c7` against `e92492fd` of the plain Linux jobs (the audit of
+  2026-12-22, run 51173559694), so they could never share a key with those.
+  `templates` and `eval` set it in a step before rust-cache.
+
+**The first job to finish writes a shared key.** Every job carries the
+same `save-if` (`check_rust_cache` requires it), and rust-cache doesn't
+overwrite a key that exists. So the shortest job of a group would save its
+small cache, and the larger ones would restore part of what they need on
+every run, with no `No cache found` to show it.
 
 3508 planned the cache's ceiling (`cache_bytes: 8_000_000_000`, 80% of
 the limit) and the prune of superseded generations, and left merging
@@ -89,7 +111,8 @@ timeouts, the composite setup step, and the weekly budget of the runs.
 the runs' ceilings: add `cache_bytes` and `generation_bytes` to its
 ledger, the `cache` and `prune` subcommands to its command, and the
 `cache` job to its workflow; and set each shared key below through its
-composite's `shared-key` input. If not, create the three files with the
+composite's `shared-key` input, and who saves it through its `save` input.
+If not, create the three files with the
 cache parts only (the module's and the ledger's header comments say 3508
 adds the runs' ceilings), and set the shared keys on the rust-cache
 steps; 3508 adds its ceilings and carries the keys into its composite.
@@ -98,6 +121,20 @@ steps; 3508 adds its ceilings and carries the keys into its composite.
 
 **Either order with 3930:** if 3930 is done, its warm times are the eval legs' numbers in step 1; if not, give 3930 the keys' new names, if a cut renames them, and it measures the legs on those.
 
+**Either order with 4204:** if 4204 is done, its saved base side of the
+`api` job (listings and rustdoc JSON) is one more key group in step 1's
+table, and a dependency cache for `api` is judged by step 2's rules; if
+not, nothing to do (4204 adds no dependency cache before this ticket).
+
+**Either order with 3553:** if 3553 is done, `mutants.yml`'s weekly jobs
+and the keys `mutants` and `mutants-adapters` are gone, so step 3 has
+none of its keys to judge; if not, leave those two keys to 3553, which
+deletes them.
+
+Amended 2026-12-22 (audit): one named job saves each shared key, the two
+inputs that split identical caches leave the key first, and the pull
+request's mutation shards use no saved build output.
+
 ## Nick input
 
 None.
@@ -105,14 +142,16 @@ None.
 ## Scope
 
 **In:**
+- **Take out of the key what changes no build:** the image's own Rust, and
+  a `CARGO_TARGET_DIR` that names the default folder (*Context*).
 - **Measure** each of `main`'s cache key groups: its size, and the
   minutes its job saves with it (cold against warm).
 - **Shrink one generation of `main`'s caches to 3.5 GB or less** (or to
   the number step 2 ends on), by the
   rules of step 2: a cache that saves too little per byte goes, and
   jobs that build the same dependencies share one key saved by one of
-  them. Then a regeneration (old and new) and the rare caches stay under
-  10 GB, and once the old one is pruned, all of it stays under 8 GB.
+  them, which `check-workflows` holds. Then a regeneration (old and new)
+  and the rare caches stay under 10 GB, and once the old one is pruned, all of it stays under 8 GB.
 - **The prune**: `cargo xtask ci-budget prune` deletes `main`'s
   superseded generations, after each CI run on `main` and daily.
 - **The check**: `cargo xtask ci-budget cache` fails past
@@ -134,12 +173,31 @@ None.
   (`ask-nick`), and would not stop the eviction order above.
 - Noticing a red scheduled run of the check: 3968, whose daily check
   lists a scheduled workflow whose last run failed.
+- Building the mutation shards' dependencies once inside each shard,
+  which needs no saved cache: 4267.
 
-**Estimated size:** about 900 lines (code 300, tests 300, workflows 150,
+**Estimated size:** about 1,050 lines (code 350, tests 370, workflows 180,
 docs 150).
+
+**Split:** past 1,000 lines, split off the check, the prune and their
+workflow (steps 4–6) into a new ticket, and keep the keys here.
 
 ## Implementation steps
 
+0. **The keys first**, so that step 1 measures the final ones:
+   - after `scripts/install-rust.sh` installs the pinned Rust, the
+     engine's jobs on GitHub's runners uninstall every other toolchain,
+     before rust-cache runs. A nightly a job installs after that stays: it
+     is a real input. `msrv` installs its own version by name; check that
+     it still does. The template ships a copy of that script, which runs
+     in games: either only the engine's workflows ask for the uninstall,
+     or it goes in a script of the engine's own. Read a job's
+     `Environment considered` lines before and after, and drop this step
+     if the second Rust isn't gone from them;
+   - `skills`, `tutorial`, `templates` and `eval` write `CARGO_TARGET_DIR`
+     to `$GITHUB_ENV` in a step after rust-cache;
+   - `check-workflows` refuses a job-level `CARGO_*` or `RUST*` variable
+     that isn't in a short list with a reason.
 1. **The table.** For each of `main`'s key groups (the key less its last
    `-<hex>` part), from `gh api
    "repos/ibasho-corp/shuyi-engine/actions/caches?ref=refs/heads/main&per_page=100"`
@@ -148,8 +206,9 @@ docs 150).
    and cold time (the first push run of `main` after a `Cargo.lock`
    change, where every key missed, or a run whose step logged "No cache
    found"); the minutes saved a run, and per GB. For a missing key,
-   measure it from the run of its workflow that last saved one. Put the
-   table in the completion notes.
+   measure it from the run of its workflow that last saved one. Record
+   each key's `Environment considered` lines too, so a later split is
+   seen. Put the table in the completion notes.
 2. **The cuts**, decided from step 1's table, in this order, until the
    table's sum of one generation is 3.5 GB or less. Start with 2, which
    moves the most. The PR's own runs
@@ -160,17 +219,26 @@ docs 150).
       names no matrix value) and whose key's middle hash is the same
       share one key (`shared-key:`; the `save-if:` stays `SAVE_IF`, and
       the first leg to save writes it, as rust-cache saves no key that
-      exists): `skills` today. Legs whose `workspaces:` names a matrix
+      exists), when step 1 shows that they build the same registry
+      crates: `skills` today. Legs whose `workspaces:` names a matrix
       value (`tutorial`, `templates`, `export`, if theirs do) keep a key
       naming it: `check-workflows`' rule 3 (`workflows.rs`) refuses
       otherwise, and stays as it is.
    2. Jobs whose rust-cache steps have the same `workspaces:` and the
       same middle hash in the key (the same toolchain and environment)
-      share one key, saved by the job of the group whose cache is largest
-      in step 1's table. On 2026-12-21 about a dozen Linux jobs have the
-      hash `e92492fd`: `test`, `sound-give-up`, `web-render`,
-      `web-tutorial`, `tutorial-tries`, `perspectives`, `xtask-tests`,
-      `coverage` and `bench` among them. Those that build the plain dev
+      share one key, saved by one job: one that runs on every push to
+      `main` (not a path-filtered one, as the sound jobs are) and whose
+      dependencies cover the others', most often the largest cache of
+      step 1's table. Every other job of the group gets `save-if: false`
+      with a comment naming the saver. `check-workflows` holds it: among
+      a workflow's rust-cache steps with one `shared-key`, exactly one job
+      has `SAVE_IF` and the rest have `false` (a matrix's legs are one
+      job). `mutants.yml` shares `mutants` and `mutants-adapters` between
+      a pull request's job and a weekly one: the pull request's gets
+      `false`, which changes nothing, as it never saves. On 2026-12-21
+      about a dozen Linux jobs have the hash `e92492fd`: `test`,
+      `web-render`, `web-tutorial`, `tutorial-tries`, `perspectives`,
+      `xtask-tests`, `coverage` and `bench` among them. Those that build the plain dev
       profile share one key. `coverage` and `bench` build other profiles,
       and keep a key each unless the table says otherwise.
    3. A key that saves less than 1 minute of its job a run, or less than
@@ -185,11 +253,15 @@ docs 150).
    (`mutants.yml`'s, `fuzz.yml`'s, `long-run.yml`'s,
    `conflict-report.yml`'s), find from its workflow's `on:` and its last
    four weeks of runs whether another run reads it (a pull request's
-   `fuzz` and `mutants` runs read it) at least every 6 days. One that is
+   `fuzz` run does) at least every 6 days. A pull request's mutation
+   shards are no reader of the build output of `mutants` or
+   `mutants-adapters` (*Context*), so those keys go unless 4267's measure
+   finds a use for one (its `--copy-target` way would). One that is
    read so stays; one that isn't gets `save-if: false` with a comment
    saying why (it would be removed unread), and `workflows.rs`'s
    `SAVE_IF` rule accepts that literal value on a step whose comment
-   names this ticket. `check-workflows` stays green.
+   names this ticket, or, on a shared key, its saver (step 2.2).
+   `check-workflows` stays green.
 4. **The ledger** `tools/ci-budget.ron` (see the 3508 clause), read by
    `crates/xtask/src/ci_budget.rs` with `serde` and `ron`, as `flaky.rs`
    reads `tools/flaky.ron`: `cache_bytes: 8_000_000_000` and
@@ -246,6 +318,15 @@ docs 150).
       cache logs `No cache found` (a run of the ticket that closes this
       one, or the notes added after the merge). The cold and warm minutes
       of `clippy`, `coverage` and `bench` are in the notes.
+- [ ] On that same run, each job that shares a key compiles no registry
+      crate that its saver builds too (the `Compiling` lines of both logs
+      compared, in the notes): a partial cache is a hit, so the box above
+      can't see one.
+- [ ] A job's `Environment considered` lines name the pinned Rust and what
+      the job itself installs, and no other; `skills` and `tutorial` have
+      the middle hash of the plain Linux jobs.
+- [ ] Guard: `check-workflows` fails two jobs of one workflow with one
+      `shared-key` and both `SAVE_IF`, and a job-level `CARGO_TARGET_DIR`.
 - [ ] Each weekly-only key is either read every 6 days by another run,
       per step 3's four weeks of runs, or saved no more (the table in the
       notes).
@@ -267,7 +348,8 @@ docs 150).
   the prune's grouping (two legs of a matrix are two groups unless they
   share a key).
 - Unit (`workflows.rs`): `save-if: false` passes only with the comment
-  naming this ticket.
+  naming this ticket or the shared key's saver; one saver a shared key
+  (none, one, two; two legs of a matrix); the job-level variable.
 - Integration: the PR's dry run of `ci-budget.yml`.
 
 ## Completion notes

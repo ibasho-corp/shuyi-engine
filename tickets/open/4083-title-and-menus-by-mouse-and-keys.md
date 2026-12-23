@@ -7,7 +7,7 @@ tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
-blocked_by: []
+blocked_by: ["4080", "3201"]
 nick_input: none
 completed:
 ---
@@ -42,6 +42,14 @@ a new `blank` game at 220 lines of code, it has 220 today, and the number
 only goes down. So the title menu is an engine screen, and the template's
 `title.rs` gets shorter.
 
+**Key bindings needs 4080 first.** A new game with no door plays on
+`UiAction` (`crates/cli/src/template/stages.rs:216`), and
+`KeyBindingsScreen::all` lists no row for it today. Wired before 4080, the
+screen would open empty in every new game, and the ship bar's `settings`
+would still pass, as it looks for the screen's name alone.
+
+Amended 2026-12-22 (audit): 4080 and 3201 are blockers, so no plain credits screen is written; a test opens Key bindings and rebinds a move, the title takes 4103's look, and the split is made at the start.
+
 ## Nick input
 
 None.
@@ -57,13 +65,14 @@ None.
   row. Its view is plain data with a glyph painter, like `PauseMenu`'s.
 - **The template.** `title.rs` uses it, in `blank` too: with no stage,
   there is no Play row. Options opens `OptionsScreen`, which has a row to
-  Key bindings.
+  Key bindings, `KeyBindingsScreen::all(ctx)`. The labels of the six moves
+  are 4080's.
 - **The grid stage.** Cancel opens `PauseMenu`, and a run ends on
   `RunOver`. `play.ron`'s own steps still pass, and the menu paths are
   scenarios in it.
-- **Credits.** A plain screen that lists the game's credits text stands in
-  until 3201. **Either order with 3201:** if 3201 is done, open its screen
-  and write no plain one. If not, 3201 replaces the plain one.
+- **Credits.** The title's Credits row opens the engine's `CreditsScreen`
+  (3201), given the template's `Credits`. A new game's list is empty, and
+  the screen then says so.
 - **The examples.** Snake and Trails use the engine's title. The box
   pusher's step 1 does too, and the later steps are made again from it
   (`cargo xtask tutorial-steps`, ADR-0168). The step 1 page of the book
@@ -76,9 +85,16 @@ None.
 - **Either order with 2351:** if 2351 is done, the engine's English has
   the new keys and the template copies none. If not, put them in the
   template's `en.ron`, and 2351 moves them.
-- **Either order with 2850:** if 2850 is done, step 1 is the template, so
-  change the template and regenerate. If not, change both by hand, and
-  2850 finds them equal here.
+- **Either order with 2850:** if 2850 is done, step 1 is made from the
+  template: change the template, run `cargo xtask tutorial-steps --write`,
+  and `--record` a step whose patch stops applying. If not, change both by
+  hand, and 2850 then makes step 1 from the template.
+- **Either order with 4403:** if 4403 is done,
+  `site/content/learn/book/quick-start.md` shows the answer of `cargo shuyi
+  run --frames 30` on a new blank game, and CI's `templates` job compares
+  the two: print it again from the new title, and check that the page's
+  first change to `en.ron` still shows; if not, nothing to do (4403 prints
+  the answer from the title it finds).
 - **Either order with 4085:** if 4085 is done, the title's tests are in the
   template's `tests/title.rs`: change them there. If not, change them in
   `tests/it/main.rs`, and 4085 moves them.
@@ -87,9 +103,11 @@ None.
   the routes.
 - **Either order with 4159:** if 4159 is done, the grid stage's pause menu
   has its Options row. If not, 4159 adds it.
+- **Either order with 4103:** if 4103 is done, the engine's title takes its
+  look, as `PauseMenu` does. If not, 4103 gives it one.
 
 **Out (do not do):**
-- How the screens look: 4103.
+- The look's format and the built-in looks: 4103.
 - Continue, slots, levels, checkpoints and loading: 3611.
 - A mark to leave an engine screen by the mouse: 4134. Until then the
   Options screen is left by a key.
@@ -97,10 +115,11 @@ None.
 
 **Estimated size:** about 1,200 lines (code 450, tests 450, docs 300), the regenerated tutorial steps aside.
 
-**Split:** past 1,000 lines, the examples and the box pusher (Snake, Trails, the tutorial steps, the step 1 page) go in a second ticket. The engine's screen and the template land first.
+**Split:** past 1,000 lines, the examples and the box pusher (Snake, Trails, the tutorial steps, the step 1 page) go in a second ticket. The engine's screen and the template land first. The estimate is past that already, so split at the start: write the second ticket, blocked by this one, and take its parts out of this title.
 
 ## Implementation steps
 
+0. Write the second ticket (*Split*), with step 3 and its criterion.
 1. The engine's title screen, its view, painter, text keys and tests.
 2. The template: `title.rs`, the screens list, the grid stage, `play.ron`.
    Its tests in `tests/it/main.rs` read rows and keys of today's title.
@@ -112,6 +131,9 @@ None.
 - [ ] In a new grid game, a harness test with clicks alone starts the
       stage, and another opens Options and Credits.
 - [ ] The same rows work with the keys alone.
+- [ ] In a fresh `blank` game and a fresh grid game, a harness test goes
+      from the title to Options to Key bindings, by keys and by clicks,
+      finds at least six rows there and rebinds one.
 - [ ] `title`, `menus`, `pause`, `settings`, `restart` and `credits` pass
       in `cargo shuyi verify --complete` on a fresh grid game with no code
       written.

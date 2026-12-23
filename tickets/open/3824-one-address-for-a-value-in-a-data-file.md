@@ -72,6 +72,28 @@ nothing here); 2517 keeps `append_to_list`'s and `set_field`'s tests green
 space under all five functions, which keep working through `apply` in
 either order. No open ticket plans a public `Pointer` constructor.
 
+**The shorthands would parse much more, as written** (counted from
+`crates/assets/src/ron_text/edit.rs`). `apply` of one `replace` parses the
+whole text into a tree 2 times at the start (lines 119 and, through
+`header`, 130) and 7 times for the edit (`replace` 1, `lands_on` 1,
+`pinned` 3, the `gives_back` replay 2). The `ron` crate also reads it once
+at the start, once an edit and twice at the end. So `set_entry` on an entry
+that is there goes from 3 tree parses to about 12, `set_field` from 2 to
+about 11, and `MapText::write_back` calls `set_entry` once a changed entry
+(`grid_map/write.rs:236-242,450`). No time was measured: for a 5 KB file the
+gain of a shared tree is under a millisecond (estimated). It matters for
+`patch` on a big `.map`.
+
+**`compare` answers every number.** `rows` (`contract/clip.rs:552-574`)
+lists the numbers of both scenes, sorts the differing ones first and cuts
+at `MAX_ROWS` (200), so equal rows fill the JSON and MCP answer (about 52
+bytes a row compact and 107 pretty-printed, so up to about 21 KB of text;
+estimated from the row's JSON). `compare_text` already drops them for
+people.
+
+Amended 2026-12-22 (audit): `apply` keeps one parsed tree, and `compare`
+answers only the numbers that differ.
+
 ## Nick input
 
 None.
@@ -139,6 +161,25 @@ None.
   reaches nothing `add` can make, or a value isn't RON) fails inside
   `session_edited`, so `code_of` answers `GAME_ERROR`
   (`crates/cli/src/game.rs:759`), its message prefixed `path: `.
+- **`apply` keeps the parsed root beside the text.** `apply_one`,
+  `replace`, `add`, `remove`, `moves_into_itself` and `lands_on` take
+  `&Node`, and the new root is passed out of `replace` and `remove` for
+  `pinned` and the next edit. `gives_back` replays only when some edit's
+  undo didn't give its text back byte for byte. `header` is
+  `&text[..root.start]` where a root is at hand. Errors, indexes and the
+  `read_by_ron` of each edit stay.
+- **`compare` answers only the numbers that differ.** Keep only the pairs
+  where the two differ; add `same: u32` to `CompareOutput` (how many numbers
+  are equal); the limit fires only when more than 200 differ.
+  `NumberRow.differs` would always be true, so it goes, with its own
+  `Breaking:` line (this ticket raises the contract's version anyway).
+  Change the COMPARE description (`crates/cli/src/mcp.rs`, about line 1210),
+  `docs/contract.md`'s `compare` answer (about lines 527-531) and the book's
+  `tools-for-agents.md` (about line 173). The docs say an unchanged value is
+  read with `scene --path`.
+- **Either order with 4519:** if 4519 is done, `compare` uses the
+  `set_value` it wrote for `playtest --vary`; if not, nothing to do (this
+  ticket writes `set_value`, and 4519 uses it).
 - The contract's version rises by one over `main`'s, with its
   `versions.json` line and the regenerated schemas.
 
@@ -154,7 +195,10 @@ None.
   `QuestLog::update` takes `&[QuestDef]`; [ADR-0216](../../docs/adr/0216-quests-are-conditions-over-story-variables.md)'s
   alternatives): 3826's, a separate change of `shuyi-core`'s API.
 
-**Estimated size:** about 800 lines (code 300, tests 400, docs 100).
+**Estimated size:** about 1,100 lines (code 450, tests 500, docs 150).
+
+**Split:** past 1,000 lines, split off the shared root and its parse counter
+into a new ticket.
 
 ## Implementation steps
 
@@ -179,7 +223,9 @@ None.
 5. `cargo shuyi schema --out crates/cli/schemas`, `cargo xtask contract`,
    raise `contract::VERSION` and add the `versions.json` line
    (`docs/contract.md`, *Changing an input or an answer*).
-6. Docs: `docs/contract.md`'s `compare` section; `docs/formats.md`'s
+6. The shared root in `apply`, with a test-only counter of tree parses.
+   `compare`'s rows: only the differing ones, `same`, no `differs`.
+7. Docs: `docs/contract.md`'s `compare` section; `docs/formats.md`'s
    editing section (`docs/formats.md:1403,1616-1640`: the four are
    shorthands for one `apply`); the `ron_text` module doc;
    `skills/shuyi-test/SKILL.md:155` and the book's
@@ -191,7 +237,12 @@ None.
 - [ ] `compare`'s tests in `crates/cli/src/contract/clip/tests.rs`
       (`a_value_against_itself_gives_two_identical_halves`,
       `two_values_differ_in_the_pictures_and_the_scenes_numbers`, …) pass
-      with `path: "/step"` where they had `field: "step"`.
+      with `path: "/step"` where they had `field: "step"`; the one that reads
+      an equal row reads `same` instead.
+- [ ] Two runs that differ in 2 of 500 numbers answer 2 rows, `same: 498`
+      and no limit.
+- [ ] A test-only counter finds at most 2 tree parses a `replace` in a list
+      of 20, and the existing edit tests pass unchanged.
 - [ ] `compare`'s edit, a function of the text, the pointer and the value
       (`set_value`), sets a list item's field (`/units/1/hp`), a map
       entry (`/legend/#`), and a field that is missing (added), each a

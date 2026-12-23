@@ -28,6 +28,9 @@ written by coding agents and reviewed by the gates (`AGENTS.md`, rule 6);
 carved out of Visions of Shuyi, its first user; outside pull requests
 closed (`docs/decisions.md`, 2026-11-01).
 
+Amended 2026-12-22 (audit): the page no longer speaks of a weekly full
+mutation run still to finish, and the benchmark is not called parked.
+
 ## Nick input
 
 **Sign-off:** read the page once (about 10 minutes) and say yes, or name
@@ -53,8 +56,9 @@ the sentence that is wrong. No technical questions.
     testing in CI), with a link to a green CI run and to the ADRs. It
     also says what has not been done, each item with its ticket or
     decision: no person reads or reviews the code, by Nick's choice
-    (D-2026-12-16.1); the weekly full mutation run has
-    not yet finished (3553); and the legal stance on agent-written code:
+    (D-2026-12-16.1); the whole code has never been
+    through mutation testing, only each pull request's diff (3553 removes
+    the weekly full run, which never finished); and the legal stance on agent-written code:
     a one-page policy and a check against pasted license text
     (`D-2026-12-19.4`, 2847).
   - **Either order with 2887:** if 2887 is done, *How it is built*
@@ -72,8 +76,8 @@ the sentence that is wrong. No technical questions.
   welcome", "faster than", and any engine compared by name.
 
 **Out (do not do):**
-- Any comparison with another engine and any benchmark (3432, 2562 are
-  parked).
+- Any comparison with another engine and any benchmark (3432 and 2562
+  have no numbers yet).
 - Naming Playdate, GBA, DS, consoles or online play as available.
 - The FAQ line on the held crate names: 2862 adds it to this page.
 - The launch fact sheet and checklist (2865).
@@ -93,7 +97,7 @@ the sentence that is wrong. No technical questions.
 - [ ] The page builds on the site with exactly the five section headings above.
 - [ ] `README.md` links the page above its first `##` heading, and the home page links it.
 - [ ] The page names every gate listed under *How it is built* and links one CI run.
-- [ ] *How it is built* says no person reviews the code (D-2026-12-16.1) and names what has not been done (the full mutation run, the legal stance), each with its ticket or decision.
+- [ ] *How it is built* says no person reviews the code (D-2026-12-16.1) and names what has not been done (mutation testing of the whole code, the legal stance), each with its ticket or decision.
 - [ ] A grep of the page finds none of the words to keep out.
 - [ ] *Not yet* lists free movement, side-scrollers, 3D and networking, each with a ROADMAP status.
 - [ ] Nick's yes is quoted in the PR.

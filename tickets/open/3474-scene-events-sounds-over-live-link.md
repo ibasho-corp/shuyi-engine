@@ -35,6 +35,9 @@ reads `h.screen::<StageScreen>()` and `h.ctx()`). A running build has no
 Harness and no `shuyi-cli`. So the scene's builder must take what both
 have, the `Game`, and live where both can call it.
 
+Amended 2026-12-22 (audit): short-path (`BasicGame`) games get the scene
+and events hooks too, and Snake moves onto them.
+
 ## Nick input
 
 None.
@@ -71,10 +74,26 @@ None.
 - **Hello, Grid and the grid template** move their scene and events
   builders onto the start (`hello_grid::start()`, the template's
   `lib.rs`), so their tool programs and their windows answer the same.
-  `BasicGame` games have no scene, as today.
-- **Either order with 3469:** if 3469 is done, `until`, `checks`
-  and `watch` work over the link on this scene, counting the build's
-  frames; if not, nothing to do (3469 is told so).
+  The template's scene goes on the hook through whichever tools it has
+  when this is worked (`BasicTools`, or its own `impl GameTools`).
+- **Short-path games:** `BasicTools::with_scene` and `with_events`
+  (3465, done) give them a scene and events headless; snake and trails
+  use them. `BasicGame` gains a scene hook and an events hook beside
+  `crash_record`, kept only with the `link` feature, which
+  `BasicGame::start` passes to `Start`. The game keeps one typed function
+  (`fn(&S) -> (String, D)`) that both `BasicTools` and the hook call, so
+  `scene --shape` still has its schema; `Game::screen` finds `S`. Snake
+  moves onto it here.
+- **Either order with 3469:** if 3469 is done, `until` and `checks` work
+  over the link on this scene, counting the build's frames; if not,
+  nothing to do (3469 is told so). 3480's `watch` stays headless.
+- **Either order with 4544:** if 4544 is done, the `Scene`, `Events` and
+  `Sounds` requests join the batch `attach::played` sends
+  (`Connection::ask_all`), so they describe the frame the status and the
+  text do; if not, nothing to do (4544 puts them in its batch). The
+  reason: `played` (`crates/cli/src/contract/attach.rs`) reads each
+  answer before it sends the next request, so three more requests in the
+  same style would come from three later frames.
 - **From 3467 (done):** the attached session's `answer: "new"`
   covers only the log (`Attached::take_log`,
   `crates/cli/src/mcp/attached.rs`). With the scene, events and sounds
@@ -91,8 +110,9 @@ None.
 - Pushing changes to the client between calls (a watch over the link):
   write a ticket when an agent needs it.
 - Any write over the link (2356's commands aside).
+- Moving the grid template's tools onto `BasicTools` (3762 does it).
 
-**Estimated size:** about 1,400 lines (code 650, tests 550, docs 200).
+**Estimated size:** about 1,600 lines (code 750, tests 630, docs 220).
 
 **Split:** past 1,000 lines, split off events and sounds (their
 requests, cursors and the session's `events`) into a ticket of their
@@ -108,6 +128,7 @@ own, keeping the scene here.
 2. The ADR.
 3. `SceneJson`, the start hooks, `App` keeping them under `link`.
 4. `Headless::with_scene_of_start`; Hello, Grid and the template moved.
+   `BasicGame`'s two hooks, and Snake onto them.
 5. The link requests and `VERSION`.
 6. The attached session and `attach` flags.
 7. Schemas, docs, skill. Gates.
@@ -121,6 +142,8 @@ own, keeping the scene here.
       read; a second read with `since` = `next` answers none.
 - [ ] A build without a scene hook answers `scene` with a limit naming
       `Start::with_scene`.
+- [ ] Snake's link test build answers the same scene data as its
+      headless session.
 - [ ] `cargo xtask check-layers` passes: `shuyi-platform` gains no
       `shuyi-cli` edge.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.

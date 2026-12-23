@@ -7,7 +7,7 @@ tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
-blocked_by: []
+blocked_by: ["4283"]
 nick_input: none
 completed:
 ---
@@ -78,6 +78,15 @@ process blockers and the cookbook from it on 2026-12-16
 ([`decisions.md`](../../docs/decisions.md), D-2026-12-16.4). It stays
 open, `After MVP`.
 
+**Why 4283 comes first.** The issue names each failed job's key, read
+from its log. Today `fix.rs` strips no colours (`ci.yml:33` forces them),
+reads only cargo's `test … FAILED` (`fix.rs:168`) and otherwise hashes
+the whole log (`fix.rs:95-102`), so many of those keys would match no
+session's.
+
+Amended 2026-12-22 (audit): 4283 is a blocker, and a run that only
+repeats a reused run's verdict is not counted.
+
 ## Nick input
 
 None.
@@ -106,6 +115,14 @@ None.
   under it has a green run. When the merge's run failed too, or the
   merge has no run, the issue names the merge. Least permissions (`issues: write` only), pinned
   actions, and a clean zizmor audit.
+  - A push to `main` may take an earlier run's results. When a failed
+    run's `reuse` job failed, it repeats that run's verdict: the workflow
+    adds nothing to the count and names the reused run's commit, not the
+    bot's (a fixture).
+- **Either order with 4707:** if 4707 is done, find, rewrite and close
+  the issue through `scripts/keep-issue.sh` (an empty body closes it; the
+  one comment on a new job or step is a call of its own); if not, write
+  those steps here.
 - `work-ticket` §1: before choosing a ticket, `gh issue list --label
   main-red --state open`; when open, claim its failure or wait on its
   owner (`cargo xtask fix who`, then `fix claim` or `fix wait`); the
@@ -140,6 +157,7 @@ and `run-gates` edits into a new ticket.
 
 - [ ] A failed CI run on `main` opens one `main-red` issue, and a green run closes it.
 - [ ] Three runs that fail a job at its install step, then one that fails it in the tests, make one issue: a count of 3 with the "no tests have run" line, then the new step and one comment (a test on fixtures).
+- [ ] A failed run whose `reuse` job failed leaves the count as it was, and the issue names the reused run's commit (a test on a fixture).
 - [ ] A failed Pages run on `main` does the same, its issue naming the Pages run and its failed step (3955).
 - [ ] A green run of one workflow doesn't close the issue while the other's latest run on `main` failed: with CI red and Pages green (or the reverse), the issue stays open.
 - [ ] `work-ticket` §1 checks the issue before choosing a ticket.

@@ -36,6 +36,9 @@ and the conflicts that come with them. Game #570 had been green and free
 of conflicts since 2026-11-07 and was skipped in the next batch with
 nothing on the PR to say why.
 
+Amended 2026-12-22 (audit): no clicks for Nick here, and the follow-up
+names every check a merge takes.
+
 ## Nick input
 
 **Decision:** should a ticket PR merge itself when every check is green?
@@ -52,12 +55,15 @@ Ask it with the `ask-nick` skill.
 
 **In:**
 - Ask the question above and record the answer in `docs/decisions.md`.
-- For a "yes", the steps for Nick: the exact clicks for "Allow
-  auto-merge" in GitHub's *Settings → General*.
 - Follow-up tickets for what the answer needs in the code or skills (for
   example, `work-ticket` runs `gh pr merge --auto --squash`). With no
   required check, GitHub's own auto-merge merges at once, so the
-  follow-up says what waits for CI's `ci-result` instead.
+  follow-up merges only when `ci-result`, `mutants / mutants (diff)` and
+  the fuzz legs are green. The last three words matter on a docs-only
+  push, where the mutation jobs skip and pass: read the last run that
+  tested the code, not only the head's. Say whether `codeql /
+  codeql-result`, optional by ADR-0037, is waited for. The question put
+  to Nick says that a yes means all of these.
 
 **Out (do not do):**
 - Changing any setting. Nick does that.
@@ -73,7 +79,7 @@ Ask it with the `ask-nick` skill.
 ## Acceptance criteria
 
 - [ ] `docs/decisions.md` has the answer in Nick's words.
-- [ ] A "yes" has its follow-up ticket and setup steps.
+- [ ] A "yes" has its follow-up ticket, naming the checks a merge takes.
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required

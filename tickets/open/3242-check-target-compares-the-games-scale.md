@@ -25,6 +25,9 @@ check at a scale its window never shows. Any game with a `shuyi.ron`
 has the same gap (a platformer's `web` target as much as a tactics
 game's).
 
+Amended 2026-12-22 (audit): takes on chapter 9's scale passage and two
+glossary words from 2851, which is proposed for closing.
+
 ## Nick input
 
 None.
@@ -64,18 +67,23 @@ None.
   and fails an `integer` one.
 - `docs/contract.md`'s `check --target` row says it; ADR-0140 §2's
   sentence on this ticket becomes what it does.
-- **Either order with 2851:** if 2851 is done, add one sentence to the
-  book's chapter 9 scale passage (`targets-and-export.md`) saying
-  `check --target` compares a target's `scale` with `DEFAULT_SCALE`; if
-  not, nothing to do (2851 writes it).
+- **The book's chapter 9** (`targets-and-export.md`, about lines 36-39;
+  from 2851, proposed for closing): a target's `scale` is what the game
+  promises on that target, and `check --target` compares it with the
+  game's own (`GameSettings::DEFAULT_SCALE`, or `BasicGame::scale`),
+  which is what the window draws until the player picks; link chapter
+  7's paragraph. **pointer** (`actions.md`) and **graphics tier**
+  (`targets-and-export.md`) get a glossary row and bold type if the book
+  uses them as terms; say in the completion notes which it doesn't.
 
-**Out:** the player's pick (3240, done); the capture (3241).
+**Out:** the player's pick (3240, done); the capture of a filled frame
+(3291, done: the render card's `card-fraction`).
 
 **For the game:** additive (`GameTools::scale` has a default). A game
 whose tools don't offer it gets one more limit line; one whose tools do
 fails a target whose `scale` differs (a `Behaviour:` line).
 
-**Estimated size:** about 350 lines (code 150, tests 150, docs 50).
+**Estimated size:** about 380 lines (code 150, tests 150, docs 80).
 
 ## Implementation steps
 
@@ -95,6 +103,9 @@ fails a target whose `scale` differs (a `Behaviour:` line).
       gain the line.
 - [ ] `check --target all` on hello-grid and on a new grid template
       passes.
+- [ ] Chapter 9 no longer says a target's `scale` scales the window, and
+      names `DEFAULT_SCALE` and where a game sets it; `cargo xtask
+      check-book` passes.
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required

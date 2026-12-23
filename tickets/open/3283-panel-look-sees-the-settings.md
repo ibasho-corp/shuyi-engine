@@ -23,21 +23,29 @@ completed:
 2. **The job in one sentence:** a game draws the engine's boxes in its
    picture frames only when the player's settings say so (a "window look:
    pictures / lines" option), and in the engine's lines otherwise.
-3. **No friction review:** a gap in 3280's hook, found the day it was
-   used. `GameData::panel_look(&self, kind, look)` (3280, ADR-0176) gets
-   the game's data and nothing else, while the player's settings live in
-   `Ctx` (`Ctx::settings`, engine pin `81ff016`). The game works round it
-   with a copy of its option in its `GameData` (a `Cell<bool>`) that each
-   of its skins refreshes before it draws an engine screen or widget
-   (`frames::sync`), marked `engine-friction: engine#3283`. A screen the
-   engine opens with no skin of the game's in between (the layout picker
-   from the first-key hook) sees whatever was copied last.
-4. **The generic shape:** the hook gets the settings: the look of a box
-   can depend on an option the player picked, as a theme does
-   (`GameData::theme_def(theme)` is handed the theme).
+3. **No friction review:** found the day 3280's hook was used.
+   `GameData::panel_look(&self, kind, look)` (3280, ADR-0176) gets the
+   game's data and nothing else, while the player's settings live in
+   `Ctx`. The game keeps a copy of its option in its `GameData` (a
+   `Cell<bool>`) that its skins refresh before they draw an engine screen
+   or widget (`frames::sync`), marked `engine-friction: engine#3283`.
+4. **The engine already has the way.** `GameData::apply_settings(&mut
+   self, now, before)` (`crates/ui/src/ctx.rs`) hands every change of the
+   settings to the game's data: `load_settings` calls it with `before`
+   `None`, and `preview_settings` calls it, which `change_settings`,
+   `restore_settings` and `preview_volume` go through. So a game keeps the
+   option there and reads it in `panel_look`. It holds for a screen the
+   engine opens with no skin of the game's in between, since the value is
+   set when the settings load. As the audit read the game on 2026-12-22,
+   it already implements this hook for its map's look (the worker checks).
+   What is missing is that no doc of `panel_look` says so.
 5. **An example from a game that isn't tactics:** a visual novel whose
    options offer "classic text box / framed text box", or a farming game
    with a high-contrast option that drops its wooden frames.
+
+Amended 2026-12-22 (audit): no second hook is needed, since
+`apply_settings` already hands the game its settings; this ticket is now
+the doc sentence and the test that shows the way.
 
 ## Nick input
 
@@ -46,38 +54,38 @@ None.
 ## Scope
 
 **In:**
-- `Ctx::panel_look(kind, look)` hands the game its settings with the
-  kind and the look: a new defaulted `GameData` method taking
-  `&Settings<Self::Settings>` (for example
-  `panel_look_with(&self, settings, kind, look)`, its default calling
-  `panel_look`), or the shape the review picks, additive under ADR-0039
-  so a game that implements today's `panel_look` keeps working.
-- Its doc, ADR-0176's note, the book's *The frame and skins* line on the
-  hook, and the toy's framed panel using a setting.
+- One sentence in the doc of `GameData::panel_look`: to follow a setting,
+  keep it in `apply_settings`. It also says that a value from outside the
+  settings (the game's skin set, say) is read in `panel_look` itself, not
+  kept in a copy. The same sentence may go on `nine_slice`, `key_caps` and
+  `blank_cell`, and in ADR-0176's note.
+- The book's *The frame and skins* line on the hook says it too.
+- A test with today's API, and the toy's framed panel following a setting.
 
 **Out (do not do):**
-- Any other hook, or settings in other `GameData` methods.
-- The game's change (game#1450 deletes its copy once the pin passes
-  this).
+- A second hook that takes the settings (`panel_look_with`, say), or
+  settings in other `GameData` methods.
+- The game's change. game#1450 was written for a new method: the
+  completion notes say that it needs no engine change, only its option
+  kept in its `apply_settings`, starting at the setting's default until
+  the profile's settings load, and `frames::sync` gone.
 
-**API:** additive. If it breaks, a `Breaking:` line in the completion
-notes. The game's PR that moves the pin (game#1450) follows this one.
+**API:** none; docs and a test.
 
 ## Implementation steps
 
-1. The new defaulted method and `Ctx::panel_look` calling it with
-   `&self.settings`.
-2. A test: a toy game whose hook frames a box only when a setting says
-   so, the setting changed through `change_settings`, the next paint
-   framed or not with nothing else done.
-3. Docs: the method, ADR-0176's note, the book.
+1. A test: a toy game whose `apply_settings` stores a flag and whose
+   `panel_look` frames a box only when it is set; the setting changed
+   through `change_settings`, the next paint framed or not with nothing
+   else done; and the same from settings loaded from storage.
+2. Docs: `panel_look`'s sentence, ADR-0176's note, the book.
 
 ## Acceptance criteria
 
-- [ ] A game's hook reads the settings: changing a setting changes the
-      next paint of an engine box, with no copy kept by the game (a test).
-- [ ] A game that implements only `panel_look` draws as before (its
-      tests unchanged).
+- [ ] With `apply_settings` keeping the flag, changing the setting changes
+      the next paint of an engine box, and a saved setting is framed on
+      the first paint after the load (tests).
+- [ ] The doc of `GameData::panel_look` names `apply_settings`.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
@@ -85,7 +93,8 @@ notes. The game's PR that moves the pin (game#1450) follows this one.
 
 ## Tests required
 
-- Unit: the default calls `panel_look`; the settings reach the hook.
+- Unit: the flag kept by `apply_settings` reaches `panel_look`, after a
+  change and after a load.
 - Snapshot / integration: the toy's box framed by a setting.
 
 ## Completion notes

@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: todo
-blocked_by: ["1125", "1140", "2604", "2614", "2621"]
+blocked_by: ["1140", "2604", "2614", "2621"]
 nick_input: none
 completed:
 ---
@@ -57,6 +57,10 @@ that are not committed. Part two is implementation tickets for:
 - a snapshot model;
 - the browser's path for real-time traffic.
 
+Amended 2026-12-22 (audit): the spikes run on trails and 2604's `Crowd`,
+so the walkable town no longer blocks this, and the jitter buffer is
+measured at 60 steps a second.
+
 ## Nick input
 
 None.
@@ -68,13 +72,13 @@ None.
    `TickSim` (save and load as clone; **from 2604:**
    `shuyi_core::tick::check_rollback` and the measured costs in
    `docs/research/2604-rollback-cost.md`, so each spike runs
-   `check_rollback` on the field stage and starts from those numbers).
+   `check_rollback` on both and starts from those numbers).
    Spike
    a small rollback of our own, about 600 lines: an input queue,
    prediction by repeating the last input, a resimulate window, and
    desync hashes every N steps. Compare them on licenses, the WASM build
    under our loader, code size, and test results under seeded faults.
-   Both spikes keep 1119's rule that a step's events are handed on once
+   Both spikes keep 2137's rule that a step's events are handed on once
    (**from 2137, done:** `TickDriver::rewind_to` in `shuyi_ui::tick`,
    which sets the steps back and keeps the highest step handed on). The ADR says what happens to events that a
    correction changes. An event the predicted run handed on, which the
@@ -90,6 +94,14 @@ None.
    `room::testing::Dots` at 100 ms of delay, and measure the input delay it saves
    against the jitter buffer alone. The ADR says whether it ships, and
    the implementation ticket names 2790 as its first user.
+   Measure the jitter buffer at 60 steps a second too. `BUFFER` is 2
+   steps whatever the game's rate (`crates/net/src/room/client.rs:15`):
+   133 ms in trails at 15 steps a second, 33 ms at 60. Run a 60-step
+   `Dots` over a `MemoryNetwork` with seeded delays of 0 to 6 steps, and
+   count the `Waiting` advances after the first 10 seconds, with the fixed
+   buffer and with one whose target grows by a step each time it runs dry
+   and shrinks again when it isn't needed. The ADR says whether the buffer
+   adapts (it would amend ADR-0155 §1) and what input delay that adds.
 2. **Snapshots.** Spike naia (it works with macroquad on the web; its
    server is native) against our own snapshots over `Transport`. Our own
    version is delta-compressed state per client, interpolation buffers,
@@ -138,8 +150,8 @@ None.
 
 ## Implementation steps
 
-1. Run the spikes on `town-and-battle` (1125)'s field stage, with two
-   players.
+1. Run the spikes on `examples/trails`' `Round` and on 2604's `Crowd`,
+   with two seats.
 2. Measure: WASM size, lines of code, behavior under 100 ms of delay and
    5% loss with the in-memory network.
 3. Write the ADR and the tickets.

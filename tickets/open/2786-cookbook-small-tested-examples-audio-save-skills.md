@@ -50,8 +50,19 @@ The engine already has what most recipes need, headless:
 `BasicGame::harness()` (`crates/platform/src/basic.rs`) gives a
 `Harness` (`crates/platform/src/harness.rs`) with `keys`, `act`, `pad`,
 `type_text`, `drop_file`, `wait`, `steps`, `top_screen`, `sounds`,
-`audio_log`, `music_log` and `into_storage`. So each recipe can be a
-program that opens a window and a test that plays it with no window.
+`audio_log`, `music_log` and `into_storage`. So each recipe can open a
+window, and be played by a test with no window.
+
+**One program, not one a recipe.** An `[[example]]` with `test = true` is
+a program of its own that links the engine and macroquad. The workspace
+takes `examples/*` (`Cargo.toml:2`), so `cargo test --workspace` and each
+leg of CI's `test` job would link all of them again after an engine edit.
+ADR-0206 counted 99 test programs; about 29 recipes would add 29 more, and
+one program with its test build adds 2 (the seconds saved weren't
+measured). So the recipes are modules of one program. What it costs:
+`cargo run -p cookbook --example <task>`, the form a Rust user expects, is
+gone, and the README and each recipe's first lines give the command
+instead.
 
 A cookbook is a different shape from the book: one file per task, under
 about 120 lines, which a reader or an agent copies whole. 3412 indexes
@@ -62,6 +73,9 @@ The first release no longer waits for this ticket: Nick dropped the
 process blockers and the cookbook from it on 2026-12-16
 ([`decisions.md`](../../docs/decisions.md), D-2026-12-16.4). It stays
 open, `After MVP`.
+
+Amended 2026-12-22 (audit): the recipes are modules of one program in
+place of about 29 linked examples, and the last step runs the fast gates.
 
 ## Nick input
 
@@ -75,24 +89,25 @@ None.
   by path, as a game does, and on nothing else but `serde` and `ron`
   where a recipe saves. It is caught by the workspace's `examples/*`
   member glob, so no root `Cargo.toml` change.
-- About 25 recipes. Each is one Cargo example,
-  `examples/cookbook/examples/<task>.rs`:
+- About 25 recipes. Each is one file, whole enough to copy as a game's
+  `main.rs`, `examples/cookbook/examples/<task>.rs`:
   - a `//!` doc comment whose first line is the task as a reader asks
     it ("Play a sound when a key is pressed."), then two or three lines
-    on what it shows;
-  - its game, `fn game() -> BasicGame<…>`, and `fn main()` calling
-    `run_game(game())`, so `cargo run -p cookbook --example <task>`
-    opens it in a window;
+    on what it shows, with its command, `cargo run -p cookbook -- <task>`;
+  - its game, `fn game() -> BasicGame<…>`, and `pub fn main()` calling
+    `run_game(game())`;
   - a `#[cfg(test)] mod tests` that plays it through `game().harness()`
     and checks what happened by the scene, the state, the screens or the
     sounds asked for, never by cells (`AGENTS.md` rule 9);
   - at most 120 lines, the test included, counted with `wc -l`;
   - actions, never keys, in the game's code (`AGENTS.md` rule 8). The
     harness scripts in tests may name keys.
-- Each recipe declared in `examples/cookbook/Cargo.toml` as
-  `[[example]] name = "<task>"` with `test = true`, so
-  `cargo test --workspace` runs its tests (Cargo builds an example by
-  default but runs its tests only with `test = true`).
+- **The one program**, `examples/cookbook/src/main.rs`: it includes each
+  recipe as a module (`#[path = "../examples/<task>.rs"]`), with a table
+  of `(name, main)`. `cargo run -p cookbook -- play_sound` runs that one
+  in a window, and with no name, or a wrong one, it prints the list. The
+  manifest says `autoexamples = false`, so Cargo builds no example of its
+  own, and `cargo test -p cookbook` runs every recipe's tests.
 - **Pictures come first** (the audit of 2026-12-21): `draw_a_picture`,
   `move_a_picture` and `animate_a_picture`, each over a small PNG of our
   own and with a headless test. **Either order with 4157:** if 4157 is
@@ -104,12 +119,13 @@ None.
 - An index, `examples/cookbook/README.md`: a table of task, file and the
   engine's types it uses, grouped (screens and text, input, sound,
   saves and settings, rules and time, files and tools).
-- A test, `examples/cookbook/tests/index.rs`, that fails when:
+- An index test, a unit test of the program (`src/index.rs`, since a test
+  in `tests/` can't read a binary's table), that fails when:
   - a file in `examples/` has no row in the README, or a row names a
     missing file;
+  - a file is not in the program's table (it would not be compiled);
   - a file is over 120 lines;
-  - a file has no `//!` first line;
-  - a file has no `[[example]]` entry with `test = true`.
+  - a file has no `//!` first line.
 - A new skill, `skills/shuyi-audio/`: `SKILL.md` (when to use it and
   when not, steps, the problem codes it meets) and a worked example
   `example.ron` run by `cargo xtask skill-examples`. It covers a sound
@@ -181,6 +197,12 @@ None.
   own `GameData` with its manifest (as Hello, Grid does) and says that
   music on the short path waits for 2384 (2384 adds that section and
   the recipe).
+- **Either order with 4071:** if 4071 is done, move the sound and music
+  rows of `site/data/how-do-i.toml` from `skill/shuyi-new-game#sounds`
+  and `games-and-screens.md#the-context` to `shuyi-audio`'s sections,
+  and change the two tests in `crates/cli/src/contract/docs/tests.rs`
+  that name the old target; if not, point the rows there all the same,
+  and 4071 keeps them.
 - **Either order with 4316:** if 4316 is done, `shuyi-save` and the save
   recipe keep a typed save with its calls and check it with
   `check_saved_forms`; if not, they use `SaveFormat` and `SaveHeader` as
@@ -207,14 +229,14 @@ ticket and step 7 (the two skills) into another.
 1. **The crate.** `examples/cookbook/Cargo.toml` as
    `site/snippets/Cargo.toml` is written (workspace version, edition,
    rust-version, licence, `[lints] workspace = true`), with `shuyi` by
-   path. `src/lib.rs` holds only the crate doc pointing at the README
-   (a Cargo package needs a target; no shared code, so each recipe
-   reads alone). `files/` with `en.ron`, `keymap.ron`, `palette.ron`
-   and a font, copied from `site/snippets/files/`.
-2. **The index test** (`tests/index.rs`), as the Scope lists, reading
-   `examples/`, `Cargo.toml` and `README.md` from
-   `env!("CARGO_MANIFEST_DIR")`. Write it first, so each recipe is
-   checked as it lands.
+   path and `autoexamples = false`. `src/main.rs` holds the table and the
+   crate doc pointing at the README, and no code a recipe uses, so each
+   recipe reads alone. `files/` with `en.ron`, `keymap.ron`,
+   `palette.ron` and a font, copied from `site/snippets/files/`.
+2. **The index test** (`src/index.rs`), as the Scope lists, reading
+   `examples/` and `README.md` from `env!("CARGO_MANIFEST_DIR")`, and the
+   program's table. Write it first, so each recipe is checked as it
+   lands.
 3. **Pictures:** `draw_a_picture`, `move_a_picture` and
    `animate_a_picture`. Then **screens and text** (each in `examples/<task>.rs`, with its row):
    `hello_screen` (a screen that prints a line, `print_centered`),
@@ -268,7 +290,8 @@ ticket and step 7 (the two skills) into another.
    `games-and-screens.md` and `saves-and-settings.md` each end with a
    line pointing at the cookbook's recipes for their topic.
 9. Write the engine lint's rule into the recipes: units spelled out in
-   strings, no lone letter that reads as a key. Run `cargo xtask gates`.
+   strings, no lone letter that reads as a key. Run `cargo xtask gates
+   --fast` and the crate's clippy and tests (ADR-0166).
 
 ## Acceptance criteria
 
@@ -277,14 +300,16 @@ ticket and step 7 (the two skills) into another.
       task line and a test.
 - [ ] `cargo test -p cookbook` runs every recipe's test (the count of
       tests run is at least the count of recipes).
-- [ ] `tests/index.rs` fails when a recipe has no README row, when a row
-      names a missing file, when a file is 121 lines, and when an
-      `[[example]]` has no `test = true` (a unit test of its check over
-      a fixture of each case).
+- [ ] The index test fails when a recipe has no README row, when a row
+      names a missing file, when a file is 121 lines, and when a file is
+      not in the program's table (a unit test of its check over a fixture
+      of each case).
+- [ ] The crate builds one program: `cargo test -p cookbook --no-run`
+      lists one executable.
 - [ ] Each idea of step 10's *Where next* links a recipe or a section.
 - [ ] No recipe's game code names a key, and the engine lint (`cargo xtask gates --fast`) passes.
 - [ ] No recipe's test reads cells or colours.
-- [ ] `cargo run -p cookbook --example play_sound` opens a window and
+- [ ] `cargo run -p cookbook -- play_sound` opens a window and
       plays the sound (checked by hand once, said in the completion
       notes).
 - [ ] `skills/shuyi-audio/` and `skills/shuyi-save/` pass

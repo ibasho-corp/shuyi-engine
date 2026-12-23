@@ -26,6 +26,9 @@ saw.
 
 It builds on 2741 (`CrawlMap`, `Explorer`, `Facing`, the light effect).
 
+Amended 2026-12-22 (audit): how an edge is seen is one public function,
+which the view and the automap share.
+
 **Who uses it** (ADR-0033 §17's bar for engine work): every game of 2741's map, whatever its skin: crawler RPGs, labyrinth puzzles, grid horror. The automap (2744) and the bots (2755) read it too.
 
 ## Nick input
@@ -49,7 +52,9 @@ None.
     own cell and `side` is negative to the left;
   - `SeenEdge::{None, Wall(look), Door { look, open: bool }}`, as the
     edge is *seen*: an unfound secret is a wall, a one-way edge from its
-    closed side is a wall, from its open side a door;
+    closed side is a wall, from its open side a door. One public
+    function gives an edge's `SeenEdge` from a cell and a facing; the
+    view and 2744's automap both call it;
   - slots in a fixed order (by depth, far to near, then left to right),
     the order a painter draws them in.
   - `compass: Option<Facing>`: the explorer's facing while it has the

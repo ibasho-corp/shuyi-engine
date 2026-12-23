@@ -40,6 +40,16 @@ chose this shape, and doesn't say what a slow frame does to it.
 
 **Either order with 3331:** if 3331 is done, the change goes in the plugin and the Rust side as it left them; if not, 3331 carries this ticket's shape over (its *Sound output*).
 
+**Either order with 4181:** if 4181 is done, `Backend::played` must stay
+true to what is heard: leave out of it the music sent ahead that the
+worklet hasn't played; if not, nothing to do (4181 subtracts it).
+
+A gap also leaves the music clock ahead of the music by the gap's length,
+which 4181 mends. So a fix here that removes the gap removes most of that
+error too.
+
+Amended 2026-12-22 (audit): the music clock's side of a gap is 4181's.
+
 ## Nick input
 
 None.

@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["3116", "3123"]
+blocked_by: ["3116", "3143"]
 nick_input: none
 completed:
 ---
@@ -25,8 +25,12 @@ Height-Based Blending, Triplanar Mapping, Tileable Textures, Texture
 Bombing / Anti-Tiling, Stochastic Texturing.
 
 3116 blends a surface with what is behind it, never two materials on one
-surface. A game with 3123 could write each of these as its own WGSL;
-other engines give them as built-in kinds an agent names.
+surface. Other engines give these as built-in kinds an agent names, so a
+game writes no shader of its own for them. 3116's maps have no height;
+3143 adds the `height` picture that the blend by height reads.
+
+Amended 2026-12-22 (audit): 3143's height map blocks this ticket, and
+3123's own shaders, which nothing here uses, no longer do.
 
 ## Nick input
 
@@ -37,7 +41,9 @@ None.
 **In:**
 - `Material::Layered { layers: [..4], blend: VertexColour | Mask(id) |
   Height { contrast } }`: up to four `Pbr` layers mixed per pixel;
-  height blending makes sand settle in the cracks of stone.
+  height blending makes sand settle in the cracks of stone. The height is
+  each layer's `height` picture (3143), read without its parallax march; a
+  layer without one counts as flat, at half height.
 - `mapping: Triplanar { scale, sharpness }` on a layer, for meshes with
   no UVs.
 - `sampling: Stochastic`: hex-tile sampling that breaks the repeat
@@ -57,7 +63,7 @@ ticket.
 
 ## Implementation steps
 
-1. Read 3116 and 3123 and what they shipped (types, files, ADRs) before
+1. Read 3116 and 3143 and what they shipped (types, files, ADRs) before
    writing anything; where a name below differs from the shipped one,
    the shipped one wins.
 2. Add the layered kind and its three blends.
@@ -69,6 +75,9 @@ ticket.
 
 - [ ] A plane painted red to green in vertex colour shows layer one at
   the red end and layer two at the green end.
+- [ ] With `Height`, sand over stone shows in the low parts of the stone's
+  height picture and not on its high parts; with no height picture on
+  either layer the two mix evenly.
 - [ ] A cube with no UVs shows the texture unstretched on every face.
 - [ ] A 20 × 20 repeat of one tile shows no grid in the golden's
   autocorrelation test, under the measured bound.

@@ -34,13 +34,19 @@ completed:
    (`format::decode_with`, `crates/assets/src/format.rs:475`) and
    resolving them after. 2746 (items) and 2142 (stats and containers)
    resolve names per kind. No generic piece checks a row naming a row
-   of a table (one file of many rows), or gives the rules a dense
+   of a table (rows from one file or several), or gives the rules a dense
    `u32` for a row with saves that survive reordering. ADR-0180 lets a
    game keep its own tables in JSON and CSV (`Csv<T, R>`,
    `crates/assets/src/csv.rs`).
 5. **An example from another genre:** a card game's cards naming
    keywords and tokens; an RPG's quests naming monsters and rewards; a
    tycoon's recipes naming goods.
+
+The rows of one kind are often spread over several files: the game's items
+are in four (`files/content/items/`), and its `content/load.rs:152-187`
+merges them and names both places of a repeated id.
+
+Amended 2026-12-22 (audit): a `RowId` writes its number in a binary format, so a state that holds one can be hashed and played in lockstep, a table's rows bake, and one table is filled from several files.
 
 ## Nick input
 
@@ -61,6 +67,9 @@ None.
 - `shuyi_assets::table::Table<T: Row>`, where `Row` has `fn id(&self)
   -> &str`, read from RON, JSON or `Csv<T, R>`. Duplicate and empty
   ids are errors with file and line.
+- A table is filled from any number of files (a folder, or one
+  `set.add_file(path)` a file; names to taste). Duplicate ids are found
+  across all of them, and the error names both places.
 - `Table` keeps the file and line of each row (a CSV's row too), and
   gives it after the load (`table.place(id)`; name to taste). So a
   check of the game's own, run once everything is read ("this recipe
@@ -70,8 +79,13 @@ None.
   line and column (a CSV cell's row and column), and every error of a
   load is reported at once, not the first only.
 - `RowId<T>(u32)`: dense, stable for one build of the tables, and
-  `Copy`. It serializes as the row's string id, so a save written with
-  it reloads after rows are reordered or added.
+  `Copy`. In a text format it serializes as the row's string id, so a
+  save written with it reloads after rows are reordered or added. In a
+  binary format, a state hash included, it is its number.
+- A `RowId` read by name from an id no row has is an error with that id in
+  its message, and the save fails: 3848 promises nothing for a row renamed
+  or removed.
+- A `Table` whose rows are `Bakeable` is `Bakeable`.
 - A `shuyi check` line that loads the game's tables and reports the
   errors above.
 - A docs page "Tables of rows" in the book's data chapter.
@@ -89,18 +103,33 @@ None.
   on the template's line with both entries; if not, nothing to do (3853
   makes `Table<T>`'s RON rows take templates when it lands).
 
+- **Either order with 3836:** if 3836 is done, a `Table` keeps its rows'
+  places in its `Lines<T>`, a newtype whose equality is always true and
+  that no binary form holds; if not, write that newtype here, and 3836
+  uses it for its own kinds.
+
 - **Settled by the cold read:**
   - References are collected in a scoped context during decode (`table::collecting`, shaped like 2516's `refs::collecting`) and resolved by a `TableSet` once every table of the set is read; a short-path game loads its set from its data load.
-  - `RowId` serializes by name inside a scoped `TableSet` context (`table::with_names(&set, …)`); outside one, serializing a `RowId` is an error that names the fix.
-  - A resolved `RowRef<T>` holds its `RowId<T>`; the rules read a row as `set.get(id)`, an index into the table's rows.
+  - In a human-readable format (a save in RON or JSON) `RowId` serializes by name inside a scoped `TableSet` context (`table::with_names(&set, …)`); outside one, serializing a `RowId` is an error that names the fix.
+  - When `!is_human_readable()`, `RowId` writes and reads its `u32` with no context. The rules keep `RowId`s in their state, and `state_hash` (`crates/core/src/hash.rs:61`) and lockstep's messages serialize with no `TableSet`: the error above would stop every replay check and halt a `LockstepSession`. Both say they aren't human-readable (`hash.rs:319`, `crates/net/src/lockstep/wire/form.rs:537`), so neither changes.
+  - The docs say what that number means: one build of the tables. A replay's hashes change when rows are added or reordered, lockstep's peers need the same tables, and a save in a binary format must keep names of its own.
+  - A resolved `RowRef<T>` holds its `RowId<T>` beside its text id. It always writes the text, in a pack too, and a baked table's references are resolved by the `TableSet` after the load as a text table's are.
+  - The rules read a row as `set.get(id)`, an `Option`: an id read from a message may be out of range.
+  - A row's place is no part of a table's equality or binary form. After a baked load `table.place(id)` gives the file and no line.
   - `shuyi check` reaches the tables through the same data load the game runs, beside the existing data checks.
 
 **Out (do not do):**
 - Any kind of row the engine names (items, stats, recipes): the game's.
 - Hot reload of rows.
+- The hook that puts a short-path game's own tables in its pack (3849 does
+  it).
 - Moving 2746 or 2142 onto tables (their tickets decide).
+- A save that names a row renamed or removed since (4339 does it).
+- One file that holds rows of several kinds (a struct of lists, one list
+  a table), and an id space with no table of its own (a tag collected from
+  rows): follow-ups, filed with `write-ticket` when this one is closed.
 
-**Estimated size:** about 1,450 lines (code 620, tests 620, docs 210).
+**Estimated size:** about 1,600 lines (code 680, tests 710, docs 210).
 
 **Split:** past 1,000 lines, split off the `shuyi check` line (step 5)
 into a new ticket.
@@ -109,20 +138,26 @@ into a new ticket.
 
 1. Read 2516's plan, `crates/assets/src/csv.rs`, `format::decode_with`,
    and Wurmvor Idle's `ids.rs`, `content/cx.rs` and `content/scan.rs`.
-2. Write `Row`, `Table` and their duplicate checks.
+2. Write `Row`, `Table`, the fill from several files and the duplicate
+   checks across them.
 3. Write `RowRef` and the resolve pass, with every error reported at
    once.
-4. Write `RowId` and its serde by string.
+4. Write `RowId` and its serde: by name in text, by number in binary.
 5. Add the `shuyi check` line, a fixture of three linked tables (one
-   CSV), and the docs page.
+   CSV, one spread over two files), and the docs page.
 
 ## Acceptance criteria
 
 - [ ] An unknown id in a CSV cell is reported at its row and column, and a second unknown id in the same load is reported in the same run.
 - [ ] Two tables whose rows name each other's rows resolve.
+- [ ] A table filled from two files reports an id written in both, naming
+      each file and line, in the same run as an unknown id.
 - [ ] A check run after the load reads a row's file and line from its `Table`, for RON, JSON and CSV rows.
 - [ ] The completion notes say which lines of Wurmvor Idle's three files this lets it delete, and which it can't.
 - [ ] A save written with `RowId`s reloads to the same rows after the table's rows are reordered.
+- [ ] `state_hash` of a state that holds `RowId`s succeeds with no context, and a `LockstepSession` over such rules plays a turn.
+- [ ] The three linked tables bake with `Bake::asset`, pass `Bake::check`, and resolve when read from the pack.
+- [ ] `set.get` of an id past the table's end is `None`.
 - [ ] 10,000 rows with references resolve in under 50 ms on the bench runner (`shuyi bench`).
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).

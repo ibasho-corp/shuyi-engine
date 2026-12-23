@@ -49,6 +49,9 @@ and click to drop.
 (`crates/ui/src/frame/hit.rs`), under the grid's key, and `grid_cell`
 gives the row and column back.
 
+Amended 2026-12-22 (audit): a `sort` that can't place every item changes
+nothing, and the other limit is 2142's `Capacity`.
+
 ## Nick input
 
 None.
@@ -64,8 +67,10 @@ None.
   the hand), `auto_place` (the first fit, column by column, as the data
   says), `sort` (by size, then kind, then rolls, packing tightly; a
   greedy rule, documented);
-  - `Inventory`'s limit becomes `Count(n)` or `Grid { w, h }`, and
-    2746's commands work on either;
+  - `sort` works on a copy. When its greedy pass can't place every
+    item, it leaves the grid as it was and returns `false`;
+  - `Inventory`'s limit becomes a 2142 `Capacity` or `Grid { w, h }`,
+    and 2746's commands work on either;
   - stacks merge when an item is placed on its own kind.
 - **A stash**: named tabs of `GridInventory`, kept in the profile
   (shared by every character of the profile, as `party.ron` or the
@@ -93,7 +98,9 @@ None.
 
 - [ ] No two items ever share a cell (a property test of random
       commands).
-- [ ] `sort` keeps every item and never needs more cells than before.
+- [ ] After any `sort` the grid holds the same items, none overlapping.
+      A full 3×3 grid of two 2×1, two 1×2 and one 1×1 items (a
+      pinwheel) keeps all five, sorted or not.
 - [ ] A Harness test moves an item into the stash and back with the pad.
 - [ ] `frame-png` snapshots of the grid with items in hand and placed.
 - [ ] All gates in the `run-gates` skill pass.

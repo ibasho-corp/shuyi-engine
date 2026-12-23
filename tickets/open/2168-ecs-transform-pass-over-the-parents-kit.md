@@ -31,8 +31,10 @@ last commit deletes the harness, read it at the commit
 `docs/research/ecs.md` links. It uses a whole-unit offset for a
 pose; 2157's `Pose2` adds angle and scale.
 
-It needs 2153's `ChildOf(Entity)` (the relation) and 2157's table, which
-is blocked by 2335 (2139's numbers and angles are done).
+It needs 2153's `ChildOf(Entity)` (the relation) and 2157's table. 2139's
+numbers and angles are done.
+
+Amended 2026-12-22 (audit): 2157 no longer waits on the rotated sprites.
 
 ## Nick input
 

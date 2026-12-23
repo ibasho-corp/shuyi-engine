@@ -129,8 +129,9 @@ None. The sentence this supersedes is the agent's own technical choice
   - **Where the clock starts. Either order with 4317:** if 4317 is done,
     `TickClock` starts and starts again a quarter of a step in, not at 0:
     a new clock's overstep is 250, a dropped frame and `reset` go back to
-    250, and the criterion's 10 ms gives 850; if not, 4317 changes those
-    values.
+    250, and the criterion's 10 ms gives 850; `owed` may also be up to
+    0.15 of a step below 0 or past a step, so `overstep` is clamped to 0
+    and 999; if not, 4317 changes those values and adds the clamp.
   - **Game speed. Either order with 2123:** 2123 scales the time
     `TickClock` owes by the speed, so once 2123 is done a step is
     `STEP` (`SECOND * 256`) units of `owed`. `overstep` divides `owed`

@@ -40,6 +40,10 @@ If not, the `Item` action is declared and refused with
 `BattleError::NoItems`, `reach` takes no equipment, and 2746 wires
 the action and `Equipment` and adds the supertrait.
 
+Amended 2026-12-22 (audit): the rules share their definitions so a clone or
+save copies only the state, custom actions are named in data, and
+`legal_commands` may leave out kinds its doc names.
+
 **Who uses it** (ADR-0033 §17's bar for engine work): dungeon crawlers and front-view party RPGs (early Dragon Quest, Etrian Odyssey); a party of one makes it a one-hero front-view RPG.
 
 ## Nick input
@@ -71,6 +75,9 @@ None.
 - **The enemies' minds**: `trait EnemyMind` with `choose(state, group,
   member, rng) -> Action`; the default picks a random legal action.
 - **`BattleRules<M: PartyMath, E: EnemyMind>: TurnRules`**:
+  - `BattleRules` shares its definitions and settings (`enemies.ron`,
+    `battle.ron`, the sheet's) behind a handle, so cloning, hashing or
+    saving a battle copies only `BattleState`;
   - commands `Fight(group)`, `Defend`, `Ability { id, target }` (2750
     resolves abilities; until then refused with `NoAbilities`), `Item {
     item, target }`, `Run`, `Custom(name, target)`, `Back` (undo the
@@ -91,7 +98,9 @@ None.
   - conditions tick at the end of each round (`after_rounds`).
 - **`battle.ron`**, format `battle-ron`: groups at most (default 4),
   ranges, retarget rule, auto-start of resolution, whether known enemies
-  stay known across battles (kept by the game).
+  stay known across battles (kept by the game), and a `custom` list of
+  the names `Custom` takes, so they are listed and an unknown one is
+  refused.
 - **Unknown names**: a group shows its unknown name until `known`; the
   start of each round rolls `identify` for unknown groups.
 - **Bots**: a test plays 1000 seeded battles with the rollout bot
@@ -120,8 +129,9 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `legal_commands()` equals the commands `check` accepts in every
-      phase (a property test over random battles).
+- [ ] In every phase, every listed command is accepted, and every
+      accepted command is listed or of a kind the doc of
+      `legal_commands` names (a property test over random battles).
 - [ ] A party of one plays a full battle to `Won`, `Ran` and `Lost` in
       three tests.
 - [ ] The same seed and commands give the same events and hash.

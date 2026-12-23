@@ -42,6 +42,19 @@ the day):
   `.cursor/hooks.json` gets `loop_count` (0 the first time) and answers
   `{"followup_message": …}`.
 
+Many of the engine's limits aren't in its gate configuration but in
+budget files, and nothing compares those with the base:
+`tools/line-budget.ron` says its number is "lowered, never raised", yet
+`template_lines::check` reads only the count and the budget, so a PR that
+raises 220 along with its code passes. One new line in
+`.cargo/mutants.toml`'s `exclude_re` silences a surviving mutant. Two
+budgets do compare: `tools/book-budget.ron` (`raises` in
+`crates/xtask/src/book/budget.rs`: a raised cap needs a comment) and
+`tools/sound-parity/budget.ron` (`sound-parity budget --base`).
+
+Amended 2026-12-22 (audit): the check covers the budget files too, in two
+kinds: never raised, and raised with a reason.
+
 ## Nick input
 
 None.
@@ -64,11 +77,27 @@ None.
     entry added (each entry argues a finding away);
   - the lint levels in the root `Cargo.toml` (`[workspace.lints]`): a
     level lowered or a lint dropped, an `allow` added, a `check-cfg`
-    added.
-
-  A change that only tightens passes. A Sonar batch (`sonar(…)`) may add
-  to `policy.jsonc`, which is its job (the `sonar-fix` skill); every
-  other kind of PR with no ticket fails a loosening.
+    added;
+  - the limits that only go down: `tools/line-budget.ron`'s `code`, the
+    tool list's `…_BUDGET` constants in `crates/cli/src/mcp.rs`, and
+    `retries` in `.config/nextest.toml`: any raise.
+- **A limit that may be raised says why.** Some are raised in the PR that
+  needs it, by design: `tools/compile-budget.ron` (its `dependencies`
+  counts each new crate, ADR-0049), `tools/context-budget.ron` (ADR-0220),
+  and an `exclude_globs` or `exclude_re` entry added to
+  `.cargo/mutants.toml` for a mutant no test can catch. A raise there
+  passes when the PR adds or changes a comment on that row or right above
+  it, or when the ticket's Scope names the file; with neither, it fails.
+  This holds for a PR with no ticket too.
+- **One table.** Each file is a row: its path, the reader that reduces it
+  to facts, which direction is looser, and its kind (Scope, or reason).
+  A test lists every `tools/**/*budget*.ron` and fails one that has
+  neither a row nor a base check of its own, named in the test (the two of
+  the Context).
+- **What passes.** A change that only tightens. A Sonar batch
+  (`sonar(…)`) may add to `policy.jsonc`, which is its job (the
+  `sonar-fix` skill); every other kind of PR with no ticket fails a
+  loosening that needs its ticket's Scope.
 - **A worker's stop.** A `Stop` hook (Claude Code, Codex; Cursor's
   `stop`) runs on a session whose branch is `t<NNNN>-…` and whose ticket
   is in `tickets/done/`. It runs the ticket lint's checks of a done
@@ -82,14 +111,19 @@ None.
   push: 3741 did them.
 - A game template's own list of gates: 2033 keeps it.
 
-**Estimated size:** about 700 lines (code 350, tests 300, docs 50).
+**Estimated size:** about 800 lines (code 400, tests 350, docs 50).
+
+**Split:** past 900 lines, split off step 3 (the `Stop` hook), which
+shares no code with the check, into a new ticket.
 
 ## Implementation steps
 
-1. The gate-configuration check: each file read at the base (`git show
+1. The gate-configuration check. Read `raises` and `commented` in
+   `crates/xtask/src/book/budget.rs` first, and share them and the way
+   the base's file reaches them. Each file is read at the base (`git show
    <base>:<path>`) and in the working tree, reduced to facts (a level, a
    ceiling, a floor, an allow-list entry, a deny-list entry), and the
-   facts compared; then the PR's ticket's Scope.
+   facts compared; then the PR's ticket's Scope, or the comment.
 2. Its tests over fixture pairs of each file.
 3. The `Stop` hook: `cargo xtask` reads the hook's JSON on stdin, finds
    the branch's done ticket, and runs the done-ticket checks; the hook
@@ -103,6 +137,13 @@ None.
       ticket names the change; a PR lowering it passes.
 - [ ] A PR adding an `ignore` to `deny.toml`, or lowering a lint in
       `Cargo.toml`, fails unless its ticket's Scope names the file.
+- [ ] A PR raising `line-budget.ron`'s 220, with a comment or without,
+      fails unless its ticket's Scope names the file.
+- [ ] A PR raising `compile-budget.ron`'s `dependencies`, or adding an
+      `exclude_re`, passes with a new comment beside it and fails with
+      none.
+- [ ] A new budget file under `tools/` with no row in the table fails a
+      test.
 - [ ] The `Stop` hook blocks once on a done ticket with no `Follow-ups:`
       line, and lets the second stop through.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.

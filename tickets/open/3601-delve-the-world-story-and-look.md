@@ -111,8 +111,9 @@ the design gives. No code.
   delve goes to the Playdate: say whether it should), the frame (400 ×
   240 as the other examples), the size and style of the corridor
   pictures (2743's slots: walls, doors, floors and ceilings at depths 0
-  to 3, left, centre and right), the monster pictures from the front,
-  portraits or none, and how the screen is laid out (the view, the party
+  to 3, left, centre and right), the size and style of the monster
+  pictures from the front (3602 draws them before there is a battle
+  screen, so the size is settled here), portraits or none, and how the screen is laid out (the view, the party
   panel, the chat panel, the automap). A sketch in text of the main
   screen.
 - **Sounds:** a short list (steps, a door, a hit, a fall, a level up),

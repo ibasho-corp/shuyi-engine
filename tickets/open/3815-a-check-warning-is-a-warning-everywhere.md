@@ -35,7 +35,7 @@ and answers `ok`. Everywhere else a warning is still an error:
   (`error.rs:131`), and so does any game or tool that prints the list.
 - The grid template's `Tools::check` decides whether to run its proof
   with `if !errors.is_empty()` on `BasicTools::check`'s list
-  (`tools.rs:255-261`): a warning there would skip the proof as if the
+  (`tools.rs:240-246`): a warning there would skip the proof as if the
   files had failed.
 - A short-path game's `own` function and the formats return
   `Result<T, Vec<ContentError>>` (`Own<T>`, `crates/ui/src/basic.rs:65`).
@@ -43,6 +43,12 @@ and answers `ok`. Everywhere else a warning is still an error:
   `:246`), and so does a reload (`basic.rs:118-133`). A warning returned
   there stops the game from starting, and nothing says that
   `as_warning` is meant for `GameTools::check` alone.
+
+The grid template also tells its reader the old rule. The `check` row of
+`templates/shuyi-default/stages/top-down-grid/crates/rules/AGENTS.md`
+says an error on `stage.map` covers a search stopped at its limit. That
+is a warning since 2161, and `check` passes (ADR-0175, point 5). An agent
+that reads it may shrink a map that is fine.
 
 So whether a game sees a warning pass depends on which reader it hits,
 and each new reader has to remember to filter. Two other warning models
@@ -61,6 +67,8 @@ ibasho-corp/visions-of-shuyi 'as_warning'` finds only
 `'warning: bool'` finds nothing. The game implements
 `GameTools::check` returning `Vec<ContentError>`
 (`crates/tools/src/game_tools.rs:317`), so that signature stays.
+
+Amended 2026-12-22 (audit): the grid template's rules `AGENTS.md` joined the scope.
 
 ## Nick input
 
@@ -81,7 +89,7 @@ None.
   error. Re-exported where `ContentError` is.
 - **Every reader that decides pass or fail on a list a game's check can
   give uses it:** `contract::check` (`check.rs:101-104`) and the grid
-  template's `Tools::check` (`tools.rs:255-261`). `grep -rn '\.warning\b'`
+  template's `Tools::check` (`tools.rs:240-246`). `grep -rn '\.warning\b'`
   over `crates/` and `templates/` finds no read of a `ContentError`'s
   flag outside `crates/assets/src/error.rs`.
 - **Loads have no warnings.** `as_warning`'s docs, `Own`'s docs
@@ -102,6 +110,12 @@ None.
   runs only after a load that succeeded (it already reads the map with
   `self.map()`, which fails on a failed load), never because the list
   had no errors.
+- **The template's rules `AGENTS.md`** (*Context*) says: an error on
+  `stage.map` when every line was tried and none wins; a warning, and
+  `check` still passes, when the search stopped at its limit first. Say it
+  in about as many bytes as today: `tools/context-budget.ron` caps a new
+  grid game's two `AGENTS.md` files at 8,300 together. Bless
+  `shuyi-cli`'s `plans.golden`, which any edit of a template file changes.
 - The docs of `ContentError::warning` and `as_warning` name the helper.
 - `ContentError` stays `#[non_exhaustive]` with its public fields: no
   break. The helper's functions are additions.
@@ -117,9 +131,10 @@ None.
 - **Either order with 3762:** if 3762 is done, the template's `check`
   is `BasicTools::check` with `with_check(prove_stage)`: put the helper
   where `BasicTools::check` decides whether to run the game's check,
-  in place of the template's `tools.rs:255-261`; if not, change the
+  in place of the template's `Tools::check`; if not, change the
   template's `Tools::check` as above, and 3762 uses the helper in
-  `BasicTools::check` when it lands.
+  `BasicTools::check` when it lands. The rules `AGENTS.md` row is this
+  ticket's either way, unless 3762 has put it right.
 
 ## Implementation steps
 
@@ -129,8 +144,8 @@ None.
    helper.
 3. The grid template's `Tools::check` (or `BasicTools::check`, see the
    clause) goes through the helper.
-4. The docs of `as_warning`, `Own` and `docs/formats.md`; the test of a
-   warning failing a load.
+4. The docs of `as_warning`, `Own` and `docs/formats.md`, and the
+   template's rules `AGENTS.md`; the test of a warning failing a load.
 
 ## Acceptance criteria
 
@@ -150,6 +165,8 @@ None.
       the load's error text shows `warning:` (a test in `shuyi-ui`).
 - [ ] `as_warning`'s docs say it is for `GameTools::check` and name the
       helper.
+- [ ] The template's rules `AGENTS.md` says a search stopped at its limit
+      is a warning, and that `check` passes.
 - [ ] Guard: the tests above (one for each reader, and the
       `Display`'s) fail if a reader treats a warning as an error again,
       or a warning prints as an error. The completion notes' `Guard:`

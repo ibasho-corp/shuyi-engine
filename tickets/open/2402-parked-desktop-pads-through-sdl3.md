@@ -36,6 +36,16 @@ changes. The web keeps its own reading (`crates/cli/web/gamepad.js`, or
 The Switch 2 pads' start-up is 2403, after this. The Steam Deck is tried
 first by 2414, whose findings this ticket reads.
 
+SDL's C build is paid once per target directory (ADR-0147 §2: 132 s
+cold, measured on Nick's machine, 24 cores). So each new game's first
+build pays it, and each target folder that no cache or seed filled. The
+template's tool program is an example of the game crate and `shuyi`'s
+default features hold `app`, so without care `cargo shuyi check` on a new
+game would build SDL and need CMake, for a program that reads no pad.
+
+Amended 2026-12-22 (audit): a new game's tools build without SDL, and
+every file that names gilrs is listed.
+
 ## Nick input
 
 **Sign-off:** play the game on Windows with the Xbox and PS5 pads, and on
@@ -71,6 +81,12 @@ the Steam Deck. Say if a button does the wrong thing or a pad isn't seen.
   `sdl3-sys` isn't built. `shuyi doctor` checks CMake only for a game
   with it on. The book's quick start says how to turn it off and that it
   saves about 1.8 MB. CI builds `shuyi-app` both ways.
+- **A new game's tool program builds without `sdl3-sys`**, with `pads`
+  still on by default in the game's own desktop build. Cargo joins one package's features inside a build command, so
+  the likely form is a `pads` feature of the template's game crate that
+  `cargo shuyi`'s tool build leaves off. Then `shuyi-app` and what
+  depends on it build twice, once per feature set: measure that, and
+  write the choice in an amendment to ADR-0147.
 - **No libusb:** `deny.toml` bans `libusb1-sys`; a test reads SDL's
   CMake cache in the build's output and fails if `SDL_HIDAPI_LIBUSB` is
   on.
@@ -86,8 +102,26 @@ the Steam Deck. Say if a button does the wrong thing or a pad isn't seen.
   libudev-sys` empty), its row leaves doctor's Linux table
   (`crates/cli/src/contract/doctor/linux.rs`) and its package leaves the
   `APT`, `DNF` and `PACMAN` lines of every `scripts/setup-linux.sh`.
+- **Every other place that names gilrs** moves to `sdl3-sys`:
+  - these fail by themselves in a gate when missed: `tools/layers.ron`;
+    `tools/platform-facts.ron`, whose two gilrs readings go and which
+    needs a reading of what SDL's input parts call on Windows, Linux and
+    macOS (ADR-0202), work of its own; the notice of the controller
+    database (`crates/cli/src/notices.rs`), which becomes SDL's license
+    and mapping database, with its tests, `export/tests.rs` and
+    `tools/export-check/check.sh`'s search for `compiled in by gilrs`;
+  - these pass silently, so check them by hand: the `NEVER` list in
+    `crates/cli/src/contract/lint.rs` with the same list in
+    `templates/shuyi-default/stages/top-down-grid/crates/rules/tests/layers.rs`
+    (else a rules crate may depend on SDL), `.github/dependabot.yml`, the
+    `dependency-upkeep` skill's list, and `THIRD_PARTY_ASSETS.md`;
+  - log filter tests, docs and xtask fixtures that use the name as an
+    example stay.
+- **Either order with 3368:** if 3368 is done and pinned a patched gilrs
+  or guarded `pads::native`, remove the patch and its guard with gilrs;
+  if not, close it in this PR, since the code that panics is gone.
 - **The game's compile:** measure `cargo xtask compile-times` before and
-  after. The C build is paid once per target directory. If the
+  after, and a new game's first `cargo build` before and after. If the
   dependency count or the rebuild ratio passes
   `tools/compile-budget.ron`, that is a finding to settle by ADR-0049's
   rules in this PR, never a silent raise.
@@ -101,10 +135,10 @@ the Steam Deck. Say if a button does the wrong thing or a pad isn't seen.
   the game's next pin bump needs CMake on its machines and CI, and no
   code change.
 
-**Estimated size:** about 1,000 lines (code 400, tests 280, doctor, setup
-and docs 320).
-**Split:** past 900 lines, split off the `pads` toggle and its doctor
-check into a new ticket.
+**Estimated size:** about 1,250 lines (code 450, tests 330, platform
+facts, notices, doctor, setup and docs 470).
+**Split:** past 900 lines, split off the `pads` toggle, its doctor check
+and the tool program's build into a new ticket.
 
 **Out (do not do):**
 - Switch 2 pads (2403).
@@ -125,7 +159,8 @@ check into a new ticket.
 4. `shuyi doctor`'s CMake check, the setup scripts, the book.
 5. CI: the native jobs on Windows, Linux and macOS build it (their
    runners have CMake); note the cold build's time.
-6. Remove gilrs and, if unused, libudev.
+6. Remove gilrs and, if unused, libudev; move each place that names it,
+   and write SDL's platform-facts reading.
 7. Play on Windows with the Xbox and PS5 pads, and on the Steam Deck.
 8. Completion notes: the pads tried, the compile-time numbers, what Nick
    said.
@@ -138,7 +173,10 @@ check into a new ticket.
 - [ ] Plugging a pad in or out while the game runs is seen within a
       second.
 - [ ] `cargo tree --workspace` shows no `gilrs`, `gilrs-core` or
-      `libusb1-sys`.
+      `libusb1-sys`, and the places listed under **In** name `sdl3-sys`
+      or nothing.
+- [ ] On a new game, `cargo shuyi check` passes on a machine with no
+      CMake, and its tool program's `cargo tree` shows no `sdl3-sys`.
 - [ ] `shuyi doctor` names CMake when it's missing, with its install
       line.
 - [ ] With `pads` off, a game builds without CMake, runs, and reads no

@@ -36,9 +36,13 @@ static props. Both give the same asset kinds:
   flag for pixel-art textures;
 - `Skeleton` and `Clip3`: bones and their keys over time.
 
-Gameplay never reads a bone (ADR-0011 §4). Skeletons and clips are used
-only in drawing, so they keep their values as the file gives them.
+Skeletons and clips keep their values as the file gives them. 3104 writes
+the one clip sampler, in `Fx12`, and turns the keys into `Fx12` with
+`fx12_from_f32_bits`, so the rules may read a pose too.
 Positions feed collision (3105), so they are integers.
+
+Amended 2026-12-22 (audit): the rules may read a pose, through 3104's
+`Fx12` sampler.
 
 It builds on 2201 (`Format`, the registry, `AssetPath`, `DecodeCx`) and
 3101 (`Fx12`, `FxVec3`, the crate).

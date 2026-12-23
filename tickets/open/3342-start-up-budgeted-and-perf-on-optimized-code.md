@@ -183,7 +183,7 @@ None.
   breaks. `Budgets` gains a field on a `#[non_exhaustive]` type, and
   `bench`'s types are `pub(crate)`.
 - **Either order with 3319:** if 3319 is done, add each run's
-  `start_instructions` to its `--baseline` comparison, with the same
+  `start_instructions` to its `bench --compare` comparison, with the same
   margin, as a `rises` entry named `<scenario> (start)`. If not, nothing
   to do (3319 compares it).
 

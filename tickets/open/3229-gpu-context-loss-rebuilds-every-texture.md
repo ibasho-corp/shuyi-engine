@@ -45,13 +45,48 @@ What the renderer holds, and why it can't simply start over:
   picture only in a frame whose revision or size differs from the last
   upload. After a loss, a picture whose revision hasn't moved would
   never be uploaded again.
-- `MacroquadBackend` (`crates/app/src/backend.rs`) keeps the loading
-  card's picture as `card_picture: Option<(String, Option<Texture2D>)>`.
+- `Renderer` also keeps render targets between frames: `stretch` and
+  `half` (each a `Stretch`, `crates/app/src/render/target.rs`) and
+  `masks.targets` (`MaskTargets`). What was drawn in them is gone too;
+  each is drawn again in the frame that uses it.
+- `Macroquad`, the backend (`crates/app/src/backend.rs`), keeps the loading
+  card's picture as `card_picture: Option<(String, Option<Texture2D>)>`,
+  and a `card_stretch: Stretch`.
 - macroquad itself keeps GL objects we never see: its batcher's
   shaders, buffers and its own textures. They live in the bundle's `GL`
   tables (`GL.textures`, `GL.buffers`, `GL.programs`, `GL.shaders`,
   `GL.uniforms`, `GL.vaos`, `GL.framebuffers`, `GL.renderbuffers`), by
   id. Rust holds only the ids.
+
+**The GL state is lost as well, and miniquad doesn't know it.** A
+restored context has its state back at the defaults. miniquad 0.4.11
+keeps a `GlCache` (`src/graphics/gl/cache.rs`) and skips a call whose
+cached value hasn't changed; `commit_frame` clears only its buffer and
+texture bindings. Two of its values bite, read from
+`src/graphics/gl.rs`:
+
+- **Blending.** `set_blend` returns early when the wanted blend is the
+  cached one, and enables `GL_BLEND` only when the cached one was
+  `None`. So after a restore a game that draws with macroquad's alpha
+  pipelines alone never blends again: the clear pixels of its glyphs and
+  sprites are drawn solid.
+- **Vertex attributes.** `apply_bindings_from_slice` skips
+  `glVertexAttribPointer` and `glEnableVertexAttribArray` when the
+  attribute and its buffer are the cached ones, so a frame of one draw
+  call would draw nothing. The one vertex array is bound once, in
+  `GlContext::new`.
+
+The colour mask, the cull face and the stencil are cached the same way,
+but the engine leaves them at GL's defaults. The program, the viewport,
+the scissor, the depth test and the front face are set again each pass
+or pipeline.
+
+The render card can't show the lost blending: the material that draws
+its masks' marks (`mark_material`, `crates/app/src/render/masks.rs`) has
+no blend, so it sets the cache to `None` each frame and the next blended
+draw enables it again. A frame stretched to a fraction heals the same
+way, by its opaque material. So a page that draws neither is checked
+too.
 
 `crates/cli/web/README.md` says the vendored files stay as vendored. So
 the web part is a plugin of the engine's own, like `storage.js` and
@@ -89,6 +124,9 @@ card's blended items are part of the canvas check.
 as `web-render` does; if not, nothing to do (3507 makes every
 `check.py` mode take `--browser` and runs them in `web-browsers`).
 
+Amended 2026-12-22 (audit): the plugin replays the GL state miniquad's
+cache would skip, and CI loses the context of a page without masks too.
+
 ## Nick input
 
 None.
@@ -99,8 +137,10 @@ None.
 - `Renderer::forget_textures(&mut self)` in `crates/app/src/render.rs`:
   drops every texture `Renderer` owns, keeps every source, and lets the
   next frame make each texture again as it is drawn. It covers the font
-  atlas (its PNG is kept now), `images`, `recoloured`, `painted` and the
-  backend's `card_picture`.
+  atlas (its PNG is kept now), `images`, `recoloured`, `painted`, the
+  targets of `stretch`, `half` and `masks`, and the backend's
+  `card_picture` and `card_stretch`. The materials stay: the plugin
+  replays their programs.
 - `ImageTextures::forget_all` and `PaintedTextures::forget_all`. After
   `forget_all`, `ImageTextures::texture` makes a texture from its kept
   source first, and goes to `read` only for an image it never had. That
@@ -120,9 +160,15 @@ None.
     4,096 bytes or less (macroquad's own small textures, such as its
     white one). `forget_textures` makes the rest again from their
     sources.
+  - It records the state miniquad's cache would not set again: blending
+    (on or off, its functions and equations), the bound vertex array and
+    each vertex attribute's pointer, buffer, divisor and whether it is
+    enabled; and the last value of the colour mask, the cull face and the
+    stencil calls, which cost a line each.
   - On `webglcontextrestored` it makes every recorded object again in
-    the bundle's `GL` tables under the same ids, and looks up the
-    uniform locations again. Then it marks the context restored.
+    the bundle's `GL` tables under the same ids, looks up the uniform
+    locations again, and then sets the recorded state. Then it marks the
+    context restored.
 - The Rust side of the plugin in `shuyi-app`, for `wasm32` only. It
   follows the shape of `gamepad.js`'s Rust side: one import that says
   whether the context is lost, and whether it came back since the last
@@ -141,7 +187,9 @@ None.
   again. It fails on a console or page error, on a missing line, or
   unless the two canvases are equal pixel for pixel.
 - A step in CI's `web-render` job that runs `lose` on the render card's
-  page it already builds.
+  page and on Hello, Grid's capture page, both of which it already
+  builds. Hello, Grid's is the proof of the blending: it draws at a whole
+  scale (`ScaleMode::Integer`, the default) and with no masks.
 - A copy of the render card's page without the plugin's `<script>`,
   which `lose` must fail, as the job already does for a copy of Hello,
   Grid's page without `var register_plugin;`.
@@ -165,10 +213,10 @@ None.
 - Freeing textures under memory pressure (ADR-0128 §7 keeps them for the
   run).
 
-**Estimated size:** about 1,200 lines (code 700, tests 350, docs 150).
+**Estimated size:** about 1,350 lines (code 800, tests 400, docs 150).
 
 **Split:** past 1,000 lines, split off steps 5–6 (the plugin's replay of
-macroquad's own objects) into a new ticket. This PR then ships the
+macroquad's own objects and state) into a new ticket. This PR then ships the
 forget path, the plugin's loss and restore events, a skipped draw while
 lost, and a console line on restore. The canvas check of the acceptance
 moves to the new ticket.
@@ -177,6 +225,13 @@ moves to the new ticket.
 provides, version and load-order tests are one row in `web.rs`'s plugin
 table. If not, write them as the existing plugins' are, and 3452 turns
 them into a row.
+
+**Either order with 4620:** if 4620 is done, `PaintedTextures::forget_all`
+also makes each picture's next upload a whole one, whatever rectangle it
+recorded; if not, nothing to do (clearing the entries is enough).
+
+**Either order with 4185:** if 4185 is done, `forget_textures` also clears
+the renderer's remembered last texture; if not, nothing to do.
 
 ## Implementation steps
 
@@ -189,10 +244,13 @@ them into a row.
    (the next `texture` call finds no entry, so it is stale and made).
    Keep the test builds' upload counters counting.
 3. Add `Renderer::forget_textures`. It remakes the atlas texture from
-   the kept PNG, calls both `forget_all`s, clears `recoloured`, and
+   the kept PNG, calls both `forget_all`s, clears `recoloured`, drops the
+   targets of `stretch`, `half` and `masks` (a method each in
+   `render/target.rs`, the one file that may name a render target), and
    leaves `warned`, `warned_images` and `remade` alone. In `backend.rs`,
-   a `forget_textures` on the backend calls it and clears the texture in
-   `card_picture`, so the next frame decodes the card again.
+   a `forget_textures` on the backend calls it, drops `card_stretch`'s
+   target and clears the texture in `card_picture`, so the next frame
+   decodes the card again.
 4. Write `gpu-context.js`'s loss and restore listeners, its console
    lines (`shuyi-gpu: context lost`, `shuyi-gpu: context restored`), and
    the import Rust polls. Add the `wasm32` Rust side and call it once a
@@ -204,7 +262,13 @@ them into a row.
    `glBufferData`, `glGenTextures`, `glTexImage2D`, `glTexSubImage2D`,
    `glTexParameteri`, `glGenVertexArrays`, `glGenFramebuffers`,
    `glFramebufferTexture2D`, `glGenRenderbuffers`,
-   `glRenderbufferStorage`, and each matching `glDelete*`. Confirm first
+   `glRenderbufferStorage`, and each matching `glDelete*`. Wrap the state
+   calls the Scope names too, those the bundle has: `glEnable`,
+   `glDisable`, `glBlendFunc`, `glBlendFuncSeparate`,
+   `glBlendEquationSeparate`, `glBindVertexArray`,
+   `glVertexAttribPointer`, `glVertexAttribDivisor`,
+   `glEnableVertexAttribArray`, `glDisableVertexAttribArray`,
+   `glColorMask`, `glCullFace` and the stencil calls. Confirm first
    that a plugin's `register_plugin` runs after the bundle has filled
    `env`. If it runs before, wrap the functions at the first frame
    instead, and say so in the README.
@@ -213,13 +277,16 @@ them into a row.
    pixels, vertex arrays, renderbuffers, framebuffers), make it with
    `gl` and store it under its old id in the `GL` table. Read the
    bundle's `glGetUniformLocation` and `GL.programInfos` to see how
-   uniform ids map, and rebuild that map. The restored context is the
+   uniform ids map, and rebuild that map. Last, set the recorded state:
+   the vertex array, its attributes with their buffers, then blending and
+   the rest. Write in the file why: miniquad's `GlCache` skips a call
+   whose value it thinks is set. The restored context is the
    same `gl` object, so `gl` itself is not replaced.
 7. Ship the file (`web.rs`, `index.html`, `export/tests.rs`).
-8. Add the `lose` mode and the CI steps (the page and its copy without
-   the plugin). Run it by hand on
-   Hello, Grid's page as well, and say in the completion notes what it
-   showed.
+8. Add the `lose` mode and the CI steps (the two pages, and the render
+   card's copy without the plugin). Run it once on Hello, Grid's page
+   with the state replay left out: it must fail. Say in the completion
+   notes what it showed.
 9. Write the README section and the ADR.
 
 ## Acceptance criteria
@@ -237,13 +304,17 @@ them into a row.
 - [ ] `check.py lose` on the render card's web page passes: the canvas
       after a loss and a restore equals the canvas before it, pixel for
       pixel, with no console or page error.
+- [ ] `check.py lose` passes the same way on Hello, Grid's capture page,
+      at a whole scale, in the `web-render` job. With the plugin's state
+      replay left out it fails there (tried once by hand, written in the
+      completion notes).
 - [ ] `check.py lose` fails on the copy of the page without the plugin,
       and names why.
 - [ ] While the context is lost the game keeps stepping. No Rust panic
       and no console error is logged.
 - [ ] `mq_js_bundle.js` and `sapp_jsutils.js` are unchanged
       (`git diff --stat` shows neither).
-- [ ] The `web-render` job runs the new step and uploads its canvases.
+- [ ] The `web-render` job runs the new steps and uploads their canvases.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] All gates in the `run-gates` skill pass.
 
@@ -258,8 +329,8 @@ them into a row.
   `forget_textures` decides (what is dropped, what is kept, the atlas
   bytes after a `--watch` save) into a function over the caches' generic
   `T`, and test that.
-- Integration: `check.py lose` on the render card in CI, and the copy
-  without the plugin that must fail.
+- Integration: `check.py lose` on the render card and on Hello, Grid in
+  CI, and the copy without the plugin that must fail.
 - Snapshot: none. The canvas comparison is the check.
 
 ## Completion notes

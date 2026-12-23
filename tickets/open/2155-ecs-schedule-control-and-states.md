@@ -52,6 +52,17 @@ thing's own state is 2143's `Machine<S>`; this ticket's states wrap
 `Phase` and `Hooks`, with schedules as the
 hooks. ADR-0189 wins where it differs from this ticket's shape.
 
+**A resource keeps no change tick today.** `Slot<T>`
+(`crates/ecs/src/resource.rs`) is an `Option<RefCell<T>>`, and `ResMut`'s
+`DerefMut` stamps nothing, so no condition can tell that a resource
+changed. ADR-0189 §3 makes change ticks part of the dump and the hash (a
+write waiting at a save would be lost otherwise), so adding them changes
+both.
+
+Amended 2026-12-22 (audit): resources get change ticks as a first step,
+the split says what goes with the states, and `check` runs a schedule that
+can fail.
+
 ## Nick input
 
 None.
@@ -59,20 +70,44 @@ None.
 ## Scope
 
 **In:**
+- **Change ticks on resources**, the first step:
+  - a slot keeps a `column::Ticks` (added, changed) beside its value.
+    `insert_resource` stamps both. `ResMut` stamps `changed` when it is
+    written through, as `Mut` does, and a read through it stamps
+    nothing. `World::resource_mut` takes `&self`; the `Cell` in `Ticks`
+    allows it;
+  - `clamp_ticks` and `World::clone` cover them, and `Res::is_changed`
+    answers inside a system;
+  - the dump gains `resource_ticks: {"clock": (added: 0, changed: 3)}`
+    after `resources`, in the form 2181 leaves (2108 is blocked by it).
+    A dump without the field, 0.1.0's, loads with each resource stamped
+    at the dump's own tick, so nothing written before the save is
+    missed. The pinned world hash changes: a `Breaking:` line;
+  - the docs say that a resource written every step, a step's input for
+    one, always reads as changed.
 - **Run conditions:** `.run_if(cond)`, where a condition is a plain
   `fn(&World) -> bool` that reads resources only, plus `in_state(S)`,
   `resource_changed::<R>()` and `on_message::<T>()`.
+  `resource_changed` also needs to know since when, so the schedule hands
+  its own conditions the `SystemTicks` of the system they guard.
   **Either order with 2154:** if 2154 is done, add `on_message`; if
   not, nothing to do (2154 adds `on_message` beside its messages).
 - **Sets:** named sets, ordered against each other with 2107's cycle
-  check, a condition on a set applying to all its systems.
+  check, a condition on a set applying to all its systems. It is asked
+  for each system of the set, right before that system, with that
+  system's last run: systems of one set may have run last at different
+  steps, and none misses a change.
 - **One-shot systems:** `world.register_system(name, system) ->
   SystemId`, stable across save and load because it is keyed by name;
   `Commands::run_system(id)` runs it at the command's next apply point.
 - **Systems that fail:** a system may return `Result<(), EcsError>`. In
   a turn game an error refuses the whole command: the world rolls back
   to the command's start and the error is the refusal (2108's
-  `EcsRules`). In a tick game it is logged with the step and the step
+  `EcsRules`). 2108's `EcsRules::check` runs no schedule: for a schedule
+  with a system that can fail, this ticket makes `check` run it on a
+  clone of the world too, so `check` and `apply` agree, with a test
+  (`check` takes `&self`, so it builds its schedule with the function
+  2108's adapters are given). In a tick game it is logged with the step and the step
   goes on. **Either order with 2168:** if 2168 is done, its transform
   system also returns a loop of parents as an `EcsError`, with a test;
   if not, nothing to do (2168 returns it through `EcsError` when it
@@ -92,7 +127,7 @@ None.
   sources. `DespawnOnExit(S)` removes tagged entities in `Commands`
   order. All of it is saved and hashed.
 - New public types follow ADR-0039: `EcsError` is `#[non_exhaustive]`.
-- **Either order with 2192:** if 2192 is done, a set ordered after itself gives `ScheduleError::OrderedAfterItself`, as a system does; if not, nothing to do (2192 gives a set's self-loop that error when it lands).
+- **Either order with 2192:** if 2192 is done, a set ordered after itself gives `ScheduleError::OrderedAfterItself`, as a system does, and its check of a loaded stamp's age covers `resource_ticks` too; if not, nothing to do (2192 gives a set's self-loop that error, and checks the resources' stamps, when it lands).
 
 **Out (do not do):**
 - script systems (2156). **Either order with 2156:** if 2156 is done, a
@@ -103,28 +138,39 @@ None.
 - run conditions that read the clock or input directly: a condition
   reads resources only, and input reaches the world as a step's input.
 
-**Estimated size:** about 1,500 lines (code 750, tests 600, docs 150).
+**Estimated size:** about 1,800 lines (code 880, tests 740, docs 180).
 
-**Split:** past 1,000 lines, split off states (the last bullet) into a
-new ticket.
+**Split:** past 1,000 lines, split off states (step 7, with `in_state`)
+into a new ticket, blocked by this one and 2167. The rest needs nothing
+of 2167. The estimate is already past the 1,500 lines a PR may have, so
+plan for the split at the start.
 
 ## Implementation steps
 
-1. Read ADR-0189 §7 and §8, and 2107's, 2108's and 2167's code.
-2. Add conditions and sets to the schedule builder; reuse the cycle
+1. Read ADR-0189 §3, §7 and §8, and 2107's, 2108's and 2167's code.
+2. Add the change ticks to resources, the dump, the load and the hash.
+3. Add conditions and sets to the schedule builder; reuse the cycle
    check.
-3. Add the system registry and `run_system`.
-4. Add `Result`-returning systems and the two error policies; add the
+4. Add the system registry and `run_system`.
+5. Add `Result`-returning systems and the two error policies; add the
    rollback to `EcsRules`.
-5. Add `Startup`.
-6. Add `State`, `NextState`, the transition point, `OnEnter`/`OnExit`
-   schedules, sub-states, computed states and `DespawnOnExit`.
-7. Write the docs page: a card game's turn phases as a state.
+6. Add `Startup`.
+7. Add `State`, `NextState`, the transition point, `OnEnter`/`OnExit`
+   schedules, `in_state`, sub-states, computed states and
+   `DespawnOnExit`.
+8. Write the docs page: a card game's turn phases as a state.
 
 ## Acceptance criteria
 
 - [ ] A system with a false condition doesn't run, and a set's
   condition stops all its systems.
+- [ ] A system guarded by `resource_changed::<R>()` runs after a write of
+  `R` and not after a read through `ResMut<R>`; two systems of one set
+  that last ran at different steps each see the change once.
+- [ ] A write made after its reader ran, saved and loaded before the next
+  step, is still changed to that reader.
+- [ ] A dump without `resource_ticks` loads, and every resource in it
+  reads as changed once.
 - [ ] A one-shot system runs by id after a save and load.
 - [ ] In a turn game, a system's error refuses the command and the
   world's hash equals the one before it.
@@ -138,8 +184,8 @@ new ticket.
 
 ## Tests required
 
-- Unit: each condition, sets, the registry, both error policies, each
-  kind of state.
+- Unit: a resource's stamps and their clamp, each condition, sets, the
+  registry, both error policies, each kind of state.
 - Property: random sequences of transitions give the same hash in the
   serial and parallel schedules.
 - Snapshot / integration: a turn-phase fixture replayed from a record.

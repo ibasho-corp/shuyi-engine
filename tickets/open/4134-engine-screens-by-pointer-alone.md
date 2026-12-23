@@ -123,6 +123,9 @@ None.
   `Slider`: open the box from the `Slider`'s click; if not, open it from
   `OptionsScreen::point`, and 3234 carries that into the `Slider` with
   the rest of the row's pointer handling.
+- **Either order with 3201:** if 3201 is done, its credits screen gets the
+  Back mark with the others, and a click on it pops as Cancel does; if
+  not, nothing to do (3201 paints the mark itself).
 
 - **Settled when written:**
   - The Back mark shows where `ctx.platform.pointer ||

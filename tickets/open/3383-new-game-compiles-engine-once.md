@@ -56,6 +56,20 @@ book's *When it's slow* (`fast-compiles.md`) that says the first `cargo
 shuyi` or `cargo test` compiles the engine again; if not, 4255 doesn't
 write it.
 
+**Either order with 4210:** if 4210 is done, add the clean tools build's
+`--timings` report and its compiled units to its own, as `tools: N` beside
+`game: N` in `units` of `tools/compile-budget.ron`; if not, 4210 does both
+when it lands.
+
+**Either order with 4266:** if 4266 is done, a new game's tools and tests
+build without `shuyi-app`: the guard counts `shuyi`, `shuyi-app`, the
+backend's crates and the game's own crate as the window program's, not as
+built twice, and the README names `cargo play`; if not, nothing to do
+(4266 keeps this ticket's guard passing).
+
+Amended 2026-12-22 (audit): what the window program adds and the clean
+tools build's counts are settled with 4266 and 4210.
+
 ## Nick input
 
 None.

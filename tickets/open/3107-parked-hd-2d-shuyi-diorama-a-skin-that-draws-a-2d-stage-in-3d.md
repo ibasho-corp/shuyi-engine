@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: todo
-blocked_by: ["3104", "1123", "1124", "3017", "2220", "2405"]
+blocked_by: ["3104", "1123", "1124", "3017", "2220", "2405", "3115"]
 nick_input: none
 completed:
 ---
@@ -35,7 +35,11 @@ it 3103's 3D view and rasterizer), 1123 (animation clips, so characters
 are billboards of their clips), 1124 (`TileMap` from Tiled and LDtk,
 its layers and objects), 2220 (hot reload, through which 1124's maps
 reload as `Hot<TileMap>`) and 3017 (target capabilities, and
-`shuyi check --target` failing on a need the target lacks).
+`shuyi check --target` failing on a need the target lacks). The terrain
+uses 3115's mesh builder.
+
+Amended 2026-12-22 (audit): the terrain's meshes come from 3115's builder,
+and the catalog's building status exists already.
 
 ## Nick input
 
@@ -52,13 +56,6 @@ None.
     alternatives `shuyi-3d`; `serves`: `top-down-grid`,
     `top-down-free`, `isometric`; `needs` (3017): `three_d: hardware`;
   - the `diorama` feature in `shuyi`; the catalog row set to building;
-  - **the building status:** 2003's catalog has none
-    (`shuyi_cli::catalog::Status` is ready, planned or parked). If it
-    still has none, add `Status::Building`, named `building`, with its
-    doc, the `status` line of `docs/modules.ron`'s header, *How to read
-    it* in `docs/modules.md` and the `modules` schema. `Status` is
-    `#[non_exhaustive]` since 2086 (done), so the new variant is no
-    break;
   - the README's first two sections (what it is for, what it is not
     for: a 3D game's rules, which are `shuyi-3d`'s). 3109 finishes the
     rest.
@@ -88,7 +85,8 @@ None.
 - **Terrain**: built from the map and the heights when the stage
   starts, and again when the map, its tilesets or the skin file reload
   (2220's `Hot`), as one `Mesh` per chunk of 16 × 16 tiles, with the
-  tile images as textures and `pixel` on.
+  tile images as textures and `pixel` on. The chunks are built with 3115's
+  mesh builder.
 - **`DioramaSkin::build(scene, map, frame)`**: reads the 2D world scene
   (1120) and adds one `View3d` (3103) in place of the 2D world layers:
   - terrain draws;

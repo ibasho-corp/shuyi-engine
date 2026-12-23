@@ -55,9 +55,16 @@ toy's frame costs without the kit.
 The game is not touched: its pin (`shuyi-engine.rev`, `670e4f93`, of
 2026-12-12) predates all four kits.
 
-**Either order with 2196:** if 2196 is done, add a dead-end search scenario to the bench list; if not, 2196 gives its own before/after and this ticket may add the scenario.
+**Either order with 2196:** if 2196 is done, nothing to do (its notes have
+its own before and after); if not, nothing to do (2196 adds a dead-end
+search scenario to the list this ticket makes).
 
-**Either order with 2198:** if 2198 is done, add a flow-field scenario to the bench list; if not, 2198 gives its own before/after and this ticket may add the scenario.
+**Either order with 2198:** if 2198 is done, nothing to do (its notes have
+its own before and after); if not, nothing to do (2198 adds a flow-field
+scenario to the list this ticket makes).
+
+Amended 2026-12-22 (audit): this ticket adds its five scenarios and no
+others; further kits are tickets after it.
 
 ## Nick input
 
@@ -157,6 +164,9 @@ None.
   `crates/cli/src/bench.rs` name it.
 
 **Out (do not do):**
+- any kit past the five: a solver's search, a bot's decision, a flow
+  field, sprite fills, outlined text. `--kit` is built so that each is a
+  small ticket after this one;
 - making any kit cheaper: 2181 (the ECS hash) and 2182 (A\*, the text
   menu, the quest log, the dead-end store);
 - the warm-call heap tests of each kit (`shuyi-alloc-count`, as

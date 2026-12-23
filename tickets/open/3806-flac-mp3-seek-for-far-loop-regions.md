@@ -1,6 +1,6 @@
 ---
 id: "3806"
-title: "FLAC and MP3 tracks go round a loop region far into the file by a seek, not by decoding the way in"
+title: "FLAC, MP3 and WAV tracks go round a loop region far into the file by a seek, not by reading the way in"
 type: feature
 milestone: "Engine: in-house platform"
 model: opus-5.6 / gpt-6.2-sol
@@ -11,7 +11,7 @@ nick_input: none
 completed:
 ---
 
-# 3806 — FLAC and MP3 tracks go round a loop region far into the file by a seek, not by decoding the way in
+# 3806 — FLAC, MP3 and WAV tracks go round a loop region far into the file by a seek, not by reading the way in
 
 ## Context
 
@@ -24,6 +24,12 @@ source and decodes the way in, from the file's first frame to the region's,
 and throws it away. An Ogg track doesn't: 2397 gave `VorbisSource::new_at`, and
 `track_source` hands a region that starts past `SEEK_LEAD` frames to
 `LoopedRegion::landing`, which seeks.
+
+A WAV track has the same fault: its arm of `track_source` opens the file
+again, and `LoopedRegion::back` reads and drops every frame before the
+region through hound's sample iterator. For a region a minute in at 44.1
+kHz that is 2.6 million frames each time round (its time isn't measured).
+A WAV needs no search: hound's `WavReader::seek` goes to a frame directly.
 
 The cost falls on the feeding worker, which fills every track's ring in turn
 (3031). In 2275's measure, a release build decodes about 9 seconds of MP3 in
@@ -69,10 +75,13 @@ nanomp3 0.2.0):
   it whatever they are, and claxon's `Block` gives neither. `FlacReader` keeps
   no `SEEKTABLE`, so this doesn't read one.
 
-**Either order with 3239:** if 3239 is done, `track_source` already takes a
-start frame: open FLAC and MP3 tracks at it with the `new_at` of this
-ticket too, as its Ogg and WAV arms do. If not, nothing to do for a start
+**Either order with 3239:** if 3239 is done, `WavSource::new_at` exists and
+`track_source` already takes a start frame: open FLAC and MP3 tracks at it
+with the `new_at` of this ticket too, as its Ogg and WAV arms do. If not,
+this ticket adds `WavSource::new_at`, and there is nothing to do for a start
 frame: 3239 uses these `new_at` when it adds one.
+
+Amended 2026-12-22 (audit): WAV tracks joined the scope.
 
 ## Nick input
 
@@ -100,14 +109,18 @@ None.
   then decode and drop up to the region, so the bit reservoir is full
   again by its first frame. Write which, and the numbers, in the
   completion notes.
-- In `track_source`, the FLAC and MP3 arms hand a region that starts past
-  `SEEK_LEAD` to `LoopedRegion::landing` with `new_at`, as the Ogg arm
+- `WavSource::new_at(bytes, limits, frame)` in `crates/sound/src/wav.rs`,
+  over hound's `seek` (`frame` clamped to the file's frames first, as `seek`
+  takes a `u32` and checks nothing), with the frames still to come (`left`)
+  set to match, unless 3239 added it (*Context*).
+- In `track_source`, the FLAC, MP3 and WAV arms hand a region that starts
+  past `SEEK_LEAD` to `LoopedRegion::landing` with `new_at`, as the Ogg arm
   does. A region nearer the start still starts the decoder again.
 - Docs: `docs/formats.md`'s *Music* bullet (2275's sentence says a loop
-  starts the decoder again), and the module docs of `flac.rs`, `mp3.rs` and
-  `in_house.rs`.
-- Both types already exist and stay `private` in `tools/exhaustive.ron`. The
-  two constructors take bytes, limits and one frame, so no two neighbouring
+  starts the decoder again), and the module docs of `flac.rs`, `mp3.rs`,
+  `wav.rs` and `in_house.rs`.
+- The types already exist, so `tools/exhaustive.ron` doesn't change. The
+  constructors take bytes, limits and one frame, so no two neighbouring
   numbers (ADR-0151).
 
 **Out (do not do):**
@@ -115,16 +128,20 @@ None.
 - A start position for a track (`play_music_from`): 3239's.
 - Reading a FLAC file's `SEEKTABLE`: claxon doesn't keep it, and the
   bisection needs none.
-- `rewind_to` on either source: a loop still opens a new one.
+- `rewind_to` on these sources: a loop still opens a new one.
+- The lock `Feedings::step` holds on its list while it decodes
+  (`in_house.rs`), which `Feedings::add` waits for on the game's thread.
+  With these seeks the long decode under it is gone, and a short top-up
+  of the rings is left.
 - The quad-snd path, which plays a FLAC or MP3 track as a WAV in memory
   (2234).
 - A PR or an issue on `claxon` or `nanomp3` (`AGENTS.md`, rule 12).
 
-**Estimated size:** about 900 lines (code 380, tests 440, docs 80).
+**Estimated size:** about 960 lines (code 400, tests 480, docs 80).
 
 ## Implementation steps
 
-1. Read `crates/sound/src/{flac,mp3,vorbis}.rs` (`VorbisSource::new_at`,
+1. Read `crates/sound/src/{flac,mp3,vorbis,wav}.rs` (`VorbisSource::new_at`,
    `seek_exact`), `crates/sound/src/mix/stream.rs` (`LoopedRegion::landing`)
    and `track_source` in `crates/app/src/audio/in_house.rs`.
 2. Test files long enough for a far region (past `SEEK_LEAD`, 8,192 frames):
@@ -134,24 +151,26 @@ None.
    - **FLAC:** a file written in the test, a few seconds of a known
      sequence in `VERBATIM` subframes (FLAC's simplest) with both CRCs.
      That is a few dozen lines and no binary fixture.
-3. `Mp3Source::new_at`, measured as the Scope says, and its tests.
-4. `FlacSource::new_at`: the bisection over the bytes between the end of
+3. `WavSource::new_at` and the WAV arm of `track_source`, with their tests.
+4. `Mp3Source::new_at`, measured as the Scope says, and its tests.
+5. `FlacSource::new_at`: the bisection over the bytes between the end of
    the metadata (`frames_start`) and the file's end, then the drop inside
    the block. Its tests.
-5. The FLAC and MP3 arms of `track_source`, and the backend's tests.
-6. Docs, then `cargo xtask pr-size`, `run-gates`.
+6. The FLAC and MP3 arms of `track_source`, and the backend's tests.
+7. Docs, then `cargo xtask pr-size`, `run-gates`.
 
 ## Acceptance criteria
 
-- [ ] `FlacSource::new_at` and `Mp3Source::new_at` at any frame read exactly
-      what `new` reads from that frame on, past the end included.
-- [ ] A FLAC and an MP3 track with a cue region far into the file go round
+- [ ] `FlacSource::new_at`, `Mp3Source::new_at` and `WavSource::new_at` at
+      any frame read exactly what `new` reads from that frame on, past the
+      end included.
+- [ ] A FLAC, an MP3 and a WAV track with a cue region far into the file go round
       it exactly (`looped_samples` equals the intro once, then the region,
       as `a_region_far_into_a_long_file_is_gone_round_by_a_seek_exactly`
-      checks for Ogg), and no wrap decodes the way in again.
+      checks for Ogg), and no wrap reads the way in again.
 - [ ] Random bytes and damaged files never panic `new_at`.
-- [ ] The completion notes give one wrap's time on a 10-minute FLAC and MP3
-      file with a region a minute in, before and after.
+- [ ] The completion notes give one wrap's time on a 10-minute FLAC, MP3 and
+      WAV file with a region a minute in, before and after.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] All gates in the `run-gates` skill pass.
@@ -168,8 +187,8 @@ None.
 - Property: for a random frame, `new_at` then a read in random chunks equals
   `new`'s samples from that frame; random bytes after each magic never
   panic `new_at`.
-- Integration (`in_house/tests.rs`): a far region of a long FLAC and MP3
-  track goes round exactly; a near one still starts again from the top.
+- Integration (`in_house/tests.rs`): a far region of a long FLAC, MP3
+  and WAV track goes round exactly; a near one still starts again from the top.
 
 ## Completion notes
 

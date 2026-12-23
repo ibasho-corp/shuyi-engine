@@ -62,6 +62,18 @@ the class: a measure that can't tell noise from a slowdown says so and
 measures again, and a measure creeping up to its budget warns before it
 fails.
 
+**A second round would time a build with nothing to do.** Each reference
+build is a clean one only because its folder, `reference/target-<n>`, is
+new. Nothing deletes those folders: `write_reference` overwrites two files,
+and `make_game` wipes only the `timed` and `blank` games. CI is safe today,
+as it uses a new folder a run. But a round measured again in the same run
+with the same names (step 3) would find the crate already built, and time a
+few hundredths of a second: a ratio far over any budget. And when no
+reference is over 0 s, `ratio()` is 0, which passes every budget
+(`the_ratio_is_the_median_of_each_rebuild_over_its_reference` pins that 0).
+A second local run by hand reads a wrong ratio the same way; no local gate
+times anything (`--count-only`).
+
 **The weekly jobs missed a week, and nothing said so.** GitHub Actions
 ran nothing from 2026-12-05 12:22:32 to 12-11 04:50:45 (`gh api
 "repos/ibasho-corp/shuyi-engine/actions/runs?created=2026-12-05T12:23:00Z..2026-12-11T04:00:00Z"`
@@ -84,9 +96,15 @@ fails them once this is done).
 **Either order with 3415:** if 3415 is done, its edit ratios (`lib` and
 `rules`, through `tools` and `test`) are budgeted ratios of a round too:
 the spread rule of step 3 judges each of them, and the calibration of
-step 5 gives each its spread. If not, write the rule over every
+step 6 gives each its spread and, as step 5 changes what they time, its
+budget. If not, write the rule over every
 budgeted ratio a round gives, so 3415's new ones get it with no change
 of its own.
+
+Amended 2026-12-22 (audit): every reference build starts in an empty
+folder, a round with no usable pair is an error, the `check` rebuilds,
+which no budget reads, stay at three, and the timed game builds with the
+incremental cache before the calibration.
 
 ## Nick input
 
@@ -101,6 +119,11 @@ None.
   a round whose pairs' ratios spread past a calibrated bound is
   *inconclusive* and is measured again, at most twice; the gate fails
   only a conclusive ratio over the budget.
+- **The measure is a real one.** Each reference build of a run, in every
+  round, starts in an empty folder, and a round with no usable pair is an
+  error, never a pass.
+- **The timed game builds as a developer's does**, with the incremental
+  cache; the reference build stays without it (step 5).
 - **A warning before the budget.** A conclusive ratio within 5% of its
   budget is a `::warning::` naming the budget and the calibration, so a
   drift shows before it fails.
@@ -118,34 +141,45 @@ None.
 
 **Out (do not do):**
 - The budgets of the dependency count (`dependencies`): unchanged.
-- Making the weekly mutation run finish: 3553. Until it does,
-  `mutants.yml` is listed as not succeeding, which is true.
+- The weekly mutation run: 3553 deletes it with its `schedule:`, and
+  `mutants.yml` is then not a scheduled workflow. Before that it is
+  listed as not succeeding, which is true.
 - Timeouts on the workflows' jobs: 3508. A red run of 3965's cache
   check is listed here like any other scheduled run; nothing to do for
   it.
 - Retrying a failed conclusive measure: a slowdown fails as before.
 
-**Estimated size:** about 950 lines (code 350, tests 400, workflows and
-docs 200).
+**Estimated size:** about 1,050 lines (code 390, tests 450, workflows and
+docs 210).
+
+**Split:** past 900 lines, split off the watch on the scheduled runs
+(steps 7 and 8) into a new ticket.
 
 ## Implementation steps
 
 1. **From 4221 (done):** the drift was the template's binary compiling
    the engine's generic loop on every rebuild, with the in-house sound's
    larger link; 4221 moved the loop into the game's library and set
-   `rebuild_over_reference` from a new calibration. Step 5 starts from
+   `rebuild_over_reference` from a new calibration. Step 6 starts from
    those numbers.
-2. **Five pairs.** `REBUILDS` (`compile_times.rs:44`) becomes 5, for the
-   `build` and the `check` rebuilds alike. Note the job's time before and
-   after from the PR's runs.
+2. **Five pairs, each over a clean reference.** `REBUILDS`
+   (`compile_times.rs:44`) becomes 5 for the `build` rebuilds. The `check`
+   rebuilds keep 3 in a constant of their own: they are reported, and no
+   budget reads them. `run` removes the `reference/` folder before it
+   writes it (a folder it can't remove is an error), and the target
+   folders are numbered across the rounds, never used twice.
+   `Times::ratio` gives `None` without a usable pair (none, or every
+   reference at 0 s), and `check` makes that an error. Note the job's time
+   before and after from the PR's runs.
 3. **The spread rule.** `Times` gains `spread()`, the largest pair ratio
    over the smallest (1.0 with fewer than two pairs). `Budget` gains
    `pair_spread: {"linux": …, "windows": …}`. `check` answers a third
    verdict, *inconclusive*, when `spread()` is over the OS's
    `pair_spread`, whatever the ratio. `run`'s caller in `main.rs` (the
-   `compile-times --budget` path, `main.rs:794-860`) measures the rounds again on an
-   inconclusive verdict, up to two more times, keeping the game and its
-   clean build and timing only new pairs; it judges the last measure. A
+   `compile-times --budget` path, `compile_times`, `main.rs:1280-1351`)
+   measures the rounds again on an inconclusive verdict, up to two more
+   times, keeping the game and its clean build and timing only new pairs,
+   each with a new reference folder (step 2); it judges the last measure. A
    third inconclusive measure passes with a `::warning::` naming each
    measure's ratio and spread ("the runner was too noisy to judge"), and
    the step summary's table says so; but when all three measures' ratios
@@ -159,7 +193,24 @@ docs 200).
    warning naming the ratio, the budget and the calibration run in
    `compile-budget.ron`'s comment, into `Verdict::warnings`, which the
    job already prints.
-5. **The calibration.** On the PR's branch, `gh workflow run
+5. **The timed game builds incrementally**, before the calibration, so
+   its runs happen once. `Game::run` (`compile_times.rs:400-418`) sets
+   `CARGO_TARGET_DIR` and removes only the three `RUSTFLAGS` variables
+   (`:49-53`). In CI, `compile-times.yml` runs Swatinem/rust-cache
+   (`:52`) before the timing step, and that exports
+   `CARGO_INCREMENTAL=0` (the audit saw it in the log of run
+   51199492650). The audit also says that cargo since 1.99 turns the
+   cache off by itself when `CI` is set: check it, and if it holds,
+   removing the variable is not enough. Set `CARGO_INCREMENTAL=1` for
+   the timed game's builds and checks, and `0` for the reference build;
+   `run` gives both to one `Runner`, so tell the two apart. Print the
+   mode in the table and the JSON.
+   `.claude/skills/run-gates/reference/build-folders.md:46` says the
+   cache is on there "as a real game builds", which this makes true in
+   CI. The `main.rs` ratio may hardly move, as since 4221 that rebuild is
+   little more than the link; it matters most for edits to the library
+   and the rules (the 3415 clause). About 40 lines (estimated).
+6. **The calibration.** On the PR's branch, `gh workflow run
    calibrate.yml --ref <branch> -f job=compile-times -f count=20`, then
    again on the same commit. From the first: each OS's `pair_spread` is
    the largest spread among its 20 runs plus 20%; each OS's
@@ -171,7 +222,7 @@ docs 200).
    numbers from the two runs together (40 runs, the same rule) and run a
    third calibration of 20, which must pass so; name all of them. Both run ids, the commit and
    the spreads go in the file's comment and the notes.
-6. **The schedules.** `crates/xtask/src/schedules.rs`, run as `cargo xtask
+7. **The schedules.** `crates/xtask/src/schedules.rs`, run as `cargo xtask
    schedules [--repo <owner/name>] [--summary <file>] [--dispatch]`
    (`main.rs`, `usage.txt`). It reads each `*.yml` of
    `.github/workflows/` with `serde_norway`, and for each with
@@ -208,7 +259,7 @@ docs 200).
    newest run: `sonar-triage.yml` gains a `run-name` that ends in
    ` (dry run)` on a dry run, and `schedules` skips a run whose
    `display_title` ends so.
-7. **The workflow** `.github/workflows/schedules.yml`: daily (`cron: "23
+8. **The workflow** `.github/workflows/schedules.yml`: daily (`cron: "23
    9 * * *"`, after the Monday ones' usual start) and
    `workflow_dispatch`, `permissions: {}` at the top, one job with
    `actions: write`, `contents: read`, `issues: write`, a
@@ -220,13 +271,17 @@ docs 200).
    does: a dispatched run that passes closes it the next day; one that
    fails gets a ticket (`write-ticket`). The label is made as
    `dependabot-waiting.yml` makes its own (`gh label create --force`).
+   **Either order with 4707:** if 4707 is done, make the label and keep
+   the issue through its `scripts/keep-issue.sh`; if not, write the
+   steps here as above (4707 leaves the planned workflows to their own
+   tickets).
    GitHub dispatches only a workflow on the default branch, so for the
    PR it also runs on `pull_request` on its own paths (the workflow and
    `crates/xtask/src/schedules.rs`) as a dry run: `cargo xtask
    schedules --summary <file>` with no `--dispatch` and no issue step,
    `actions: read` only, as `crew-watch.yml`'s `dry-run` job does. Put
    the PR run's list in the notes.
-8. **The docs.** ADR-0120 amended (five pairs, the spread rule, the
+9. **The docs.** ADR-0120 amended (five pairs, the spread rule, the
    warning, the new calibration). `docs/README.md`'s row for
    `tools/compile-budget.ron` names `pair_spread`. The `run-gates` skill:
    *compile-times* says what *inconclusive* means and that a third one
@@ -240,6 +295,17 @@ docs 200).
       49156628795 (rebuilds 6.58, 5.19, 3.69; references 3.20, 3.48,
       4.10, a spread of 2.28) with any `pair_spread` under that, and fails tight pairs over
       the budget (a unit test each).
+- [ ] Guard: with a faked `Runner`, over two runs in one games folder and a
+      run measured three times, each reference build's target folder is
+      absent when the build starts.
+- [ ] Guard: `check` is an error for a measure with no reference, and for
+      one whose references are all 0.0.
+- [ ] Guard: with `CARGO_INCREMENTAL=0` and `CI` set in the parent, the
+      timed game's command carries `CARGO_INCREMENTAL=1` and the
+      reference's carries `0` (a unit test).
+- [ ] Guard: `compile-times` fails when the timed game's
+      `target/debug/incremental` is empty or absent after the first
+      rebuild.
 - [ ] Guard: a conclusive ratio at 96% of the budget warns, and one at
       94% doesn't.
 - [ ] Two calibration runs of 20 on one commit: every run of the second
@@ -258,7 +324,7 @@ docs 200).
 - [ ] `schedules.yml`'s dry run ran on the PR, dispatching nothing and
       touching no issue (link and list in the notes); zizmor,
       `check-pins` and `check-workflows` pass it.
-- [ ] The ADR amendment and the docs of step 8 are written.
+- [ ] The ADR amendment and the docs of step 9 are written.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] All gates in the `run-gates` skill pass.
@@ -266,8 +332,10 @@ docs 200).
 ## Tests required
 
 - Unit (`compile_times.rs`): `spread`; `check`'s three verdicts at each
-  edge; the warning's edge; the re-measure loop with a runner that gives
-  noisy pairs twice then tight ones, and one that stays noisy.
+  edge, and its error with no usable pair; the warning's edge; the
+  re-measure loop with a runner that gives noisy pairs twice then tight
+  ones, and one that stays noisy; the reference's folders; each build's
+  `CARGO_INCREMENTAL`.
 - Unit (`schedules.rs`): each cron form and a refused one; the grace at
   each period's edge; the conclusions listed; the once-a-day dispatch;
   the inputs a dispatch passes, an input the table lacks, and a dry

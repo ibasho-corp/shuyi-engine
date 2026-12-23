@@ -68,7 +68,7 @@ What Shuyi has today:
 
 What is planned:
 
-- 2114 (After MVP): named streams (`SimRng::stream`), and `index`,
+- 2114 (done): named streams (`SimRng::stream`), and `index`,
   `pick` and `shuffle` on `RandomSource`;
 - 2803: the tutorial's box-pushing puzzle, the other puzzle on a grid;
 - 2735, 2737 and 2738 (parked): the roguelike and the rest of the
@@ -92,6 +92,8 @@ Why it matters:
 Nothing comes from an existing match-3 (no names, gem art, levels or
 scoring tables), and nothing from Visions of Shuyi (`AGENTS.md` rule
 4).
+
+Amended 2026-12-22 (audit): the notes on neighbouring tickets match today's backlog.
 
 ## Nick input
 
@@ -174,7 +176,7 @@ as a ticket too.
   - **`Greedy`**, a `Bot`: the swap whose first step clears the most
     gems, ties to the first in `legal_commands`.
 - **The follow-up ticket** for part 3, written with the `write-ticket`
-  skill. It keeps this ticket's milestone, with `status: todo`, and is
+  skill. It keeps this ticket's milestone, `status: todo`, and is
   blocked by this ticket. It says what changed since this ticket was
   written (which either-order tickets are done).
 

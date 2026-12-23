@@ -70,7 +70,7 @@ What Shuyi has (read on 2026-10-21):
   them. 2012's `bump-rust` skill moves the engine's Rust. 2012 leaves moving a `shuyi new` game to a newer engine and Rust
   to this ticket.
 - `cargo shuyi` is an alias that runs the game's own tool program
-  (`templates/grid/.cargo/config.toml`). It can't run while the game
+  (`templates/shuyi-default/base/.cargo/config.toml`). It can't run while the game
   doesn't build on the new engine, which is when an upgrade needs it.
   The `shuyi` binary of `shuyi-cli` runs `new`, `doctor` and `schema`
   with no game (`contract::cli::without_project`,
@@ -125,6 +125,19 @@ Until a release carries a `migration` block, the plan has none and the
 check's tests use fake tickets. That is fine: both are ready when the
 first break ships.
 
+Most of the check is built. In `crates/xtask/src/changelog.rs`,
+`Migration::check` refuses a `since` that isn't `X.Y.Z` and a `find`
+string missing from `before` or present in `after`, and `since_errors`
+refuses a `since` that isn't the workspace version, for the tickets the
+PR adds to `tickets/done/`. `cargo xtask changelog` runs both in the
+gates and in CI. What is missing is a `Breaking:` line with no block, and
+a block with an empty field.
+
+Amended 2026-12-22 (audit): the check is a function beside `since_errors`,
+over the tickets a PR adds, with no command and no list of old tickets;
+the skill's steps also handle a `[patch]` of the engine's and say what
+to do beside the shorter `changes` answer and the template update.
+
 ## Nick input
 
 None. How often the engine releases, and which versions get fixes, are
@@ -133,36 +146,25 @@ asked in 2005's sign-off.
 ## Scope
 
 **In:**
-- **The migration check:**
-  - `cargo xtask check-migrations` (`crates/xtask/src/migrations.rs`,
-    wired in `crates/xtask/src/main.rs`: the module doc list and the
-    match arm, with its entry in `usage.txt`, as `check-no-std` has them) reads every
-    `migration` block in `tickets/done/*.md` and writes nothing.
-  - It refuses (exit 1, each error with the ticket's file and the
-    block's or line's line number):
-    - a block whose `since` is not `X.Y.Z`, or is above the workspace
-      `version` in the root `Cargo.toml`;
-    - a block with an empty `what`, `old`, `new`, `before` or `after`
-      (`find` may be absent or empty);
-    - a `find` string missing from its `before` or present in its
-      `after`;
-    - a `Breaking:` line (found as 2010's `breaking_lines` finds them)
-      with no `migration` block after it, before the next `Breaking:`
-      line or the end of the file. The tickets in `tickets/done/` that
-      have a `Breaking:` line and no block when this ticket is worked
-      are listed by id in a const, `BEFORE_BLOCKS`, and skipped; any
-      other ticket fails. This is the check 2010 leaves to this ticket.
-  - CI's `tickets` job runs it (it reads only tickets, so docs-only PRs
-    run it too), and the `run-gates` skill lists it under *The
-    repository's own checks*.
-  - **2804's parser:** 2804 (done) parses the blocks in
-    `crates/xtask/src/changelog.rs`: `migrations(file, content)` returns
-    each ticket's `Migration`s (`pub(crate)`, with `since`, `what`,
-    `old`, `new`, `before`, `after` and `find`, and it already checks
-    `since` and that each `find` string is in `before` and not in
-    `after`). Reuse it; don't write a second one. 3455's feed reads the
-    blocks with it too. The block's shape is in `tickets/README.md`,
-    *Breaking changes*.
+- **The migration check,** in `crates/xtask/src/changelog.rs`: a
+  function beside `since_errors`, called where `run` calls it, over the
+  same `tickets` and `added`. It needs none of this ticket's blockers, so
+  it may land before the release as a ticket of its own: if it is in
+  `changelog.rs` already, this part is done. For each ticket the PR adds
+  to `tickets/done/`, an error with the file and line for:
+  - a `Breaking:` line under `## Completion notes` with no `migration`
+    block after it, before the next `Breaking:` line or the end of the
+    notes. Several blocks under one line pass. A line that says `none`
+    (`Breaking: none.`, `Breaking: none (additions only).`) needs no
+    block: `breaking_lines` (`crates/xtask/src/tickets.rs`) returns those
+    too, and done tickets use them;
+  - a block with an empty `what`, `old`, `new`, `before` or `after`
+    (`find` may be absent or empty: a pack whose version rose is baked
+    again, and has no call site). Not in `Migration::check`, which
+    `migrations` calls for every done ticket and for 3455's feed.
+
+  A ticket already on `main` is never checked, so no list of old tickets
+  is kept.
 - **The skill, `skills/shuyi-upgrade/SKILL.md`,** in 1134's pack and its
   format (frontmatter, when to use it and when not, the steps, the ops
   it names):
@@ -198,6 +200,10 @@ asked in 2005's sign-off.
        (`cargo install --locked shuyi-cli --root target/shuyi-upgrade`,
        the binary `target/shuyi-upgrade/bin/shuyi`, `shuyi.exe` on
        Windows), and runs that binary's `changes` in the game.
+       **Either order with 4571:** if 4571 is done, the answer lists only
+       the API lines the game's code names and counts the rest: when a
+       build error names an item the plan lacks, run it again with
+       `--all`; if not, nothing to do (every API line is listed).
     4. Move the pin and the Rust. Every `shuyi-*` dependency line (in a
        game from the templates, the root `Cargo.toml`'s
        `[workspace.dependencies]`) goes to the target. For the target's
@@ -206,7 +212,11 @@ asked in 2005's sign-off.
        (`https://raw.githubusercontent.com/ibasho-corp/shuyi-engine/<target>/rust-toolchain.toml`
        and `/Cargo.toml`; the templates' stay equal to the engine's pin,
        which is never below its `rust-version`: 2012, 3511). Where the
-       game's are lower, raise them to those.
+       game's are lower, raise them to those. A `[patch]` entry whose
+       source is the engine's repository goes to the target too, and is
+       deleted when the target has no such package: a game made before
+       ADR-0252 patches `quad-alsa-sys`, which is gone, and Cargo stops on
+       it.
     5. Build with `cargo clippy --workspace --all-targets`. Fix each
        error from the plan: a `changed` API line by its `new`, a
        `removed` one by the entry's `Breaking:` line and its migration
@@ -239,17 +249,20 @@ asked in 2005's sign-off.
     no find strings)" is searched for by hand, from its `before`; if
     not, the skill says that of a migration whose `find` is empty in
     the `--json` answer, and 3728 updates the words when it lands.
+- **Either order with 4575:** if 4575 is done, the skill's steps run
+  `cargo shuyi new --plan target/template-base` before the pin moves and
+  `cargo shuyi new --update --base target/template-base` after the game
+  builds; if not, nothing to do (4575 adds them to the skill).
 - **The templates' `AGENTS.md`** (`templates/shuyi-default/base/AGENTS.md`):
   one line under the table of tools naming the `shuyi-upgrade` skill
   for moving to a newer engine (3456 adds the `cargo shuyi changes`
   row).
-- **The `work-ticket` skill:** under 2804's step for the `Breaking:` line
-  and its `migration` block, "then run `cargo xtask check-migrations`".
+- **`tickets/README.md`,** *Breaking changes*: `cargo xtask changelog`
+  fails a `Breaking:` line with no block.
 - **A short ADR** (the next free number in `docs/adr/`):
   - a breaking change's migration entry is written once, in the
     ticket's completion notes, in the PR that breaks (2804's block),
-    and `cargo xtask check-migrations` refuses a `Breaking:` line
-    without one;
+    and `cargo xtask changelog` refuses a `Breaking:` line without one;
   - a game's plan is `shuyi changes`, read before the pin moves, from
     the change feed (3455, 3456): one source for every game, whatever
     its pin;
@@ -290,8 +303,8 @@ asked in 2005's sign-off.
 - Changing the game's `engine-change` skill or `cargo xtask engine-pin`:
   the game's own ticket, if it wants the op.
 
-**Estimated size:** about 700 lines (code 250, tests 250, the skill and
-docs 200).
+**Estimated size:** about 420 lines (code 80, tests 120, the skill and
+docs 220).
 
 ## Implementation steps
 
@@ -300,22 +313,18 @@ docs 200).
    `breaking_lines`, ADR-0022, 1134's skill format and worked examples,
    2012's `bump-rust` skill, and 3455's and 3456's ADRs and
    `crates/cli/src/contract/changes.rs`.
-2. Write `cargo xtask check-migrations`, its checks and its tests. List
-   the tickets for `BEFORE_BLOCKS` (`tickets/done/` files with a
-   `Breaking:` line and no block). Add it to CI's `tickets` job, and the
-   lines to the `run-gates` and `work-ticket` skills.
+2. Unless `changelog.rs` has it already, write the migration check with
+   its tests, and its line in `tickets/README.md`.
 3. Write the skill and its worked example. Add the templates'
    `AGENTS.md` line.
 4. Write the ADR and its row in `docs/adr/README.md`. Run the gates.
 
 ## Acceptance criteria
 
-- [ ] `cargo xtask check-migrations` passes on the branch, and its unit
-      tests show it failing, with the file and line, on a block whose
-      `since` is above the workspace version, on a `find` string missing
-      from its `before`, and on a `Breaking:` line with no block in a
-      ticket outside `BEFORE_BLOCKS`.
-- [ ] CI's `tickets` job runs `cargo xtask check-migrations`.
+- [ ] `cargo xtask changelog` fails, with the file and line, on a ticket
+      the PR adds whose `Breaking:` line has no block, or whose block has
+      an empty field. It passes on `Breaking: none`, and on a ticket on
+      `main` with a break and no block.
 - [ ] `check-skills` passes on `skills/shuyi-upgrade`, its steps run
       `cargo shuyi changes` before the pin moves and include reading and
       raising the game's Rust, and its worked example runs green in CI.
@@ -324,11 +333,11 @@ docs 200).
 
 ## Tests required
 
-- Unit: `cargo xtask check-migrations`: each refusal (the `Breaking:`
-  line with no block among them, and a ticket in `BEFORE_BLOCKS`
-  skipped), and a ticket with two `Breaking:` lines and two blocks
-  passing.
-- CI: the `tickets` job's new step; the skill's worked example.
+- Unit, the migration check: a break with no block fails; two breaks
+  with one block fail; two with two pass; one with two blocks passes;
+  `Breaking: none` passes; an empty `after` fails; a ticket not in
+  `added` is skipped; a block with no `find` passes.
+- CI: the skill's worked example.
 
 ## Completion notes
 

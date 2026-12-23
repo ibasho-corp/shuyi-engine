@@ -45,6 +45,17 @@ Of that answer's lines, 2,625 are derived or automatic impls (`Clone`,
 `notes_lines`. `crates/xtask/src/changes.rs` and `changelog.rs` use the
 first two, so the changelog has the same half sentences.
 
+**The breaks alone may not fit.** That week's 182 `Breaking:` and
+`Behaviour:` lines leave 329 bytes each in 60,000 (60,000 / 182), before
+any migration's code. Read whole, many lines of done tickets run to 200 to
+500 characters, and each gains its PR's number and subject. The audit
+estimates about 67 KB for such a week (182 lines of 370 bytes: from a
+sample, not measured). A game several weeks behind has more. GitHub refuses
+a body over 65,536 characters, so a cut that only drops API lines would
+fail the run.
+
+Amended 2026-12-22 (audit): the cut keeps whole lines in order of weight and always fits, even when the breaks alone pass the limit.
+
 ## Nick input
 
 None.
@@ -53,9 +64,10 @@ None.
 
 **In:**
 - **Breaks first.** The text form lists every entry's `Breaking:` lines,
-  then the migrations with their call sites, then the `Behaviour:`
-  lines, each with its PR's number and subject. One heading, `## API`,
-  starts everything after them.
+  then the migrations with a call site in this game, then the
+  `Behaviour:` lines, then the migrations with none. Lines of one kind
+  from one PR stand under one line with its number and subject. One
+  heading, `## API`, starts everything after them.
 - **Whole lines.** A marked line in the notes is read to its end. It
   ends at a blank line, a list marker, a fence, a heading or the next
   mark. Every reader of `notes_lines` gets this, or the notes say why
@@ -66,19 +78,30 @@ None.
   entries once, from the done tickets.
 - **Quiet API lines.** In the text, derived and automatic impls and
   exact repeats become one count per crate. `--json` still has them all.
-- **The workflow** cuts only below `## API`, and says how many lines it
-  dropped and how to see them.
+- **The cut** moves from the workflow's shell into `changes`, which takes
+  the most bytes its text may have (a flag, and a field of
+  `ChangesInput`); the workflow passes its limit, less its own heading. The
+  text keeps whole lines and whole migrations in the order above, stops at
+  the limit, and ends by saying how many of each kind it left out and the
+  command that prints them. So the body always fits, even when the breaks
+  alone pass the limit.
 - **Either order with 3911:** if 3911 is done, the longer read is written
   in its `section_lines` reader and `notes_lines` stays as thin as 3911
   left it; if not, it is written in `notes_lines`, and 3911 moves it.
+- **Either order with 4571:** if 4571 is done, its listed lines and its
+  counts go under `## API`, and this ticket's count of impls is one of
+  them; if not, count the impls here, and 4571 builds on it.
+- **Either order with 4572:** if 4572 is done, the cut is in `shuyi changes
+  --issue`: change it there, and the guard test reads its constant; if not,
+  change the workflow, and 4572 moves the cut.
 
 **Out (do not do):**
-- Call sites for API lines, and the word-boundary fix: 3728.
+- Call sites for API lines: 4571. The word-boundary fix: 3728.
 - The upgrade skill, which reads this answer: 2523.
 - Writing to a game's repository. A game that already copied the
   workflow takes the new one itself. The notes' `Behaviour:` line says so.
 
-**Estimated size:** about 400 lines (code 200, tests 170, docs 30).
+**Estimated size:** about 500 lines (code 250, tests 210, docs 40).
 
 ## Implementation steps
 
@@ -86,8 +109,11 @@ None.
 2. Read a marked line to its end, then look at each caller's own tests.
 3. Reorder the text, count the quiet lines, and give a line its PR's
    subject (the feed's commits have it).
-4. Change the workflow's cut, rewrite the published entries, and update
-   `docs/change-feed.md` if a field's meaning changed.
+4. Add the limit to `changes` (its flag, input and usage, and
+   `docs/contract.md`), and make the workflow pass it in place of
+   `head -c`.
+5. Rewrite the published entries, and update `docs/change-feed.md` if a
+   field's meaning changed.
 
 ## Acceptance criteria
 
@@ -97,8 +123,11 @@ None.
 - [ ] A marked line followed by a list item, a fence, a heading or
       another mark stops there.
 - [ ] `--json` has the same API lines as before.
-- [ ] A cut issue holds every break, migration and behaviour line, and
-      says how many API lines it left out.
+- [ ] A text with a limit is never over it and cuts no line or migration
+      in half. It drops a line of one kind only when every kind after it
+      is dropped, and says how many of each kind it left out.
+- [ ] A feed whose breaks alone pass the limit still gives a body GitHub
+      takes, with a count of the breaks left out.
 - [ ] The live feed's older entries hold whole lines, or the notes name
       the step after the merge that writes them and who checked it.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
@@ -111,9 +140,11 @@ None.
   notes as they are.
 - Unit: the order of the text over two entries that each have a break,
   a migration, a behaviour line and API lines.
-- The guard: a made feed with hundreds of API lines before the last
-  break, checked against the workflow's own limit read from its file, so
-  the text and the cut can't drift apart.
+- The guard: two made feeds, each printed with the workflow's own limit
+  read from its file, so the text and the cut can't drift apart. One has
+  hundreds of API lines before the last break. The other has 60 breaks and
+  400 behaviour lines of 400 characters each, which pass the limit before
+  any API line.
 
 ## Completion notes
 

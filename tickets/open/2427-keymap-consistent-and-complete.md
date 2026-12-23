@@ -1,6 +1,6 @@
 ---
 id: "2427"
-title: "Make a keymap consistent and complete: fixed keys leave other actions' lists, and every required action has a key in each layout"
+title: "Make a keymap consistent and complete: fixed keys leave other actions' lists, and check --target names each layout that leaves a required action with no key"
 type: bug
 milestone: After MVP
 tier: 0
@@ -32,19 +32,31 @@ Two invariants a keymap is assumed to hold, and nothing checks:
   fills `fixed` only from the non-rebindable actions' chords, not from
   `A::fixed_keys()`, so a player can also rebind an action to a fixed key
   that will never reach it.
-- **Every required action has a key.** `fit.rs:429-431` says "the keymap
-  file's own check covers" keyboard targets, but the keymap validators
-  (`crates/assets/src/keymap.rs:1146` on, `validate_layouts`) never read
-  `is_required`; outside tests only `crates/ui/src/game.rs:1277` and the
-  pad tables do. A layout that leaves a required action with no chord
-  loads, and the player can't reach it. ADR-0025 makes the same claim as
-  `fit.rs`.
+- **Every required action has a key.** `GameControls::fit`
+  (`crates/ui/src/input/fit.rs`) says "the keymap file's own check
+  covers" keyboard targets, but the keymap validators
+  (`crates/assets/src/keymap.rs`, `validate_layouts`) never read
+  `is_required`. A layout that leaves a required action with no chord
+  loads, `check --target` passes, and the player can't reach the action.
+  ADR-0025 makes the same claim as `fit.rs`.
+
+The second check belongs in `fit`, not in the loader.
+`KeymapDef::from_source` sees the file and the `ActionSet` alone, never
+the target or what the game says of itself, and its own message tells an
+author to list an action "with [] to leave it unbound". A game made only
+for targets with no keyboard, or one played with the pointer alone
+(2432), leaves them so on purpose. The loader can't warn either: any
+entry in its errors fails the load.
 
 Today the fixed-keys half hits no shipped game: the engine's sets and
 the game (game `crates/content/src/keymap.rs:53`, `Escape` to `Cancel`)
-use only the reserved `Escape`. The required-action check could refuse
-the game's `keymap.ron` if a layout leaves a required action unbound, so
+use only the reserved `Escape`. The required-action check could fail the
+game's `check --target` if a layout leaves a required action unbound, so
 it is checked against the game's file before landing.
+
+Amended 2026-12-22 (audit): the required-action rule moves from the
+keymap loader to `check --target`, and the property is one correct code
+satisfies.
 
 ## Nick input
 
@@ -57,16 +69,31 @@ None.
   `chords`.
 - `LayoutBindings::is_reserved` refuses a chord `A::fixed_keys()` gives
   to another action.
-- `KeymapDef` validation reports a layout chord taken by another
-  action's fixed key, and each required action with no chord in a layout
-  (a fixed key counts). Error or warning is decided in an amendment to
-  ADR-0025 (default: an error for a required action, a warning for the
-  shadowed chord); ADR-0025's and `fit.rs`'s sentence are corrected.
-- The keymap test helpers that leave required actions as `[]` are
-  rewritten.
+- `GameControls::fit`, on a target with a keyboard that the keys play (no
+  table of buttons of its own, or a game that takes no controller),
+  reports with two new `FitRule`s (`#[non_exhaustive]`):
+  - `NoKey`, an error: a required action with no chord in a layout and no
+    fixed key, naming the layout and the action;
+  - `ShadowedKey`, a warning, so `FitRule::is_error` exempts it beside
+    `Undeclared`: a layout's chord that another action's fixed key of the
+    same group takes.
+- `crates/cli/src/contract/target.rs` (`controls`) gives both the setting
+  `keymap layouts`: today any rule but `Undeclared` and `NoKeyboard` is
+  shown as the target's table.
+- An amendment to ADR-0025 says where the check is; its sentence and
+  `fit.rs`'s are corrected. A game that never runs `check --target` isn't
+  told; the templates' CI runs it for every target.
+- `KeymapDef::from_source` accepts what it accepts today.
+- **Either order with 2432:** if 2432 is done, `fit` skips `NoKey` for a
+  game that says it is played with the pointer alone; if not, nothing to
+  do (2432 skips it).
+- **Either order with 3862:** if 3862 is done, nothing to change here:
+  this ticket adds no problem to the keymap validators (its two rules are
+  `fit`'s), so none needs a line from `Spans` or a content code; if not,
+  nothing to do.
 
 **Out (do not do):**
-- Input seats and per-player fixed keys (2406, parked).
+- Input seats and per-player fixed keys (2406).
 - Widget reachability (2355 checks that, not keymap reachability).
 
 ## Implementation steps
@@ -75,16 +102,19 @@ None.
    repos/ibasho-corp/visions-of-shuyi/contents/shuyi-engine.rev`, then
    `gh search code --repo ibasho-corp/visions-of-shuyi 'keymap.ron'`)
    and check each layout gives every required action a chord; if not,
-   write a `Breaking:` line and a `game#` ticket for the fix.
+   say so in the `Behaviour:` line and write a `game#` ticket for the
+   fix.
 2. In `crates/ui/src/input/keymap.rs`, in the `fixed_keys` loop, retain
    out the chord from `chords` of the action `put` returns.
 3. In `crates/ui/src/input/bindings.rs`, add `A::fixed_keys()` to the
    chords `is_reserved` refuses (for another action than the fixed
    key's own).
-4. In `crates/assets/src/keymap.rs`'s `validate_layouts`, add the two
-   checks, each a `ContentError` naming the layout, the action and the
-   chord.
-5. Fix the test helpers, and write the ADR-0025 amendment.
+4. In `crates/ui/src/input/fit.rs`, add the two rules and check them in
+   `GameControls::fit`: in its arm for a keyboard target with no table,
+   and before it returns early for a game that takes no controller. Add
+   their setting in `contract/target.rs`.
+5. Write the ADR-0025 amendment, and update `docs/contract.md`'s
+   `check --target` section.
 6. Add the property and the fixed tests below.
 
 ## Acceptance criteria
@@ -92,17 +122,21 @@ None.
 - [ ] With a non-reserved fixed key that a layout binds to another
       action, `chords_for` of that action no longer lists it, and
       rebinding another action to it is refused (fixed test).
-- [ ] `KeymapDef::from_source` refuses a layout leaving a required
-      action with no chord, naming it (fixed test).
-- [ ] The proptest `a_keymaps_chords_and_actions_agree` passes:
-      `chords_for(a)` contains `c` exactly when `action(c) == a`, and
-      every loaded layout gives each required action a key (the guard,
-      `AGENTS.md` rule 14).
+- [ ] `check --target desktop` fails on a layout that leaves a required
+      action with no chord and no fixed key, naming the layout and the
+      action; the same file still loads, and passes on a target played
+      with buttons (fixed tests).
+- [ ] A chord another action's fixed key takes is a warning there, and
+      the check passes.
+- [ ] The proptest `a_keymaps_chords_and_actions_agree` passes (the
+      guard, `AGENTS.md` rule 14): `chords_for(a)` contains `c` only if
+      `actions(c)` contains `a`, and when `actions(c)` contains `a`, `c`
+      is in `chords_for(a)` or `fixed_chords_for(a)`.
 - [ ] The game's keymap was checked, and the completion notes say what
-      was found (a `Breaking:` line and `game#` ticket if it is refused).
+      was found (a `game#` ticket if it fails the check).
 - [ ] ADR-0025's amendment is written and `fit.rs`'s sentence is true.
-- [ ] The completion notes have a `Behaviour:` line for the new
-      refusals and a `Guard:` line.
+- [ ] The completion notes have a `Behaviour:` line for the refused
+      rebind and the new check, and a `Guard:` line.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
@@ -110,10 +144,11 @@ None.
 
 ## Tests required
 
-- Unit: the fixed-key case; the unbound required action.
-- Property: generator of keymaps over a small test action set with one
-  non-reserved fixed key and random layout chords and rebinds; property
-  above.
+- Unit: the fixed-key case; the unbound required action and the shadowed
+  chord in `fit`, with and without a controller, and their setting.
+- Property: generator of keymaps over a small test action set with two
+  groups, one non-reserved fixed key and random layout chords and
+  rebinds; property above.
 
 ## Completion notes
 

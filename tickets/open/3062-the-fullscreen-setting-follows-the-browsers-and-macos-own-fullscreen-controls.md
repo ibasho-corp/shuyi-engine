@@ -91,6 +91,9 @@ Why it matters:
   sends when the system changes the window's mode by itself, so a
   later backend that can read it does the same.
 
+Amended 2026-12-22 (audit): what Discard does to a mode the system set
+depends on whether 4168 has landed.
+
 ## Nick input
 
 None.
@@ -181,6 +184,10 @@ None.
   setting back to what it was when the screen opened, and the window
   follows, as after the shortcut (`restore_settings`; the test
   `discard_after_another_save_puts_the_saved_settings_back_too`).
+- **Either order with 4168:** if 4168 is done, `change_settings` saves only
+  this change, and Discard keeps the mode the system set, since it is
+  saved: drop the sentence on Discard above and test that; if not, as
+  written (4168 changes the test).
 - **Docs:**
   - `docs/platform-backends.md`: the `system_events` table gains a row,
     `FullscreenChanged(on)` | the system put the window in or out of

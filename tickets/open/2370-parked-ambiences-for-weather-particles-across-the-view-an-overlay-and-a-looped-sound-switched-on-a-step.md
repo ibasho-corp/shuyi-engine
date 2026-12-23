@@ -54,6 +54,9 @@ it, and the step (or turn) it changed on. Examples that aren't
 tactics: a farming game's rain on the fields, a horror game's fog, a
 platformer's snowy level, a visual novel's rainy scene.
 
+Amended 2026-12-22 (audit): names a drawn, tiled loop as a part left out,
+and leaves the 3D surface state to 3146.
+
 ## Nick input
 
 None.
@@ -133,10 +136,16 @@ built on 3253's `audio::SoundBed` (its fade in, crossfade and hush)
 instead of its own `stop_sound` and `start_sound` pair; if not, nothing
 to do (3253 builds `SoundBed` for this ticket to use).
 
+**Either order with 3146:** if 3146 is done, an ambience may set a 3D
+view's `SurfaceState`; if not, nothing to do (3146 adds it).
+
 **Out (do not do):**
 - follow-ups written on 2026-12-20 for what the lines below leave out
   (`docs/ROADMAP.md`, *A game-vocabulary list*): 4139 (puddles and wet
   ground), 4313 (wind that bends grass), 3152 (weather in 3D);
+- a drawn loop of frames tiled over the whole map (weather made of art):
+  another part an ambience could have, a ticket of its own if Nick wants
+  it;
 - any rule of weather: what it changes, when it changes, its chances
   (the game's; 2114's named streams give it its own draws);
 - a weather "system" with forecasts, seasons or regions;

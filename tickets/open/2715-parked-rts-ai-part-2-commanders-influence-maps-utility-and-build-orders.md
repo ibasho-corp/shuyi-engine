@@ -41,6 +41,9 @@ forking the module.
 The economy part needs workers that gather and buildings that produce.
 That simulation is 2733, the RTS economy, which must be done first.
 
+Amended 2026-12-22 (audit): an unchanged unit costs the influence maps
+nothing.
+
 ## Nick input
 
 None.
@@ -56,7 +59,9 @@ None.
     unit value nearby), **value** (resources and buildings seen);
   - updated in buckets: each seen unit whose `UnitId` index falls in
     this step's bucket takes off its old contribution and adds its new
-    one, as 2713 stamps vision. An enemy that is no longer seen keeps
+    one, as 2713 stamps vision. A unit whose contribution hasn't changed
+    (its cell, damage, range and value) does nothing, as in 2713. An
+    enemy that is no longer seen keeps
     its last contribution until it is seen again or known dead. Never
     rebuilt whole.
 - **Utility, `shuyi_rts::ai::utility`:**

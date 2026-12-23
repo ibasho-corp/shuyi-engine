@@ -43,6 +43,10 @@ doesn't ship. The GBA and DS tickets (3019–3026) and the 3D tickets
 
 **Either order with 3104** (the GPU 3D painter): if 3104 is done, its Completion notes say which effects ran on WebGL 2: set the `web` profile's `three_d` from them. If not, give `web` the table's value below, and 3104 sets it from what it finds.
 
+Amended 2026-12-22 (audit): the audio features are those today's backends
+play, the voice limit keeps 4177's, the clauses on `shaders` are one, and
+the 3D effect names and their caps have one rule.
+
 ## Nick input
 
 None.
@@ -62,7 +66,20 @@ None.
   - `screens`: a list of `Surface { id, size, touch }`, where `size` is
     `Any` or `Fixed(w, h)` in device pixels;
   - `three_d`: `None`, `Software { max_triangles }`, `Hardware {
-    max_triangles, max_texture_bytes, effects }` or `Full`;
+    max_triangles, max_texture_bytes, effects }` or `Full`. `effects` is
+    an open list of names, each registered by the module that draws it: a
+    3D material, light or shadow kind is named there as a screen effect
+    is, so a target without `pbr` is one whose list lacks it. The four
+    levels are ADR-0011 §8's and ADR-0012 §1's: a change to them amends
+    those;
+  - a 3D ticket that needs a cap of its own (lights, draws, chunks,
+    reflections) adds it, an `Option` with `None` for no cap, to a
+    `three_d_caps` table beside `three_d`, so `Full` targets can have one
+    too. The first such ticket adds the table; this one doesn't. It isn't
+    `Budgets` (`crates/assets/src/target.rs`), whose numbers the bench
+    gates: a cap only bounds what the view draws. A view over a cap draws
+    up to it and is counted in the `limits` of the tool's answer, never in
+    the profile and never as a problem code;
   - `sprites`: `None` (no limit) or `Some(SpriteLimits { max,
     max_per_line })`, with `max_per_line` an `Option`;
   - `memory`: `ram_bytes` and `video_ram_bytes`, each an `Option<u64>`
@@ -79,16 +96,23 @@ None.
     implements one adds it to its profile.
 - **The voice limit.** The cue rules' voice limit is the smaller of the
   audio manifest's `max_voices` (2378 added it) and the target's
-  `channels`, a `None` on either side being no limit. `shuyi
+  `channels`, a `None` on either side not lowering it. `shuyi
   check --target` warns when a game's `max_voices` is over its target's
   `channels`: a warning in the target's report, which doesn't fail.
   **From 2378 (done):** `Cues::apply` (`crates/platform/src/audio/cues.rs`)
   reads the manifest's `max_voices` in `make_room`; this ticket passes it
   the smaller of that and `channels` (through `App`, which keeps the
-  `Cues`). The desktop's and the web's profiles say `channels: 32`, the
-  in-house mixer's `VOICES` (`crates/app/src/audio/in_house.rs`), so `App`
-  admits no more cue copies than that mixer has; until then the mixer
-  skips a play past it with a warning in the log.
+  `Cues`). The `desktop`, `web` and `steam-deck` profiles say
+  `channels: 32`, the
+  copies the cue rules let sound, so `App` admits no more than that.
+  - **Either order with 4177:** if 4177 is done, `make_room` takes the
+    smallest of `max_voices`, `channels` and
+    `shuyi_assets::audio::MOST_COPIES` (32, which holds where neither of
+    the others says), and the mixer has more voices than that; if not,
+    nothing to do (4177 keeps the target's limit in its smaller-of). On
+    2026-12-22 the mixer's `VOICES` is 32
+    (`crates/app/src/audio/in_house.rs`), and it skips a play past it with
+    a warning in the log.
 - **`display.color` moves to `capabilities.colour`.** The profile format
   has no version field (read 2026-10-20). `display.color` is still read
   for one more minor release (4248's rule), so a game's own profile
@@ -110,9 +134,9 @@ None.
 
   | Profile | `colour` | `blend` | `screens` | `three_d` | `sprites` | `memory` (RAM / video RAM) | `audio` |
   | ------- | -------- | ------- | --------- | --------- | --------- | -------------------------- | ------- |
-  | `desktop` | `Rgba8` | `Full` | one, `Any` | `Full` | none | none / none | none, `Streamed` |
-  | `web` | `Rgba8` | `Full` | one, `Any` | `Full` (WebGL 2) | none | none / none | none, `Streamed` |
-  | `steam-deck` | `Rgba8` | `Full` | one, 1280 × 800, `touch: false` | `Full` | none | 16 GB / none | none, `Streamed` |
+  | `desktop` | `Rgba8` | `Full` | one, `Any` | `Full` | none | none / none | 32 channels, `Streamed` |
+  | `web` | `Rgba8` | `Full` | one, `Any` | `Full` (WebGL 2) | none | none / none | 32 channels, `Streamed` |
+  | `steam-deck` | `Rgba8` | `Full` | one, 1280 × 800, `touch: false` | `Full` | none | 16 GB / none | 32 channels, `Streamed` |
   | `playdate` | `OneBit` | `OneBit` | one, 400 × 240 | `Software { max_triangles: 300 }` (prov., ADR-0011 §8) | none | 16 MB / 0 | none, `Streamed` |
   | `switch` (planned) | `Rgba8` | `Full` | one, 1280 × 720 | `Full` | none | to be filled by 3014 | to be filled by 3014 |
   | `android`, `ios` (planned) | `Rgba8` | `Full` | one, `Any`, `touch: true` | `Full` (prov.) | none | none / none | none, `Streamed` |
@@ -128,16 +152,20 @@ None.
   comment naming 3014, which fills them (its scope says so).
 
   Each profile's audio `features` comes from what its backend plays on
-  the day. For quad-snd 0.2.8 (desktop, web, Steam Deck) it is `[]`:
-  quad-snd can't pause (2394 mutes instead), change the rate, pan or
-  loop a region. **From 2902 (done):** the selected backend build
-  tickets (3031, 3032) add only implemented audio features to their
-  profiles, `LoopRegion` among them where the in-house backend plays
-  (2397, done); the selection itself advertises no capability.
-  **From 3029 (done):** the Playdate's
-  lists the provided methods its backend implements, `Pause` and `Rate`
-  (`crates/playdate/src/audio.rs`, ADR-0063). The GBA's and the DS's are provisional, from
-  3027 and 3024.
+  the day. On 2026-12-22 (read in the code):
+  - `desktop`, `web` and `steam-deck` list `Pause`, `Rate` and
+    `LoopRegion`: the in-house backend implements them all
+    (`crates/app/src/audio/in_house.rs`; quad-snd, which couldn't, left
+    with 3079);
+  - `playdate` lists `Pause` and `Rate`
+    (`crates/playdate/src/audio.rs`, ADR-0063);
+  - the GBA's and the DS's are provisional, from 3027 and 3024.
+
+  **Either order with 2363 (parked):** if 2363 is done, the profiles
+  whose backend pans list `Pan` too; if not, 2363 adds it. A test per
+  backend holds each list to the code: a profile lists a feature exactly
+  when the backend's method answers `Ok` and not `Unsupported`. The
+  in-house methods answer without a sound device.
 - **Three new profiles, `status: planned`**, from ADR-0012 §2 and §3, so
   that the bake (3019), the CI builds (3020) and the two-screen work
   (3023) have a real profile to read. The backend tickets (3021, 3024)
@@ -256,39 +284,29 @@ with their tickets (3021 for `gba`, 3024 for `nds` and `dsi`). If not,
 **From 2337 (done)** (tint and blend modes): `blend` and the skin's
 `blend` need are in this PR as above.
 
-**Either order with 2326** (screen effects on the wgpu renderer,
-parked): if 2326 is done, `Capabilities` gains `shaders: bool` (true
-on the profiles whose backend runs the wgpu renderer, false on
-`playdate`, `gba`, `nds` and `dsi`), and `Needs` gains `screen_passes`,
-the passes of a skin's `effects.ron` (2326's `EffectChain`), each
-required unless marked `optional`. On a target without `shaders`, a
-required pass fails the check and an optional one goes in `left_out`,
-with a test for each. If not, nothing to do here (2326 adds them).
+**Either order with 3237, 2327 and 2328** (screen passes and a
+palette-swap material on today's backend; a game's own shaders and
+materials; 2D lights; all parked): if one is done, add `shaders: bool` to
+`Capabilities`, false on `playdate`, `gba`, `nds` and `dsi` and true on
+the profiles whose backend runs that ticket's effects, and its need to
+`Needs`:
 
-**Either order with 2327** (a game's own shaders and materials,
-parked): if 2327 is done, `Capabilities` gains `shaders: bool` (false
-on `playdate`, `gba`, `nds` and `dsi`, true on the others) and a skin's
-`Needs` gains `materials`, required or optional. A required one fails
-on a target without shaders; an optional one goes in `left_out`, and
-its sprites are drawn without it, or as its `fallback` sprite. If not,
-nothing to do (2327 adds both when it lands, with the rule in
-*The check*).
+- 3237: `screen_passes` (the passes of a skin's `effects.ron`, its
+  `EffectChain`) and `materials` (its `MaterialSet`), each required unless
+  marked `optional`;
+- 2327: a game's own materials, under the same `materials`. A sprite whose
+  material is left out is drawn without it, or as its `fallback`;
+- 2328: `lights`, always optional: lit layers are drawn unlit.
 
-**Either order with 3237** (screen effect passes and a palette-swap
-material on today's backend, parked): if 3237 is done, `Capabilities`
-gains `shaders: bool` (false on `playdate`, `gba`, `nds` and `dsi`),
-and `Needs` gains `screen_passes` (the passes of a skin's
-`effects.ron`, 3237's `EffectChain`, each required unless marked
-`optional`) and `materials` (3237's `MaterialSet`), with the rule and
-tests its 2326 and 2327 clauses describe. If not, nothing to do here
-(3237 adds them when it lands).
+For 3237, on a target without `shaders` a required pass fails the check
+and an optional one goes in `left_out`, with a test for each; materials
+follow the 2327 line's rule. If none is done, nothing to do here: the
+first of them to land adds `shaders` with its need, and the others only
+their need.
 
-**Either order with 2328** (2D lights, parked): if 2328 is done, add
-a `lights` need, always optional, and the `shaders: bool` capability
-it is checked against (false on `playdate`, `gba`, `nds` and `dsi`)
-if this PR has none yet. 2328's lit layers have that need, so
-`left_out` lists them where they are drawn unlit. If not, nothing to
-do (2328 adds them when it lands).
+**Either order with 2326:** nothing to do in either case: 2326 ports
+3237's passes to `shuyi-gpu` and adds no capability and no need; the
+clause with 3237 above settles `shaders` and `screen_passes`.
 
 **Either order with 2718** (the RTS budgets): if 2718 is done, give
 `shuyi-rts` its `needs`: `ram_bytes` from `rts-battle-1k`'s peak heap
@@ -347,7 +365,14 @@ ticket if this one is done.
 - [ ] The JSON output matches its schema (1129's schema test).
 - [ ] A fixture game that needs `audio: [Rate]` fails `shuyi check
       --target` on a profile without `Rate`. With `Rate` optional, it
-      passes and lists `Rate` in `left_out`.
+      passes and lists `Rate` in `left_out`. On `desktop`, `web`,
+      `steam-deck` and `playdate` it passes either way.
+- [ ] For the in-house backend and the Playdate's, a test fails when a
+      profile's audio `features` differ from the methods that answer
+      `Ok`.
+- [ ] A fixture profile whose `effects` list lacks a name a skin requires
+      fails, naming it, whatever kind of effect, material, light or shadow
+      the name is.
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required

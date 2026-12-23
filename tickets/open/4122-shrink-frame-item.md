@@ -46,6 +46,19 @@ optimised build.
 is done, the frame knows which screen an item came from: keep that out of
 `Item`'s size. If not, 4158 keeps to the size reached here.
 
+**The cut also scans.** `cut_items`
+(`crates/ui/src/frame/glyph_buffer.rs:1432-1453`) looks through the item
+list for the first item a fill meets. A fill that meets none walks the
+whole list, also when an earlier fill already cut everything there.
+`panel` fills its rectangle (`frame/draw.rs:349`), `panel_border` with a
+picture frame fills four strips inside it (`draw.rs:408-411`), and a menu
+fills each row inside it (`widgets/menu/glyph.rs:159`). The audit
+estimates these scans at 0.15 to 0.35 ms a frame on the 3,686-sprite
+scene, and much less on a real map (not measured).
+
+Amended 2026-12-22 (audit): the measurement covers the scans that meet
+nothing, beside the item moves.
+
 ## Nick input
 
 None.
@@ -55,6 +68,13 @@ None.
 **In:**
 - After 4118 and 4119, measure item-bound frame costs (the 3,686-sprite
   scene and Hello, Grid) and the share of time in item moves.
+- Measure too the share of a frame spent in `cut_items`' scans that meet
+  nothing, on the 3,686-sprite scene and on a map of about 600 sprites. If
+  it is over the same 15% threshold, write a follow-up ticket that
+  remembers the last rectangle cut and skips a fill inside it. Write two
+  limits into it: a picture frame's border sprites land inside that
+  rectangle, so it must shrink to the inside cells; and an item whose
+  `base` meets it must clear it, not only one whose visible pixels do.
 - If still material (the notes say what threshold, decided before
   measuring: over 15% of a frame's time in item moves), design the cut:
   `band` and `base` to side tables keyed by item index, `ImageId`
@@ -70,7 +90,9 @@ None.
 ## Implementation steps
 
 1. Measure: `size_of` of `Item` and each variant; a profile of the two
-   scenes with 4118 and 4119 in.
+   scenes with 4118 and 4119 in; the share of a frame in `cut_items`' scans
+   that meet nothing, on the 3,686-sprite scene and on a map of about 600
+   sprites.
 2. Prototype the cut on a branch (not merged) and measure it.
 3. The ADR; the follow-up ticket if go.
 
@@ -78,6 +100,8 @@ None.
 
 - [ ] The ADR gives `size_of::<Item>()` before and in the prototype, and
       the scenes' frame times with and without the prototype.
+- [ ] The notes give the scans' share of a frame on both maps, and name the
+      follow-up ticket if it is over the threshold.
 - [ ] **Guard:** if the cut goes ahead, the follow-up ticket's criteria
       include `const _: () = assert!(size_of::<Item>() <= 96);` beside
       `Item`; if not, a `const` assert at today's size (160) is added

@@ -38,6 +38,18 @@ stopped being true:
 Nobody was told: no docs rule links the budget or the linker's file to
 those pages.
 
+**Two ADRs still decide the old way**, and an agent reads them before it
+edits the files they govern:
+
+- ADR-0049 §3 says "No linker is written into `.cargo/config.toml`". The
+  template's names MSYS2's gcc as the linker, and since 3985 (done) has
+  gcc link with lld, which `a_new_game_from_the_template_selects_lld`
+  (`crates/cli/src/export/paths.rs`) holds. No ADR records either step.
+- ADR-0055 §5 says effects load into a quad-snd `AudioContext`. ADR-0252
+  removed quad-snd and doesn't name ADR-0055 in its header.
+
+Amended 2026-12-22 (audit): a new ADR amends the two that still decide the old linker and the old sound player.
+
 ## Nick input
 
 None.
@@ -63,17 +75,25 @@ None.
 - A rule in `tools/docs-rules.ron`: a change of `tools/compile-budget.ron`
   or the template's `.cargo/config.toml` asks for the book's page and the
   card. The row for the compile budget in `docs/README.md` names both.
+- **A short ADR** (`write-adr`): a new game on Windows GNU links with
+  lld through MSYS2's gcc. It says why (rustup's own linker lacks import
+  libraries a game needs), gives 3980's measured numbers, and that
+  `WINAPI_NO_BUNDLED_LIBRARIES` goes with it. Its `Amends:` line names
+  ADR-0049 §3, and as a second item ADR-0055 §5 (effects play through
+  `shuyi-sound`, ADR-0252). No older ADR is edited: the adr-index bot
+  writes their changed-by lines on `main`.
 
 **Out (do not do):**
 - Writing the table from CI's output, or a CI warning when it drifts.
 - An Intel or universal build of the macOS package.
 
-**Estimated size:** about 110 lines (tests 40, docs 70).
+**Estimated size:** about 190 lines (tests 40, docs 150).
 
 ## Implementation steps
 
 1. Run `cargo xtask compile-times` on Nick's machine for the GNU column.
 2. Edit the three pages, then add the contract's test and the docs rule.
+3. Write the ADR, with the numbers from 3980's ticket in `tickets/done/`.
 
 ## Acceptance criteria
 
@@ -85,6 +105,8 @@ None.
 - [ ] **Guard:** changing `MACOS_FLOOR` or the macOS triples alone fails
       the contract's test, and changing `tools/compile-budget.ron` alone
       fails `cargo xtask docs-rules`.
+- [ ] The new ADR's `Amends:` line names ADR-0049 §3 and ADR-0055 §5, and
+      `cargo xtask check-docs` passes.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).

@@ -27,6 +27,9 @@ picking go through the projection.
 game ADR-0052's square corner autotiling stays a top-down feature. An
 isometric skin draws one picture per tile.
 
+Amended 2026-12-22 (audit): the isometric case is a variant of the grid
+kit's `Projection`, and free placement for tick stages is a follow-up.
+
 ## Nick input
 
 None.
@@ -34,26 +37,27 @@ None.
 ## Scope
 
 **In:**
-- `shuyi_ui::world::Projection` with `TopDown`, `Isometric` and
-  `SideView`, and a method for each of: tile to world, world to tile
-  (the nearest diamond), and depth key. 1115 left a hook for this in the
-  grid kit's math. The grid kit's scene and skins now take a
-  projection. **From 2405 (done):** `Projection::tile_at`
-  (`crates/ui/src/grid/layout.rs`), `Grid::tile_at_px` and
-  `GridSkin::tile_at` exist for the top-down grid. This ticket moves
-  `tile_at` onto this `Projection` and gives it the isometric case,
-  through this world to tile, so the pointer picks isometric tiles.
-  2405's round-trip property test (`tile_at_inverts_tile_px` in
+- Add `Isometric` (and `SideView`, if it isn't there) as variants of the
+  existing `shuyi_ui::grid::Projection` (`crates/ui/src/grid/layout.rs`,
+  today `TopDown` alone), with their arms in `place` and `tile_at`, and a
+  new depth key. No second `Projection` type. 1115 left a hook for this
+  in the grid kit's math, and `Grid` already holds a `projection`.
+  **From 2405 (done):** `Projection::tile_at`, `Grid::tile_at_px` and
+  `GridSkin::tile_at` exist for the top-down grid. The isometric arm of
+  `tile_at` picks the nearest diamond, so the pointer picks isometric
+  tiles. 2405's round-trip property test (`tile_at_inverts_tile_px` in
   `crates/ui/src/grid/sprite/tests.rs`: every pixel of every drawn tile
   gives that tile) runs on the isometric skin too.
+  ADR-0003 §6 and the open tickets 2318, 2740 and 2769 speak of
+  `shuyi_ui::world::Projection`: the same PR changes the open tickets to
+  `shuyi_ui::grid::Projection` (`grep -rn "world::Projection"
+  tickets/open`) and records the home for the ADR.
   **Either order with 1127:** if 1127 is done, its `SideView` marker
-  already has a `SideView { tile }` projection: move it into this
-  `Projection` beside `TopDown`, with its tests. If not, add
+  already has a `SideView { tile }` projection: keep it as the variant
+  of this `Projection`, with its tests. If not, add
   `SideView { tile }` here, and 1127's marker uses it.
 - An isometric grid skin: per-tile pictures, units y-sorted by depth,
   and a cursor drawn as a diamond.
-- Free placement on an isometric map for tick stages, so a mover in
-  tile-space `Fx` is drawn through the projection.
 - Example `examples/iso-skirmish/`: a 10×10 isometric map with
   height offsets as drawing only, four pieces, and the kit's turns and
   bots. It uses CC0 isometric art (for example Kenney's isometric packs).
@@ -62,8 +66,11 @@ None.
   **From 2184 (done):** the marker is a unit struct in
   `shuyi_core::perspective` implementing `Perspective` (`NAME`
   `isometric`, its catalog id), listed in `tools/exhaustive.ron` beside
-  `TopDownGrid`; its projection is its `Perspective2d` impl in
-  `shuyi_ui::frame::perspective`.
+  `TopDownGrid`.
+  **Either order with 1120:** if 1120 is done, `Perspective2d` is gone:
+  add the marker alone, and the stage names its `Projection` value. If
+  not, give the marker its `Perspective2d` impl in
+  `shuyi_ui::frame::perspective` too, and 1120 removes it.
 - Guides (ADR-0009 §5): write `docs/guides/isometric.md` in full.
   **From 2004 (done):** it is a planned page now: replace it, with its
   facts under the title (`docs/guides/README.md`, *Each guide*) set to
@@ -87,17 +94,20 @@ None.
 
 **Out (do not do):**
 - isometric autotiling;
+- free placement on an isometric map for tick stages (a mover in
+  tile-space `Fx`, drawn through the projection): a follow-up ticket this
+  one writes (step 4), blocked by 1126, 1120 and 3610. The same PR adds
+  it to the `blocked_by` of 2764 and 2769;
 - isometric tile layers from Tiled maps through 2360's tile-layer item
   (tiles placed by `Projection::Isometric`, drawn back to front, culled
   through world to tile of the view's corners): a follow-up ticket,
-  written when this lands (step 4). 2360 is done by then (it blocks
-  1125, which blocks this ticket), draws orthogonal maps only and
-  refuses an isometric one;
+  written when this lands (step 4). 2360's item draws orthogonal maps
+  only and refuses an isometric one;
 - real elevation rules;
 - hex grids (2121, 2740, parked until after the launch): a hex map is
   another topology, not a projection of the square grid (2121's ADR
   amends ADR-0003 §6). If 2740 is done first, carry its
-  `Projection::Hex` into `shuyi_ui::world::Projection` unchanged, with
+  `Projection::Hex` in `shuyi_ui::grid::Projection` unchanged, with
   its tests, and give it the depth key 2740 names (the row for pointy
   top; for flat top, the row, then 1 on a shifted column and 0 on the
   others);
@@ -112,8 +122,9 @@ None.
    The game's top-down snapshots must not change.
 3. Build the skin and the example, with a Harness playthrough, a bot
    match and snapshots.
-4. Write the follow-up ticket for isometric tile layers (Out) with the
-   `write-ticket` skill.
+4. Write the two follow-up tickets (Out), isometric tile layers and free
+   placement, with the `write-ticket` skill, and add the second to the
+   `blocked_by` of 2764 and 2769.
 
 ## Acceptance criteria
 

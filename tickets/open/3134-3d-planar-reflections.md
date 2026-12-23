@@ -25,6 +25,9 @@ Planar Reflections, Water Reflections (a flat plane).
 No ticket draws a true mirror. 3120 already draws several 3D views in a
 frame and a view into a picture.
 
+Amended 2026-12-22 (audit): the mirrored camera culls with its own
+frustum, and a reflection over the cap is counted in `limits`.
+
 ## Nick input
 
 None.
@@ -35,9 +38,12 @@ None.
 - `PlanarReflection { plane, size, layers }` on a view: the painter
   draws the scene from the camera mirrored across the plane, clipped at
   the plane, into a picture a material samples by screen position.
-- A cap of reflections per view in the target profile, and `layers` to
-  leave small things out.
+- A cap of reflections per view in the target profile's `three_d_caps`
+  (3017's rule), and `layers` to leave small things out.
 - The software raster does the same, for the goldens.
+- **Either order with 3119:** if 3119 is done, the mirrored camera asks
+  its `visible` with its own frustum, so a thing behind the viewer shows
+  in the mirror; if not, nothing to do (3119 adds the pass).
 
 **Out (do not do):**
 - curved mirrors;
@@ -60,7 +66,9 @@ None.
 - [ ] A cube on a mirror floor shows its underside in the reflection,
   joined at the contact line.
 - [ ] Nothing below the plane appears in the reflection.
-- [ ] A second reflection over the cap is a problem code.
+- [ ] A second reflection over the cap is not drawn and is counted in the
+  answer's `limits`.
+- [ ] A cube behind the camera shows in a mirror in front of it.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).

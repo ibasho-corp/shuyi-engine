@@ -44,13 +44,16 @@ completed:
    sim with no end; a point-and-click adventure or a solitaire played by
    mouse and touch, with an options screen and no key bindings.
 
+Amended 2026-12-22 (audit): the new problem code has no fixed number,
+since other open tickets take codes from the same table.
+
 ## Nick input
 
 None.
 
 ## Open questions
 
-- Q1 [fact] What is the next code, and where is its page? | default: `SH2214`, `crates/cli/errors/` | settled by agent: Scope, *Settled by the cold read*
+- Q1 [fact] What is the next code, and where is its page? | default: the next free `SH22xx` when this lands, `crates/cli/errors/` | settled by agent: Scope, *Settled by the cold read*
 - Q2 [technical] Does an endless game waive `restart` too? | default: yes, each part it lacks | settled by agent: Scope, *Settled by the cold read*
 - Q3 [technical] May a part that would pass be waived, and how are names checked? | default: yes; string keys checked | settled by agent: Scope, *Settled by the cold read*
 - Q4 [technical] (needs Q3) What does `--guide` print? | default: part, `waived`, reason | settled by agent: Scope, *Settled by the cold read*
@@ -88,9 +91,15 @@ None.
   route in `ship:`, and a waived `rebinding` for none to the Key bindings
   screen; if not, nothing to do (4081 reads the waived parts when it
   lands).
+- **Either order with 4560:** if 4560 is done, a waived part counts as
+  held for its export gate, and `--part` on it answers the waiver; if not,
+  nothing to do (4560 reads the waived parts when it lands).
+- **Either order with 3388:** if 3388 is done, its part `native` can't be
+  waived either: `not_ours` refuses it like `web`; if not, nothing to do
+  (3388 adds `native` as a part no game can waive).
 
 - **Settled by the cold read:**
-  - The new code is `SH2214`, the first free after `SH2213`, in `crates/cli/src/contract/codes.rs`, with `crates/cli/errors/SH2214.md`.
+  - The new code is the next free `SH22xx` when this lands, in `crates/cli/src/contract/codes.rs`, with its page `crates/cli/errors/SH22xx.md`.
   - A waived part skips its check whatever the game has; an endless game waives each of the four it lacks.
   - `not_ours` is a map of string keys, checked against the five names.
   - The settings screen stays required: a game played by the pointer

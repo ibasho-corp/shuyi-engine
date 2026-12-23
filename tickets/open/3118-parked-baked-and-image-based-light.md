@@ -1,13 +1,13 @@
 ---
 id: "3118"
-title: "Baked and image-based light in 3D: environment maps and irradiance probes computed by shuyi bake, and lightmaps on a second UV set"
+title: "Baked and image-based light in 3D: environment maps prefiltered by shuyi bake, and painters that sample irradiance probes and lightmaps"
 type: feature
 milestone: "Engine: 3D"
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["3102", "3103", "3104", "3111"]
+blocked_by: ["3102", "3103", "3104", "3111", "3116", "3117"]
 nick_input: none
 completed:
 ---
@@ -27,8 +27,16 @@ coverage*) found them in Bevy (`crates/bevy_pbr/src/environment_map`,
 `light_probe`, `lightmap`; `examples/3d/reflection_probes.rs`,
 `irradiance_volumes.rs`, `lightmaps.rs`, `mixed_lighting.rs`).
 
-Here the expensive part is bake-time and deterministic: `shuyi bake`
-computes it in integers, and the run time only samples it.
+This ticket makes the asset kinds and the sampling. The one thing it
+computes is the environment map, at bake time and in integers. It builds on
+3117's cube image kind and on the roughness 3116 gives a material, which
+picks how blurred a reflection is. Probe grids and lightmaps come from
+files here: one baker, a path tracer, computes both later, and the engine
+bakes no probes before it. An integer probe baker here would be thrown
+away that day.
+
+Amended 2026-12-22 (audit): the probe baker and the capture of a scene
+left the ticket, and it waits for 3116 and 3117, whose kinds it reads.
 
 ## Nick input
 
@@ -37,42 +45,50 @@ None.
 ## Scope
 
 **In:**
-- **Environment maps:** a prefiltered cube computed at bake from a cube
-  image or a 3115 scene, stored as an asset kind; the view names one.
-- **Irradiance probes:** spherical-harmonic probes on a grid computed at
-  bake from a scene in integers, stored as an asset kind; mesh draws
-  sample the nearest probes.
+- **Environment maps:** a cube prefiltered by roughness, computed at bake
+  in integers from 3117's cube image, stored as an asset kind; the view
+  names one.
+- **Irradiance probes:** an asset kind, a grid of spherical-harmonic
+  probes, with a text form, a dump and a hash; mesh draws sample the
+  nearest probes. The fixtures are grids written by hand.
 - **Lightmaps:** glTF's second UV set (`TEXCOORD_1`) read by 3102's
   loader, and a lightmap image per mesh draw.
 - Both painters sample them; the raster is the reference.
-- The bake is tested equal between runs and targets (ADR-0007).
+- The environment bake is tested equal between runs and targets
+  (ADR-0007).
 
 **Out (do not do):**
 - follow-ups written on 2026-12-20 for what the lines below leave out
   (`docs/ROADMAP.md`, *A game-vocabulary list*): 3132 (lightmaps and
   probes computed by `shuyi bake`, probe volumes blended), 3133
-  (reflection probes), 3131 (the sky as a light, `.hdr` and `.exr`),
-  2928 (real-time global illumination, research);
-- computing lightmaps in the engine (they come from Blender or another
+  (reflection probes, which capture a scene into a cube), 3131 (the sky
+  as a light, `.hdr` and `.exr`), 2928 (real-time global illumination,
+  research);
+- computing lightmaps or probes (lightmaps come from Blender or another
   tool);
 - real-time global illumination (2911's research);
 - blending between probe volumes.
 
-**Estimated size:** about 1,300 lines (code 650, tests 450, docs 200).
+**Estimated size:** about 1,050 lines (code 500, tests 370, docs 180).
 
-**Split:** past 1,000 lines, split off lightmaps into a new ticket.
+**Split:** past 1,000 lines, split off lightmaps (the third bullet) into a
+new ticket. They need neither 3116 nor 3117, so split them at pickup too if
+those two still hold the rest up.
 
 ## Implementation steps
 
-1. Read 3102, 3103, 3104, 3111 and 2204's bake.
-2. Write the environment and probe bakes with golden outputs.
+1. Read 3102, 3103, 3104, 3111, 3116, 3117 and 2204's bake.
+2. Write the environment bake with golden outputs, and the probe kind.
 3. Read the second UV set and lightmap images.
 4. Sample all three in both painters.
 5. Write the docs page.
 
 ## Acceptance criteria
 
-- [ ] A probe grid baked twice, and on wasm32, gives the same bytes.
+- [ ] An environment cube baked twice, and on wasm32, gives the same
+  bytes.
+- [ ] A white ball in a hand-written probe grid, red on one side and blue
+  on the other, equals its golden in the raster.
 - [ ] A lightmapped floor's raster picture equals its golden.
 - [ ] A mesh without a second UV set and a lightmap named fails to load
   with its file.
@@ -83,7 +99,7 @@ None.
 
 ## Tests required
 
-- Unit: the harmonic projection, UV set reading.
+- Unit: evaluating a probe's harmonics in a direction, UV set reading.
 - Snapshot / integration: bake goldens; raster goldens.
 
 ## Completion notes

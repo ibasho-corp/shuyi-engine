@@ -34,6 +34,14 @@ raw numbers in the game's own units.
 Which things matter is the game's (rule 4); the engine gives the shape,
 the arithmetic and the answer.
 
+A game on the short path never holds a `Scene`: it gives
+`BasicTools::with_scene` (3465, done; `crates/cli/src/basic.rs`) a
+function that returns `(String, D)`, and `BasicTools` builds the scene.
+Snake and trails do. So a builder on `Scene` alone would not reach them.
+
+Amended 2026-12-22 (audit): short-path games name their things through
+`BasicTools`, and the grid template names its own.
+
 ## Nick input
 
 None.
@@ -49,6 +57,10 @@ None.
   is drawn, for 3468's boxes and crop), an optional `kind` (`coin`).
 - **`Scene::with_things(Vec<Thing>)`** and **`Scene::with_focus(name)`**,
   and `Scene::with_units(word)` naming the unit (`tile`, `px`).
+- **`BasicTools::with_things::<S>(units, fn(&S) -> (Vec<Thing>,
+  Option<String>))`**: the things of the stage screen `S` and the focus's
+  name, put on the scene `with_scene` makes. Given without `with_scene`
+  it does nothing, and its docs say so.
 - **The answer:** the scene's `things` (sorted by name), and with a
   focus, `relations`: for each other thing, `dx`, `dy` (whole units,
   `y` down), `direction` (one of eight words, `north` up, `here` when
@@ -66,6 +78,11 @@ None.
   `tools::scene` (`examples/hello-grid/src/tools.rs`) names `hero`,
   `foe` and `goal`, focus `hero`, unit `tile`, with each tile's console
   rectangle from the stage screen's view.
+- **The grid template** (`templates/shuyi-default/stages/top-down-grid`)
+  names its piece and its goal, focus the piece, so every new grid game's
+  scene has things. **Either order with 3762:** if 3762 is done, through
+  `BasicTools::with_things`; if not, on the `Scene` its `tools::scene`
+  builds, and 3762 moves it.
 - **Either order with 3468:** if 3468 is done, each thing with a
   `rect` is a box (`thing`) and a `crop_to: {"thing": …}`; if not,
   nothing to do (3468 adds it).
@@ -89,19 +106,23 @@ None.
 - Line of sight: it needs the game's walls. **A follow-up ticket** is
   written in this PR for line of sight on the grid kit (`shuyi_core::grid`)
   when 2120 (parked: field of view) is unparked; it is parked too.
+- Things over the live link: a new ticket when an agent attached to a
+  window needs them.
 - Things found by the engine without the game naming them.
 - Relations between every pair (only from the focus).
 
-**Estimated size:** about 700 lines (code 300, tests 300, docs 100).
+**Estimated size:** about 800 lines (code 340, tests 350, docs 110).
 
 ## Implementation steps
 
 1. Read `crates/cli/src/contract/session.rs` (`Scene`, its builders),
    `crates/ui/src/grid/scene.rs` (`MapScene`, `units`), Hello, Grid's
    `tools::scene` and `screens/stage.rs` (`view_tiles`).
-2. Add `Thing`, the builders and the relations, with unit tests.
+2. Add `Thing`, the builders and the relations, with unit tests; then
+   `BasicTools::with_things`.
 3. The inputs `focus` and `near`; the schemas.
-4. `MapScene::things_of`; Hello, Grid.
+4. `MapScene::things_of`; Hello, Grid; the grid template, whose lines
+   stay inside `cargo xtask template-lines --check`.
 5. The parked follow-up ticket. Docs and skills. Gates.
 
 ## Acceptance criteria
@@ -113,6 +134,11 @@ None.
       `step`).
 - [ ] The eight directions and `here` on a table of 17 offsets in a
       unit test, including (12, 5) diagonal and (12, 4) east.
+- [ ] A short-path test game with sprites (`crates/cli/src/basic/tests.rs`)
+      answers its things with a `rect` in console pixels and relations
+      from its focus, through `BasicTools::with_things`.
+- [ ] A new `shuyi new --template grid` game's `scene` answers its piece
+      and its goal as things.
 - [ ] `focus: "foe"` answers relations from the foe; `focus: "nobody"`
       a limit.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.

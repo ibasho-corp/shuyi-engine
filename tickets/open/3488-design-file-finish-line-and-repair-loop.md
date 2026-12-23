@@ -1,6 +1,6 @@
 ---
 id: "3488"
-title: "The agent's loop on a new game: a design.ron the agent writes first, cargo shuyi check --design that says which items are met, and a bounded repair loop in the skills"
+title: "The agent's loop on a new game: play.ron holds the request, the assumptions and what to look at, and the skills give a bounded repair loop that ends at cargo shuyi verify"
 type: feature
 milestone: After MVP
 tier: 2
@@ -12,7 +12,7 @@ nick_input: none
 completed:
 ---
 
-# 3488 — A design file, a finish line, and a bounded repair loop
+# 3488 — The request in play.ron, a finish line, and a bounded repair loop
 
 ## Context
 
@@ -32,16 +32,26 @@ The field:
 - **Phaser's Game Agent** runs acceptance tests before it publishes.
 
 Shuyi today:
-- The template's `AGENTS.md` and `skills/shuyi-new-game/SKILL.md` say how to build and test.
-- Its *When it fails* section says what each code means. Nothing says when to stop retrying
+- Every new game ships `play.ron` (3475 and 4002, done): `about`, `win`, `lose`, named
+  scenarios with steps and expectations, and the `ship:` bar. `cargo shuyi verify` plays the
+  scenarios and names the first expectation that failed, the value found and the frame. The
+  template's `AGENTS.md`, *The gates*, says a change is done when its scenarios pass and the
+  game is finished when `verify --complete` passes.
+- So the checks have a home. What the file can't hold is the request as given, what the agent
+  assumed, and what only an eye can judge.
+- An expectation can't say "this event happened": each item of `/events` carries its frame
+  (`contract/session.rs`, `Event`), and `Holds` compares a whole item (`crates/cli/src/expect.rs`).
+- The template's `AGENTS.md` and `skills/shuyi-new-game/SKILL.md` say how to build and test,
+  and its *When it fails* section what each code means. Nothing says when to stop retrying
   and change approach.
-- Nothing asks the agent to write down what a one-line request left open.
-- Nothing ties the request to checks.
 - `shuyi new` doesn't tell the agent to read the skills, which it wrote into a subfolder the
   session didn't load at its start.
 
 In 3432's blind start a question the agent asks is lost: the turn is non-interactive. 3459
 counts a question as a miss.
+
+Amended 2026-12-22 (audit): `play.ron` and `verify` replace the planned `design.ron` and
+`check --design`, which 3475 and 4002 had made a second copy of the same thing.
 
 ## Nick input
 
@@ -50,90 +60,121 @@ None.
 ## Scope
 
 **In:**
-- **`design.ron`** at the game's root, an optional project file read with
-  `deny_unknown_fields`, with a schema from `shuyi schema` like the others. Fields:
+- **Three optional fields of `PlayFile`** (`crates/cli/src/contract/verify.rs`; it is
+  `#[non_exhaustive]`, each field `#[serde(default)]`, so additive):
   - `request`: the words asked, as given;
   - `assumptions`: one line each, what the agent decided that the request left open;
-  - `actions`: the game's action names, which are checked against the game's `ActionSet`
-    (`check-keys`' reader);
-  - `items`: each `Item(id, what, check)`. `what` is one player-facing line. `check` is one of:
-    - `Test("<test name>")`: a test of that name exists in the workspace and passes;
-    - `Script(script: "<steps>", frames: N, expect: [...])`: played as
-      `run --script … --frames N` plays it, with each expectation one of `Text(contains:
-      "...")` on the text frame, `Event("<name>")` among what happened, and
-      `Scene(path: "/json/pointer", equals: <value>)` where the game's tools give a scene;
-    - `Look("<what to look at>")`: met only by a person or a model looking at
-      `cargo shuyi frame-png`; reported as `unchecked`, never `met`.
-- **`cargo shuyi check --design`** (and the MCP `check` tool's `design: true`) answers each
-  item `met`, `failing` (with what it saw) or `unchecked` (with why), and `ok` only when none
-  fails.
-  - Without `design.ron` it answers `ok` with a limit saying so.
-  - A `Test` item runs `cargo test --workspace -- --exact <name>` once for all its names.
-  - A `Script` item uses `run`'s machinery (`crates/cli/src/contract/run.rs`).
-  - It is not a part of plain `check` and not of the template's gates, so a game with no
-    design file has none to pass.
+  - `looks`: one line each, what only a person or a model looking at
+    `cargo shuyi frame-png` can judge.
+  A game whose `play.ron` has them doesn't read on an engine older than this ticket
+  (`deny_unknown_fields`): `docs/contract.md` says so.
+- **`verify`** adds one line to its `limits` for each of `looks` ("not checked, look at it:
+  …"), and never counts one as passed. `verify --guide` prints the request, the assumptions
+  and the looks.
+- **An expectation for an event**: a new kind of `Expect` (`#[non_exhaustive]`),
+  `HoldsLike("/events", "{\"kind\": \"voice\", \"line\": \"hello\"}")`: the array there holds
+  an object with at least these fields, whatever others it has (its frame). `Display`,
+  `words` and `holds` get it.
 - **The template's `AGENTS.md`** gets a section *A request of one line*, of five short rules:
-  1. don't ask questions: decide, and write each decision in `design.ron`'s `assumptions`;
-  2. write `design.ron` before code, one item per thing the request says;
+  1. don't ask questions: decide, and write each decision in `play.ron`'s `assumptions`;
+  2. write `request` and one scenario per thing the request says before code, and a line of
+     `looks` for what no scenario can check;
   3. build in small steps, running the checks after each;
   4. **the repair loop:** after three failed tries at the same error, stop. Search
      `cargo shuyi docs` with the error's words, read `cargo shuyi explain <code>`, then change
      approach (the short path, a smaller design). Never loosen a gate or delete a test to pass;
-  5. **the finish line:** end the turn only when `cargo shuyi check --design` has no failing
-     item and the gates of *The gates* pass. Then say which items are `unchecked`.
+  5. **the finish line:** end the turn only when `cargo shuyi verify` has no failing scenario
+     and the fast checks of *The gates* pass; for a whole game, when `verify --complete`
+     passes. Then name the `looks` nobody has checked.
+
+  What *The gates* says already isn't said twice. The file is read whole in every session:
+  `tools/context-budget.ron` caps a new game's agent files at 8,300 bytes, with 8,054 in use
+  when it was last written, so trim first, and raise the cap with its reason if it is still
+  over.
 - **`skills/shuyi-new-game/SKILL.md`** gets the same loop as steps, its worked example
-  (`example.ron`) gets a `design.ron` with one `Script` and one `Test` item, and the *When it
-  fails* section gets the three-tries rule.
-- **`shuyi new`'s answer** (`crates/cli/src/contract/new.rs`, and the human text it prints)
-  ends with three next steps naming the paths in the new game:
+  (`example.ron`) gets a `play.ron` with a request, a scenario that holds and one look, and
+  the *When it fails* section gets the three-tries rule.
+- **`shuyi new`'s answer** (`crates/cli/src/contract/new.rs`, `NewOutput` and `text`)
+  ends with next steps naming the paths and commands of the new game:
   1. read `AGENTS.md`;
   2. read `.claude/skills/shuyi-new-game/SKILL.md`;
-  3. write `design.ron`.
-  The JSON answer gets them as `next`.
-- Additive: a new optional file and a new flag. No API break. `Behaviour:` line: `new`'s
-  answer gains `next`.
+  3. write the request and its scenarios in `play.ron`;
+  4. run `cargo fetch` once: it needs the network, and writes to
+     `~/.cargo` and `~/.rustup`, outside this folder;
+  5. `cargo test --workspace`, marked "start it now, in the background if
+     you can: the first build takes a minute or two" (CI's `tools-reuse`
+     step, `cargo xtask tools-reuse`, holds that the tools reuse this
+     build);
+  6. `cargo shuyi verify --guide`;
+  7. `cargo shuyi docs <words>`.
 
-- **From 2843 (done):** the README's block *For a coding agent* and the last paragraph of `site/llms-header.md` are one text, which `cargo xtask check-readme` holds the same. 2843 left out its closing sentence, as this ticket wasn't done: add "A request of one line is built as asked, with no questions; write what you assumed in `design.ron`." at the end of both, in the same words, on the line right after the list's last item (`check-readme` reads the block to the first blank line after the list).
+  The JSON answer gets them as `next`. The text output replaces its
+  one-line-per-file list (`text`, `for file in &output.files`) with a count
+  per folder; `--json` keeps every path. `next` is printed last, after the
+  Shuyi Crew recommendation, so `what_new_made_reads_for_people`
+  (`contract/new/tests.rs`), which pins the recommendation as the end,
+  changes. Today the only word on building is a `limits` entry of `make`
+  ("run `cargo test`"): a new game has no `Cargo.lock` and its engine is a
+  git dependency, so an agent in a sandbox without network meets cargo's own
+  error. The template's `AGENTS.md` gets no `cargo fetch` line: its byte cap
+  is nearly reached.
+- Additive: no API break. `Behaviour:` line: `new`'s answer gains `next`.
+- **From 2843 (done):** the README's block *For a coding agent* and the last paragraph of
+  `site/llms-header.md` are one text, which `cargo xtask check-readme` holds the same. 2843
+  left out its closing sentence, as this ticket wasn't done: add "A request of one line is
+  built as asked, with no questions; write what you assumed in `play.ron`." at the end of
+  both, in the same words, on the line right after the list's last item (`check-readme` reads
+  the block to the first blank line after the list).
 
-- **Either order with 3492** (Several agents on one game; written 2026-11-28): 3492 builds beside this ticket and its scope says what it takes from here. If 3492 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3492 does its part when it lands).
+- **Either order with 3492** (Several agents on one game): if 3492 is done, its skill's reviewer
+  step also reads the request, the assumptions and the looks from `cargo shuyi verify --guide`:
+  add that; if not, nothing to do (3492 writes that step).
+- **Either order with 4004** (the unattended skill): if 4004 is done, move the brief, the
+  assumptions and the looks from its `DESIGN.md` step into `play.ron`, and leave `DESIGN.md`
+  the prose; if not, nothing to do (4004 writes that step).
 
 **Out (do not do):**
-- A model judging `Look` items: they stay `unchecked`. 3432's judge is the blind check.
+- A second scenario file, or a `check --design`: `play.ron` and `verify` are the one place.
+- A list of `cargo test` names in `play.ron`: *The gates* runs the tests already.
+- A model judging `looks`: they stay unchecked. 3432's judge is the blind check.
+- A hook that enforces the finish line at the end of a turn (Claude Code's `Stop` hook): a
+  ticket of its own, on this one and the template's agent settings.
 - A planning tool or MCP prompt that asks a person (3437's elicitation is `new`'s questions).
-- Making `design.ron` required, or part of `cargo shuyi check` without `--design`.
-- The template's game code: the template ships no `design.ron` (the line cap stays).
+- Making the three fields required. The template's `play.ron` names them in a comment only.
 
-**Estimated size:** about 1,400 lines (code 550, tests 500, docs and data 350).
-
-**Split:** past 900 lines, split off the `Script` checks (and their three expectations) into a
-new ticket, keeping `Test` and `Look` items and the AGENTS.md loop here.
+**Estimated size:** about 570 lines (code 170, tests 200, docs and skills 200).
 
 ## Implementation steps
 
-1. Add the format: `crates/cli/src/design.rs` (types, reader and schema), and its entry in
-   `shuyi schema`'s list.
-2. Add `check --design` in `crates/cli/src/contract/check.rs`: the `Test` items through one
-   `cargo test` run, and the `Script` items through `run.rs`'s player with the expectations
-   evaluated on its answer.
-3. Add the MCP `check` tool's `design` field (`crates/cli/src/mcp.rs` gets it from the input
-   schema).
-4. Add `new`'s `next` and its human lines.
-5. Write the template's `AGENTS.md` section, the skill's steps and its worked example, then
-   `cargo shuyi check-skills skills` and `cargo xtask skill-examples`.
-6. Write `docs/formats.md` (the file), `docs/contract.md` (the flag), and the book's chapter 10.
-   Then `run-gates`.
+1. Add the three fields to `PlayFile` and `PlayFile::none`, their lines in `verify_with`'s
+   limits and in `guide`.
+2. Add `Expect::HoldsLike` in `crates/cli/src/expect.rs`.
+3. Add `new`'s `next` and its human lines, and the file list's counts per
+   folder.
+4. Write the template's `AGENTS.md` section, the comment in
+   `templates/shuyi-default/base/play.ron`, the skill's steps and its worked example, then
+   `cargo shuyi check-skills skills`, `cargo xtask skill-examples` and `cargo xtask
+   check-context`. Update `plans.golden`.
+5. Write `docs/contract.md`'s *verify* and the book's chapter 10, the README's sentence, then
+   `run-gates`.
 
 ## Acceptance criteria
 
-- [ ] On a new `grid` game with a `design.ron` holding one `Script` item that holds and one
-      that doesn't, `cargo shuyi check --design` answers `met` and `failing` (with what it
-      saw), and `ok: false`.
-- [ ] A `Look` item is `unchecked` with its words, and never `met`.
-- [ ] An `actions` name the game lacks is an error naming the game's actions.
-- [ ] Without `design.ron`, `check --design` is `ok` with a limit.
-- [ ] `shuyi new`'s answer has `next` with the three paths, in the JSON and the human text.
+- [ ] On a new `grid` game whose `play.ron` has a request, an assumption, one scenario that
+      holds, one that doesn't and one look, `cargo shuyi verify` fails naming the scenario and
+      what it saw, and its `limits` list the look as not checked.
+- [ ] With the failing scenario fixed, `verify` passes and still lists the look.
+- [ ] `verify --guide` prints the request, the assumptions and the looks. A `play.ron` without
+      the fields reads and answers as before.
+- [ ] `HoldsLike` finds an event by its kind and name whatever its frame, fails when none
+      matches, and refuses a second argument that isn't a JSON object.
+- [ ] `shuyi new`'s answer has `next` with the seven steps of the Scope,
+      `cargo fetch` before the first build among them, in the JSON and at the
+      end of the human text, and each command in it is a real one.
+- [ ] The human text counts the files per folder; `--json` lists every path.
 - [ ] The template's `AGENTS.md` has *A request of one line* with the three-tries rule and the
-      finish line, and the skill's worked example passes in `skill-examples`.
+      finish line, `check-context` passes, and the skill's worked example passes in
+      `skill-examples`.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
@@ -141,11 +182,9 @@ new ticket, keeping `Test` and `Look` items and the AGENTS.md loop here.
 
 ## Tests required
 
-- Unit: the reader and each refusal (`deny_unknown_fields`, an empty `items`); each
-  expectation on made-up `run` answers.
-- Integration: `check --design` on a new game in a temp folder, met and failing; the
-  `cargo test` call with two names.
-- Snapshot: the human text of `check --design`.
+- Unit: the fields read and left out; `HoldsLike` on made-up answers; the guide's text.
+- Integration: `verify` on a game in a temp folder with a failing scenario and a look.
+- Snapshot: the human text of `verify` with a look, and of `new`.
 
 ## Completion notes
 

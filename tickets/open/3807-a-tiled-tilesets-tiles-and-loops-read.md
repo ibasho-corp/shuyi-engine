@@ -61,14 +61,14 @@ pin.
 **One reader of a Tiled tileset, and it is this one** (decided in the
 retro of PRs #720–#830, 2026-12-04). Three readers of `.tsx` were
 lined up: the engine's private `corners::tsx` (#734, 561 lines), the
-`tiled` crate that 1124 plans for maps, and the game's own
+`tiled` crate that 1124 planned for maps (since 2026-12-22 it reads
+maps with this reader too), and the game's own
 `parse_tsx` (above). The engine's own reader stays and becomes the
 public one, because:
 
 - `corners` is a feature with no dependency and no `std`
   (`crates/assets/Cargo.toml:74-80`), and the reader keeps to that
-  (`alloc` only). The `tiled` crate needs `std` (1124 plans its feature
-  as `tiled = ["std", "dep:tiled"]`).
+  (`alloc` only).
 - It already reads both of Tiled's corner spellings (older `terrain=`
   and Wang corner sets, tested equal by 2286), and since #734's review
   it moves forward by slicing, so no input stalls it, under a property

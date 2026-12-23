@@ -49,13 +49,18 @@ What 2516 gives this ticket:
 
 - `refs::collecting` records each `Ref<K>` read while a file decodes,
   as a `Reference` with its kind, id, file and line, in read order;
-- its line search finds the id as a whole word in the file's text
-  (neither neighbour a letter, a digit, `_`, `-`, `.` or `/`);
-- `GameTools::assets` hands over the game's `Bundle` and `Formats`;
+- each reference's place: in a RON text, the string value in the text's
+  tree (`shuyi_assets::ron_text::parse`, which skips comments); in JSON,
+  CSV and any other text, a search for the id as a whole word (neither
+  neighbour a letter, a digit, `_`, `-`, `.` or `/`);
+- `GameTools::bake(None)` hands over the game's `Bundle` and `Formats`;
 - each reference can be resolved with its `resolve` function.
 
 So 2516 already knows every place a file is named. This ticket rewrites
 those places.
+
+Amended 2026-12-22 (audit): a reference's place comes from the RON tree,
+so a comment that names the file no longer fails the move.
 
 What exists to build on:
 
@@ -63,9 +68,12 @@ What exists to build on:
   `with_game` (`crates/cli/src/contract/cli.rs` lines 301 and 318);
 - `Op` (`crates/cli/src/contract.rs` line 84), `contract::VERSION`
   (54 on 2026-11-23), and the schemas in `crates/cli/schemas/`;
-- `folder_bundle` (`crates/cli/src/contract/import.rs` line 276), which
+- `folder_bundle` (`crates/cli/src/contract/import.rs` line 718), which
   reads a folder from disk into a `Bundle`;
 - `Layer::owned` (`crates/assets/src/bundle.rs` line 402);
+- `patch`'s way of writing a data file (`write` in
+  `crates/cli/src/contract/patch.rs`): a temporary file beside it, the
+  file's hash checked again, then renamed over it;
 - the MCP server makes a tool of each `Op`: a new op needs its arm in
   `mcp::host::one_off` (`crates/cli/src/mcp/host.rs`) and in
   `mcp::description` (`crates/cli/src/mcp.rs`).
@@ -100,11 +108,15 @@ None.
   - The op runs the game's `check` inside `refs::collecting`, as 2516's
     `shuyi check` does, and keeps each `Reference` whose id names a
     moved file (with or without its extension, as `Ref<K>` allows).
-  - Each such reference's id is replaced in place in its file. The
-    byte span comes from 2516's whole-word search: add
-    `span: Option<Range<usize>>` to `Reference`, filled by the same
-    search that gives `line`, so the two never disagree. Only those
-    bytes change; comments, layout and line endings stay byte for byte.
+  - Each such reference's id is replaced in place in its file, at
+    `Reference`'s byte span. If 2516 shipped only the line, add
+    `span: Option<Range<usize>>` here, filled by the same walk or search
+    that gives `line`, so the two never disagree. Only those bytes
+    change; comments, layout and line endings stay byte for byte. A
+    string keeps its quoting: a raw string stays raw, and a new id is
+    escaped as its string needs.
+  - Each edited file is written as `patch` writes one: share its
+    `write`, don't copy it.
   - An id written without its extension is written without it again,
     unless the move changes the extension.
   - A reference with no file (read outside `Formats`, 2516) or no span
@@ -113,8 +125,8 @@ None.
   id that is not a collected reference:
   - in a Rust string literal under the project's root (skipping
     `target/` and folders whose name starts with `.`);
-  - in any UTF-8 file of the files folder or a target folder (a `.dlg`,
-    the grid of a `.map`, a file read outside the bundle);
+  - in any UTF-8 file of the files folder or a target folder (a comment,
+    a `.dlg`, the grid of a `.map`, a file read outside the bundle);
   - in `shuyi.ron`.
   Each is a warning with its file, line and column.
 - **Checked before anything is kept:**
@@ -131,10 +143,11 @@ None.
   - Otherwise every file is put back as it was (moves undone, edited
     bytes restored from memory), and the answer is an error naming
     the first file that failed.
-  - A mention that 2516's search took for the reference (an id in a
-    comment before the real value) fails this check, so the whole move
-    is undone. The error names that file and line, so the author can
-    change the comment and run the move again.
+  - This is the guard for a wrong place: a plain string equal to the id
+    that isn't a `Ref`, or a mention the whole-word search took for one
+    in a text that isn't RON. The rewrite then misses the reference, the
+    check fails, the move is undone, and the error names that file and
+    line.
   - A reference that is not edited (no file, no span) dangles after
     the move: it fails the check too, and the error names it. So a
     kept move never leaves a collected reference dangling.
@@ -159,10 +172,7 @@ None.
   field break no client, so `contract::VERSION` stays (ADR-0150).
   The MCP arms in `one_off` and `description`.
 - **Public types (ADR-0039):** `MvInput` (an input) and the new output
-  types are `#[non_exhaustive]` with constructors. The new `span`
-  field of 2516's `Reference` is additive if `Reference` is
-  `#[non_exhaustive]`; if 2516 made it exhaustive, write a `Breaking:`
-  line (no released game builds one: 2516 is new).
+  types are `#[non_exhaustive]` with constructors.
 - **Docs:**
   - `docs/formats.md`, its *References* section (2516): moving a file
     with `shuyi mv`, what it rewrites and what it leaves;
@@ -175,6 +185,11 @@ None.
 - **For the game:** nothing changes. The op and its types are new, and
   `Op` is `#[non_exhaustive]` (2086, done). The game's next pin bump
   needs no change.
+
+- **Either order with 4545:** if 4545 is done, the check after a move takes
+  its layer from `folder_layer` (`crates/cli/src/contract/import.rs`), which
+  has no limit on the folder's bytes and leaks no file; if not, use
+  `folder_bundle` as written, and 4545 moves this call.
 
 **Out (do not do):**
 - Ids that survive a rename (GUIDs, `.uid` files, redirectors): ids stay
@@ -207,8 +222,8 @@ rewrites the collected references.
    `target_layer_name`, `layer_of`), `crates/cli/src/contract/check.rs`,
    `contract/import.rs` (`folder_bundle`), `contract/cli.rs` and
    `crates/cli/src/project.rs` (`Config::assets`, `PrivateAssets`).
-2. Add `span` to `Reference`, filled by 2516's search, with a test that
-   the span's text is the id and its line is `line`.
+2. Check that `Reference` has its span and that a test proves the span's
+   text is the id and its line is `line`; add what is missing.
 3. Write the plan: from the bundle and the project, the list of moves
    (file, `.meta`, target copies) and the refusals.
 4. Collect the references under `collecting`, pick those of moved ids,
@@ -234,9 +249,13 @@ rewrites the collected references.
       `assets@playdate/colours/day.ron`.
 - [ ] `shuyi check` passes after the move, and no reference names
       `palettes/day.ron`.
-- [ ] A comment holding `palettes/day.ron` on the line before the value
-      fails the move: every file is as it was, byte for byte, and the
-      error names the table's file and the comment's line.
+- [ ] With a comment holding `palettes/day.ron` on the line before the
+      value, the move succeeds: the value is rewritten, the comment is
+      left as it is and listed in `left` with its line.
+- [ ] A plain string equal to the id, before the `Ref` and not one, fails
+      the move or is left alone: never a kept move that rewrote it.
+- [ ] A raw string and one with an escape are rewritten and keep their
+      quoting.
 - [ ] A Rust file holding `"palettes/day.ron"` is listed by hand with its
       line and column, and is not edited.
 - [ ] `--dry-run` writes nothing, and its answer lists the same moves
@@ -258,8 +277,9 @@ rewrites the collected references.
 ## Tests required
 
 - Unit, `shuyi-assets`: `Reference::span` covers the id's bytes and
-  agrees with `line`, for two references to one id and for an id that
-  is part of a longer word.
+  agrees with `line`, for two references to one id, for an id in a
+  comment above its value, and for one that is part of a longer word
+  (what 2516's tests don't cover already).
 - Unit, `shuyi-cli`: the plan (file, `.meta`, target copies, refusals);
   edits applied from the end keep earlier spans valid; the extension
   rule; the undo restores every byte.
@@ -267,7 +287,7 @@ rewrites the collected references.
   it back gives the original bytes.
 - Integration (`crates/cli/src/contract/mv/tests.rs`): a scratch project
   under `std::env::temp_dir()` and a fake game (`contract/fake.rs`) with
-  `GameTools::assets`, run through the op end to end, with and without
+  `GameTools::bake(None)`, run through the op end to end, with and without
   `--dry-run`, and then `check`.
 
 ## Completion notes

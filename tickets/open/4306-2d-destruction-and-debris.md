@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["1128", "2103", "2160"]
+blocked_by: ["2103", "3262"]
 nick_input: none
 completed:
 ---
@@ -25,6 +25,10 @@ Destruction (in 2D), Fracture (in 2D), Debris, Impact Effects.
 No ticket breaks anything in 2D. A crate that bursts and a wall that
 crumbles are among the first things a platformer or a shooter asks for.
 
+Amended 2026-12-22 (audit): shards are 3262's triangles rather than
+2160's rig meshes, their shape and the area check changed, and physics
+(1128) is an either-order clause, not a blocker.
+
 ## Nick input
 
 None.
@@ -32,14 +36,21 @@ None.
 ## Scope
 
 **In:**
-- `shatter(picture, seed, pieces)`: a sprite's opaque area cut into
-  convex Voronoi shards, each a textured mesh (2160's kind); made at
-  load or by `shuyi bake`, the same from one seed.
-- The shards leave as `shuyi-physics` bodies, or, with no physics
-  module, as 2103 particles that carry a mesh.
+- `shatter(picture, seed, pieces)`: a sprite's rectangle cut into convex
+  Voronoi cells, made at load or by `shuyi bake`, the same from one seed.
+  Each shard is its cell with the sprite's own texels, transparent ones
+  included, drawn as 3262's textured triangles. A cell with no opaque
+  pixel is dropped.
+- The shards leave as 2103 particles: one burst of as many particles as
+  there are shards. The view keeps the shards' meshes in a list, and the
+  skin draws for each particle the shard its `index` picks (a particle's
+  `look` is only an index into the skin's looks, and holds no mesh).
+- **Either order with 1128:** if 1128 is done, the shards can also leave
+  as `shuyi-physics` bodies with convex-hull colliders, under a debris
+  budget where sleeping shards fade and go; if not, nothing to do (1128
+  adds that way out).
 - `Destructible` on a tile layer: a hit removes a tile through a command
   (so the rules, saves and replays see it) and may spawn shards.
-- A debris budget: sleeping shards fade and go.
 
 **Out (do not do):**
 - terrain carved per pixel;
@@ -50,20 +61,21 @@ None.
 
 ## Implementation steps
 
-1. Read 1128, 2103 and 2160 and what they shipped (types, files, ADRs)
-   before writing anything; where a name below differs from the shipped
-   one, the shipped one wins.
+1. Read 2103 and 3262, and 1128 if it is done, and what they shipped
+   (types, files, ADRs) before writing anything; where a name below
+   differs from the shipped one, the shipped one wins.
 2. Write the shatter.
-3. Add the two ways out.
+3. Add the particle way out, and the physics one if 1128 is done.
 4. Add destructible tiles as a command.
 5. Write the docs page.
 
 ## Acceptance criteria
 
-- [ ] The shards' areas sum to the sprite's opaque area within 1
-  percent, and one seed gives the same shards.
+- [ ] Every opaque pixel is in exactly one shard, for a solid, a
+  ring-shaped and an L-shaped sprite, and one seed gives the same shards.
 - [ ] Removing a tile changes the state hash and replays the same.
-- [ ] Shard count never passes the budget.
+- [ ] The live shards never pass their cap: the emitter's `max_alive`,
+  and with 1128 done the debris budget.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).

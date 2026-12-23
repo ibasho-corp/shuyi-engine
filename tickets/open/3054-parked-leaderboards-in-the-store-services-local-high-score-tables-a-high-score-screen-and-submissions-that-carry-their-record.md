@@ -235,8 +235,10 @@ None.
     `crates/ui/src/toy/en.ron`, and 2351 moves them with the rest;
   - **Either order with 2322:** if 2322 is done, it describes itself
     for screen readers (`Screen::describe`); if not, 2322 describes it.
-- **"New best":** on `Submitted { new_best: true }`, `Game` shows 3036's
-  unlock notice with `high_scores.new_best` and the board's name. The
+- **"New best":** on `Submitted { new_best: true }`, `Game` shows the
+  unlock notice (split off 3036 into a parked ticket) with
+  `high_scores.new_best` and the board's name. That ticket has no id yet:
+  when it has one, add it to `blocked_by`. The
   game turns it on with a switch of its own (`Ctx::new_best_notice`, a
   `bool`, off by default), apart from the achievements notice: a Steam
   build turns that one off because Steam's overlay shows achievements,

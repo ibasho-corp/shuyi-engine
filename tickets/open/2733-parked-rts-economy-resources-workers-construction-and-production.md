@@ -31,13 +31,16 @@ It builds on:
   `footprint`, `produces`, `builds` and `gathers`), `RtsCommand`, order
   queues, buckets, spawns and removals;
 - 2708: the spatial grid, for the nearest resource and drop-off;
-- 2709: costs, where buildings mark their cells and bump
-  `map_version`;
+- 2709: costs, where buildings mark their cells and bump the versions
+  of the sectors they touch;
 - 2711: moving to a point and arriving, which workers use.
 
 The simulation stays pure, in `Fx` and integers, with no clock and no
 floats (ADR-0002 §2, ADR-0003 §3). Every step reads the last state and
 writes the next (ADR-0015 §3).
+
+Amended 2026-12-22 (audit): 2709's costs keep a version per sector, not
+one `map_version`.
 
 ## Nick input
 
@@ -98,7 +101,8 @@ None.
   - Progress needs a builder beside it. Several builders add their
     steps (capped by `RtsSettings.max_builders`).
   - The footprint's cells are marked in 2709's costs when it spawns,
-    and freed when it is removed, each bumping `map_version`.
+    and freed when it is removed, each bumping the versions of the
+    sectors it touches (2709).
   - Cancelling (a `Stop` on the building while under construction)
     removes it and refunds `RtsSettings.cancel_refund` percent, rounded
     down.

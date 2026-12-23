@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: todo
-blocked_by: ["3117", "3121", "3124"]
+blocked_by: ["3117", "3121", "3124", "3127"]
 nick_input: none
 completed:
 ---
@@ -27,6 +27,9 @@ Volumetric Fog, Froxel Fog, Height Fog, Exponential Height Fog, God Rays
 3117 has exponential and height fog and a `FogVolume { box, density }`;
 ADR-0011 §7's light shafts are a radial blur from the sun. Neither lets
 a spot light show its cone in mist or a cloud hide the sun.
+
+Amended 2026-12-22 (audit): 3127 is a blocker, since the cloud layer casts
+its cloud shadows.
 
 ## Nick input
 
@@ -52,6 +55,7 @@ None.
 **Estimated size:** about 1,250 lines (code 800, tests 300, docs 150).
 
 **Split:** past 1,000 lines, split off the clouds into a new ticket.
+The edge to 3127 goes with the clouds.
 
 ## Implementation steps
 

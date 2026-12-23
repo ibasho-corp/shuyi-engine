@@ -59,6 +59,18 @@ What exists today: an ADR's header lines (`Extends:`, `Amends:`,
 `docs/decisions.md`'s parts quote Nick in `>` lines; the agent's rules
 follow under `**Rule:**` or `**Rules:**`.
 
+**From 3917 (done):** each rule has an id, `D-YYYY-MM-DD.N`.
+`crates/xtask/src/decisions.rs` parses them (`parse`, a `Rule` with its
+`id`, `line` and the `anchor` of its part), finds the ids in a text
+(`id_refs`) and lists those that exist (`known_ids`). It keeps none of the
+part's `>` lines. Eight ADRs cite ids, and nothing checks those: `id_refs`
+runs over tickets alone (`tickets.rs`). None was found wrong on
+2026-12-22.
+
+Amended 2026-12-22 (audit): the line cites a rule's id, not a heading, so
+the grammar of headings and a second reader of `docs/decisions.md` go; and
+every ADR's ids are checked.
+
 ## Nick input
 
 None. Which of his words a rule rests on is a fact of `docs/decisions.md`;
@@ -70,34 +82,31 @@ can't.
 **In:**
 - **A new ADR header line, `- **Product rule:**`**, beside `Governs:`
   (ADR-0205's lines). Items separated by `;`, each one of:
-  - `*<heading>*: "<Nick's words>"`: `<heading>` is a heading of
-    `docs/decisions.md`, its whole text after `## ` or that text without
-    its leading `YYYY-MM-DD: `; the quote is words of his from that
-    part's `>` lines, never from its **Rule:** or **Rules:**. A `…` in
-    the quote stands for words left out: each piece must appear, in
-    order. Whitespace and line breaks don't count, nor the `>` marks;
-    otherwise the match is exact (case and punctuation), and Nick's own
-    `[...]` is plain text. A heading that two parts share matches either
-    part.
+  - `D-YYYY-MM-DD.N: "<Nick's words>"`: the id names the agent's rule the
+    ADR relies on; the quote is words of his from the `>` lines of the
+    part that holds that rule, never from the rule. A `…` in the quote
+    stands for words left out: each piece must appear, in order.
+    Whitespace and line breaks don't count, nor the `>` marks; otherwise
+    the match is exact (case and punctuation), and Nick's own `[...]` is
+    plain text.
   - `inferred, asked <YYYY-MM-DD>: <the rule, as the ADR states it>`: a
     rule that goes past his words, asked with `ask-nick` and not yet
     answered.
 
-  The line is read in order, never split, since a heading and a quote
-  may both hold `;` and `"` (`docs/decisions.md:733` and `:2913`). An
-  item starts at the line's start, or after `; `, with `*` or
-  `inferred, asked `. Its heading runs to the first `*: "`. Its quote
-  runs from that `"` to the first `"` followed by the line's end, or by
-  `; *` or `; inferred, asked `. An `inferred` rule runs to the same
-  ends.
+  A quote may hold `;` and `"`, so it ends at the first `"` followed by
+  the line's end, `; D-` or `; inferred, asked `. An `inferred` rule runs
+  to the same ends.
 - **`cargo xtask check-docs`** (in `adrs::lint`):
   - fails an ADR numbered from `PRODUCT_RULE_FROM` on (a constant: the
     number of this ticket's own ADR, so older ADRs are left alone) that
     names `decisions.md` below its header lines and has no `Product
     rule:` line. There is no `none` form: an ADR that cites a decision
     cites the words of it that it relies on, even as background;
-  - fails an item whose heading is no heading of `docs/decisions.md`,
-    or whose quote is not in that part's `>` lines, naming the item;
+  - fails an item whose id no rule has, or whose quote is not in the
+    `>` lines of that rule's part, naming the item;
+  - fails any ADR, whatever its number, that names a `D-` id no rule has.
+    An id whose rule a later one revises still passes: an accepted ADR
+    isn't rewritten when a decision changes;
   - fails every `inferred` item, in any ADR: "an inferred product rule
     waits for Nick's answer (ask-nick); once he answers, cite his words".
     So the PR that would build the guard can't merge until he answers.
@@ -128,26 +137,24 @@ can't.
 - Rewriting ADR-0210, ADR-0214 or any accepted ADR (ADR-0001), or adding
   the line to older ADRs.
 - Editing Nick's words or the rules already in `docs/decisions.md`.
-- Ids for the rules: 3917 gives each rule a `D-YYYY-MM-DD.N` id and
-  keeps every heading as it is, so this ticket's heading form works
-  before and after it. Neither waits on the other.
 - Judging by code whether a quote says the rule: the check holds that
   the words are his and where; the comparison is the writer's and the
   review's, made visible by putting the two side by side.
 
-**Estimated size:** about 800 lines (code 200, tests 350, docs and the
+**Estimated size:** about 650 lines (code 150, tests 250, docs and the
 ADR 250).
 
 ## Implementation steps
 
 1. `crates/xtask/src/adrs.rs`: parse the `Product rule` bullet in
    `parse` into a `Vec<ProductRule>` on `Adr`
-   (`Quoted { heading, quote, line }` or `Inferred { asked, rule, line }`),
+   (`Quoted { id, quote, line }` or `Inferred { asked, rule, line }`),
    with its form's errors in `problems`.
-2. A reader of `docs/decisions.md`'s parts: each `## ` heading and the
-   joined text of its `>` lines. Load it in `lint_repo` and pass it to
-   `lint`.
-3. The three checks of the Scope in `lint`, with `PRODUCT_RULE_FROM`.
+2. `crates/xtask/src/decisions.rs`: `parse` keeps the joined text of each
+   part's `>` lines, by the part's `anchor`, which each `Rule` has. Load
+   the decisions in `adrs::lint_repo` and pass them to `lint`.
+3. The four checks of the Scope in `lint`, with `PRODUCT_RULE_FROM`. The
+   ids an ADR names come from `id_refs` over its text.
    "Names `decisions.md` below its header lines" is any line after the
    first `## ` heading that contains `decisions.md`.
 4. The ADR, the template and `docs/adr/README.md`.
@@ -159,11 +166,11 @@ ADR 250).
 - [ ] An ADR at or past `PRODUCT_RULE_FROM` that cites `decisions.md`
       with no `Product rule:` line fails `check-docs`; an older one
       doesn't.
-- [ ] An item quoting "very low friction with our engine process" under
-      *the orchestrator and the studio's mod leave the engine, as Shuyi
-      Crew and Shuyi Studio* passes; one quoting "The engine never waits
-      on them" (a **Rules:** bullet of that part) fails, and so does a
-      heading `docs/decisions.md` doesn't hold.
+- [ ] The item `D-2026-12-03.16: "very low friction with our engine
+      process"` passes; the same id quoting "The engine never waits on
+      them" (the rule itself) fails, and so does an id no rule has.
+- [ ] An ADR older than `PRODUCT_RULE_FROM` whose text names an id no rule
+      has fails, and one naming a rule since revised passes.
 - [ ] A quote with `…` passes when its pieces appear in order in the
       part's `>` lines, and fails when they don't.
 - [ ] An `inferred, asked <date>: …` item fails `check-docs` with the
@@ -178,11 +185,12 @@ ADR 250).
 
 ## Tests required
 
-- Unit (`adrs`): the line's two forms parsed; a bad form; the heading
-  with and without its date; a quote found, a quote taken from a
-  **Rules:** bullet, a quote with `…` in and out of order; the
-  inferred item; two items whose heading holds `;` (line 733's) and
-  whose quote holds `"` and `;`; the trigger before and after `PRODUCT_RULE_FROM`.
+- Unit (`decisions`): a part's `>` lines joined, and two rules of one part
+  giving the same text.
+- Unit (`adrs`): the line's two forms parsed; a bad form; a quote found, a
+  quote taken from the rule, a quote with `…` in and out of order; the
+  inferred item; two items whose quote holds `"` and `;`; an unknown id in
+  an older ADR's text; the trigger before and after `PRODUCT_RULE_FROM`.
 - Integration: `check-docs` over the repository.
 
 ## Completion notes

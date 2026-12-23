@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["3103", "3104"]
+blocked_by: ["3103", "3104", "3111"]
 nick_input: none
 completed:
 ---
@@ -29,8 +29,16 @@ visibility ranges, instancing and streaming
 3343 (parked) skips 2D world items outside the camera and streams a
 map's levels; nothing does it for 3D.
 
-The view stays plain data: the skin culls and picks levels, the rules
-never read the camera, and the snapshot text shows what was drawn.
+The view stays plain data with every draw in it: the painters cull and
+pick levels, the rules never read the camera, and the snapshot text says
+what the camera's pass left out. A view with draws taken out would lose
+more than the camera's picture. 3104 paints its shadow map from the same
+draws, so a tower behind the camera would lose its shadow on the ground in
+view, and a mirrored camera could not show what stands behind the viewer.
+
+Amended 2026-12-22 (audit): culling is per pass and leaves the view whole,
+so shadows and mirrors keep their draws, and a posed mesh is no longer
+culled by its bind pose.
 
 ## Nick input
 
@@ -40,11 +48,29 @@ None.
 
 **In:**
 - **Bounds** (an Fx12 sphere and box) computed per mesh at load and
-  stored with it (and in 3111's pack).
-- **Culling:** the view builder drops draws outside the camera's
-  frustum by an integer test.
+  stored with it (and in 3111's pack). A skinned or morphed draw is never
+  culled by its bind pose alone: its sphere grows by `bounds_pad`, a
+  percentage on the draw, 100 by default (a first value; step 2 tests it).
+- **Culling per pass:** the view keeps every draw. One pure integer
+  function in `shuyi_3d::view`, `visible(view, pass)`, gives the draws,
+  billboards and instances a pass needs, and each painter asks it once
+  per pass:
+  - a camera's pass keeps what touches that camera's frustum;
+  - the directional light's shadow map keeps the casters whose bounds,
+    swept along the light's direction, touch the camera's frustum. A
+    billboard with `casts_shadow` counts as a caster;
+  - `MeshInstances` are tested one instance at a time.
+- **Either order with 3117:** if 3117 is done, spot and point shadows and
+  each cascade get a pass of their own here (what the light's own volume
+  touches); if not, 3117 adds them.
+- **Either order with 3134:** if 3134 is done, its mirrored camera asks
+  `visible` with its own frustum; if not, 3134 does.
+- **Snapshot text:** the draws the camera's pass leaves out are one line
+  per mesh with their count, `culled`, so a large place stays readable.
 - **Levels of detail:** `lods: [(max_distance, mesh)]` on a draw, picked
-  by integer distance.
+  by integer distance to the camera. Every pass of a view uses the
+  camera's level, so a shadow matches its mesh. The last level may have no
+  distance; past a last level that has one, nothing is drawn.
 - **Instancing:** `MeshInstances { mesh, material, transforms }` as one
   draw, painted instanced by 3104 and looped by the raster.
 - **Streaming:** a place split into chunks, each an asset group loaded
@@ -63,14 +89,16 @@ None.
 - 2D culling and level streaming (3343, parked);
 - terrain generation.
 
-**Estimated size:** about 1,400 lines (code 700, tests 450, docs 250).
+**Estimated size:** about 1,500 lines (code 750, tests 500, docs 250).
 
 **Split:** past 1,000 lines, split off streaming into a new ticket.
 
 ## Implementation steps
 
 1. Read 3103, 3104, 3111, ADR-0097 and ADR-0128.
-2. Compute and store bounds; add frustum culling.
+2. Compute and store bounds. Write `visible` with the camera's pass and
+   the shadow pass, and call it in both painters. Sample 3102's arm clip
+   at every key to test the padding.
 3. Add levels of detail and instanced draws in both painters.
 4. Add chunk streaming.
 5. Add budgets; a bench scenario of a 10,000-mesh place per target.
@@ -78,9 +106,17 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A mesh fully outside the frustum is absent from the snapshot text;
-  one partly inside is present.
-- [ ] A draw at a distance past its first level uses its second mesh.
+- [ ] A mesh fully outside the frustum is counted `culled` in the snapshot
+  text and the camera's pass doesn't submit it; one partly inside is
+  drawn.
+- [ ] In the `render` job, with the sun behind a tower that stands behind
+  the camera, the tower's shadow lies on the ground in view, and the
+  picture is pixel-equal to the one with culling off. (The raster paints
+  no shadows yet, so this runs on the GPU painter.)
+- [ ] At every key of the arm fixture's clip, no vertex is outside the
+  draw's padded bounds.
+- [ ] A draw at a distance past its first level uses its second mesh, and
+  one past a last level with a distance is not drawn.
 - [ ] 1,000 instances of one mesh are one draw call on the GPU painter
   (3341's counts).
 - [ ] Walking through a streamed place keeps at most the profile's
@@ -93,7 +129,9 @@ None.
 ## Tests required
 
 - Unit: the frustum test, level picking, hysteresis.
-- Property: culling never drops a draw whose bounds touch the frustum.
+- Property: over random scenes, the camera's pass keeps every draw whose
+  bounds touch the frustum, and the shadow pass keeps every caster whose
+  swept bounds touch it.
 - Snapshot / integration: snapshot text; the bench scenario.
 
 ## Completion notes

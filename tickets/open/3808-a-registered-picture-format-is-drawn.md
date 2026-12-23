@@ -70,6 +70,11 @@ None.
   paints with the game's own formats that `with_importers` gave it,
   through this ticket's constructor; if not, nothing to do there (2558
   does it, by its own clause).
+- **Either order with 3811:** if 3811 is done, `basic_config`
+  (`crates/app/src/lib.rs`) gives `AppConfig` the game's formats through
+  this ticket's hook, and `BasicTools::picture` paints with the same ones,
+  not with those of `with_importers`; if not, nothing to do (3811 does both
+  when it lands).
 - New public items follow ADR-0039 and ADR-0151. Say in the completion
   notes that nothing breaks, or give a `Breaking:` line.
 - `docs/formats.md`'s *Writing a format plugin* says how a game's picture

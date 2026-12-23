@@ -30,8 +30,16 @@ the process, and nothing can catch it. A script reaches one three ways:
 - `Limits::apply` (`limits.rs:55-59`) passes `call_depth` and
   `expression_depth` to Rhai with only `.max(1)`. Both fields are public,
   so a game can set `usize::MAX`, and no ceiling holds on a small stack.
-- Rhai recurses over nested values elsewhere too (`==` on nested arrays,
-  its size checks).
+- Rhai's own functions recurse over nested values while a script runs.
+  `==` and `!=` on a list or a map call themselves for each item
+  (`array_basic.rs:2251-2320`, `map_basic.rs:214-265` of rhai 1.27.0), and
+  `contains` and `index_of` call `==`. `to_string`, `to_debug` and a
+  value inside a backtick string print each item the same way
+  (`string_basic.rs:239-291`). Each level is a call through
+  `call_native_fn_raw`. None of `Limits` stops them: `call_depth` counts
+  script functions only, `expression_depth` is checked when a script
+  compiles, and `list_items` lets a list nest about 1,000 deep. This is
+  read from the code; the depth that overflows isn't measured.
 
 **The counterexample:** under the default `Limits`, a script that
 returns a list nested 1,000 deep, read on a thread with a 2 MB stack,
@@ -42,7 +50,10 @@ main thread both have 1 MB.
 
 2145 (hot-reloaded scripts), 2102 (rules from scripts) and 2156 (ECS
 script systems) all build on this sandbox, and none of them covers stack
-depth. Any player mod reaches this once they ship.
+depth. Any player mod reaches this once they ship. `docs/formats.md`
+(*Untrusted files*) promises that a script never overflows the stack.
+
+Amended 2026-12-22 (audit): comparing and printing nested values are bounded by functions of ours, since no limit of Rhai's covers them.
 
 ## Nick input
 
@@ -56,8 +67,15 @@ None.
   `#[non_exhaustive]`, so the field is additive (ADR-0039).
 - A new `Limit::ValueDepth`, also additive (`Limit` is
   `#[non_exhaustive]`).
+- Our own `==`, `!=`, `to_string` and `to_debug` for lists and maps,
+  registered on the engine in place of Rhai's. They walk a value with an
+  explicit stack, and within `value_depth` they answer as Rhai's do. Past
+  it, a comparison fails with `Limit::ValueDepth`, and printing writes
+  `...` for what lies deeper. Printing can't fail there: in a backtick
+  string Rhai takes any error of `to_string` for a missing function and
+  prints the value itself, recursing (`string_basic.rs:98-105`).
 - `call_depth` and `expression_depth` clamped to a measured ceiling.
-- The two crashing scripts kept as fuzz regressions.
+- The crashing scripts kept as fuzz regressions.
 - **Either order with 2193:** if 2193 is done, its view range check is a
   pre-pass over the view: walk depth in the same pass; if not, write the
   depth walk alone (2193 joins its check to it).
@@ -83,24 +101,42 @@ None.
    `EXPRESSION_DEPTH_CEILING` at about half of each, clamp in
    `Limits::apply` (`.clamp(1, CEILING)`), and write the ceilings in the
    fields' docs.
-4. Set Rhai's own nesting limits that cover `==` and size checks on
-   nested values (`set_max_expr_depths` and the array or map size
-   limits) so a nested value past `value_depth` is refused inside a run
-   too; if Rhai has no such limit, check `depth` on each value a host
-   function receives.
-5. Add the nested-list script and a deep-recursion script under
+4. Reproduce the overflow of `==` and of `to_string` on a list nested
+   1,000 deep, on a 1 MB thread in debug, and note the depth it takes.
+   Then list every function of the four registered packages
+   (`Runtime::new`, `lib.rs:99-102`) that reaches `call_native_fn_raw`,
+   and register ours for those that recurse, with
+   `Engine::register_fn`: a function on the engine is found before a
+   package's. Check that `contains`, `index_of` and backtick strings reach
+   ours. Keep Rhai's answers: in a list, two items of different types are
+   unequal, and two of one type with no `==` are an error.
+   `ScriptError::from_eval` (`error.rs:72`) turns the refusal into
+   `Limit::ValueDepth`.
+5. Building, cloning and dropping a list nested 1,000 deep recurse too,
+   with smaller frames. Test them on the 1 MB thread at the default
+   `list_items`; if they overflow, lower what `list_items` lets nest, and
+   say how in the notes.
+6. Add the nested-list script, a deep-recursion script and one script each
+   for `==` and `to_string` under
    `crates/script/tests/fuzz-regressions/`, replayed by `cargo test`.
 
 ## Acceptance criteria
 
 - [ ] A script returning a list nested `value_depth + 1` deep gives
       `Err` with `Limit::ValueDepth`, on a 1 MB thread in debug.
+- [ ] `let a = []; let b = []; for i in 0..1000 { a = [a]; b = [b]; } a ==
+      b` gives `Err` with `Limit::ValueDepth` on a 1 MB thread in debug,
+      never an abort. So do `!=`, `contains` and `index_of` on such lists,
+      and on lists and maps nested in turn. `to_string`, `to_debug` and a
+      backtick string of them give a text that ends its nesting in `...`.
+- [ ] On values within `value_depth`, our `==` and `to_string` answer as
+      Rhai's do (property test against an engine without ours).
 - [ ] Each depth limit run at its cap and one past it on a 1 MB thread
       in debug gives `Ok` and `Err(Limit)`, never an abort (the guard,
       `AGENTS.md` rule 14).
 - [ ] `Limits { call_depth: usize::MAX, .. }` is clamped to the ceiling,
       tested.
-- [ ] The two crashing scripts are kept fuzz regressions and pass.
+- [ ] The crashing scripts are kept fuzz regressions and pass.
 - [ ] The completion notes have a `Behaviour:` line for the clamp and the
       new refusal, and a `Guard:` line naming the 1 MB tests.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
@@ -112,9 +148,10 @@ None.
 
 - Unit: each limit at its cap and one past, on a 1 MB thread; the
   `usize::MAX` clamp.
-- Property: arbitrary nested lists up to depth 200 either read or fail
-  with `Limit::ValueDepth`.
-- Fuzz: the two kept regressions in `crates/script/tests/fuzz-regressions/`.
+- Property: arbitrary nested lists and maps up to depth 200 either read
+  and compare, or fail with `Limit::ValueDepth`, and always print; ours
+  against Rhai's within the depth.
+- Fuzz: the kept regressions in `crates/script/tests/fuzz-regressions/`.
 
 ## Completion notes
 

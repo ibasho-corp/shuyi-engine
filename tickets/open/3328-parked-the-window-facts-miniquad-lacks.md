@@ -89,7 +89,10 @@ None.
   Wayland restores the last windowed size. Check on both.
 
 **Out (do not do):**
-- The macroquad backend: it keeps 3044's behaviour.
+- The macroquad backend: it keeps 3044's behaviour, but for what 4616
+  adds on Windows: fullscreen on the window's own monitor, and a kept
+  place checked against the monitors that are there (4616 does it). Take
+  its `window/win32.rs` functions over.
 - Several windows, and moving the window from the game: 3355 (parked).
 
 **Estimated size:** about 1,300 lines (code 750, tests 400, docs 150).

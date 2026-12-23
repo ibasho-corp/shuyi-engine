@@ -35,6 +35,9 @@ items are 2746 kind ids, resolved when the def is built, and
 `outcome()` holds the made items. If not, options have no starting
 items and `outcome()` is the sheet and its tags, and 2746 adds both.
 
+Amended 2026-12-22 (audit): `legal_commands` lists a default name so a bot
+can finish, and `Done` is the command that leaves the spending step.
+
 **Who uses it** (ADR-0033 §17's bar for engine work): crawlers (Wizardry's bonus points), tabletop-style RPGs, roguelikes that make a hero before a run, and tactics games that recruit by making units.
 
 **Either order with 2110:** if 2110 is done, the roster's saved form has a version and a migration through it; if not, a version number only, and 2110 adds the migration.
@@ -55,7 +58,7 @@ None.
       (2114), with `reroll: unlimited | count | none`;
     - `Spend`: the rolled points spent on stats within each stat's
       least and most, as long as points remain;
-    - `Name { max_len }`;
+    - `Name { max_len, default }`;
   - an option whose `needs` aren't met is shown greyed (2307's disabled
     rows) and refused;
   - fuzz-style test and golden row.
@@ -63,8 +66,15 @@ None.
   character replays and a bot can do it:
   - commands `Pick(option)`, `Reroll`, `Raise(stat)`, `Lower(stat)`,
     `SetName(String)`, `Back`, `Done`;
+  - `Done` leaves the open `Roll` or `Spend` step, and after the last
+    step finishes the character;
   - `check` refuses an option not met, a raise with no points or past
-    the most, a lower below the start, `Done` before every step is done;
+    the most, a lower below the start, `Done` on an open `Choose` or
+    `Name` step, and `Done` on `Spend` while a point can still be
+    spent;
+  - `legal_commands()`: while the `Name` step is open it lists one
+    `SetName` with the default name from `make.ron`, so a bot can
+    finish. Its doc says other names are accepted and not listed;
   - `outcome()` is the made `Sheet` with its tags and items;
   - rolls come from the seed (the game passes a stream from its
     `SimRng`).

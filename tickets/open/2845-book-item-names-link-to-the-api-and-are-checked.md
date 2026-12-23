@@ -47,11 +47,23 @@ list is checked too.
 
 3413 (done) built an index of the public items from rustdoc's JSON,
 `crates/xtask/src/rustdoc_index.rs`, for its `engine-terms.toml`. This
-ticket reads the same index (below). The `api` job already installs the nightly
-that rustdoc's JSON needs (`api::NIGHTLY`, `nightly-2026-08-16`). It
-only runs when the crates change, though (`changes.yml`'s `crates`), and
-a PR that only edits the book must be checked as well. So the check gets
-its own job.
+ticket reads the same index (below). It needs a nightly
+(`api::NIGHTLY`, `nightly-2026-08-16`), and it must run on a PR that only
+edits the book. The `checks` job of `ci.yml` fits both: it installs that
+nightly already, and it runs when `code` is true, which
+`scripts/ci-changes.sh` sets for `site/content/learn/*`. So the check is a
+step there, not a job, and a ticket-only PR doesn't pay for it. A PR that
+changes the crates builds the index twice, here and in the `api` job.
+
+`/api/` is built with each crate's docs.rs features since 2872
+(`pages.yml`: `--features $(cargo xtask docs-rs --features-flag)`), not
+the default ones. The difference matters: `Harness`, which chapter 8 is
+about, is in `shuyi-platform`'s `harness` feature, which is off by
+default, so an index of the default features would call it unknown.
+
+Amended 2026-12-22 (audit): the index takes the docs.rs features `/api/`
+is built with, and the check is a step of the `checks` job in place of a
+job that ran on every event.
 
 ## Nick input
 
@@ -62,7 +74,9 @@ None.
 **In:**
 - **The index of public items.** For each crate of `site/data/api.toml`,
   rustdoc's JSON on `api::NIGHTLY`, built with the features `/api/` is
-  built with (pages.yml's `cargo doc`: the default features). It reads
+  built with, which are those `api_text::run` already passes
+  (`entry.features.listing_args(features)`). Its loop over the crates
+  becomes a function both commands call. The index holds
   each item's path, kind and members: methods, required trait methods,
   variants, fields, associated constants and types. It follows `pub use`
   (globs too) across the crates, so `shuyi::ui::Screen` and
@@ -114,15 +128,16 @@ None.
   and an `<a>`, in a link to its page. It fails when a link it writes
   points at a file that isn't in `<dir>/api/`. That catches a wrong file
   name rule before readers find it.
-- **CI:** a new job `book-api` in `ci.yml`. It runs on every event, like
-  `site`, installs the nightly as the `api` job does, and runs
-  `cargo xtask book-api --check`. It goes in `ci-result`'s `needs` and
-  in the gates table (`crates/xtask/src/gates.rs`, beside `api`), as
-  `gate("book-api", "book-api", Filter::Always).ci_only("needs a
-  nightly")`.
-- **pages.yml:** the nightly is installed, and `cargo xtask book-api
-  --public site/public --base-url "$BASE_URL"` runs after the step that
-  copies the API docs in and before `cargo xtask llms`.
+- **CI:** a step of the `checks` job in `ci.yml`, `cargo xtask book-api
+  --check`, with `RUSTFLAGS: ""` as the `api` job's index step has.
+  `site/data/book-names.toml` joins the `code` paths of
+  `scripts/ci-changes.sh`. The command gets its row in `COMMANDS`
+  (`crates/xtask/src/workflows/reuse.rs`, `Reads::Code`) and in the gates
+  table (`crates/xtask/src/gates.rs`, beside `docs.rs`), as
+  `gate("book-api", "checks", CODE).ci_only("needs a nightly")`.
+- **pages.yml**, which installs the nightly already: `cargo xtask book-api
+  --public site/public --base-url "$BASE_URL"` runs after the step *Write
+  the API as text* and before `cargo xtask llms`.
 - **The book made true:** every unknown or drifted name the first run
   finds is fixed in the page, or listed in `book-names.toml` if it isn't
   the engine's. The completion notes list the drifts that were fixed.
@@ -135,9 +150,8 @@ None.
   isn't published.
 
 **From 3413 (done):** read the index with `rustdoc_index::build`
-(`crates/xtask/src/rustdoc_index.rs`), giving it the features `/api/` is
-built with (pages.yml's `cargo doc`, the default features: no feature
-argument); `Index::get` finds an item at any public path. The tween row
+(`crates/xtask/src/rustdoc_index.rs`), giving it the features above;
+`Index::get` finds an item at any public path. The tween row
 is fixed in `site/data/engine-terms.toml`, and `cargo xtask api-text
 --check` checks the "none yet" rows' tickets.
 
@@ -145,6 +159,12 @@ is fixed in `site/data/engine-terms.toml`, and `cargo xtask api-text
 - Links in the Markdown twins and `llms.txt` (2808). Agents read the
   API from 3413's plain-text listing.
 - Links from the problem codes (`SH2001`) to their pages.
+- The names in the skill pack (`skills/**/*.md`). `cargo xtask
+  check-imports` already holds the engine paths written there to the
+  preludes and `tools/imports.ron`. That a bare name or a member exists is
+  still unchecked, but the skills use many names of example games, each of
+  which would need a list entry. If this check's list stays short, write
+  the follow-up ticket for them (`write-ticket`).
 - Checking names in code blocks or in snippets. The snippets compile
   in CI already (2802).
 - Making the book's own game's names from its code (`site/snippets/`,
@@ -170,12 +190,13 @@ change the readers as planned, and 3450 moves the change into
 
 ## Implementation steps
 
-1. Read `crates/xtask/src/api.rs` (`NIGHTLY`, how it installs and runs
-   the nightly, `listing`'s features), `crates/xtask/src/llms.rs` (how it
+1. Read `crates/xtask/src/api_text.rs` (`run`'s loop over the crates and
+   the features it passes), `crates/xtask/src/rustdoc_index.rs`,
+   `crates/xtask/src/llms.rs` (how it
    walks Learn with `pulldown-cmark` and skips drafts and shortcodes),
    `crates/xtask/src/book.rs` (the Learn checks' shape and messages),
-   `site/data/api.toml`, the `docs`, `api`, `site` and `ci-result` jobs
-   of `ci.yml`, and `pages.yml`.
+   `site/data/api.toml`, the `checks` and `api` jobs of `ci.yml`, and
+   `pages.yml`.
 2. **The index**, as the clause above says, with tests over a small
    fixture crate's JSON made by the pinned nightly: an item, a
    re-export, a glob, a crate re-exported under a short name (as the
@@ -189,9 +210,9 @@ change the readers as planned, and 3450 moves the change into
    drifts fixed in the pages (the tween row as the clause says).
 5. **The links:** the `--public` mode, its check that each link's file
    exists, and its step in `pages.yml`.
-6. **The `book-api` job**, its `ci-result` need, its gates row and the
-   `run-gates` table row. The command's lines go in `main.rs`'s usage and
-   `match`.
+6. **The `checks` step**, the `code` path, the `reuse.rs` row, the gates
+   row and the `run-gates` table row. The command's lines go in
+   `main.rs`'s usage and `match`.
 7. **Docs** (the `document` skill): `site/README.md`, the docs map's
    book row.
 8. Run the gates, and after the merge, open a chapter of the live site
@@ -209,15 +230,19 @@ change the readers as planned, and 3450 moves the change into
       name.
 - [ ] `shuyi::ui::PlatformFacts`, `shuyi::prelude::UiAction::Up`,
       `Screen::update` and `Tween<i32>` resolve to the page and anchor
-      where each is defined (unit tests over the fixture index).
+      where each is defined (unit tests over the fixture index), and
+      `Harness` in the book resolves to
+      `/api/shuyi_platform/harness/struct.Harness.html`, with no entry in
+      `book-names.toml`.
 - [ ] Appendix A no longer says Shuyi has no tween, and the completion
       notes list every drift the first run found.
 - [ ] In the built site, a chapter's `Tween::new` is a link to
       `/api/shuyi_core/ease/struct.Tween.html#method.new`, a name in a
       code block is not a link, and `--public` fails on a link whose
       file isn't in `api/` (a test over a fixture site).
-- [ ] The `book-api` job runs on a PR that changes only a Learn page,
-      and it is in `ci-result`'s `needs` and in the gates table.
+- [ ] The check runs on a PR that changes only a Learn page or only
+      `site/data/book-names.toml`, not on a ticket-only PR, and it is in
+      the gates table.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] All gates in the `run-gates` skill pass.
 
@@ -230,7 +255,7 @@ change the readers as planned, and 3450 moves the change into
 - Integration: `--public` over a fixture site with a small `api/`
   folder: links written outside `<pre>` and `<a>` only, and the missing
   file failure.
-- CI: the `book-api` job over the real book.
+- CI: the `checks` job's step over the real book.
 
 ## Completion notes
 

@@ -45,6 +45,17 @@ completed:
    and steel; a farming game's seeds and crops for each plant; a
    strategy game's units per faction colour.
 
+The game's `over` lists plain ids (`over: ["iron", "tin", "copper"]`),
+and the fields come from the material rows of another file. A material's
+display text is the text key `material.<id>`, not a field of its row, and
+some placeholders come from a nested `vars` map
+(`crates/rules/src/content/load.rs:202-225`). So the caller gives each
+entry's fields and display text.
+
+Amended 2026-12-22 (audit): an id of an inline list is looked up in
+entries the caller gives, and templated map entries are left to a ticket
+of their own.
+
 ## Nick input
 
 None.
@@ -68,10 +79,18 @@ None.
   with fields, `[(id: "iron", tier: "1"), …]`) or the name of a list
   (`"metals"`) from the lists the format is given. Templates don't nest:
   an `Over` inside a row is an error.
+- **Ids with fields from the caller.** The format may also be given
+  entries by id (made, say, from another table's rows), each with its
+  string fields and, optionally, its display text. A bare id of an inline
+  list takes that entry's. When entries are given, an id that is not
+  there is an error at its line and column; when none are, a bare id has
+  no fields.
 - **Placeholders**, in the row's strings only: `{m}` the entry's id,
-  `{M}` the id with its first letter in capitals, `{m.<field>}` one of
-  the entry's string fields. `{{` and `}}` write a brace. An unknown
-  placeholder or field is an error at its line and column.
+  `{M}` its display text when the caller gives one, else the id with its
+  first letter in capitals, `{m.<field>}` one of the entry's string
+  fields. `{{` and `}}` write a brace. An unknown placeholder or field is
+  an error at its line and column. A filled string is still a string to
+  the typed read.
 - **The expander:** `shuyi_assets::ron_template::expand(file, text,
   lists) -> Result<Expanded, Vec<ContentError>>`, on `ron_text::parse`'s
   tree, before the typed read. `Expanded` holds the text and a map from
@@ -115,11 +134,14 @@ None.
   any per-entry value.
 - Inheritance between rows (a row extending another).
 - Checking ids and references between rows: 3848.
+- A map entry written once over a list (a text map's templated keys): a
+  ticket of its own, filed with `write-ticket` when this one is closed.
 
-**Estimated size:** about 1,000 lines (code 450, tests 400, docs 150).
+**Estimated size:** about 1,100 lines (code 500, tests 450, docs 150).
 
-**Split:** past 900 lines, split off the named lists (`lists` given to
-the format) into a new ticket; inline lists stay here.
+**Split:** past 900 lines, split off what the caller gives the format
+(the named `lists` and the entries by id) into a new ticket; inline lists
+stay here.
 
 ## Implementation steps
 
@@ -136,6 +158,9 @@ the format) into a new ticket; inline lists stay here.
 - [ ] A list holding `Over(["iron", "copper"], (id: "lump_{m}", name: "{M} lump"))` reads as the two rows `lump_iron` / "Iron lump" and `lump_copper` / "Copper lump", in place.
 - [ ] A typed-read error in a copy (a field of the wrong type) is reported at the template's line and column, naming the entry.
 - [ ] `{m.tier}` with an entry that has no `tier` is an error at the placeholder's line and column.
+- [ ] A bare id of an inline list, with entries given, fills `{m.tier}` and
+      `{M}` from its entry; an id with no entry is an error at its line and
+      column.
 - [ ] A file with no `Over` reads exactly as with `Ron` (a test over the engine's own RON fixtures).
 - [ ] A row holding an enum variant (`kind: Ore`) survives the expansion.
 - [ ] The expander never panics on any text (a fuzz-style test).

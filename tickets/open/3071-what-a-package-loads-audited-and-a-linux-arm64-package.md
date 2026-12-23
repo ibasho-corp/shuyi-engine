@@ -36,6 +36,9 @@ PR passed 600 changed lines, so two pieces of its scope moved here
   (its registry, read 2026-10-29), so this package builds in
   `debian:bullseye`, whose glibc (2.31) is the same floor.
 
+Amended 2026-12-22 (audit): a game can name a system library of its own,
+the contract's version stays, and the ticket says where it splits.
+
 ## Nick input
 
 None.
@@ -66,10 +69,26 @@ None.
     `MachOFile`.
   - A library the package itself carries beside the executable passes.
   - A failure refuses the package with a new problem code (the next free
-    `SH30nn`, its row and its page) and names the library and the rule.
+    `SH30nn`, its row and its page) and names the library, the rule and
+    the setting below.
+  - **A library the game itself needs.** The engine's list can't know
+    every one, and without a setting a game that links, say,
+    `libdbus-1.so.3` could be exported only by a new engine release (a
+    plausible case; no game has asked). So `TargetExport`
+    (`crates/cli/src/project.rs`, an entry of `export.targets`) gains
+    `loads: Vec<String>`, empty by default: the libraries of that target
+    the game says its players have, written as the program names them (on
+    macOS the whole path). They are allowed on top of the engine's list,
+    and the report marks each as the game's. It is per target, since a
+    library has another name on each system.
+    - MinGW's runtime DLLs are refused even when listed: no player's
+      Windows has them.
+    - The Linux launcher (3361, below) has no package names for such a
+      library, so it lists the bare name, as it does today for one it
+      doesn't know.
   - `export-report.json` gains `loads` (what each program loads) and,
-    on Linux, `glibc` (the newest version it asks for). The contract's
-    version goes up by one.
+    on Linux, `glibc` (the newest version it asks for). Both are added
+    answer fields, so `contract::VERSION` stays (ADR-0150).
   - `object` is Apache-2.0 OR MIT, both on `deny.toml`'s allow
     list. Use it with `default-features = false` and only the features
     `std`, `read_core`, `elf`, `macho` and `pe` (no `compression`).
@@ -132,15 +151,14 @@ None.
   templates job's plan check (`.github/workflows/ci.yml`, four entries
   today) list it, and `export.yml` maps `linux-arm64` to
   `ubuntu-24.04-arm` already. **Either order with 2504:** if
-  2504 is done, add a commented `linux-arm64` entry (in
-  `debian:bullseye` on `ubuntu-24.04-arm`) that the developer turns on
-  to the new game's CI matrix (`.github/workflows/ci.yml` in the
-  templates' base part); if not, nothing to do (2504 writes it).
+  2504 is done, its `packages.yml` builds `linux-arm64` from the plan with
+  nothing added; if not, nothing to do.
 - **Docs.** `docs/targets/desktop.md` gains the `linux-arm64` package:
   what it runs on (marked untested until someone runs it on a
   Raspberry Pi 5 or an Arm Chromebook, with how to report), and how to
   make it by hand in `debian:bullseye`; and the audit's lists, with
-  what to do when a game's program loads a library the list lacks.
+  what to do when a game's program loads a library the list lacks:
+  ship it beside the program, or name it in `loads`.
   [ADR-0058](../../docs/adr/0058-export-packages-carry-nothing-of-the-build-machine.md)
   §8 already says every exporter passes the audit: no new ADR unless the
   design changes.
@@ -154,6 +172,14 @@ None.
 - The game's identity in the packages (3049) and releases from a tag
   (3050).
 
+**Estimated size:** about 1,000 lines (code 500, tests 350, docs 150).
+**Split:** past 800 lines, split off the `linux-arm64` exporter (its bullet
+in **In**, step 5 and its criterion) into a new ticket blocked by this
+one. The two halves share only the list's `linux-arm64` entry. That PR then
+drops `linux-arm64` from this title, adds the new id to 3339's
+`blocked_by` (it uses both halves), and moves 2504's clause and ADR-0058
+§8's pointer to it.
+
 ## Implementation steps
 
 1. Add `object` to `crates/cli/Cargo.toml` with the features above; run
@@ -161,7 +187,7 @@ None.
 2. Write `crates/cli/export/libraries.ron` and
    `crates/cli/src/export/libraries.rs`: the lists, the reading of PE,
    ELF and Mach-O, and the rules; call it from `desktop::pack` and the
-   macOS packing after the path search.
+   macOS packing after the path search. Add `TargetExport::loads`.
 3. Add the problem code, its row in `contract::codes::TABLE` and its page
    in `crates/cli/errors/`.
 4. Add `loads` and `glibc` to `ExportOutput` (additive: **from 2096
@@ -180,6 +206,9 @@ None.
       `/usr/lib/libSystem.B.dylib`).
 - [ ] A fixture list without one of those libraries refuses the package
       and names the library. A library inside the package passes.
+- [ ] A library outside the list passes when the target's `loads` names
+      it, and the report marks it as the game's; another target's `loads`
+      doesn't help it. `libwinpthread-1.dll` is refused either way (tests).
 - [ ] `libraries.ron` reads (test).
 - [ ] `shuyi export windows` on an example, on Nick's machine, lists only
       Windows' own DLLs and API sets in its report.
@@ -193,7 +222,8 @@ None.
 
 ## Tests required
 
-- Unit: the audit's rules over a fixture list; `libraries.ron` reads;
+- Unit: the audit's rules over a fixture list, and with the game's
+  `loads`; `libraries.ron` reads;
   the report's new fields.
 - Integration: the audit over the test binary itself on Windows, Linux
   and macOS (CI's `test` matrix); the `linux-arm64` export in CI with its

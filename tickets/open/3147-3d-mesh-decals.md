@@ -4,10 +4,10 @@ title: "More 3D decals: mesh decals laid on a surface, and decals that change th
 type: feature
 milestone: "Engine: 3D"
 tier: 2
-model: sonnet-5.6 / gpt-6.1-terra
-effort: medium
+model: opus-5.6 / gpt-6.2-sol
+effort: high
 status: todo
-blocked_by: ["3123"]
+blocked_by: ["3123", "3124"]
 nick_input: none
 completed:
 ---
@@ -26,6 +26,10 @@ Decals, Deferred Decals, Mesh Decals.
 A bullet dent, a wet footprint or a painted road line also changes how
 the surface shines, and a modeller's decal is often a small mesh floated
 over the surface.
+
+Amended 2026-12-22 (audit): 3104 paints forward, so the normal and
+roughness maps must reach the surface before it is lit, which raised the
+model and the effort.
 
 ## Nick input
 
@@ -49,10 +53,13 @@ None.
 
 ## Implementation steps
 
-1. Read 3123 and what they shipped (types, files, ADRs) before writing
-   anything; where a name below differs from the shipped one, the
-   shipped one wins.
-2. Add the two maps.
+1. Read 3123 and 3124's ADR and what they shipped (types, files, ADRs)
+   before writing anything; where a name below differs from the shipped
+   one, the shipped one wins.
+2. Add the two maps. 3104 paints forward, so its colour is already lit:
+   normal and roughness must reach the surface before the lighting,
+   through the surface targets 3124's ADR names or read in the material
+   shader, and in the raster before its lighting.
 3. Add mesh decals and the order.
 4. Extend the decals page.
 
@@ -62,6 +69,8 @@ None.
   only.
 - [ ] A mesh decal 1 mm over a wall shows no z-fighting at 50 m in the
   golden.
+- [ ] A dent decal lit from the left and from the right shows its
+  highlight on opposite sides.
 - [ ] Two overlapping decals paint in their order.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).

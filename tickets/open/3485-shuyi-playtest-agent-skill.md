@@ -61,8 +61,11 @@ None.
      an answer whose `limits` name the thing checked.
   5. **The change loop**: make each candidate change in a new worktree
      (`skills/shuyi-worktrees`), run `verify` (which replays the winning
-     records too when 3477 is done), `monkey` (when 3479 is done) and `playtest --against last
-     --fail-worse` (3481), and merge it back only when all pass.
+     records too when 3477 is done), `monkey` (when 3479 is done) and
+     `playtest --against <report> --fail-worse` (3481), the baseline
+     report written with `--report` in the user's checkout before the
+     worktree is made, never `last`: the history is under `target/`,
+     which a new worktree lacks. Merge it back only when all pass.
      Nothing is reset or deleted in the user's own checkout.
 - A worked example (`example.ron`) on a new grid game, run by
   `check-skills`: a planted bug, the scenario it becomes, the worse
@@ -85,7 +88,7 @@ None.
 
 - [ ] `check-skills` runs the example: the planted bug's scenario fails
       before the fix and passes after; the worse change's
-      `playtest --against last --fail-worse` is not ok.
+      `playtest --against <report> --fail-worse` is not ok.
 - [ ] The skill names only commands `shuyi` has.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).

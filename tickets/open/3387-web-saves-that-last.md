@@ -33,6 +33,9 @@ completed:
 5. **An example from another genre:** a long web roguelite's profile
    and unlocks; a web city builder's large map save.
 
+Amended 2026-12-22 (audit): the store respects 4332's mark for which copy
+of the game owns the saves.
+
 ## Nick input
 
 None.
@@ -72,6 +75,10 @@ None.
   and `shuyi_storage_persisted` are there: keep them and add only the
   setting and `estimate()`; if not, this ticket adds the request, and
   2607 leaves it out.
+- **Either order with 4332:** if 4332 is done, the IndexedDB store checks
+  its mark (which copy of the game owns the saves) before it writes the
+  cache and before each flush, and a copy that lost it writes nothing; if
+  not, nothing to do (4332 adds the check to the store it finds).
 
 - **Settled by the cold read:**
   - A value larger than 1 MB, or a quota error, moves the store to IndexedDB; the limit is a constant in `storage.js`.

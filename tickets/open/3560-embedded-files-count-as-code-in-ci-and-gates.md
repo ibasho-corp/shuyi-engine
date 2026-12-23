@@ -1,6 +1,6 @@
 ---
 id: "3560"
-title: Every file a crate builds in counts as code, in CI's path filter and in the local gates, and each local gate runs its CI job's steps
+title: Each local gate and its CI job run the same commands, and the last embedded file CI calls website-only counts as code
 type: infra
 milestone: After MVP
 tier: 2
@@ -12,73 +12,67 @@ nick_input: none
 completed:
 ---
 
-# 3560 — Every file a crate builds in counts as code, in CI's path filter and in the local gates, and each local gate runs its CI job's steps
+# 3560 — Each local gate and its CI job run the same commands, and the last embedded file CI calls website-only counts as code
 
 ## Context
 
-The retro of engine PRs #489–#680 (2026-11-28) found three places where
-what CI and the local gates run is a hand-kept list that has drifted
-from what the code reads. Each was checked again at `b5f697ce`:
+The retro of engine PRs #489–#680 (2026-11-28) found that what CI and the
+local gates run is a hand-kept list that drifts from what the code reads.
+Since then 4236 and 3991 (done) moved the path rules to `ci_classify` in
+`scripts/ci-changes.sh`, and 4236 added the guard
+`the_paths_the_crates_name_are_code` (`crates/xtask/src/ci_reuse.rs:788`).
+It reads each path in a string literal of every crate but xtask, and of the
+examples, so it covers `include_str!`, `include_bytes!` and `build.rs`'s
+`.dir("…")`. Three gaps are left, read from the code on 2026-12-22:
 
-- **CI's path filter misses files `shuyi-cli` compiles in.**
-  `.github/workflows/changes.yml`'s classifier (the `classify` step,
-  lines 104–116) sends a path to `code` only through the arm at line
-  112, or the catch-all at 115. A path under `site/` that the arm
-  doesn't name is `site: …` (website-only), and `*.md` is `docs: …`. Yet:
-  - `crates/cli/src/contract/docs.rs:159` is
-    `include_str!("../../../../site/data/how-do-i.toml")`;
-  - `crates/cli/src/contract/docs/corpus.rs:165` is
-    `include_str!("../../../../../site/data/engine-terms.toml")`;
-  - `crates/cli/build.rs:53-56` embeds `site/content/learn/` (less
-    `book/guides/**` and `errors/**`) through `shuyi_embed`, which
-    `corpus.rs:24` reads as the `docs` operation's Learn pages. Those
-    pages are `.md`, so they class as docs, and the rest of the folder
-    as site;
-  - `crates/cli/src/notices/tests.rs:316` reads `THIRD_PARTY_ASSETS.md`
-    (a test, classed as docs).
-
-  So a pull request that changes only one of these runs no `clippy` and
-  no `test` of `shuyi-cli`, though the `docs` operation's answers (and
-  their tests) change. `site/data/engine-terms.toml` is in the `crates`
-  arm (line 106, for the `api` job, ticket 3413), but not in `code`.
-  Nothing checks the arm against what the crates embed. The local gates
-  read the same classifier at run time (`gates::classify`,
-  `crates/xtask/src/gates.rs:585`), so they miss the same files.
+- **One embedded file isn't `code`.**
+  `crates/cli/src/contract/docs/corpus.rs` compiles in
+  `site/data/engine-terms.toml`. The `crates` arm names it (for the `api`
+  job, ticket 3413), and the `code` arm doesn't. So a pull request that
+  changes only that file runs no `clippy` and no `test`. The guard misses
+  it, because its `is_code` (`ci_reuse.rs:677`) accepts any output that is
+  true.
 - **The local rule for the gates that build games misses two root
-  files.** `builds_a_game` (`gates.rs:229`) reads `GAME_FOLDERS` and
-  `GAME_FILES` (`gates.rs:192-203`, ticket 3501). Neither names the
-  root's `clippy.toml` or `rustfmt.toml`. The tutorial's steps
-  (`site/tutorial/NN-*/`) have neither file of their own
-  (`git ls-files` finds only the root's and the template's), so
-  `cargo fmt` and Clippy in a step, and in its copies under
-  `target/exercises/<step>/` (`crates/xtask/src/exercises.rs:8`),
-  read the root's. A change to either runs no `exercises` or
-  `tutorial-tries` gate locally. CI runs them on every code diff, so
-  only the local run misses it.
-- **A local gate's steps drift from its CI job's.** #616 (ticket 3540)
-  found that the local `site` gate lacked the copy scripts that CI's
-  `site` job runs before `zola check`, and added
-  `the_site_gate_runs_every_copy_script_before_zola_check`
-  (`gates.rs:1145`). That test covers one gate and one kind of step.
-  `gates.rs` already ties each `ci.yml` job to a gate by name and its
-  `if:` to an output of `changes.yml` (`gates.rs:1619`), but not a
-  gate's steps to its job's `run:` lines.
+  files.** `GAME_FILES` (`gates.rs:276`, ticket 3501) names neither the
+  root's `clippy.toml` nor `rustfmt.toml`. The tutorial's steps have
+  neither of their own, so `cargo fmt` and Clippy in a step read the
+  root's. CI runs those jobs on every code diff, so only the local run
+  misses the change.
+- **A gate's steps drift from its CI job's.**
+  `every_ci_job_is_a_gate_with_its_filter` compares job names and filters,
+  never commands. #616 (ticket 3540) fixed one such drift in the `site`
+  gate. Today:
+  - the gate `no bpy` names the job `tickets`, as `no_bpy.rs`'s module doc
+    and the `run-gates` skill do, and `ci.yml` has no `check-bpy` step. The
+    rule still holds in CI, through the unit test
+    `no_bpy::tests::this_repository_passes` in `xtask-tests`. What is wrong
+    is the job's name, and that nothing would notice the test going;
+  - `wasm` runs Clippy with `--features capture` where CI has
+    `capture,link` (`gates.rs:619`, `ci.yml:399`), and no `cargo shuyi
+    verify` (`ci.yml:393`);
+  - `site` lacks `zola check --drafts`, `cargo xtask llms`
+    (`ci.yml:2497`), `node site/tests/ron-paint.mjs` and `node
+    site/tests/search.mjs`;
+  - both `templates` gates lack `cargo shuyi verify` and `doctor`;
+  - `modules` lacks the build of each feature alone and the outside module;
+  - no gate runs `template-lines --check`, `check-targets`,
+    `charter --check` or `ticket-commands --check`.
+
+The `tickets` job has run its xtask steps as `cargo xtask-process` since
+3963, so a match on `cargo xtask ` with a space finds none of them.
 
 Nick's decision of 2026-11-28 (no required checks on `main` day to day)
 makes a missed job on a pull request matter more: nothing re-checks it
 before the release.
 
-**From 4236 and 3991 (done):** the path rules live in `ci_classify` in
-`scripts/ci-changes.sh`, and its `code` arm already names
-`site/content/learn/`, `site/data/how-do-i.toml` and
-`THIRD_PARTY_ASSETS.md`. Of the files above, only
-`site/data/engine-terms.toml` still isn't `code`. Read `changes.yml`
-above as that script: the workflow only declares the outputs.
-
 The first release no longer waits for this ticket: Nick dropped the
 process blockers and the cookbook from it on 2026-12-16
 ([`decisions.md`](../../docs/decisions.md), D-2026-12-16.4). It stays
 open, `After MVP`.
+
+Amended 2026-12-22 (audit): the scanner of embedded files is dropped, as
+4236's guard does it, and the test of steps goes both ways over every
+`cargo`, `bash`, `node` and `zola` command.
 
 ## Nick input
 
@@ -87,119 +81,97 @@ None.
 ## Scope
 
 **In:**
-- `ci_classify`'s `code` arm (`scripts/ci-changes.sh`) names
-  `site/data/engine-terms.toml`, and keeps it in `crates`. The header
-  comment says why (files a crate compiles in).
-- A test in `crates/xtask` that lists every file a crate compiles in
-  and fails when `ci_classify` would not class it as `code`:
-  - each `include_str!` and `include_bytes!` with a literal path in a
-    `.rs` file under `crates/`, resolved against that file's folder;
-  - each `shuyi_embed::Table::new(…).dir("…")` in a `build.rs`,
-    resolved against its crate's folder, as a folder (any path under
-    it, less its `.skip(…)` globs, must class as `code`; check one file
-    of each kind the folder holds, as the tracked files under it).
-  A path that escapes the repository, or one inside `crates/` itself,
-  needs no arm (the catch-all and `crates/*` hold it); the test still
-  runs them through the classifier.
+- `site/data/engine-terms.toml` joins `ci_classify`'s `code` arm and stays
+  in `crates`. `is_code` reads the `code` output alone, so 4236's guard
+  fails on the next file of this kind.
 - `GAME_FILES` gains `clippy.toml` and `rustfmt.toml`, and the
   `game_inputs!` text says so.
-- A test that ties each gate that runs locally to its `ci.yml` job: every
-  `run:` step of the job that is a `bash <path>.sh` or a `cargo xtask
-  <command>` is among the gate's `steps`, in the same order, unless a
-  list in the test names it with a reason (setup, an install, an upload,
-  a step CI alone can run). The site gate's test of #616 then becomes a
-  case of it, or is kept beside it.
+- `ci.yml`'s `tickets` job gets the step `cargo xtask-process check-bpy`,
+  beside `check-siblings` (the light build has the command).
+- A test that ties each CI job to the gates that name it and aren't
+  `ci_only`, both ways:
+  - each cargo command (`build`, `check`, `clippy`, `test`, `fmt`,
+    `shuyi`, `xtask`, and `xtask-process`, read as `xtask`) and each
+    `bash <path>.sh`, `node` and `zola` line of the job's `run:` lines
+    is a step of one of its gates;
+  - each such step of those gates is in the job.
+
+  A list in the test names each exception with its reason (setup, an
+  install, an upload, nextest in CI for `cargo test` here (ADR-0206), a
+  step only a runner can do).
+- Each drift above is fixed in the gate, or listed with its reason.
+- **Either order with 4284:** if 4284 is done, a job's `cargo xtask gates
+  --only <gate>` counts as all of that gate's steps, in order; if not,
+  4284 teaches the test that.
 
 **Out (do not do):**
-- A narrower output that runs only `shuyi-cli`'s jobs for
-  these files. They join `code`; if the extra full runs cost too much,
-  3508's budget shows it first.
-- Holding `builds_a_game` to every embedded folder. The five gates
-  that build games (ticket 3501) need a game's inputs, and a Learn page
-  or `site/data` changes the `docs` operation's answers, not whether a
-  game builds; CI's `code` covers them.
-- Changing what any gate or job runs, other than the steps the new
-  test finds missing (each one found is added to the local gate, or
-  listed with its reason).
-- The `crates` output (the `api` job's filter).
+- Running the gates from `ci.yml`'s own lines. The jobs use containers,
+  matrices, `jq` and a `RUSTFLAGS` that rebuilds every dependency.
+- A list of every embedded file with the line that embeds it (3970 does
+  it).
+- A narrower output that runs only `shuyi-cli`'s jobs for these files.
+- Holding `builds_a_game` to every embedded folder: a Learn page changes
+  the `docs` operation's answers, not whether a game builds.
+- `check-context --game`: the local `cargo xtask check-context` counts
+  those rows already.
 
-**Estimated size:** about 800 lines (code 150, tests 500, docs 150).
+**Estimated size:** about 400 lines (code 130, tests 230, docs 40), an
+estimate from the steps.
 
 ## Implementation steps
 
-1. `scripts/ci-changes.sh`: `site/data/engine-terms.toml` sets `code` too.
-   Add a paragraph to the header comment: "`code` holds every file a
-   crate compiles in (`include_str!`, `include_bytes!`, the `shuyi_embed`
-   tables of a `build.rs`), checked by `embedded_files_class_as_code`."
-2. Add `crates/xtask/src/embeds.rs`, `pub(crate) fn embedded(root:
-   &Path) -> Result<Vec<Embedded>, String>`: walk the tracked `.rs`
-   files under `crates/` (`git ls-files`, as `paths.rs` does), find each
-   `include_str!("…")` and `include_bytes!("…")` with a literal string
-   (skip one built with `concat!` or `format!`, such as
-   `crates/xtask/src/guides.rs:53`'s doc text: only literals in code, not
-   in `//` or `///` lines), and each `.dir("…")` after a
-   `shuyi_embed::Table::new` in a `build.rs`, with its `.skip("…")`
-   globs. Resolve each against its file's or crate's folder and make it
-   relative to the root with `/` separators.
-3. In `gates.rs`'s tests, `embedded_files_class_as_code`: for each
-   embedded file, and for each tracked file under an embedded folder not
-   matched by its skips, `ci_classify` gives `code=true` (through
-   whatever `gates.rs` runs it with today). The failure lists every path
-   with the file and line that embeds it, and says to add it to the `code`
-   arm of `scripts/ci-changes.sh`.
-4. `gates.rs`: `GAME_FILES` gains `"clippy.toml"` and `"rustfmt.toml"`
-   (the array's length becomes 8), and `game_inputs!` names "the root's
-   clippy.toml and rustfmt.toml". Add both to the existing table test of
-   `builds_a_game`.
-5. Parse `ci.yml`'s jobs' steps: a `ci_steps(ci_yml) -> BTreeMap<String,
-   Vec<String>>` beside `ci_jobs` (`gates.rs:688`), each job's `run:`
-   lines, a multi-line `run: |` split into its lines.
-6. The test `each_local_gate_runs_its_jobs_steps`: for each gate in
-   `GATES` that is not `ci_only`, take its job's run lines that start
-   with `bash ` and end in `.sh`, or start with `cargo xtask `. Each must
-   be in the gate's `steps` (the same command, flags allowed to differ
-   only where a list in the test says why, as `--site site`), and those
-   found must be in the job's order. A constant `CI_ONLY_STEPS: &[(job,
-   step, why)]` lists the rest. Run it, and fix each gate it fails by
-   adding the step, or list it with its reason; write each in the
-   completion notes.
-7. `run-gates` skill, *What runs where*: one line that the path filter
-   and the gates' steps are tested against what the crates embed and
-   what CI runs (this ticket). Run `pwsh -File
-   scripts/sync-agent-skills.ps1 -Check`.
+1. `scripts/ci-changes.sh`: add `site/data/engine-terms.toml` to the
+   `code` arm and its comment.
+2. `ci_reuse.rs`: `is_code` returns the `code` output. That file was the
+   one path only the `crates` rule read, so the `d` commit of `History`
+   and `a_path_only_the_crates_rule_reads_ends_the_walk` now test what
+   `a_code_change_reuses_nothing_and_supersedes_every_run_going` does:
+   remove both, or give the test another output's path if one is left.
+3. `gates.rs`: add the two names to `GAME_FILES` and `game_inputs!`, and
+   to the table test of `builds_a_game`.
+4. `ci.yml`: the `check-bpy` step.
+5. Parse each job's `run:` lines beside `ci_jobs`, a `run: |` split into
+   its lines with `\` continuations joined. From each line take its
+   command: without `(cd … &&`, `NAME=value` words, redirects and the
+   closing `)`. `cargo xtask-process` reads as `cargo xtask`.
+6. The test `each_gate_and_its_job_run_the_same_commands`. Several gates
+   share one job, so compare the job with the union of its gates' steps.
+   For `xtask` and `shuyi`, compare the command's name and not its flags
+   (`--base HEAD^1`, `--summary`); for the rest, compare the whole line.
+   No order: the site gate's own test keeps that. The failure names the
+   job, the gate and the command.
+7. Run it. Fix each gate it fails, or list the exception; write each in
+   the completion notes.
+8. `run-gates` skill: the features of the `wasm` Clippy line where it
+   quotes them, and one line that a test holds the gates to CI's steps.
+   Run `pwsh -File scripts/sync-agent-skills.ps1 -Check`.
 
 ## Acceptance criteria
 
-- [ ] A pull request that changes only `site/data/how-do-i.toml`,
-      `site/data/engine-terms.toml`, a page under `site/content/learn/`
-      or `THIRD_PARTY_ASSETS.md` classes as `code` (a test of
-      `classify` over each, and the `detect` job's log on this PR shows
-      the arm).
-- [ ] `embedded_files_class_as_code` passes, and fails when
-      `site/data/engine-terms.toml` is taken out of the arm (checked by hand, in the notes), and
-      on a fixture `include_str!` of a `site/` file no arm names.
-- [ ] A string inside a `//` comment or a doc comment is not read as an
-      embed (a fixture).
+- [ ] A diff of only `site/data/engine-terms.toml` classes as `code` (a
+      test), and `the_paths_the_crates_name_are_code` fails with it taken
+      out of the `code` arm (a test, as
+      `the_guard_fails_a_page_the_classifier_calls_site` does).
 - [ ] `builds_a_game("clippy.toml")` and `builds_a_game("rustfmt.toml")`
       are true; `builds_a_game("site/rustfmt.toml")` is false.
-- [ ] `each_local_gate_runs_its_jobs_steps` passes; taking
-      `bash site/copy-shots.sh` out of the `site` gate fails it, naming
-      the job and the step.
-- [ ] Each step the test found missing is added or listed with a reason
-      in the completion notes.
+- [ ] `each_gate_and_its_job_run_the_same_commands` passes on the
+      repository. On a fixture it fails, naming the job and the command,
+      for each of: a job's step in no gate, a gate's step not in its job,
+      and a Clippy line whose features differ.
+- [ ] Taking `check-bpy` out of `ci.yml` fails it, naming the gate.
+- [ ] Each drift the Context lists is fixed, or listed with a reason in
+      the test and the completion notes.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
-- Unit (`embeds.rs`): literals found in code, skipped in comments and in
-  `concat!`; a `build.rs` table's folder and its skips; paths made
-  relative with `/`.
-- Unit (`gates.rs`): `embedded_files_class_as_code` over the repository;
-  `classify` of each new arm's paths; `builds_a_game` of the two root
-  files; `each_local_gate_runs_its_jobs_steps` over the repository and
-  over a small fixture `ci.yml` with a step missing from a gate.
+- Unit (`ci_reuse.rs`): the guard with the new path taken out.
+- Unit (`gates.rs`): `builds_a_game` of the root files; the commands read
+  from a `run:` line (a loop's `(cd … && cargo shuyi check)`, a
+  continuation, a redirect, `xtask-process`); the test of step 6 over the
+  repository and a fixture `ci.yml`.
 
 ## Completion notes
 

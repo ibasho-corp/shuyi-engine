@@ -29,6 +29,9 @@ Shuyi's `skills/shuyi-worktrees/SKILL.md` gives each agent its own worktree and 
 build (`seed-target`). It says nothing about who edits what, and nothing stops two agents
 editing the same file. The template's `scripts/git-hooks/` holds only `post-checkout`.
 
+Amended 2026-12-22 (audit): the reviewer runs `cargo shuyi verify`, as
+3488 builds no `check --design`.
+
 ## Nick input
 
 None.
@@ -43,8 +46,8 @@ None.
     `files/<kind>`;
   - one worktree per agent (`shuyi-worktrees`);
   - the order to merge in: the rules first, then the screens, then the data;
-  - a reviewer agent that only runs `cargo shuyi check --design` (3488, if done) and the
-    gates, and writes findings, never code.
+  - a reviewer agent that only runs `cargo shuyi verify` and the gates, and
+    writes findings, never code.
 - **The territory:**
   - A worktree's untracked `.shuyi-turf` file lists the globs it may change.
   - `cargo shuyi turf <glob>…` writes it, and adds it to `.git/info/exclude`.
@@ -57,9 +60,10 @@ None.
     data files; if not, nothing to do (3491 adds its section to `shuyi-worktrees`, and the
     next change to this skill links it).
 - **The reviewer:**
-  - **Either order with 3488:** if 3488 is done, the reviewer runs `check --design`; if
-    not, it runs the gates only, and 3488's PR adds `check --design` to this skill's
-    reviewer step.
+  - **Either order with 3488:** if 3488 is done, the reviewer also reads
+    the request, the assumptions and the looks from `cargo shuyi verify
+    --guide`; if not, nothing to do (3488 adds that to this skill's
+    reviewer step).
 
 **Out (do not do):**
 - A blackboard service, a server or a lock file shared across machines.

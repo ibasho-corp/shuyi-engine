@@ -29,6 +29,9 @@ and decals that project an image onto meshes for marks, footprints and
 signs (`crates/bevy_pbr/src/decal`; `examples/3d/decal.rs`,
 `clustered_decals.rs`).
 
+Amended 2026-12-22 (audit): a light can run a game's material function too,
+and `Decal` may grow.
+
 ## Nick input
 
 None.
@@ -45,7 +48,13 @@ None.
 - **Decals:** `Decal { image, box: FxTransform, order }` in the 3D view
   as plain data, projected onto depth in integers by the raster as the
   reference and by a box pass on the GPU, capped per target and counted
-  in `limits`. Rules keep marks as state; the view builds decals.
+  in `limits`. Rules keep marks as state; the view builds decals. `Decal`
+  is `#[non_exhaustive]` with a `new` (ADR-0039), so 3147's maps are
+  additive.
+- **A light function:** the same material function on a light, given the
+  light's direction and time, set in a field this ticket adds to the light.
+  Only the GPU painter runs it; the raster draws the plain light and lists
+  it in `limits`.
 
 **Out (do not do):**
 - follow-ups written on 2026-12-20 for what the lines below leave out
@@ -55,7 +64,10 @@ None.
 - vertex shaders and compute;
 - clustered decals with normal and roughness maps.
 
-**Estimated size:** about 1,000 lines (code 500, tests 300, docs 200).
+**Estimated size:** about 1,200 lines (code 600, tests 370, docs 230).
+
+**Split:** past 1,000 lines, split off the light function (the third bullet)
+into a new ticket.
 
 ## Implementation steps
 
@@ -71,6 +83,8 @@ None.
   fallback and appears in `limits`.
 - [ ] A decal on a floor appears in both painters' pictures, matching
   within the measured tolerance.
+- [ ] A light function changes a light over time in the GPU painter's
+  picture; the raster draws the plain light and lists it in `limits`.
 - [ ] An edited shader reloads in a running debug build.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).

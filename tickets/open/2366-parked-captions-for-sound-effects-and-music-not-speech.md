@@ -257,9 +257,6 @@ None.
     `new` leaves `caption` at `None`. **From 2084 (done):** so is
     `MusicCue`, with `MusicCue::new`, which leaves `caption` at `None`
     too.
-  - **2218:** if it is done, its `AudioManifestRon` writer writes
-    `caption` only when it is `Some`, in the implicit-`Some` form, and
-    its round trip covers a captioned cue. If not, 2218 does it.
 - **What changes for the game:**
   - `SoundCue` and `MusicCue` gain a public field. `SoundCue`'s breaks
     no game: it is `#[non_exhaustive]` since 2024, and the game moves
@@ -272,6 +269,9 @@ None.
   - `pack::VERSION` goes up, so a baked pack is baked again.
   - The game's PR that moves the pin follows this one. Whether the game
     captions any cue is the game's choice.
+- **Either order with 2218:** if 2218 is done, its `--print` answers
+  `caption` as the audio manifest writes it, so this ticket writes no
+  writer for it; if not, nothing to do (2218 prints the file's own text).
 
 **Out (do not do):**
 - speech: voice lines are already text in the text box, and the visual
@@ -299,7 +299,7 @@ None.
    `crates/ui/src/game.rs`, `crates/ui/src/ctx.rs`, `settings.rs`,
    `screens/options.rs`, `toy.rs`, `crates/ui/tests/it/audio.rs` (the
    toy's `Beeper` Harness), and hello-grid's `sound.rs`, `screens.rs`,
-   `screens/stage.rs`, `settings.rs` and `lib.rs`. Read 2218,
+   `screens/stage.rs`, `settings.rs` and `lib.rs`. Read
    2322, 2323, 2340, 2342, 2344, 2345, 2351 and 2225, and note which are
    done.
 2. Add the `caption` field, the implicit-`Some` read and the `cc.` rule

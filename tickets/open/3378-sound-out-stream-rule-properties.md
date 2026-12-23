@@ -48,6 +48,13 @@ None.
 - The existing hand-timed tests kept as fixed cases.
 - Naming the proptests in `tools/platform-facts.ron` next to the
   examples it lists.
+- **Either order with 4179:** if 4179 is done, model its rules as they are:
+  `GivenUp` (a try 5 s after the device was given up, then doubling, at most
+  one a minute; a first stall gives it up again) and `Retry`'s back-off (100
+  ms for 5 s, then doubling to 900 ms once a stream has played, 30 s when
+  none has), and hold that no schedule of refusals and stalls tries more
+  than 60 streams in the first minute or 180 in the first hour when none
+  ever opened; if not, nothing to do (4179 adds its rules to these tests).
 
 **Out (do not do):**
 - Changing a rule the properties don't fail.

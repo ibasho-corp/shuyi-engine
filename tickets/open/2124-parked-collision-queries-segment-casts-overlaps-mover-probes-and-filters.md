@@ -39,9 +39,10 @@ them can ask a 2D world a question without moving anything:
   normal. Defold: ray casts against its collision objects.
 
 What Shuyi has today (checked in `crates/core/src/`): no collision code
-at all. There is no `collide` module and no `Fx`. There is `grid.rs`
-with `Pos` and `Dir` (`Right`, `Down`, `Left`, `Up`; `y` grows down),
-which this ticket reuses.
+at all. There is no `collide` module. 2139 (done) brought `Fx` with
+`Fx::sqrt`, `FxVec2` and `FxRect` (`shuyi_core::fx`), and `grid.rs` has
+`Pos` and `Dir` (`Right`, `Down`, `Left`, `Up`; `y` grows down). This
+ticket reuses them.
 
 What is planned:
 
@@ -85,10 +86,13 @@ fixed-point ray cast, which works against the end goal (Nick,
   agree. "Is there ground below" is a `probe_y` of one pixel down.
 - A hit reports where it is along the segment as a fraction, plus the
   point and an axis normal, not a Euclidean distance. That needs no
-  square root (`Fx::sqrt` is 2701's or 2106's).
+  square root.
 
 It is about 600 changed lines without fixtures and snapshots: roughly
 350 in `query.rs` with its docs and the probes, and 250 of tests.
+
+Amended 2026-12-22 (audit): the fixed-point types are 2139's (done), and
+the rectangle and point queries take `FxRect`'s rules.
 
 ## Nick input
 
@@ -123,8 +127,10 @@ None.
       first solid the segment enters;
     - `cast_all(from, to, filter, out: &mut Vec<Hit>)`: every solid it
       enters, in order (a shot that goes through);
-    - `at_point(point: FxVec2, filter, out: &mut Vec<Target>)`;
-    - `overlap_rect(rect: Aabb, filter, out: &mut Vec<Target>)`;
+    - `at_point(point: FxVec2, filter, out: &mut Vec<Target>)`, by
+      `FxRect::contains`;
+    - `overlap_rect(rect: FxRect, filter, out: &mut Vec<Target>)`, by
+      `FxRect::overlaps`;
     - `overlap_circle(center: FxVec2, radius: Fx, filter, out: &mut
       Vec<Target>)`. A circle is a shape to ask with only, never a body.
 
@@ -164,7 +170,8 @@ None.
   - **Overlaps** need the interiors to overlap (`a.min < b.max &&
     b.min < a.max` on both axes). A circle overlaps a box when the
     squared distance from its centre to the box's closest point is less
-    than `radius²`, computed in `i128`.
+    than `radius²`, computed in `i128`. A box with a zero or negative
+    size is empty and overlaps nothing, as `FxRect` has it.
   - **Off the map.** Tiles off the map count as 1122's `TileCollision`
     counts them for movers. Boxes are found wherever 1122's broad phase
     keeps them, including any it keeps outside its cells.
@@ -260,7 +267,7 @@ None.
 
 1. Read 1122's `shuyi_core::collide` (the names of the broad phase and
    the box id, its tile size, its rule for tiles off the map, and
-   `CollisionLayers`), 1119's `shuyi_core::fx`, `crates/core/src/grid.rs`
+   `CollisionLayers`), 2139's `shuyi_core::fx`, `crates/core/src/grid.rs`
    (`Pos`, `Dir`) and the module docs of `crates/core/src/path.rs`. If
    `CollisionLayers`, box ids or the per-cell listing are missing, stop
    as the Scope says.

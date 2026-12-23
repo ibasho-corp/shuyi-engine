@@ -16,6 +16,8 @@ completed:
 
 > **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): accessibility moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
+It can't start before Nick unparks 3326 (`D-2026-11-28.29`).
+
 ## Context
 
 2322 builds an `AccessTree` from the engine's views and hands an
@@ -57,12 +59,10 @@ None.
   - the focus;
   - announcements become a live-region node, polite or assertive;
   - the tree is built lazily: nothing is built until a screen reader
-    asks (AccessKit's activation handler), so a player without one pays
-    nothing.
-- **Requests from the screen reader** (`Focus`, `Click`): they become
-  UI actions, never keys (`AGENTS.md` rule 8, the `input-actions`
-  skill). `Focus` on a menu item moves the cursor there; `Click` is
-  `UiAction::Confirm` on the focused item. Document this in 2322's guide.
+    asks, through 2322's `Platform::wants_access`, true after AccessKit's
+    activation handler runs, so a player without one pays nothing.
+- **Requests from the screen reader** (`Focus`, `Click`) become 2322's
+  `AccessRequest`, whose mapping to the game's actions is in `shuyi-ui`.
 - **Tests:** the role table; updates only when the tree changes; the
   requests to actions; and the tree checked with `accesskit_consumer`
   (it walks a `TreeUpdate` as a screen reader would), headless.
@@ -70,11 +70,7 @@ None.
   Windows reads the toy game's options menu, its values, and an
   announcement. Do it if a Windows machine is at hand; say in the
   Completion notes whether it was done.
-- **The web** is 3058 (parked, blocked by this ticket): the tree
-  mirrored into ARIA elements in the page and announcements in live
-  regions. It reuses the request mapping above, so keep the part of
-  that mapping that doesn't touch AccessKit beside the tree in
-  `shuyi-ui`, not in the winit backend's crate.
+- **The web** is 3058, which needs nothing of this ticket.
 
 **Out (do not do):**
 - the web (3058);

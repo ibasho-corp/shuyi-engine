@@ -6,7 +6,7 @@ milestone: After MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2107", "2005"]
+blocked_by: ["2107", "2005", "4328"]
 nick_input: none
 completed:
 ---
@@ -54,6 +54,9 @@ are 2157's kit, run by 2168's system over this ticket's `ChildOf`
 the parallel schedule too; if not, check it in the serial schedule alone
 (4256's property test then despawns trees).
 
+Amended 2026-12-22 (audit): the split line says what each half blocks, and
+`iter_combinations` reads through 4328's shared fetch.
+
 ## Nick input
 
 None.
@@ -89,7 +92,10 @@ None.
     system that asks `&mut` of one is refused when the schedule is
     built, as 2107's access check refuses a clash; only replacement
     through `Commands` changes it;
-  - `Query::iter_combinations::<K>()` for K up to 4, in entity-id order.
+  - `Query::iter_combinations::<K>()` for K up to 4, in entity-id order,
+    on a query that only reads, over the shared fetch of 4328
+    (`ReadFetch`): items of a `&mut T` can't be lent K at a time through
+    it; `get_many_mut` lends a pair.
 - **Saved and dumped:** the text dump and the hash include relations
   and the disabled marker. 2221's scene writes only the forward side
   and rebuilds the reverse side on load. **Either order with 2221:** if
@@ -112,8 +118,12 @@ None.
 
 **Estimated size:** about 1,400 lines (code 700, tests 550, docs 150).
 
-**Split:** past 1,000 lines, split off the entity extras (disabled,
-required, immutable, combinations) into a new ticket.
+**Split:** past 1,000 lines, split off the entity extras (step 6:
+disabled, required, immutable, combinations) into a new ticket,
+`blocked_by` 2005 and 4328 (for the combinations): they need nothing of
+the relations. The relations stay here, without 4328 in their
+`blocked_by`, and land first, since 2154 and 2168 need them and nothing
+of the extras.
 
 ## Implementation steps
 

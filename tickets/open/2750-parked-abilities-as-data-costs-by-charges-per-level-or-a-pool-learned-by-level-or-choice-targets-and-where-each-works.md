@@ -38,6 +38,9 @@ depends on `shuyi-crawl` either way (ADR-0033 §1): it returns
 **Either order with 2746:** if 2746 is done, an item's `uses` casts its
 ability through this ticket's `cast`. If not, 2746 wires it.
 
+Amended 2026-12-22 (audit): resting fills pools and sends the trigger
+through 2745's `sheet.rest`, not a second rule here.
+
 **Who uses it** (ADR-0033 §17's bar for engine work): crawlers (spells by level), top-down RPGs (magic points), roguelikes (scrolls and wands cast abilities through items), tactics games' skills.
 
 ## Nick input
@@ -75,8 +78,10 @@ None.
     targets return `ExplorerEffect`;
   - a zone the game marks as stopping abilities (2741's `Zone`) is the
     game's check: `PartyMath::ability_blocked(place)`.
-- **Rest**: `rest(defs, party)` refills charges (and the pools whose
-  `refill_at_rest` is true in 2745's `sheet.ron`), for the inn (2752).
+- **Rest**: `rest(defs, party)` refills charges, for the inn (2752).
+  For each member it calls 2745's `sheet.rest(def)`, which fills the
+  pools `sheet.ron` lists in `refill_at_rest` and sends its `at_rest`
+  trigger.
 - A party of one with abilities passes the same tests.
 
 **Out (do not do):**

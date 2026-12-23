@@ -70,6 +70,9 @@ A request from the game.
    USB stick and a friend load it on theirs, with the same three keys and
    the same "saved to Documents/My Games/…" line.
 
+Amended 2026-12-22 (audit): says how the export meets 4330's damaged
+saves, in either order.
+
 ## Nick input
 
 None.
@@ -94,6 +97,9 @@ None.
   engine keys) and `FormatCheck::reading(range)`.
 - New public types are `#[non_exhaustive]` with constructors (ADR-0039);
   every builder is additive. No break to the public API.
+- **Either order with 4330:** if 4330 is done, the export action uses
+  `bundle::export` and the notice names the saves left out as damaged; if
+  not, use `write_bundle` (4330 moves it).
 
 **Out (do not do):**
 - A save-slot picker or a slot's columns: a game's own (a slot suffix is

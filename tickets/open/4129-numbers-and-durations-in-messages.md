@@ -38,14 +38,25 @@ completed:
    lap times; an RPG's damage numbers in a language that groups digits
    with a space.
 
+Many of a game's numbers have no message around them: the value of a
+labelled fact, a stack's count, a tooltip's quality. Wurmvor Idle makes
+them in `crates/game/src/fmt.rs` and assigns them straight to view fields
+(`crates/game/src/pages/bank.rs:671-674`; read 2026-12-22). That file also
+writes a signed number (`+0.022230`) and a percent from a scaled integer
+(`62%`), and its counts leave out a zero tenth (`1K`) and drop the decimal
+from 100 of a unit up (`100K`).
+
+Amended 2026-12-22 (audit): a number and a duration can be formatted with
+no message around them, and signed and percent styles are added.
+
 ## Nick input
 
 None.
 
 ## Open questions
 
-- Q1 [look] Does `::compact-short` round or cut, where does it switch, and how does scientific notation look? | default: cut toward zero, switch at 1000×, `1.23e45` | open
-- Q2 [look] Which units does `{t, duration}` show, and what is padded? | default: the two largest nonzero units, minutes padded after hours (`1h 05m`) | open
+- Q1 [look] Does `::compact-short` round or cut, where does it switch, is a zero tenth or a decimal past 100 of a unit written, and how does scientific notation look? | default: cut toward zero, switch at 1000×, a zero tenth left out (`1K`), no decimal from 100 of a unit up (`100K`), `1.23e45` | open
+- Q2 [look] Which units does `{t, duration}` show, and what is padded? | default: the two largest nonzero units, minutes padded after hours (`1h 05m`), days past 24 hours (`2d 03h`), tenths under a minute when the argument has them | open
 - Q3 [technical] What is the `numbers.ron` schema? | default: separators, group size, suffixes, duration units | settled by agent: Scope, *Settled by the cold read*
 - Q4 [technical] `::.00` against a `Scaled` of other digits? | default: pad or cut toward zero | settled by agent: Scope, *Settled by the cold read*
 - Q5 [fact] (needs Q3) How does 2350's check see the new glyphs? | default: the pack walk includes them | settled by agent: Scope, *Settled by the cold read*
@@ -60,10 +71,19 @@ None.
     scientific notation past the last suffix;
   - `{n, number, ::.00}`: a scaled integer argument written with that
     many decimals: a new `ArgRef::Scaled { raw, digits }` (and `Arg`'s);
+  - `{n, number, ::sign-always}`: a `+` before zero and a positive
+    number;
+  - `{n, number, ::percent}`: a `Scaled` argument written with its
+    decimals and the pack's percent mark and spacing;
   - `{t, duration}`: whole seconds written with the pack's unit words
     and pattern (ICU4J's legacy `duration` type), with tenths when the
     argument is scaled by one digit.
-- Separators, suffixes, unit words and patterns come from pack data,
+- **The same formatting with no message:** `Ctx::number(value, style) ->
+  String` and `Ctx::duration(..) -> String`, over the same pack data and
+  formatter. The style is a small enum that the message parser produces
+  too, so there is one implementation.
+- Separators, the percent mark, suffixes, unit words and patterns come from
+  pack data,
   `lang/<tag>/numbers.ron` (a new section of the language pack's
   format, following ADR-0007's rules for a format change: its golden row
   and its fuzz entry), with English in the engine's own pack and one
@@ -86,19 +106,22 @@ None.
 - Currencies, dates, spelled-out numbers, other digit systems,
   right-to-left digits.
 - Plural rules (2348's).
+- A game's own rules for a number (a chance written `<0.1%`, decimals cut
+  to a list's width, dimmed decimals) and its coins: they stay the game's.
 
-**Estimated size:** about 1,400 lines (code 600, tests 550, docs 250).
+**Estimated size:** about 1,600 lines (code 700, tests 620, docs 280).
 
-**Split:** past 1,000 lines, split off `{t, duration}` (its parser arm,
-pack data and tests) into a new ticket.
+**Split:** past 1,000 lines, split off `{t, duration}` and `Ctx::duration`
+(the parser arm, pack data and tests) into a new ticket.
 
 ## Implementation steps
 
 1. Read `crates/assets/src/message.rs`, its `plural` module, ADR-0127,
    2348's notes and 2350's check.
 2. Write the pack's `numbers.ron` section and its reader.
-3. Extend the parser for the four styles.
-4. Write the formatter in integers, with `ArgRef::Scaled`.
+3. Extend the parser for the styles.
+4. Write the formatter in integers, with `ArgRef::Scaled`, and
+   `Ctx::number` and `Ctx::duration` over it.
 5. Add English and a fixture language, the `shuyi check` errors, and a
    section in the book's text chapter.
 
@@ -108,6 +131,14 @@ pack data and tests) into a new ticket.
 - [ ] `1234567` with `::compact-short` writes `1.2M` in English.
 - [ ] A scaled `(1250, 2)` with `::.00` writes `12.50`.
 - [ ] `{t, duration}` of 3900 writes `1h 05m` in English.
+- [ ] `::sign-always` writes `+5` for 5, and `::percent` writes `62%` for a
+      scaled `(62, 0)` in English.
+- [ ] `Ctx::number` and `Ctx::duration` give the same text as a message of
+      the same style, in English and the fixture language.
+- [ ] One table-driven test holds the count, sign, percent and duration
+      cases of Wurmvor Idle's `fmt.rs` tests (coins, chances and cut
+      decimals aside), and the notes name which of its functions the engine
+      replaces.
 - [ ] The fixture language's separator and suffix are used in it.
 - [ ] A pack without a suffix table fails `shuyi check` on a message with a compact style, naming the file and line.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.

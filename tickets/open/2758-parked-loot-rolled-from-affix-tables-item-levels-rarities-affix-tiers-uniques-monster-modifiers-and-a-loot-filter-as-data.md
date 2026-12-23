@@ -37,6 +37,12 @@ and 2114 (weighted picks, named streams).
 `Rolled { level, rarity_table }` and `roll_drops` rolls it here. If
 not, 2751 adds that entry kind.
 
+The genre packs wait under D-2026-12-16.3 (`docs/decisions.md`), and this
+is part of the action RPG pack: it isn't started before Nick unparks the
+pack, even with every id in `blocked_by` done.
+
+Amended 2026-12-22 (audit): an affix names its family, and the roll says what it does when a rarity asks for more affixes than the table has.
+
 ## Nick input
 
 None.
@@ -47,20 +53,26 @@ None.
 - **`loot.ron`**, asset kind `LootDefs`, format `loot-ron`, in
   `shuyi-rpg`:
   - `affixes`: id, group (the game's words, such as two groups a game
-    calls prefix and suffix), tags of item kinds it may roll on, a
-    weight, and tiers, each with a least item level and a value range
-    (or two ranges for a "from–to" value);
+    calls prefix and suffix), an optional `family` (the game's word for
+    affixes that exclude each other, such as two fire affixes), tags of
+    item kinds it may roll on, a weight, and tiers, each with a least
+    item level and a value range (or two ranges for a "from–to" value);
   - `rarities`: id, name key, colour role, weight, and per group how
     many affixes (a range);
   - `uniques`: id, the base kind, a fixed list of affixes with ranges,
     a least level, a weight;
-  - `exclusive`: affix groups that can't share an item (a family
-    rule: one of each family);
   - fuzz-style test and golden row.
 - **Rolling**: `roll_item(defs, kind, level, rarity_table, rng) -> Item`
-  picks the rarity, then affixes by weight among those allowed, never
-  two of one family, the tier the level allows, a value in its range;
-  `roll_unique`. Items with rolls stack only with equal rolls (2746).
+  picks the rarity, then affixes by weight among those allowed (2114's
+  `pick_weighted` over the filtered list), the tier the level allows, a
+  value in its range; `roll_unique`. An item holds at most one affix of
+  a family, and never the same affix twice. Items with rolls stack only
+  with equal rolls (2746).
+- **Too few affixes**: when the kind, level and families leave fewer
+  affixes than the rarity asks for (common at level 1), the item gets
+  those there are. `roll_item` never retries and never fails for it.
+  Building `LootDefs` reports a rarity whose least count for a group no
+  item kind can reach at any level, naming the rarity and the group.
 - **Names**: an item's shown name from its rarity and affixes, by a
   text pattern in the language pack (`{prefix} {base} {suffix}`, the
   game's). The pattern may choose words by its selection rules
@@ -97,8 +109,10 @@ None.
 
 ## Acceptance criteria
 
-- [ ] No rolled item holds two affixes of one family, or a tier above
-      its level (a property test over 10 000 rolls).
+- [ ] No rolled item holds two affixes of one `family`, one affix twice,
+      or a tier above its level (a property test over 10 000 rolls).
+- [ ] A rarity that asks for 4 affixes, on an item with 2 allowed, rolls
+      those 2. A rarity no kind can satisfy is an error of the file.
 - [ ] Rarity weights hold within 2% over 10 000 fixed-seed rolls.
 - [ ] The golden table of rolls is equal on x64 and wasm32.
 - [ ] A filter hides and styles items as its rules say, first match

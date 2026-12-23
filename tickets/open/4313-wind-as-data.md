@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
-blocked_by: ["2103", "2370"]
+blocked_by: ["2103", "2370", "3262"]
 nick_input: none
 completed:
 ---
@@ -27,6 +27,15 @@ Shimmer (the wind's part).
 bends grass. Each thing that moves in the wind would otherwise invent
 its own.
 
+A 2103 particle is a formula, `origin + v·t + ½·a·t²`, so any step can be
+drawn without the steps before it. A force that changes along the way has
+no such formula: the particle would be stepped from its birth on every
+frame. So a 2103 particle takes the wind once, when it is born. What is
+seen of that: a gust moves only the particles born in it. Things with
+state (4303's chains, 4308's particles) read the gust as it passes.
+
+Amended 2026-12-22 (audit): 2103's particles take the wind at their birth, the sway is drawn with 3262's triangles, and chains and stateful particles got order clauses.
+
 ## Nick input
 
 None.
@@ -36,25 +45,35 @@ None.
 **In:**
 - `Wind { dir, strength, gust: { period, amount, seed } }` on a stage: a
   pure function of place and step, in `Fx`.
-- 2103 and 4308 emitters, 2370's ambiences and 4303's chains take it by
-  a flag.
+- 2103's emitters, and so 2370's ambiences, take it by a flag. Each
+  particle reads the wind at the emitter's origin and the particle's birth
+  step, and adds it to `accel` for its whole life.
 - `Sway { amount, phase_by_x }` on a sprite or tile layer: the top of
-  the picture leans by the wind (a sheared quad; no shader needed), for
-  grass and trees.
-- An ambience may set the wind over time.
+  the picture leans by the wind (a sheared quad, as two of 3262's textured
+  triangles; no shader needed), for grass and trees.
+- An ambience may set the wind. A switch must not move a particle born
+  before it, so the wind at an earlier step stays answerable: whatever
+  holds the wind keeps each one it replaced for as long as the longest
+  particle life (2370's `AmbienceState` keeps only one ambience back).
+- **Either order with 4303:** if 4303 is done, its chains read the wind at
+  their own place on each step, by a flag, and a flag's lean joins the
+  golden below; if not, nothing to do (4303 reads the wind).
+- **Either order with 4308:** if 4308 is done, its stateful particles read
+  the wind at their own place on each step; if not, nothing to do (4308
+  adds it as one of its fields).
 
 **Out (do not do):**
 - 3D foliage (3168);
 - wind as a force on a game's bodies (a game adds it);
 - sound (2370 has the loop).
 
-**Estimated size:** about 650 lines (code 350, tests 200, docs 100).
+**Estimated size:** about 700 lines (code 370, tests 230, docs 100).
 
 ## Implementation steps
 
-1. Read 2103 and 2370 and what they shipped (types, files, ADRs) before
-   writing anything; where a name below differs from the shipped one,
-   the shipped one wins.
+1. Read 2103, 2370 and 3262 and what they shipped (types, files, ADRs)
+   before writing anything; where a name below differs from the shipped
+   one, the shipped one wins.
 2. Write the function.
 3. Wire the readers.
 4. Add the sway and the docs.
@@ -62,8 +81,12 @@ None.
 ## Acceptance criteria
 
 - [ ] With strength zero nothing moves.
-- [ ] Rain's slant, a flag's lean and grass's sway all point with `dir`
-  in one golden.
+- [ ] Rain's slant and grass's sway both point with `dir` in one golden.
+- [ ] With a gusting wind, `particles_at` for a step gives the same
+  particles whether or not earlier steps were computed (2103's property,
+  run again).
+- [ ] An ambience's switch leaves every particle born before it on its
+  path.
 - [ ] The same step gives the same wind on wasm32.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
@@ -72,7 +95,8 @@ None.
 
 ## Tests required
 
-- Unit: the gust at its period's ends.
+- Unit: the gust at its period's ends; a switch within a particle's life.
+- Property: a particle's place doesn't depend on the steps computed.
 - Snapshot / integration: the golden above.
 
 ## Completion notes

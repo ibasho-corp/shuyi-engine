@@ -51,6 +51,36 @@ arena (2170) is in the first release (Nick, 2026-12-01). That changes nothing he
 (its §4), so nothing built before 2170 is rewritten for the arena, and
 the example sim keeps its state in plain structs.
 
+The audit of 2026-12-22 proposes to close this ticket: its one job left
+rewrites a test fixture, and no game sees it. The dot
+(`shuyi_core::toy::Dot`) is built for the engine's tests, behind the
+`toy` feature. What the rewrite would show is there already or has an
+owner:
+
+- a speed slowed by friction stops the same way in both directions:
+  tested on `FxVec2::scale_toward_zero` in `crates/core/src/fx/tests.rs`;
+- how to use it: step 3 of the `shuyi-stage-field` skill;
+- a mover with acceleration and friction that a game can use: 3610's
+  controller, with a property test that it stops alike both ways.
+
+The PR that closes it is this ticket's own, `[1119] …`, since a
+ticket-only PR can't touch the skill. It moves the file to `done/` with
+each criterion `(not done: dropped, <why>)`, and in the same PR:
+
+- `skills/shuyi-stage-field/SKILL.md`'s `waits_for` drops 1119;
+- the clauses with 1119 go from 1122, 2122, 2123 and 2899, and 1122's
+  quote of `waits_for` follows. 1122's dot keeps whole pixels and hands
+  them to the mover as `Fx`;
+- 1147 names 2137, not 1119, for the rule that events are handed on once;
+- the comment in `crates/assets/src/message.rs` ("fixed-point numbers
+  come with 1119") and the rows of `docs/ROADMAP.md` stop naming it as
+  work to come.
+
+`D-2026-12-21.3` names 1119 among the unparked tickets. Dropping it as
+not needed is a technical choice, so the completion notes say it.
+
+Amended 2026-12-22 (audit): proposed for closing, with what the closing PR changes.
+
 ## Nick input
 
 None (technical). Scheduling: see above.

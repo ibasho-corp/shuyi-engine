@@ -52,7 +52,17 @@ change what the contract answers, so they go together, in one break (ADR-0150 ga
    frames 1 to 120, not the slow ones just played, and nothing says so.
 6. **`answer: "new"` still sends the whole frame.** `take_frame`
    (`mcp/news.rs`, about line 185) drops the frame's text only when it is
-   identical. One moved hero sends every row again.
+   identical. One moved hero sends every row again. 4540 shortens that
+   text (no color rows, no legend, no trailing blanks).
+
+The new default also reaches the scene's patch. `diff`
+(`crates/cli/src/contract/diff.rs`, about line 98) compares lists index by
+index, so a list that shifts can make a patch that costs more than the
+list itself. Today only a client that asks for `new` pays; 4541 fixes it.
+
+Amended 2026-12-22 (audit): the changed rows are of 4540's short frame,
+`perf`'s slow frames are 4542's `slowest`, and the patch's cost for a
+shifted list is noted.
 
 The post's tool guidance: avoid overlapping, single-purpose tools;
 merge near-duplicates. `expect` (refusing a step on a game that moved)
@@ -76,13 +86,19 @@ part for the session.
   changes with no frame, which an agent needn't read. `frame` always names
   the frame the game is on, and `frames` is always a number of frames to
   play. The docs, `INSTRUCTIONS` and the skills show one same example.
-- **`perf` reads the newest frames.** With no `since` it answers a
-  summary and the few slowest of the kept frames, and with `max` the
-  newest `max` of them. A limit says how many were left out. `since` reads
-  on from a number, as today.
+- **`perf` reads the newest frames.** With no `since` it answers the
+  summary of the kept frames, with the summary's `slowest` (4542), and
+  with `max` the newest `max` of them. A limit says how many were left
+  out. `since` reads on from a number, as today.
+- **Either order with 4542:** if 4542 is done, `perf`'s default answers
+  its `slowest` as it is; if not, this ticket adds that field as 4542
+  describes it.
 - **Changed rows.** With `"new"`, a frame of the same size as the last one
   carried answers only the rows that changed, each with its number, and
   the whole frame when most did. A step may leave the frame out.
+- **Either order with 4540:** if 4540 is done, the changed rows are rows of
+  its text without colors; if not, nothing to do (4540 shortens the text
+  both ways).
 - **Either order with 3707:** if 3707 is done, `perf`'s new default is the
   body that its `budget` cuts and its `ref` stores; if not, nothing to do
   (3707 builds on the new default when it lands).
@@ -122,6 +138,7 @@ part for the session.
 **Out (do not do):**
 - The one-off `run` and `scene` (no last answer).
 - Removing `shuyi attach` or the live link (ADR-0047).
+- The scene patch for lists that shift (4541 does it).
 
 **Estimated size:** about 1,400 lines (code 500, tests 550, docs 350).
 

@@ -113,6 +113,9 @@ Why it matters:
   waits for real time and the game's launch (2026-10-20); this loop
   will be there for it.
 
+Amended 2026-12-22 (audit): the watcher skips every staging folder
+beside `web.dist`, not one name.
+
 ## Nick input
 
 None.
@@ -258,8 +261,10 @@ None.
   **From 3080 (done):** each build makes its package in
   `<web.dist>.staging` beside `web.dist`, then replaces what is in
   `web.dist` and keeps the folder, so a running server keeps serving.
-  The watcher skips that staging folder too, and `--serve` puts nothing
-  of its own in `web.dist`: the next build deletes it.
+  The watcher skips every sibling folder whose name starts with
+  `<web.dist>.staging` too, since a publish that keeps the last build
+  moves it into `<web.dist>.staging-old` while replacing it. `--serve`
+  puts nothing of its own in `web.dist`: the next build deletes it.
 - **`--open`:** after the first good build it opens the URL in the
   default browser: `rundll32 url.dll,FileProtocolHandler <url>` on
   Windows (no shell, so the `&` and `#` of 2522's hash pass through),

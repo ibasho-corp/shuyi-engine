@@ -30,6 +30,9 @@ games outside the DS. Bevy's
 `parallax_mapping.rs`, `blend_modes.rs`, `vertex_colors.rs`). No
 ticket mentions them.
 
+Amended 2026-12-22 (audit): the `Pbr` model is named and its variant may
+grow.
+
 ## Nick input
 
 None.
@@ -43,6 +46,11 @@ None.
   read from glTF, `blend: Over | Add | Multiply`, and vertex colours on
   `Mesh`. Tangents are generated at load in integers (MikkTSpace
   compatible), so hashes match on every target.
+- **The `Pbr` model, named here so later tickets don't change its
+  goldens:** GGX distribution, height-correlated Smith visibility,
+  Schlick's Fresnel and Lambert diffuse, with a unit test at 0 and 90
+  degrees. The `Pbr` variant is `#[non_exhaustive]` with a constructor
+  (ADR-0039 §6), so 3142's fields are additive.
 - **References:** 3103's raster gets a per-pixel Fx12 reference of each
   model; 3104's painter a shader per model, compared within a tolerance
   in 2018's render job.

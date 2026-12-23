@@ -36,8 +36,10 @@ Since 2026-12-12 developing the engine requires Shuyi Crew (ADR-0214
 for themselves, and may cut some of them.
 
 **Either order with 3760:** if 3760 is done, its `waits` reply moves
-onto the journal with §3's other answers; if not, nothing to do (3760
-sends `waits` through whatever §3 uses when it lands).
+onto the journal with §3's other answers, and the loop in
+`reference/waits.md` goes if the pinned Shuyi Crew has crew#3752's wake;
+if not, nothing to do (3760 sends `waits` through whatever §3 uses when
+it lands).
 
 ## Nick input
 
@@ -63,7 +65,7 @@ None.
 
 **Out (do not do):**
 - The hooks that deliver the lines without a step: 3779.
-- The `waits` reply and the landed event: 3760, 3780.
+- The `waits` reply: 3760. The landed event: 3779.
 - The skill pack (`skills/`): ADR-0214 §2.
 
 **Estimated size:** about 250 lines (docs 200, xtask 50 if `tickets

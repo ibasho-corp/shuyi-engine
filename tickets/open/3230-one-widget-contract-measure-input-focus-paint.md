@@ -75,6 +75,10 @@ same as the engine's menu.
 2409 and 2322 implement one trait instead of five, and a game's widget
 is a first-class one.
 
+Amended 2026-12-22 (audit): a widget also takes a whole frame's input in
+one call, the `.ui.ron` bindings are a ticket 3235 files, and `Count`
+joins the contract.
+
 ## Nick input
 
 None.
@@ -184,11 +188,10 @@ None.
    with `Menu`'s impl and a test of a menu painted in the layer; if
    not, nothing to do (3231 leaves widgets in the layer to this ticket,
    and its clause says so).
-9. **Either order with 3235:** if 3235 is done, move its bindings
-   (`UiValues`, `shown`, `enabled`) and its `WidgetLook` from `UiLook`
-   onto the widget contract, so every widget kind reads its bound values
-   and its look there and `shown` and `enabled` are handled once; if
-   not, nothing to do (3235 builds on the contract).
+9. **The look file (3235)** is blocked by this ticket and reaches every
+   widget through `PaintCtx`'s `look`: nothing to do here. Binding a
+   `.ui.ron` to a game's values (`UiValues`, `shown`, `enabled`) is a
+   ticket 3235 files, built on this contract.
 10. **From 2802 (done):** the book's chapter *The frame and skins*
    (`site/content/learn/book/frame-and-skins.md`) gets a section,
    *Writing a widget*, its code in `site/snippets/`: the seed ring of
@@ -210,6 +213,17 @@ anything new from `widgets::contract`. Its `impl GameData for Shuyi`
 - **Either order with 4134:** if 4134 is done, carry its yes/no answers (`Ask::yes_no`'s hits, the click outside) and the screens' Back mark (`BACK_WIDGET`) onto the contract with `Ask`; if not, nothing to do (4134 builds them on the contract when it lands).
 - **Either order with 4135:** if 4135 is done, move its `ScrollBar` onto the contract with the other widgets; if not, nothing to do (4135 builds it on the contract when it lands).
 - **Either order with 4136:** if 4136 is done, carry the text field's pointer input onto `WidgetInput`'s pointer; if not, nothing to do (4136 builds it on the contract when it lands).
+- **Either order with 3205:** if 3205 is done, move its `Count` onto the
+  contract with the other widgets; if not, nothing to do (3205 builds it
+  on the contract when it lands).
+- **Either order with 4197:** if 4197 is done, `Widget` gets a provided
+  method that takes the whole `FrameInput`: the pointer first, then each
+  action through `handle`, stopping at the first event, and it agrees
+  with `Menu::update` and `PopupMenu::update` in the property test. If
+  not, add that provided method here, and 4197 builds `Menu::update` in
+  the same order. Why: `WidgetInput` holds one action plus the pointer,
+  so without it each screen still writes the loop and must pass the
+  pointer only once a frame.
 
 **Out (do not do):**
 - The layout solver: 2329, which waits for this ticket and lays out
@@ -223,7 +237,8 @@ anything new from `widgets::contract`. Its `impl GameData for Shuyi`
   image node): 3234. Text editing: 3232, and drag and drop: 3233; both
   wait for this ticket and implement this contract (3232 puts
   `TextField` on it, 3233 adds its drag source and drop target marks as
-  defaulted methods). Bindings and a theme file: 3235, through part 9.
+  defaulted methods). The look file: 3235. `.ui.ron` bindings: the
+  ticket 3235 files.
 - Moving engine screens onto `dyn Widget`: the screens keep their
   widgets as they are; 2329 and 2330 move the first ones.
 - A second skin's painter (3297's menu text look, 2371's one-bit) beyond the
@@ -249,8 +264,9 @@ add its id to 2330's `blocked_by`.
 3. Implement `Widget` for `Menu`, `Ask` (with `ask::glyph::paint_at`),
    `NameBox`, `NameEntry` and `popup`.
 4. Write `WidgetKinds` and `GameData::widget_kinds`.
-5. Do the either-order parts whose tickets are done (2371, 2409,
-   2322, 3231, 3235).
+5. Do the either-order parts whose tickets are done (2371, 2322, 3231,
+   3205, 4197 and the list after part 10), and add the whole-frame
+   method (the clause with 4197).
 6. Write the ADR and the book's section, check the size against the
    split, and run the gates.
 
@@ -274,6 +290,9 @@ add its id to 2330's `blocked_by`.
       (property test).
 - [ ] A click on a menu row through `Widget::handle` with a
       `PointerInput` chooses the row, as `point_with_sound` does (unit
+      test).
+- [ ] The whole-frame method, given a `FrameInput` with a click and an
+      action, takes the pointer first and stops at the first event (unit
       test).
 - [ ] Each widget records its hits inside `PaintCtx::rect` under
       `key()` (unit test reading `GlyphBuffer::hit_at`).

@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: []
+blocked_by: ["2193"]
 nick_input: none
 completed:
 ---
@@ -58,9 +58,32 @@ any Rust rules. A script still changes nothing directly: it returns the
 new state and the events as values (ADR-0093's views in, values out),
 and the adapter applies them all or nothing.
 
+Sending a whole state, not a small view, meets three things a hook never
+did (read from `crates/script/src/` and the rhai 1.27.0 source, not run):
+
+- **Sizes are totals.** Rhai adds up every map entry, list item and
+  string byte nested in a value it builds (`eval/data_check.rs`,
+  `eval/expr.rs`'s `Expr::Map`), and `apply` returns the state inside a
+  map literal. With `Limits::default()` (256 entries, 1,024 items, 4,096
+  bytes) 43 units of 6 fields (258 entries) or a 64 × 64 grid (4,096
+  items) are refused. A game can raise the limits, since it makes the
+  `Runtime`; today it would find out in the middle of play.
+- **A `u64` above `i64::MAX` doesn't convert.** `SimRng` holds two `u64`s
+  and its `state` takes the whole range, so a state with one in it fails
+  on about half its values. 2193 makes that error name the field.
+- **Each call converts the whole state.** One step of `bots::play`
+  (`crates/core/src/bots.rs`, `play_loop`) calls `outcome`, `turn`,
+  `side_to_move`, `legal_commands` and `apply`, and `apply` reads the
+  state back: about six conversions.
+
 Found by the blind-spot audit of 2026-11-23 (scripting, hot reload and
 modding). Nick kept script-written rules after the first release, at
 tier 2 (Nick, 2026-12-01, `docs/decisions.md`, *what 1.0 is for*).
+
+Amended 2026-12-22 (audit): `new` checks that the first state fits the
+limits and survives the trip through Rhai, the cost is measured on a big
+state too, where Rhai's bytecode VM is timed beside it, and the bots that
+need `Determinize` are out.
 
 ## Nick input
 
@@ -76,9 +99,9 @@ None. Nick answered the product question on 2026-12-01.
   DeserializeOwned + Clone`), the others its command, event, error and
   outcome types (`Serialize + DeserializeOwned`).
 - `ScriptedTurnRules` also implements `shuyi_core::bots::Sides` when the
-  script defines `side_to_move` and `turn`, so `bots::play` and the
-  search bots run over it (a further type parameter for the side,
-  `Copy + Eq + Debug + DeserializeOwned`).
+  script defines `side_to_move` and `turn`, so `bots::play` runs over it
+  with the bots that need no `Determinize` (a further type parameter for
+  the side, `Copy + Eq + Debug + DeserializeOwned`).
 - `shuyi_script::rules::ScriptedTickSim<S, Ev>`: implements
   `shuyi_core::TickSim` by calling `step` with `#{ state, input }`;
   `hash` is `state_hash` of `S`.
@@ -95,11 +118,26 @@ None. Nick answered the product question on 2026-12-01.
     still deterministic.
   - `legal_commands` and `outcome` have no error in their signatures:
     a failure gives an empty list and `None`, and `last_error()` holds
-    the error. The ADR records this.
-- `new(runtime: Rc<Runtime>, script: Script, state: S)` checks that the
-  script defines each function it needs (`Script::has_function`) and
-  names the missing one in its error. `Runtime` isn't `Send`, and the
-  bots need `Clone`, so the adapters share the runtime by `Rc`.
+    the error. Such a game looks stuck or finished, so the README tells
+    a host and its tests to read `last_error()`. The ADR records this.
+- `new(runtime: Rc<Runtime>, script: Script, state: S)` gives the adapter
+  or a `RulesError` (`#[non_exhaustive]`: `MissingFunction`,
+  `Script(ScriptError)`, `NotTheSame`, `TooBig { limit, count, most }`). It:
+  - checks that the script defines each function it needs
+    (`Script::has_function`) and names the missing one in its error.
+    `Runtime` isn't `Send`, and the bots need `Clone`, so the adapters
+    share the runtime by `Rc`;
+  - converts the state to a script value and back, and fails when it
+    doesn't convert (`Script`) or the copy's `state_hash` differs
+    (`NotTheSame`);
+  - counts that value's list items, map entries and text bytes, nested
+    ones included, and fails with `TooBig` when one is over the
+    runtime's limit. `Runtime` keeps its `Limits` for this. A state that
+    grows past a limit later fails its call with `ErrorKind::Limit`, as
+    any script does.
+- `Limits::text_bytes`'s doc says "A string's bytes": it is the total
+  over every string in one value. Fix it, and say in `list_items` and
+  `map_entries` that a whole-state view needs them raised.
 - The new edge `shuyi-script` → `shuyi-core` in `tools/layers.ron`
   (today its `engine` list is empty).
 - An example, `examples/scripted-game/`: a small turn game whose rules
@@ -107,19 +145,27 @@ None. Nick answered the product question on 2026-12-01.
   test through `History`, a bot game through `bots::play`, and a
   `frame-png` picture.
 - A new ADR (the `write-adr` skill) that amends ADR-0093 §6: the call
-  shape, the error mapping and the cost.
+  shape, the error mapping and the cost. It decides from step 7's
+  numbers whether the adapter keeps the converted state between calls.
+  If it does, it builds the kept value again from `S` after each `apply`:
+  a map field the script added and `S` doesn't have would otherwise live
+  on in the copy and be missing from saves, hashes and replays.
 - Docs: `crates/script/README.md` (*What it is not for* loses "the
   game's own rules"; a section shows both adapters), `docs/modules.md`
   (*Scripted rules*), and the book's scripting chapter if there is one.
 - New public types are `#[non_exhaustive]` where they may grow
-  (ADR-0039): `Refusal` and `TickEvent` are, with constructors; the two
+  (ADR-0039): `Refusal`, `TickEvent` and `RulesError` are; the two
   adapters are structs with private fields.
 
 **Out (do not do):**
 - Luck inside a script. ADR-0093 gives scripts no random numbers, and
   this ticket keeps that. A scripted game that needs luck keeps a seed in
-  its state and draws in the script with integer maths. A later ticket
-  may hand the script draws from the state's `SimRng`.
+  its state, small enough for an `i64`, and draws in the script with
+  integer maths. It can't keep a `SimRng` there (Context), and its draws
+  aren't a `SimRng`'s. The README shows such a generator.
+- `Determinize`, so `Rollout` and `TurnPlan` don't run over the adapter:
+  they need the luck and the hidden things redrawn, which only the
+  script could do.
 - Scripts attached to scene entities or ECS systems (2221, 2107). That
   is a later ticket, written once this one shows the shape.
 - A script as an asset kind that hot reloads: that is 2145. The adapters
@@ -131,15 +177,17 @@ None. Nick answered the product question on 2026-12-01.
   functions this ticket calls, which its ADR decides.
 - 2102's example (one scripted rule inside Rust rules) stays as it is.
 - Any change to `TurnRules` or `TickSim` themselves.
+- Making the operation limit hold through closures (4322 does it).
+- Switching the runtime to Rhai's bytecode VM: step 7 only times it.
 
 **For the game:** additive. Nothing in the game must change, and no pin
 bump follows.
 
-**Estimated size:** about 1,800 lines (code 500, tests 600, example 400,
-docs and ADR 300).
+**Estimated size:** about 1,950 lines (code 560, tests 680, example 400,
+docs and ADR 310).
 
 **Split:** past 900 lines, split off `ScriptedTickSim`, its tests and its
-README section (steps 4 and part of 7) into a new parked ticket.
+README section (steps 4 and part of 7) into a new ticket.
 
 ## Implementation steps
 
@@ -149,7 +197,8 @@ README section (steps 4 and part of 7) into a new parked ticket.
 2. `crates/script/src/rules.rs`: the view types sent in (`TurnView<'a, S,
    C>`, `StepView<'a, S>`) and the value types read back (`Applied<S,
    Ev, E>`, `Checked<E>`, `Stepped<S, Ev>`), all serde, private.
-3. `ScriptedTurnRules`: `new` (checks the four functions), `state()`,
+3. `ScriptedTurnRules`: `new` (the four functions, the trip there and
+   back, the sizes, in one private function step 4 shares), `state()`,
    `last_error()`, and the `TurnRules` impl. `apply` deserialises the
    whole reply before it replaces the state, so a bad value changes
    nothing. Implement `Clone`.
@@ -159,9 +208,26 @@ README section (steps 4 and part of 7) into a new parked ticket.
 6. `examples/scripted-game/`: the game, its `.rhai` file, its tests
    (replay, a bot game, a refused command, a failing script that changes
    nothing), and its `frame-png` picture.
-7. Measure the cost of one `apply` and one `step` on the example's state
-   (natively, release build) and write it in the README beside the
-   existing third of a microsecond.
+7. Measure the cost of one `apply`, one `step` and one `bots::play` step
+   (natively, release build) on the example's state and on a state of a
+   64 × 64 grid with 50 units, and write them in the README beside the
+   existing third of a microsecond, with the limits the big state needs.
+   Rhai 1.27.0 also ships a bytecode compiler and VM behind its feature
+   `grain` (`grain = []`, no new dependency), which ADR-0093's comparison
+   doesn't mention. In a scratch build, time the same `apply` and `step`
+   through `grain`'s `Vm` and write both numbers in the ADR. If the VM is
+   at least 2 times faster on the big state, write a follow-up ticket; do
+   not switch here. What to know first (read in rhai's source, not run):
+   - `Runtime::call` makes a new global state and empty caches on every
+     call (`src/api/call_fn.rs`, `call_fn_with_options`), so compare with
+     that;
+   - `Vm::call_fn` doesn't install the wrappers that closures given to
+     `map` or `filter` need (`eval_with_callbacks` does);
+   - the VM loses a callback's operation counts as the tree walker does
+     (`src/grain/vm/mod.rs`, *Operation Counting*), so a count shared by
+     every clone must hold there too.
+
+   No gain is known.
 8. The ADR, the README, `docs/modules.md` and the book (the `document`
    skill).
 
@@ -179,17 +245,29 @@ README section (steps 4 and part of 7) into a new parked ticket.
       adapters, and `TickEvent::Failed` carries the error.
 - [ ] `new` on a script without `apply` (or `step`) fails and the error
       names the missing function.
+- [ ] `new` on a state holding a `u64` above `i64::MAX` fails with
+      `ErrorKind::View` naming the field.
+- [ ] `new` on a state of one 64 × 64 grid with `Limits::default()` fails
+      with `TooBig` naming `Limit::List`, the count and the limit; with
+      the README's limits the 64 × 64 state with 50 units plays through
+      `History`.
+- [ ] A script whose `legal_commands` fails gives an empty list, and
+      `last_error()` holds the error.
 - [ ] A `ScriptedTickSim` run recorded in a `TickRecord` replays to the
       same hashes.
 - [ ] `cargo xtask check-layers` passes with the new edge.
-- [ ] The README states the measured cost of `apply` and `step`.
+- [ ] The README states the measured cost of `apply`, `step` and a bot's
+      step, on the example's state and on the 64 × 64 one.
+- [ ] The ADR gives the times of `apply` and `step` with and without
+      `grain`'s `Vm`, and a follow-up ticket exists if the VM was at least
+      2 times faster on the big state.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
 - Unit: each reply shape read back; each failure kind leaves the state
-  unchanged; the missing-function error at `new`.
+  unchanged; the missing-function, conversion and size errors at `new`.
 - Property: for generated command lists, `ScriptedTurnRules` over a
   small script agrees with the same rules written in Rust (state hash and
   events after each command).

@@ -32,6 +32,9 @@ does anything there, or a sound the game asks for and never makes.
 3482 (what no playtest try reached, and where tries stalled) and 3485
 (the playtest-agent skill) are about the game's goals, not its controls.
 
+Amended 2026-12-22 (audit): the answer says where a dead action can't be
+seen, and an action that changes data but shows nothing is named as out.
+
 ## Nick input
 
 None.
@@ -45,7 +48,9 @@ None.
     was pressed at least 5 times across the run and the screen's
     snapshot and the scene's data never changed after it. The finding
     names the screen and the action, with a shrunk script that presses
-    it.
+    it. On a screen that changes by itself (an animation, a tick game) no
+    action can be judged this way: a `limits` line names each screen whose
+    snapshot or data changed during a `wait`.
   - `silent_cue`: an event the run logged that plays a cue, where the
     cue names no sound in the game's `audio.ron`, or names a sound whose
     decoded samples are all zero. It names the cue, the screen and the
@@ -64,6 +69,10 @@ None.
 - Judging whether a sound is too quiet, or whether music fits: only
   none and all-zero.
 - Changing how 3479 picks actions or shrinks scripts.
+- An action that changes the data and shows or plays nothing: it counts as
+  alive here. Finding it needs a frame hash for each of the idle frames
+  after a press, which 3479's walk doesn't take, and a rule for state a
+  game hides on purpose.
 
 ## Implementation steps
 
@@ -84,6 +93,8 @@ None.
 - [ ] Listing it in `quiet_actions` silences it.
 - [ ] A cue whose sound file is all zero samples, and a cue naming no
   sound, each report one `silent_cue`.
+- [ ] A screen that animates while idle reports no `dead_action`, and
+  `limits` names it.
 - [ ] The run stays ok without `--strict` and fails with it.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).

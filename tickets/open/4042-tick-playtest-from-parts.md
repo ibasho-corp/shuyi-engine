@@ -48,6 +48,10 @@ methods. `PlaytestPlan::ticks` (`crates/cli/src/game.rs:297`) takes
 boxed entrants and a `PlaytestChecks` closure. `Move`
 (`crates/core/src/tick.rs:296`) has only `new`.
 
+Amended 2026-12-22 (audit): `PilotEntrant` hands its pilots the bots'
+seed and not the try's, and the tick games that have their own playtest
+move onto these parts.
+
 ## Nick input
 
 None.
@@ -67,6 +71,12 @@ None.
   its `Debug` as Snake's is, `.with_measure(fn() -> Box<dyn
   TickMeasure<S>>)`, and `.with_record(fn(u64) -> TickRecord)`.
   `#[non_exhaustive]` with private fields (ADR-0039), and `Send + Sync`.
+- `PilotEntrant` calls its pilots function with `bot_seed(seed)`, not
+  the try's seed, and its docs say so (ADR-0135 section 5;
+  `crates/core/src/bots/playtest/ticks.rs:36`). `start` and
+  `with_record` still get the try's seed. Snake drops its own `bot_seed`
+  call (`examples/snake/src/tools.rs:132`), so its playtest JSON stays
+  equal.
 - Ready measures in the same module: `EventCount<S>` (a measure named
   `name` counting the events a `fn(&S::Event) -> bool` accepts),
   `AtEnd<S>` (named `name`, read from the end state by `fn(&S) ->
@@ -81,12 +91,18 @@ None.
 - Snake moves onto them. `promise` and `Course` stay its own.
   hello-grid's filter becomes `playing`.
 - The `shuyi-balance-bots` skill and the book's *Testing* page, where
-  they show a tick game's entrant.
+  they show a tick game's entrant. A `PilotEntrant`'s pilots add only
+  their seat to the seed they are handed.
+- **Either order with 2776 and 2787:** if one is done, move its playtest
+  (written as Snake's was) onto these parts; if not, nothing to do (each
+  builds its entrants from them, its clause says so).
+- **Either order with 3482:** if 3482 is done, `PilotEntrant` also takes
+  `.with_stall_key(...)` (its `TickEntrant::stall_key`), and Snake's key
+  moves onto it; if not, nothing to do (3482 adds it when it lands).
 
 **Out (do not do):**
 - Turn games' entrants and plans: 4043.
 - Changing `TickEntrant`, `TickMeasure` or `PlaytestPlan::ticks`.
-- 2787's arcade part: it uses these when it lands.
 
 **Estimated size:** about 900 lines (code 300, tests 350, Snake and
 hello-grid 100, docs 150).
@@ -120,6 +136,8 @@ hello-grid 100, docs 150).
       every step.
 - [ ] A `PilotEntrant` with no measure gives empty `Measures`, and one
       with no record keeps none.
+- [ ] A test's `PilotEntrant` shows its pilots function never gets the
+      seed `start` got: it gets `bot_seed` of it.
 - [ ] `playing` keeps exactly the checks Snake's and hello-grid's
       closures kept, by a test over a `playtest.ron` naming an entrant
       that doesn't play.

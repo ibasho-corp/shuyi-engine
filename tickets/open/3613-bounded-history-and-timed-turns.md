@@ -1,6 +1,6 @@
 ---
 id: "3613"
-title: "A turn game's History is bounded by a checkpoint, and TimedTurns drives time as one advance command a frame, a long one spread over frames"
+title: "A turn game's history is bounded by checkpoints of the live state, and TimedTurns drives time as one advance command a frame, a long one spread over frames"
 type: feature
 milestone: After MVP
 tier: 2
@@ -12,7 +12,7 @@ nick_input: none
 completed:
 ---
 
-# 3613 — A turn game's History is bounded by a checkpoint, and TimedTurns drives time as an advance command
+# 3613 — A turn game's history is bounded by checkpoints of the live state, and TimedTurns drives time as an advance command
 
 ## Context
 
@@ -42,53 +42,82 @@ completed:
 5. **An example from another genre:** a real-time-with-pause management
    game on the turn path; a long strategy campaign with a turn timer.
 
+One command can hold ten minutes of simulation, so dropping old commands
+must not replay any: a push that replayed the last `k` would be the
+frozen frame this ticket removes. The bound therefore keeps a clone of
+the live state as a checkpoint, in a type of its own, so `History`, its
+signatures and its saved form don't change.
+
+Amended 2026-12-22 (audit): the bound no longer replays commands inside
+a push, and it is a new type beside `History` instead of a break of it.
+
 ## Nick input
 
 None.
 
 ## Open questions
 
-- Q1 [technical] Are point numbers absolute after a rebase? | default: yes, with an offset | settled by agent: Scope, *Settled by the cold read*
-- Q2 [fact] (needs Q1) Which users of `History::initial` need fixing? | default: those `grep -rn "initial()" crates` finds | settled by doc: the grep in step 3
-- Q3 [technical] (needs Q1) Is a bounded rewind's reach documented? | default: yes, `k` to `2k` | settled by agent: Scope, *Settled by the cold read*
-- Q4 [technical] What does `TimedTurns` own? | default: no `History`; the sink and the merged record | settled by agent: Scope, *Settled by the cold read*
-- Q5 [technical] (needs Q4) Is only the record merged? | default: yes, checked by a test assertion | settled by agent: Scope, *Settled by the cold read*
+- Q1 [technical] Are point numbers absolute after old commands are dropped? | default: yes, with an offset | settled by agent: Scope, *The bounded history*
+- Q2 [fact] (needs Q1) Which users of `History::initial` need fixing? | default: none, `History` doesn't change | settled by doc: crates/core/src/history/tests.rs
+- Q3 [technical] (needs Q1) Is a bounded rewind's reach documented? | default: yes, `k` to `2k` | settled by agent: Scope, *The bounded history*
+- Q4 [technical] What does `TimedTurns` own? | default: no history; the sink and the merged record | settled by agent: Scope, *TimedTurns*
+- Q5 [technical] (needs Q4) Is only the record merged? | default: yes, checked by a test assertion | settled by agent: Scope, *TimedTurns*
 
 ## Scope
 
 **In:**
-- `History::rebase(n)`: the state at `n` becomes `initial`, and the
-  commands before it are dropped. `rebase(0)` changes nothing; past
-  `len()` it is refused with `NoSuchPoint`.
-- `History::bounded(k)`: a history that, whenever it holds `2k`
-  commands, rebases itself to its last `k`, so it never holds more than
-  `2k` (rebasing at each push would make every push cost a replay).
-- `Replayed`, `replay`, `state_at` and `rewind_to` stay correct after a
-  rebase, for every point still held.
-- `shuyi_ui::TimedTurns<R>`, beside `TickDriver`:
-  - built from `fn(steps: u32) -> R::Command`, it applies one advance
-    command each frame with `FrameInput::ticks() > 0`;
-  - consecutive advances merge in its record, through a game-given
-    `merge(a, b) -> Option<R::Command>` (`None`: keep both);
-  - commands from clicks pass through between advances, in order;
-  - **a long advance is spent over frames.** The game hands it the steps
-    owed (2794's `AwayFor`, say) and a slice size. Each frame it applies
-    slices until a time budget is used, and always at least one. With no
-    clock (the Harness, tools, a replay) it applies one slice a frame, so
-    those runs stay exact. Live ticks wait until the owed steps are
-    spent. It reports the steps done and the total, for a progress bar.
-    The budget is measured by the backend, never by the rules.
-- A merged record replays to the same final hash as the unmerged run.
-- New public types follow ADR-0039.
 
-- **Settled by the cold read:**
-  - Points keep their absolute numbers after a rebase: `History` gains an `offset`, and `state_at(m)` or `rewind_to(m)` below it answers `NoSuchPoint`.
-  - With `bounded(k)`, a rewind reaches back between `k` and `2k` commands; the doc comment says so.
-  - `TimedTurns` owns no `History`: it turns frames into commands for the game's command sink and keeps the merged record; the live state is applied each frame, and a debug assertion checks the merged record's replay hash in tests.
+**The bounded history**, `shuyi_core::history::BoundedHistory<R>`:
+
+- `BoundedHistory::new(initial, k)`, `k` at least 1. It holds a base
+  point, the state there, the commands since, and at most one checkpoint
+  (a point and its state).
+- `push(command, after: &R)`: `after` is the live state the command just
+  made. When `k` commands are held, it keeps a clone of `after` as the
+  checkpoint. When `2k` are held, the checkpoint becomes the base, the
+  `k` commands before it are dropped, and a clone of `after` is the next
+  checkpoint. So a push never applies a command: its worst cost is one
+  clone, every `k` pushes.
+- Points keep their absolute numbers. `state_at(n)` and `rewind_to(n)`
+  answer `NoSuchPoint` below the base; past the end each does what
+  `History`'s does. A rewind reaches back between `k` and `2k` commands,
+  and the doc comment says so. `oldest()` gives the base point.
+- `rewind_to(n)` drops a checkpoint whose point is past `n`.
+- `replay()` runs from the base.
+- **Saving.** It is `Clone`, `PartialEq` and serde, the checkpoint
+  included, so the first drop after a load replays nothing. Reading
+  refuses a form that breaks the rules above (`k` of 0, `2k` commands or
+  more, a checkpoint missing or at another point). No field is skipped
+  when writing, so formats that don't describe themselves (postcard)
+  read it too. The docs say a save holds up to two states.
+- `History` and its methods stay as they are.
+
+**TimedTurns**, `shuyi_ui::TimedTurns<R>`, beside `TickDriver`:
+
+- built from `fn(steps: u32) -> R::Command`, it applies one advance
+  command each frame with `FrameInput::ticks() > 0`;
+- consecutive advances merge in its record, through a game-given
+  `merge(a, b) -> Option<R::Command>` (`None`: keep both). A merged
+  record replays to the same final hash as the unmerged run;
+- commands from clicks pass through between advances, in order;
+- **a long advance is spent over frames.** The game hands it the steps
+  owed (2794's `AwayFor`, say) and a slice size. Each frame it applies
+  slices until a time budget is used, and always at least one. With no
+  clock (the Harness, tools, a replay) it applies one slice a frame, so
+  those runs stay exact. Live ticks wait until the owed steps are
+  spent. It reports the steps done and the total, for a progress bar.
+  The budget is measured by the backend, never by the rules;
+- it owns no history: it turns frames into commands for the game's
+  command sink and keeps the merged record. The live state is applied
+  each frame, and a debug assertion checks the merged record's replay
+  hash in tests.
+
+New public types follow ADR-0039.
 
 **Out (do not do):**
 - Command sims on the tick path (2706).
-- Writing `History` into a game's save.
+- Writing a history into a game's save: the type is serde, and the game
+  saves it.
 - Game speed (2123).
 - Rewinding a session (2357): sessions are frame records, not
   `History`.
@@ -96,25 +125,33 @@ None.
 
 **Estimated size:** about 1,500 lines (code 600, tests 650, docs 250).
 
-**Split:** split off `TimedTurns` with its long advance (steps 4–5, about
+**Split:** split off `TimedTurns` with its long advance (steps 3–4, about
 900 lines) into a new ticket before any code, and point 3614's
 `blocked_by` at it.
 
 ## Implementation steps
 
 1. Read `History` and its tests, `TickDriver`, and `FrameInput::ticks`.
-2. Write `rebase` and `bounded`, with property tests of equivalence.
-3. Check every user of `History::initial` in the workspace still holds
-   after a rebase (`grep -rn "initial()" crates`), and fix each.
-4. Write `TimedTurns` with its merge and its long advance; read Wurmvor
+2. Write `BoundedHistory` with its checked serde form, with property
+   tests against a plain `History` of the same commands.
+3. Write `TimedTurns` with its merge and its long advance; read Wurmvor
    Idle's `session/mod.rs` first.
-5. Add a Harness test of `TimedTurns`, and a docs section "A turn game
+4. Add a Harness test of `TimedTurns`, and a docs section "A turn game
    driven by time" in the book.
 
 ## Acceptance criteria
 
-- [ ] After `rebase(n)`, `state_at(m)` for every `m >= n` equals what it was before the rebase (property test).
-- [ ] With `bounded(k)`, the commands held never pass `2k` over 10⁶ pushes, and `state_at` of the newest point equals an unbounded history's.
+- [ ] For any commands and any `k`, `state_at(m)` of every point from
+      `oldest()` on equals a plain `History`'s, and a point below it is
+      `NoSuchPoint` (property test).
+- [ ] Over 10,000 pushes with `k = 100`, a fixture that counts `apply`
+      counts 0 from `push`, and the commands held never pass `2k`.
+- [ ] Pushes and rewinds in any order keep both rules above, a rewind
+      behind the checkpoint included (property test).
+- [ ] Written and read through RON at any point, it equals the one
+      written, and pushing on gives the same history as never saving. A
+      form that breaks its rules is refused. A test in `shuyi-assets`,
+      which has postcard, does one round trip through it.
 - [ ] A `TimedTurns` record with merged advances replays to the same final hash as the unmerged run.
 - [ ] A click's command between two advances is applied between them, in order (Harness test).
 - [ ] On a fixture whose advances add up, 24 hours owed, cut into slices of any size, ends at the same hash as one advance of 24 hours (property test).
@@ -126,8 +163,10 @@ None.
 
 ## Tests required
 
-- Unit: `rebase` at 0, at `len()`, and past it.
-- Property: rebase equivalence; merge equivalence of replays.
+- Unit: pushes around `k` and `2k`; `k = 1`; a rewind to the base, to the
+  checkpoint and just behind it; each refused form.
+- Property: equality with a plain `History`; merge equivalence of
+  replays.
 - Integration: a Harness test of `TimedTurns` with clicks between
   advances.
 

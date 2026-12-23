@@ -27,6 +27,13 @@ or Shuyi Studio hook that sees the merge. Since 2026-12-12 developing
 the engine requires Shuyi Crew (ADR-0214 §1), so the hook comes back
 here, at the pinned Shuyi Crew (3772).
 
+The audit of 2026-12-22 proposes to close this ticket: 3779's hooks call
+Shuyi Crew at each edit, prompt, stop and commit of a session, so the event
+is written at a live session's next step without a git hook, and its work
+goes there. This hook would start a shell for each state of each ref
+transaction, in every worktree. What is lost: the event waits for that next
+step, and for what 3779 itself needs (3914, crew#3731).
+
 ## Nick input
 
 None.

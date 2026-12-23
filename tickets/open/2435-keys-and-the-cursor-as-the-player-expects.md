@@ -47,6 +47,9 @@ So a game that binds one of these keys works on the desktop and not on
 the web. The comment above `to_key` (`keys.rs:22-23`) says so, and
 nothing tells the maker.
 
+Amended 2026-12-22 (audit): says which script holds the web's key codes
+beside the fix for lost releases.
+
 ## Nick input
 
 None.
@@ -80,6 +83,10 @@ None.
   is done, its rule that keeps the arrow shown for a bound mouse button
   gives way to a key or controller press here too. If not, 1121 joins its
   rule to this one.
+- **Either order with 4612** (the web's lost releases): if 4612 is done,
+  put the key codes in the `keys.js` it added, beside its Cmd and Alt
+  rules; if not, nothing to do (4612 puts its two rules in this ticket's
+  script).
 - `docs/platform-backends.md`, *The window and the cursor (desktop)* and
   the line on `ToggleFullscreen` (344), say both rules, so another backend
   does the same. The caveat above `to_key` goes.

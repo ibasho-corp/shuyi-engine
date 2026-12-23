@@ -25,6 +25,10 @@ Root Motion, Motion Warping.
 No ticket lets an animation move its character. Without it feet slide,
 and a vault never lands on the ledge it was aimed at.
 
+The root bone's change is read from 3110's mix, sampled and
+blended in `Fx12` in `shuyi-3d`'s pure part (3104's ADR amends ADR-0011 §4,
+so rules may read it).
+
 ## Nick input
 
 None.

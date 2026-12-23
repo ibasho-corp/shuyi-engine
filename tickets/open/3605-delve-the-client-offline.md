@@ -55,6 +55,9 @@ None.
   in a corner and as a screen.
 - **Battles:** 2749's battle screen over the corridor, with 2797's time
   to choose shown as the design says, and each member's pick marked.
+- **Snapshots** (`frame-png`) of the corridor in each look and of a battle
+  with each floor's monsters, for review; 3602's pictures are checked on a
+  test map only.
 - **Pause** over it, with "Leave to title" (offline, the world is
   dropped; nothing is saved offline, said on the title screen).
 - **Files:** `keymap.ron` (moves, turns, Confirm, Cancel, the map, talk,
@@ -69,7 +72,7 @@ None.
 - **README** and **site card** (`site/content/examples/delve.md`), as
   trails'.
 - **Either order with 3536:** if 3536 is done, add `delve` to CI's
-  `export` matrix as 3536 gave snake; if not, nothing to do here (3536
+  `export-games` job as 3536 gave snake; if not, nothing to do here (3536
   then adds delve beside snake).
 
 **Out (do not do):**
@@ -104,6 +107,8 @@ character is made with the design's defaults and the town is one menu.
 - [ ] Screens are tested through the view and the state, never cells:
       title → opening → hall → town → corridor → battle → town, and the
       pause menu.
+- [ ] Snapshots of each look and of a battle with each floor's monsters
+      exist, and a reviewer finds nothing in them copied from another game.
 - [ ] Every corridor piece shown in a scripted walk of the fixed floor
       is a piece from `crawlskin.ron` (2743's check passes in the
       game's test).

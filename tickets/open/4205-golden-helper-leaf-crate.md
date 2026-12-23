@@ -8,7 +8,7 @@ model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []
-nick_input: none
+nick_input: setup
 completed:
 ---
 
@@ -50,7 +50,10 @@ this ticket: removing the golden-only dev-dependencies cuts three
 
 ## Nick input
 
-None.
+**Setup:** hold the new crate's name, `shuyi-golden`, on crates.io as an
+empty 0.0.0 placeholder before this PR merges: CI's `check-publish --index`
+fails an engine crate whose name isn't held (as 2616 did for
+`shuyi-server`). Ask with the `ask-nick` skill when the PR opens.
 
 ## Scope
 
@@ -67,9 +70,6 @@ None.
    (`write-adr`) records the new crate.
 
 **Out (do not do):**
-- Claiming `shuyi-golden` on crates.io: Nick's (a 0.0.0 placeholder,
-  asked with the `ask-nick` skill before the PR merges, since CI's
-  `check-publish --index` fails until it is held).
 - Counting and cutting other feature variants: 4211.
 - Changing a golden table or its format.
 

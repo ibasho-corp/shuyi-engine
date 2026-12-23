@@ -55,6 +55,9 @@ completed:
   whose writer and artist each have a private-art pull request open
   the same week.
 
+Amended 2026-12-22 (audit): the effective pin is resolved before any
+check of what is already fetched.
+
 ## Nick input
 
 None.
@@ -73,6 +76,7 @@ None.
 - **The API is additive.** It adds an optional field and new flags.
 - **What changes for the game:** game#1402 deletes its own tool and
   script in the PR that moves the pin.
+- **Either order with 4527:** if 4527 is done, resolve the effective pin before its check of what is in the store, so a checkout already at that pin still asks the network nothing; if not, nothing to do (4527 does it).
 
 **Out (do not do):**
 - Changing the private repository's own workflows.
@@ -103,7 +107,9 @@ None.
 - [ ] `--fold` after a merge moves the base and deletes the landed pin
       files, and leaves unlanded ones.
 - [ ] A project without `pin_dir` behaves exactly as before (the
-      existing tests pass unchanged).
+      existing tests pass unchanged: the tests as they are when this
+      ticket starts, since 4527 moves the last case of
+      `a_fetch_says_why_it_failed`).
 - [ ] The book's chapter is updated (2802), or the completion notes
       have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated (`shuyi-private-files`), or

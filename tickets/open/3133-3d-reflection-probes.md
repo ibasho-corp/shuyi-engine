@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["3118", "3116"]
+blocked_by: ["3118", "3116", "3115"]
 nick_input: none
 completed:
 ---
@@ -28,6 +28,9 @@ Highlights.
 between probe volumes out. A shiny floor in a room then reflects the
 sky. 3116 names neither Fresnel nor the specular term its `Pbr` implies.
 
+Amended 2026-12-22 (audit): the capture of a scene into a cube is written
+here, so 3115's scenes block this ticket.
+
 ## Nick input
 
 None.
@@ -37,6 +40,8 @@ None.
 **In:**
 - `ReflectionProbe { pos, box, blend }` in a scene, captured by `shuyi
   bake` into prefiltered cubes (roughness in the mip chain) in the pack.
+  The bake that captures a scene into a cube is written here; 3118
+  prefilters a cube image only.
 - Box projection: a probe with a box corrects the lookup so reflections
   line up with the room's walls.
 - The painter blends the two nearest probes by their `blend` distances
@@ -46,7 +51,7 @@ None.
 
 **Out (do not do):**
 - probes captured at run time;
-- screen-space reflections (3121, 3135);
+- screen-space reflections (3135);
 - planar reflections (3134).
 
 **Estimated size:** about 1,000 lines (code 550, tests 300, docs 150).

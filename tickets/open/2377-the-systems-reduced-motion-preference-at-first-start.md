@@ -42,13 +42,16 @@ who has already asked their system.
 
 What Shuyi has, or will have once the blockers are done:
 
-- **3053's facts.** `PlatformFacts` (`crates/ui/src/platform_facts.rs`)
-  on `Ctx::platform`: constant for a run, from the target's profile or
-  from what the backend reads of the system. `Platform::facts` is a
-  required method, `HeadlessPlatform::with_facts` sets them in tests,
-  and `shuyi-app`'s `run` reads the profile's facts with `facts_for`
-  (`crates/app/src/facts.rs`, through `start_as`) before the loop
-  (3053, done).
+- **3053's facts (done).** `PlatformFacts`
+  (`crates/ui/src/platform_facts.rs`) on `Ctx::platform`: constant for a
+  run, from the target's profile or from what the backend reads of the
+  system. `Platform::facts` is a required method,
+  `HeadlessPlatform::with_facts` sets them in tests, and `shuyi-app`
+  adds what it reads of the system in `Macroquad::new`
+  (`crates/app/src/backend.rs`), as it does the languages.
+- **Session records hold the facts** (`SessionRecord::platform`), and
+  `PlatformFacts` refuses unknown fields. So every field added since has
+  a serde default, or an older record would no longer load.
 - **The order at load.** `Setup::ctx` (`crates/platform/src/app.rs`)
   sets the context's fields before `with_storage` loads the settings
   (3053 sets `ctx.platform` there, before it).
@@ -80,6 +83,10 @@ Graphics are a skin
 changes only the look, and no rule reads either, so replays don't
 depend on them.
 
+Amended 2026-12-22 (audit): the new fact has a serde default, so older
+session records still load, one place fills it, and the page 3052 leaves
+keeps the pack's fetch before the game starts.
+
 ## Nick input
 
 None.
@@ -93,7 +100,10 @@ None.
   know it, the backend reads it. Its doc says it is read once at start
   and sets only the default of the player's motion setting.
   `PlatformFacts` is `#[non_exhaustive]` (ADR-0039), so the field is
-  additive.
+  additive in Rust. In a record it has `#[serde(default,
+  skip_serializing_if = "core::ops::Not::not")]`: a record made before
+  it reads `false`, and `false` isn't written. A builder,
+  `with_reduced_motion(bool)`, sits beside `with_languages`.
 - **The default motion**, on `Ctx` (`crates/ui/src/ctx.rs`):
   - `Ctx::default_motion(&self) -> Motion`: `Reduced` where
     `self.platform.reduced_motion`, else `Full`;
@@ -114,9 +124,9 @@ None.
   with a comment saying why.
 - **`shuyi-app` reads the system** (`crates/app/src/motion.rs`, new,
   split by target as `pads.rs` is):
-  - `pub(crate) fn system_prefers_reduced() -> bool`, called once by
-    `run` after `facts_for` returns the profile's facts, which it sets
-    `reduced_motion` on. Where it can't tell, `false`.
+  - `pub(crate) fn system_prefers_reduced() -> bool`, called once, in
+    `Macroquad::new`, where `with_reduced_motion` follows
+    `with_languages`. Where it can't tell, `false`.
   - **The web** (`motion/web.rs`, wasm32): a new plugin of the
     engine's own, `crates/cli/web/motion.js`, named `shuyi_motion`,
     with one function, `shuyi_reduced_motion()`: 1 where
@@ -172,8 +182,8 @@ None.
   length.
 - **From 2349 (done)** (the system's languages): `motion.js` and
   `motion/web.rs` follow `crates/cli/web/languages.js` and
-  `crates/app/src/languages/web.rs` (a `PlatformFacts` field filled in
-  `Macroquad::new`, its tests in `crates/cli/src/web.rs`), `index.html`
+  `crates/app/src/languages/web.rs` (its tests in
+  `crates/cli/src/web.rs`), `index.html`
   loads `motion.js` beside `languages.js`, and the comment on
   `unsafe_code` in `crates/app/Cargo.toml` names this ticket's files
   beside `src/languages/web.rs`.
@@ -183,9 +193,9 @@ None.
   fails until it does).
 - **Either order with 3052** (the web shell's progress and errors): if
   it is done, `SHELL` holds its `shell.js` and the page ends with
-  `if (shuyiShell.start(…)) load("%WASM%");`, and `motion.js` loads
-  between the bundle and that line. If not, nothing to do (3052 keeps
-  `motion.js` when it changes the page).
+  `if (shuyiShell.start(…)) shuyi_fetch_pack("%PACK%", function () { load("%WASM%"); });`,
+  and `motion.js` loads between the bundle and that line. If not,
+  nothing to do (3052 keeps `motion.js` when it changes the page).
 - **Docs:** 3053's `### facts(&self) -> PlatformFacts` section in
   `docs/platform-backends.md` says what `reduced_motion` is, that a
   backend reads it once at start, and that it answers `false` where it
@@ -227,19 +237,20 @@ them into a row.
 
 1. Read 2340's and 3053's results: `Motion` and `Settings::motion`
    (`crates/ui/src/settings.rs`), `PlatformFacts`, `Setup::ctx`,
-   `HeadlessPlatform::with_facts`, `crates/app/src/facts.rs` and `run`
-   in `crates/app/src/lib.rs`. Then `load_settings` and `load_profile`
+   `HeadlessPlatform::with_facts` and `Macroquad::new`
+   (`crates/app/src/backend.rs`). Then `load_settings` and `load_profile`
    in `crates/ui/src/ctx.rs`, `OptionRow::restore_defaults`, and
    `crates/app/src/pads.rs`, `pads/web.rs` and
    `crates/cli/web/gamepad.js` with their tests in
    `crates/cli/src/web.rs`. Check whether 3052 is done, for its
    clause.
-2. Add `PlatformFacts::reduced_motion`, `Ctx::default_motion` and
+2. Add `PlatformFacts::reduced_motion` with its serde default and its
+   builder, `Ctx::default_motion` and
    `Ctx::default_settings`. Use them in `load_settings` and in Restore
    defaults, and check the order in `Setup::ctx`. With their tests.
 3. Write `crates/app/src/motion.rs`: the three answer functions and
    their tests first, then the macOS and Linux reads, then
-   `motion/windows.rs`. Set the fact in `run`.
+   `motion/windows.rs`. Set the fact in `Macroquad::new`.
 4. Write `motion.js` and `motion/web.rs`. Add the file to `SHELL` and
    `index.html`, with the three tests and the README's section.
 5. Update the comment on `unsafe_code` in `crates/app/Cargo.toml`, and
@@ -260,6 +271,9 @@ them into a row.
       `reduced_motion` true and no saved settings gives a game whose
       settings are `Reduced` (test in
       `crates/platform/src/app/tests.rs`).
+- [ ] A session record with no `reduced_motion` loads and replays, and
+      one with it false is written without the field (a test beside
+      `facts_written_before_the_storages_place_read_as_unknown`).
 - [ ] Restore defaults on the toy's options screen gives `Reduced`
       with the fact true and `Full` with it false, and keeps the layout
       (tests in `crates/ui/src/screens/options/tests.rs`).

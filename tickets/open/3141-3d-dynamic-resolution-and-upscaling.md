@@ -23,8 +23,21 @@ need all of this ticketed", after the MVP. This ticket takes its terms:
 Dynamic Resolution, TSR (Temporal Super Resolution), SMAA, FXAA, MSAA.
 
 No ticket lets a 3D view render below the window's size, so a weak
-target has one choice: drop effects. The UI and 2D already draw at the
-window's own size (3231).
+target has one choice: drop effects. The 3D view draws into an offscreen
+target of its own (3104), so that target alone can shrink; the cells and
+2D layers over it are the rest of the frame and keep their size.
+
+**The controller needs a time every player's build has.** 2382's GPU time
+is a debug tool: a build without debug tools never asks for timestamp
+queries (`shuyi_ui::DEBUG_TOOLS`, `crates/ui/src/lib.rs`), and WebGL 2, a
+weak target this is for, probably gives none at all (ADR-0136 §9). A
+controller that reads only that time would never move in a shipped game.
+So it runs on the time between presented frames, which every backend
+knows, and a GPU time makes it better where there is one.
+
+Amended 2026-12-22 (audit): the scale follows the frame time in every
+build, a GPU time is an improvement and no longer the only source, and the
+false claim about 3231 is gone.
 
 ## Nick input
 
@@ -34,8 +47,20 @@ None.
 
 **In:**
 - `render_scale: Fixed(percent) | Dynamic { min, max, target_ms }` on a
-  3D view: the scale follows the measured GPU time (2382) with
-  hysteresis; the UI stays at full size.
+  3D view. Only the view's own target changes size.
+- **The controller**, a pure function from a window of times to a scale:
+  - on the frame time: it goes down a step when more than a set share of
+    the window's frames missed the target, and up a step after a longer
+    window with none. When a step up brings the misses back, it steps down
+    and doubles the wait before the next try, so it doesn't swing;
+  - a frame time doesn't say whether the CPU or the GPU was slow. When a
+    step down doesn't lower the misses, the controller takes it back and
+    stops trying for a while, and the docs say so;
+  - on a GPU time, it compares that time with `target_ms` directly.
+- **Either order with 2382:** if 2382 is done, its timer also runs, in any
+  build, while a view has `Dynamic`, and the controller reads
+  `GpuTime::Measured` where one comes (`NoTimer`, `Unsupported` and
+  `Pending` leave it on the frame time); if not, 2382 adds that.
 - `upscale: Bilinear | Temporal`: a temporal upscaler of our own over
   3140's history and vectors.
 - `antialias: Smaa` (the published method, MIT lookup pictures, named in
@@ -45,25 +70,34 @@ None.
 
 **Out (do not do):**
 - FSR, DLSS, XeSS and frame generation (2931);
-- 2D render scale (2333, 3240);
+- 2D render scale (2333, 3240), and UI at the window's own size (3231);
 - variable rate shading (2930).
 
-**Estimated size:** about 1,000 lines (code 600, tests 300, docs 100).
+**Estimated size:** about 1,100 lines (code 650, tests 350, docs 100).
+
+**Split:** past 1,000 lines, split off SMAA into a new ticket.
 
 ## Implementation steps
 
-1. Read 3140, 3231 and 2382 and what they shipped (types, files, ADRs)
-   before writing anything; where a name below differs from the shipped
-   one, the shipped one wins.
-2. Add the render scale and the controller.
+1. Read 3140 and 3104 and what they shipped (types, files, ADRs) before
+   writing anything; where a name below differs from the shipped one, the
+   shipped one wins.
+2. Write the controller, tested on lists of times. Then add the render
+   scale and feed the controller from the backend.
 3. Add the temporal upscaler.
 4. Add SMAA.
 5. Document the trade.
 
 ## Acceptance criteria
 
-- [ ] Under a forced 2× GPU load the scale falls to `min` and returns
-  when the load ends, without oscillating in the test's 200 frames.
+- [ ] With no GPU time at all, a list of frames twice as long as the target
+  brings the scale to `min`, and it returns to `max` when the frames are
+  short again. A scale on the edge of the target doesn't swing between
+  two steps in the test's 200 frames.
+- [ ] A load that a smaller view doesn't help leaves the scale where it
+  was.
+- [ ] The controller is fed in a build without debug tools (a test of the
+  backend with `DEBUG_TOOLS` off).
 - [ ] At 50 percent with `Temporal`, a still fixture is within tolerance
   of full size.
 - [ ] Capture mode renders at the fixed scale whatever the load.
@@ -74,7 +108,8 @@ None.
 
 ## Tests required
 
-- Unit: the controller's hysteresis at both clamps.
+- Unit: the controller at both clamps, the longer wait after a failed step
+  up, and the step taken back when it didn't help.
 - Snapshot / integration: upscaled goldens.
 
 ## Completion notes

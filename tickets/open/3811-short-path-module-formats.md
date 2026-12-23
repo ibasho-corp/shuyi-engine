@@ -37,6 +37,24 @@ The probe game reads its own part with a `Formats` of its own in its
 Not a break: a method is added; a game that doesn't call it sees nothing
 change.
 
+This is the one place a short-path game says which formats it reads. Two
+other tickets need the same answer: `import` (2558) and the drawing of a
+picture (3808). They read it from here, or a game would register a format
+once for each and find the missed one only when that path fails.
+
+**A game's own files that name pictures.** `own` gets only the `Bundle`
+(`crates/ui/src/basic.rs:67`), not the `ImageTable` the load builds just
+before it. It can build one itself: `ImageTable::load` and `load_with` are
+public (`crates/assets/src/image.rs`), and an `ImageId` is the picture's
+path. So a skin file with a wrong picture name can fail in `own`, where
+`check` and `run --watch` see it, at the cost of reading the sizes twice.
+Nothing says so today, and a game that reads such files at its first draw
+instead gets neither.
+
+Amended 2026-12-22 (audit): one place builds a game's formats for its data,
+bake, `import` and pictures, `Own<T>` keeps its signature, and its docs
+show how `own` checks a file that names pictures.
+
 ## Nick input
 
 `None.`
@@ -45,21 +63,41 @@ change.
 
 **In:**
 - `BasicGame::formats(add: fn(&mut Formats) -> Result<(), RegisterError>)`,
-  none until said: what it adds goes on top of `BasicData::formats()`
-  wherever a short-path game's formats are made (its data's load, its
-  `Own` reads through `BasicData`, `BasicTools::bake`, and the check of
-  2571 when it lands).
-- `Own<T>` reads with those formats: it takes `(&Formats, &Bundle)`, or
-  the formats reach it another way the session chooses, recorded in the
-  ticket's notes. If that changes `Own`'s signature it is a break, and
-  this ticket moves to MVP and into 2005's `blocked_by` before its code.
+  none unless said. The game keeps `add`, and hands it to whoever asks.
+- **One place builds the set:** a second method of `BasicGame` (its name
+  is this ticket's to choose) gives `BasicData::formats()` with `add` run
+  on top. An error `add` gives is a problem of the load and of the bake,
+  never dropped. Every place that makes a short-path game's formats today
+  uses it: `BasicGame::data`, `BasicTools::bake`, and
+  `BasicTools::one_bit_skin` (`crates/cli/src/basic.rs`), which reads the
+  palette and the pattern map.
+- `BasicData::load`, `reload` and `formats` are public and keep their
+  signatures. A second constructor takes the built `Formats`, and the data
+  keeps them for `reload`; `BasicGame::data` calls that one.
+- `Own<T>` keeps its signature. A game's own function that reads a file
+  of the module asks the game for the set (`crate::game()` in the
+  template). If `own` is to be handed the set instead, prefer a way that
+  breaks nothing: a second constructor whose own reader takes
+  `(&Formats, &Bundle)`, beside today's `Own<T>`.
+- **Pictures in a game's own part.** The doc of `Own` says that a file
+  naming a picture is resolved by building an `ImageTable` in `own`, and
+  shows it. A test does the same with an icon file.
 - The probe game calls `BasicGame::formats(shuyi_probe::formats)`, and
   its test bakes its files with `BasicTools` (`shuyi-cli` as a
   dev-dependency) without an error.
 
-- **Either order with 3849:** if 3849 is done, register each module's `Packed<K>` so its `BasicGame::bakes` hook bakes them too; if not, nothing to do (3849 bakes the formats this ticket registers when it lands).
+- **Either order with 2558:** if 2558 is done, `BasicTools::importers`
+  runs the game's `add` on `Importers::standard()`'s `formats` before
+  `with_importers`' function; if not, 2558 does it when it lands.
+- **Either order with 3808:** if 3808 is done, `basic_config`
+  (`crates/app/src/lib.rs`) gives `AppConfig` the game's formats, and
+  `BasicTools::picture` paints with them; if not, 3808 does both when it
+  lands.
 
 **Out (do not do):**
+- Baking a game's or a module's own kinds into the pack
+  (`BasicGame::bakes`), and registering their `Packed<K>` in the set: 3849
+  does it, on top of this ticket's formats.
 - `shuyi add` writing the call into a game: 2526.
 - **Either order with 2571:** if 2571 is done, its check reads the
   formats this adds; if not, nothing to do here (2571 reads the
@@ -67,8 +105,8 @@ change.
 
 ## Implementation steps
 
-1. Add the method and carry the function into every place the scope
-   names.
+1. Add the two methods and the data's second constructor, and use the
+   set in every place the scope names.
 2. Tests in `crates/platform/src/basic/tests.rs` and
    `crates/cli/src/basic/tests.rs`: a game with a module's format and
    section loads and bakes; without the call the bake names the section.
@@ -79,13 +117,21 @@ change.
 - [ ] A short-path game that adds a module's formats bakes a `.meta`
       file of the module's section without an error (test).
 - [ ] Without the call, the bake's error names the section (test).
+- [ ] A toy picture format registered once, with `BasicGame::formats`,
+      loads into the game's `images`, bakes, and passes `check --baked`
+      (test).
+- [ ] A game's `own` that builds an `ImageTable` refuses an icon file
+      naming a missing picture, with the file and line, and an edit of the
+      icon file reloads the own part (test).
+- [ ] The public API check finds no break.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
-- Unit: the two bake cases; the data's load with the module's format.
+- Unit: the two bake cases; the data's load and reload with the module's
+  format; an `add` that fails.
 - Integration: the probe game's bake.
 
 ## Completion notes

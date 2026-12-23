@@ -134,7 +134,9 @@ with.
   target's numbers and says pass or miss, but its exit code is 0 for a
   miss. Wall time is never a gate. It exits 1 only when a run fails. A
   game without the `measure` feature gets an error naming the line to
-  add to its `Cargo.toml`.
+  add to its `Cargo.toml`. Its summary is a function of a trace file and
+  the scenario's name, so 3013 can sum up traces copied from a Steam
+  Deck, where the CLI doesn't run.
 - **Hello, Grid and the template** gain the `measure` feature, beside
   `capture` and `link`.
 - **A weekly CI workflow** (`.github/workflows/wall-times.yml`, weekly
@@ -155,10 +157,12 @@ with.
   and the device run measure in each browser `check.py` drives. If not,
   nothing to do (3507 adds `--browser` to `check.py measure`).
 - **Either order with 3341** (draw calls, texture switches and uploads,
-  and a stress scenario): if 3341 is done, its stress scenario is among
-  the scenarios measured, and the report gives its p99. If not, nothing
-  to do (3341 runs `bench --wall` on its stress scenario and writes the
-  numbers on the target pages).
+  and a stress example): if 3341 is done, time its stress example
+  (`crates/app/examples/render_stress.rs`) too. It is an example, not a
+  game, so `bench --wall` can't play it: build it in the release profile,
+  record each frame's interval and busy time as the measure mode does,
+  and write the p99 of each on `docs/targets/desktop.md`. If not, nothing
+  to do (3341 times it).
 - **The device run** (step 8). On the Windows 11 machine the engine is
   built on, run `bench --wall` for the desktop and for the web in
   Chromium, each three times. Write the numbers, the machine and the

@@ -192,11 +192,6 @@ None.
   ticks per quarter note, bars from its time signature (4/4 if it keeps
   none), so a screen keeps time with MIDI and recorded music the same
   way. If not, 2205 adds it when it is worked (it gets an edit).
-- **Either order with 2218:** if 2218 is done, its `AudioManifestRon`
-  writer writes a music cue's `tempo` when it has one, in the file's
-  form (`bpm` as a number, so `bpm_milli` 92 500 is `bpm: 92.5`), and
-  its round trip covers a cue with a tempo. If not, 2218 does it (its
-  clause says so).
 - **From 2397 (done):** a looped `MusicCue` may name a loop region
   (`loop_start_ms`, `loop_end_ms`, `MusicCue::loop_region`), or its Ogg
   file may (`LOOPSTART`, `LOOPLENGTH`). The platform reports a track that
@@ -235,6 +230,9 @@ None.
   `Breaking:` line in 2010's form for that one
   (`Breaking: shuyi-assets: TimedShot::at: ...`), the PR says so, and the
   game's PR that moves its pin follows it. Its files need no change.
+- **Either order with 2218:** if 2218 is done, its `--print` answers
+  `tempo` as the audio manifest writes it, so this ticket writes no writer
+  for it; if not, nothing to do (2218 prints the file's own text).
 
 **Out (do not do):**
 - follow-ups written on 2026-12-20 for what the lines below leave out

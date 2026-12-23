@@ -82,11 +82,15 @@ today's drawing in every renderer.
 **From 2707 (open):** Parked: `shuyi_core::angle::Angle` (256 steps) is the facing of a unit in 2707's `UnitTable`. 2139 (done) wrote `Angle`, which both use.
 
 **From 2399 (done):** a painted picture (`Item::Painted`, ADR-0080) has
-no rotation or flip. Whether this ticket's rotation and `flip_y` reach
-painted items too is its call; if they do, the raster, `shuyi-app` and
-the one-bit renderer's `draw_painted` take them as they take a sprite's.
+no rotation or flip, and a sprite of an atlas is one
+(`shuyi_ui::frame::atlas::sprite`). They don't turn here: the follow-up
+in *Out* turns them.
 
 **From 4118 (done):** add rotated sprites to the drawn kinds of its property test against `cut_items_reference` (`draw` in `crates/ui/src/frame/glyph_buffer/cut_tests.rs`).
+
+Amended 2026-12-22 (audit): said what a turned sprite does with masks and
+with a half-step nine-slice, and sent the window's shared texture pages
+and turned atlas sprites to a follow-up.
 
 ## Nick input
 
@@ -169,6 +173,17 @@ and follow the MVP.
     drawn".
   - `clipped_src()` handles `flip_y` as it handles `flip_x`, and its
     doc says it is for sprites at angle 0 only.
+  - **Masks** (`Sprite::masking`): a turned sprite marks a mask, and is
+    drawn inside one or on its edge, by its turned pixels, in the raster
+    and the window. In the window that comes with its texture:
+    `render/masks.rs` draws whatever texture the sprite is drawn from.
+    The 1-bit renderers keep no masks and leave out a sprite drawn
+    inside one or on its edge, turned or not, as today.
+  - **A half-step nine-slice's part** (`Sprite::band`) ignores `angle`,
+    `pivot` and `flip_y`: it is laid out in screen pixels
+    (`Sprite::on_screen`), on a path of its own in each renderer. The
+    fields' docs say so, its `bounds()` is its `dest`, and `on_screen`
+    clears them on what it gives back for a band.
   - `blit` needs no change for the pivot, because it is relative to
     `dest`. Check `cut_items`, `fade` and `overhang` keep working with
     a `clip` inside `bounds()`, and add a test each.
@@ -210,7 +225,10 @@ and follow the MVP.
       `recoloured` does today), with nearest filtering;
     - it is cached by image, `src`, `dest`'s size, angle, pivot, flips
       and paint, all relative to `dest`, so a moving sprite reuses it.
-      The cache is cleared when it passes 1 024 textures;
+      The cache is cleared, between frames, when it passes 1 024
+      textures. A texture each means a draw call each: 200 rocks at 200
+      angles are up to 200, and four pictures that spin through all 256
+      angles fill the cache (4 × 256). The follow-up in *Out* packs them;
     - the part of it under `clip` is drawn at `clip`'s place, tinted for
       brightness and opacity as today.
   - **From 2337 (done)** (tint and blend modes): turned sprites take
@@ -228,14 +246,18 @@ and follow the MVP.
   `Paint::Shaded` light out of its pixels and its cache key, and is
   drawn through 3228's light material, as a `Tinted` paint is. If not,
   nothing to do (3228 does it; its clause with 2335 says how).
+- **Either order with 1120:** if 1120 is done, turn one sprite of its
+  world-layer test scene, and check that the painters agree on it; if
+  not, nothing to do (1120 turns one).
 - **An ADR** (the `write-adr` skill), the next free number:
   - rotation and flips are part of the core frame for every game, not
     of procedural animation;
   - one `Angle` and one sine table, in `shuyi_core::angle`;
   - the pixel rule: every renderer decides each console pixel of a
     turned item from its centre, in integers, through functions written
-    once in `shuyi-ui` (`Sprite::dest_pixel` here, and 2336's shape
-    runs). A covered console pixel is filled whole at any scale;
+    once (`Sprite::dest_pixel` here; the line's and the circle's runs
+    already follow it, ADR-0085 §8). A covered console pixel is filled
+    whole at any scale;
   - the window does not use the GPU's rotation;
   - it supersedes ADR-0010 §5's sprite rotation and the rotated-sprite
     half of its coverage rule (2703 keeps strips, on this rule). Change
@@ -255,13 +277,24 @@ and follow the MVP.
   (`#[non_exhaustive]`, constructors).
 - **The render card:** add rotated and `flip_y` sprites from this
   ticket's test scene to the render card (`raster::card`, 2392), which
-  2018's `render` job compares with the window.
+  2018's `render` job compares with the window. One of them marks a mask
+  that another is drawn inside.
 
 **Out (do not do):**
+- turned pictures in shared texture pages, and turned atlas sprites.
+  This PR writes that ticket (`write-ticket`), blocked by this one and by
+  3341, whose counts show what it saves. It holds: `PaintedSprite` takes
+  `angle`, `pivot` and the flips through the same `dest_pixel`; the
+  window packs turned pictures into RGBA pages and uploads only the new
+  rectangle (`Texture2D::update_part`, macroquad 0.4.16); past the page
+  limit it drops the whole page drawn longest ago, as
+  `shuyi_assets::atlas` has no remove; and the limit holds a scene's
+  whole working set, since dropping the oldest from a cyclic spin past it
+  misses every time;
 - drawn shapes, and rotated rectangles as polygons (2336);
 - scale and shear beyond `dest` (`dest` already stretches a picture);
 - smooth or filtered rotation, and RotSprite-style upscaling;
-- world layers and cameras (1120 carries rotated sprites onto them);
+- world layers and cameras (1120);
 - the GBA's affine sprites and their 32 matrices (3021), and the DS's
   (3024). **Either order with 3021 and 3024** (both parked): if one
   is done first, it wrote a follow-up ticket blocked by this one for
@@ -306,7 +339,7 @@ and follow the MVP.
    - Add angles, pivots and `flip_y` to the 1-bit `Thing` generator
      (`onebit/speed_tests.rs`).
 9. Update `docs/ROADMAP.md`, and any ticket the search in the scope
-   finds.
+   finds. Write the follow-up ticket *Out* names.
 10. Run the gates, including the `no_std` builds of `shuyi-core` and
     `shuyi-ui`.
 
@@ -331,6 +364,10 @@ and follow the MVP.
 - [ ] Every console pixel that `dest_pixel` maps inside `dest` lies in
       `bounds()` (property test over random sprites, angles and
       pivots).
+- [ ] A turned sprite that marks a mask marks exactly the pixels it
+      covers with alpha above 0, and one drawn `Inside` it shows nowhere
+      else, in the raster and, on the render card, in the window.
+- [ ] A sprite with a `band` draws the same at any `angle`.
 - [ ] The fast 1-bit renderer equals the reference with turned and
       flipped sprites in its frames.
 - [ ] The window and `frame-png` draw the test scene the same (the

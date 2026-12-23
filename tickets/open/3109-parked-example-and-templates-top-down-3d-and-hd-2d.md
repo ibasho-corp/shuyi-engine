@@ -37,9 +37,8 @@ It builds on 3106 (the overhead camera, and through it 3105's mover),
 town-and-battle example), 1129 (`shuyi new` and `templates/`) and 2004
 (the guides).
 
-**Either order with 3108:** 3108 adds the direction menu to `shuyi
-new`. If 3108 is done, add the two templates to its menu and to its
-tests; if not, nothing to do (3108 lists them when it lands).
+Amended 2026-12-22 (audit): the templates are two parts of the built-in
+template, and nothing of `shuyi new`'s questions is added for them.
 
 **From 2501 and 2502 (done)** (the wizard,
 [ADR-0013](../../docs/adr/0013-starting-a-game-a-wizard-over-the-catalog-and-templates-made-of-parts.md)):
@@ -96,12 +95,13 @@ None.
   - `shuyi check --target web` passes on both examples.
 - **The web builds** of both, and their places on the website's
   Examples page (2801).
-- **Templates** for `shuyi new` (1129):
-  - `templates/top-down-3d`: the `3d` feature, one `Overhead3D` stage
-    with the mover and the camera, a small room as `.glb`, tests;
-  - `templates/hd-2d`: the `grid` template's stage with the `diorama`
-    feature, a small map with a height layer, a skin file, tests;
-  - CI makes, builds and tests a game from each, as for the others.
+- **Templates:** two parts of `templates/shuyi-default`:
+  `stage-top-down-3d` (the `3d` feature, one `Overhead3D` stage with the
+  mover and the camera, a small room as `.glb`, tests), and a diorama part
+  (the `diorama` feature, a small map with a height layer, a skin file,
+  tests). CI makes a game from each with `--perspective top-down-3d`, and
+  with `--perspective top-down-grid --world-drawing diorama`, then builds it
+  and runs its tests.
 - **Guides** (ADR-0009 §5, 2004's form):
   - `docs/guides/top-down-3d.md`: the template, `shuyi-3d`, what looks
     related but isn't for it (the 2D top-down controller, the diorama
@@ -150,7 +150,7 @@ None.
    file and the skin setting.
 3. Write the flat-against-diorama replay test, and the pictures.
 4. Add the web builds and the docs site entries.
-5. Write the two templates and their CI jobs.
+5. Write the two template parts and their CI jobs.
 6. Write the three guides, the README, the skill, and set the catalog
    rows.
 

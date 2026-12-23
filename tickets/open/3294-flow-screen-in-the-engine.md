@@ -40,16 +40,22 @@ Found by the retro of PRs #720–#830 (2026-12-04), reviewing #764 (ticket
    `.github/workflows/ci.yml`), whatever the PR changes, and
    `crates/xtask/src/gates.rs` registers it as `Filter::Always`. On
    the ticket-only PR #812 it ran for 6 minutes (run 47190687284,
-   19:58:02 to 20:04:10) while `lint` and `determinism` were skipped. On
-   `main` it took 7 minutes 19 seconds (run 47240759924). It builds games
-   from the template and the engine, as the `templates` job does, and
-   that job runs under `needs.changes.outputs.code`
-   (`ci.yml:817-820`). The same class was fixed for `sound-parity` by
-   2039 (done), for that job alone.
+   19:58:02 to 20:04:10) while `lint` and `determinism` were skipped; the
+   longest of 4 later runs took 5.6 minutes. That is compute time, on
+   pull requests of docs or tickets alone. It builds games from the
+   template and the engine, as the `templates` job does, and that job
+   asks for `needs.changes.outputs.code == 'true'`, which
+   `changes.yml` answers `false` on a reuse too. The same class was fixed
+   for `sound-parity` by 2039 (done), for that job alone.
+
+   This half needs nothing of the first. It can go in a pull request and a
+   ticket of its own, before it.
 
 The game makes no flow of its own: `gh search code --repo
 ibasho-corp/visions-of-shuyi "stages::door"` found nothing (the game pins
 engine revision `81ff016f`). Only `shuyi new`'s games change.
+
+Amended 2026-12-22 (audit): the `perspectives` job asks for `code == 'true'` alone, and the list of gates that always run names every CI job that has one today.
 
 ## Nick input
 
@@ -79,14 +85,17 @@ None.
   `crates/ui/src/screen.rs` (`include_str!`), lists the `fn` names of
   `pub trait Screen`, and fails when one is missing from the probe's
   list, so a new method can't skip the first test.
-- CI: `perspectives`' `if:` also asks for
-  `needs.changes.outputs.code == 'true'`, beside the `reuse` test it has,
-  and its `gates.rs` row becomes
-  `CODE`. For the class: a test in `gates.rs` that each `Filter::Always`
-  gate is on a fixed list, each with a reason (the tickets job, `site`,
-  and the reusable workflows that filter inside: `playtest`, `fuzz`,
-  `mutants`, `codeql`), so a new job that builds or tests needs a filter
-  or a reason.
+- CI: `perspectives`' `if:` becomes `needs.changes.outputs.code ==
+  'true'`, as `templates` has it, in place of its `reuse` test. Its
+  `gates.rs` row becomes `CODE`, and the comment over the job no longer
+  says it runs on every PR. It stays in the `reuse` job's JOBS list
+  (`cargo xtask check-workflows` holds that list to the jobs' `if:`).
+- For the class: a test in `gates.rs` that each `Filter::Always` gate's
+  CI job is on a fixed list, each with a reason, so a new job that builds
+  or tests needs a filter or a reason. Today's jobs, `perspectives`
+  aside: `tickets`, `xtask-tests`, `site`, `crew`, and the reusable
+  workflows that filter inside (`playtest`, `fuzz`, `mutants`,
+  `codeql`).
 - ADR-0186 §1 gets an amendment line naming the engine type.
 - **Either order with 3295:** if 3295 is done, `Screen` has the method
   that tells a screen's type for the pause on focus loss, and the
@@ -101,6 +110,17 @@ None.
   as the game stops, and the template's `Flow` forwards it: `Holder`
   forwards it to the screen it holds, and the probe lists it. If not, 4160
   adds it to `Holder`.
+
+- **Either order with 4114:** if 4114 is done, `Screen` has `held` and
+  `held_mut` in place of `as_any` and `as_any_mut`: `Holder` implements
+  them, returning the screen it holds, the template's `Flow` no longer
+  does, and the probe's list names them; if not, `Holder` forwards
+  `as_any` and `as_any_mut` (4114 turns them into `held` and `held_mut`).
+
+- **Either order with 4132:** if 4132 is done, its probe screen and its
+  listing of `Screen`'s methods exist, written for `PageHost`: use them for
+  `Holder` too; if not, write them here, and 4132 runs them over `PageHost`
+  when it lands.
 
 **Out (do not do):**
 - Games already made: their `flow.rs` stays theirs. The completion notes
@@ -134,10 +154,10 @@ None.
 - [ ] A `Screen` method removed from the `Holder`'s forwarding fails the
       probe test. A method added to `Screen` without a probe entry fails
       the listing test.
-- [ ] A ticket-only pull request skips `perspectives`, and a change
-      under `crates/` or `templates/` runs it.
-- [ ] A new `Filter::Always` gate not on the list, with its reason,
-      fails the `gates.rs` test.
+- [ ] A ticket-only pull request skips `perspectives` and `ci-result`
+      passes, and a change under `crates/` or `templates/` runs it.
+- [ ] A new `Filter::Always` gate whose job is not on the list, with its
+      reason, fails the `gates.rs` test.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).

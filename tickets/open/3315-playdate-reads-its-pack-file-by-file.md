@@ -24,10 +24,19 @@ completed:
   `read_pack` (`crates/playdate/src/backend.rs`), which reads the whole
   pack with `Sdk::read_bundled` and leaks it (3010). A game opens it with
   `Pack::open` and lays it in its bundle.
-- Read whole and kept, a pack takes 1.6 times its bytes, so one over about
-  6 MB doesn't fit the 10 MB heap; the `playdate` profile allows a 40 MB
-  package. Embedding it is no way out: the launcher loads the program
-  into the same RAM.
+- 2906 counts a pack read whole and kept at 1.6 times its bytes (the pack
+  and its compressed files unpacked beside it, in the synthetic
+  proportions), so one over about 6 MB doesn't fit the 10 MB heap; the
+  `playdate` profile allows a 40 MB package. Embedding it is no way out:
+  the launcher loads the program into the same RAM.
+- Today's read can hold more than that (read from the code). `read_all`
+  (`crates/playdate/src/device/mod.rs`) appends 4,096-byte chunks to a
+  `Vec` that starts empty, so its capacity is 4,096 x 2^k, and `read_pack`
+  leaks the spare capacity for the run. A pack just over 4 MiB keeps
+  8 MiB, and may need 12 MiB during the last growth if the SDK's realloc
+  copies, against a 10 MB budget nobody has measured on a device (3011).
+  Today's packs lose at most a few hundred KB (632 KB of assets in 2906);
+  packs of about 4 to 6 MB are the ones a sized buffer helps.
 - Read file by file, the 40 MB synthetic pack peaks at 0.6 MB of heap and
   keeps 0.4 MB (its table and the decoded values).
 - *Inside Playdate with C*, section 7.4, *File handles*: `open` with
@@ -66,6 +75,13 @@ None.
   (ADR-0062: a function each in its C file, checked against the SDK's
   header on the day), and the fake's (`crates/playdate/src/fake.rs`) read
   its bundled files' bytes.
+- **`pack()` reads into a buffer of the file's size:** with the new
+  `seek`, go to the end, tell and rewind (so the calls take where to seek
+  from and give the place); `try_reserve_exact`, whose failure is an `Err`
+  naming the size; read until 0 bytes come, and `shrink_to_fit` before the
+  leak. If the size can't be read, keep today's loop and shrink before the
+  leak. The loop is a plain function over a `read` closure that the host
+  tests run.
 - **The source:** a `pack::Source` over one file kept open for the run,
   reading `at..at + len` with a seek and reads until `into` is full. It is
   `Send + Sync` as `pack::Source` asks (the Playdate runs one thread;
@@ -114,6 +130,8 @@ None.
 
 ## Acceptance criteria
 
+- [ ] The buffer `pack()` leaks has a capacity equal to its length, with
+      short reads, a wrong size and an empty file (host tests).
 - [ ] On the fake SDK, a pack read through `pack_layer` loads Hello,
       Grid equal to the pack read whole (`Pack::open`).
 - [ ] On the fake SDK with the heap counter, the `playdate` synthetic
@@ -134,7 +152,7 @@ None.
 ## Tests required
 
 - Unit: the source's seek and read on the fake, with short reads; the
-  stamp refused; a read past the end.
+  stamp refused; a read past the end; `pack()`'s sized buffer.
 - Integration: Hello, Grid on the fake SDK through `pack_layer`, and the
   peak heap of the synthetic pack.
 

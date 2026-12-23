@@ -40,7 +40,8 @@ planned that renderer, `shuyi-gpu` (3325), and its first window
 (3326), both in this ticket's `blocked_by`. ADR-0136 §9 leaves room for
 GPU times: with `Wants::timestamps`, the renderer writes each pass's
 start and end and reads them a frame late; and 3034's report has a row
-per backend on what wgpu's timestamp queries give.
+per backend on what wgpu's timestamp queries give. 3325 builds `Wants`,
+its timestamps among the optional features, and `Gpu::has`.
 
 **What wgpu gives** (its documentation; check each name against the
 version ADR-0136 pins, 30 on 2026-11-22, since wgpu renames things
@@ -73,7 +74,13 @@ The rules this keeps (`AGENTS.md`):
   gizmos on 2325's channel; tests of what the channel shows read the
   gizmo list.
 - **Debug tools only.** A build without debug tools never asks the
-  device for timestamp queries and writes none.
+  device for timestamp queries and writes none. The one exception is
+  3141's dynamic resolution, below.
+
+Amended 2026-12-22 (audit): the timer writes a pair of timestamps per
+pass through `Wants::timestamps`, as ADR-0136 §9 planned, so that 4143
+only has to show them, and 3141's controller may ask for it in any
+build.
 
 ## Nick input
 
@@ -144,27 +151,29 @@ None.
   the ticks and the label, reviewed and committed.
 - **The timer, in the wgpu renderer** (`shuyi-gpu`, 3325;
   "the renderer" here), in a module of its own:
-  - an option the backend sets when it makes the renderer,
-    `gpu_times: bool`, true only when `shuyi_ui::DEBUG_TOOLS` is on.
-    With it off, the renderer never asks for `TIMESTAMP_QUERY`, writes
-    no timestamps and hands `NoTimer`;
-  - with it on, the renderer asks for `TIMESTAMP_QUERY` when the
-    adapter lists it. If the adapter doesn't, it hands
-    `Unsupported { api }`, named from `AdapterInfo::backend` (GL on
-    wasm is `"WebGL 2"`);
-  - four slots, each a `QuerySet` of two timestamps, a resolve buffer
-    (`QUERY_RESOLVE | COPY_SRC`, 16 bytes) and a read buffer
-    (`MAP_READ | COPY_DST`). Each frame takes a free slot. The frame's
-    first render pass writes timestamp 0 at its beginning, and its last
-    pass writes timestamp 1 at its end, whatever passes the renderer
-    records; a frame of one pass writes both on it. After the passes,
-    the renderer resolves the set, copies it to the read buffer,
-    submits, and maps the buffer. With no free slot, the frame is not
-    timed;
+  - the backend sets 3325's `Wants::timestamps` when it makes the
+    renderer, only when `shuyi_ui::DEBUG_TOOLS` is on. With it off, the
+    renderer never asks for `TIMESTAMP_QUERY`, writes no timestamps and
+    hands `NoTimer`;
+  - with it on, `Gpu::has` says whether the adapter gave it. If it
+    didn't, the renderer hands `Unsupported { api }`, named from
+    `AdapterInfo::backend` (GL on wasm is `"WebGL 2"`);
+  - four slots, each a `QuerySet` of two timestamps for each of up to
+    `MAX_TIMED_PASSES` passes (16 at first; the worker checks it against
+    the passes 3325's renderer records), with a resolve buffer
+    (`QUERY_RESOLVE | COPY_SRC`) and a read buffer (`MAP_READ |
+    COPY_DST`) of that size. Each frame takes a free slot, and each
+    render pass writes its own beginning and end. In a frame with more
+    passes than that, the last pair is the last pass's, and the passes
+    between go untimed. After the passes, the renderer resolves the set,
+    copies it to the read buffer, submits, and maps the buffer. With no
+    free slot, the frame is not timed;
   - each frame, it polls the device without waiting (in the browser,
     the browser polls) and reads each slot whose map has finished: the
-    end minus the beginning, in ticks, times
-    `get_timestamp_period()`, rounded to whole microseconds.
+    last pass's end minus the first pass's beginning, in ticks, times
+    `get_timestamp_period()`, rounded to whole microseconds. The pairs
+    stay inside `shuyi-gpu`, in pass order, for 4143 to read; only the
+    frame's time leaves it here.
     `frames_ago` is the frames since that slot was submitted. A pair
     whose end is before its beginning (some drivers do this) is
     dropped. It hands the newest finished time as `Measured`, drops an
@@ -175,6 +184,10 @@ None.
   - the period is an `f32`, so the conversion stays in the renderer, a
     backend crate where floats are allowed (`tools/layers.ron`); only
     the integer leaves it.
+- **Either order with 3141:** if 3141 is done, the backend also sets
+  `Wants::timestamps`, in any build, for a game with a 3D view whose
+  `render_scale` is `Dynamic`, and hands the time to 3141's controller
+  only; if not, nothing to do (3141 adds it).
 - **The backend** that runs the renderer sets `FrameTimes::gpu` from
   `gpu_time` where it fills the rest of `FrameTimes`. If that backend
   doesn't fill `FrameTimes` yet (2325 measured only in `shuyi-app`),
@@ -185,8 +198,8 @@ None.
   - a test in the renderer's crate, `#[ignore]` in `cargo test
     --workspace` (which has no GPU), that 2018's `render` job runs on
     lavapipe (a new step in that job of `.github/workflows/ci.yml`,
-    `-- --ignored gpu_times`). It makes the renderer with `gpu_times`
-    on, draws 8 frames of a test frame to an offscreen target, and
+    `-- --ignored gpu_times`, the test's name). It makes the renderer
+    with `Wants::timestamps` on, draws 8 frames of a test frame to an offscreen target, and
     polls for up to 30 frames. If the adapter lists `TIMESTAMP_QUERY`,
     at least one frame gives `Measured`, with `frames_ago` at most 4
     and `us` no more than the test's own wall time. If it doesn't,
@@ -205,11 +218,8 @@ None.
     could run, such as Metal).
 
 **Out (do not do):**
-- follow-ups written on 2026-12-20 for what the lines below leave out
-  (`docs/ROADMAP.md`, *A game-vocabulary list*): 4143 (a GPU time per
-  pass);
-- GPU time per render pass, as named spans in the ring and the trace:
-  a ticket if a developer asks;
+- showing a time per pass, named, in the profiler and in `shuyi perf`:
+  4143 does it, from the pairs this ticket reads;
 - lining the GPU's clock up with the CPU's in the trace: the counter
   sits at its frame's start;
 - timestamps inside a pass or an encoder
@@ -240,8 +250,8 @@ None.
 5. Give the fake its GPU times. Run `cargo shuyi frame-png --debug
    profile` where 2325 ran it, review the PNG, and commit the redrawn
    snapshot.
-6. Write the renderer's timer and `gpu_time`, with the `gpu_times`
-   option, and set `FrameTimes::gpu` in the backend.
+6. Write the renderer's timer and `gpu_time`, set `Wants::timestamps`
+   and `FrameTimes::gpu` in the backend.
 7. Write the ignored test and add its step to the `render` job.
 8. Run it by hand on each backend the machine has, and the web build
    in a browser. Write the table in `docs/platform-backends.md`.
@@ -264,9 +274,13 @@ Size: expect about 500 changed lines, without the snapshots.
       older than the ring is dropped.
 - [ ] A replay has the same state hash with the fake GPU times on and
       off.
-- [ ] With `gpu_times` off, the renderer asks for no
+- [ ] With `Wants::timestamps` off, the renderer asks for no
       `TIMESTAMP_QUERY` (the device's features say so) and writes no
       timestamps.
+- [ ] A frame of two passes gives two pairs, each inside the frame's
+      span, and a frame of `MAX_TIMED_PASSES` + 1 passes still gives the
+      frame's time (in the ignored test, when the adapter has
+      timestamps).
 - [ ] In the `render` job on lavapipe, the ignored test gives
       `Measured` or `Unsupported` as the adapter's features say, and
       its log says which.

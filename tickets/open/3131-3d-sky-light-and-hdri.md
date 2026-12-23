@@ -23,10 +23,13 @@ need all of this ticketed", after the MVP. This ticket takes its terms:
 Sky Light, HDRI Environment Lighting, Image-Based Lighting (IBL),
 Emissive Lighting (the sky as a light).
 
-3118 bakes one environment cube per view from a cube image or a scene,
+3118 bakes one environment cube per view from a cube image,
 ahead of time. So a sky that changes through a day (3130) never changes
 the light, and no reader takes the `.hdr` or `.exr` pictures that
 environment libraries ship.
+
+Amended 2026-12-22 (audit): 3118 bakes from a cube image only, not from a
+scene.
 
 ## Nick input
 

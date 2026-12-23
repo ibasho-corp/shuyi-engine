@@ -37,6 +37,17 @@ are data too: an ordered list per deduction.
 It needs everything it reads: investigation (2728), deductions (2729),
 testimony and the meter (2730), and 2724's story checks in
 `shuyi check`, which it plugs into. The example (2732) runs it in CI.
+Of 2724 it needs only `StoryGraph` and `shuyi_vn::check`: if they were
+split off (2724's Split line), `blocked_by` names that ticket instead.
+
+**The search exists** (`shuyi_core::search`, from 2112 and 2171, done):
+over any `TurnRules`, `solve_keyed` gives a shortest line to an outcome
+the goal accepts, or proves there is none; `check_no_dead_ends_keyed`
+gives a shortest line into a proven dead end; and `LimitReached` is
+never a pass. This ticket writes the case as such a game, not a second
+search.
+
+Amended 2026-12-22 (audit): the check runs on `shuyi_core::search` in place of a breadth-first search, memo, parent edges and backward pass of its own.
 
 ## Nick input
 
@@ -81,13 +92,19 @@ None.
   deduction is one edge, taken when every slot's answer can be
   offered), wrong answers and the penalty count (checked apart, below),
   hints, and everything ADR-0016 §3 calls the player's.
-- **The search**: breadth first from the start, with every state seen
-  kept in a `BTreeMap` (the memo) and its parent edge, so each state is
-  expanded once and the shortest breaking path can be read back.
-  - **A limit**, `fair.max_states` in `mystery.ron` (default 200 000).
-    Going past it fails the check loudly: "the case has more than N
-    states", with the places and choices that made the most states. It
-    never passes on a partial search.
+- **The case as a game to search**: `CaseSearch`, private to
+  `shuyi_mystery::fair`, implements `TurnRules` and `SearchKey`. It
+  holds the graph by reference and one abstract state, which is its key.
+  - its commands are the graph's edges out of the state, in file order;
+    a condition on an `Unknown` variable gives two, one per branch;
+  - its outcomes are `Closed` (a closing ending), `OtherEnding` (one of
+    `other_endings`, below) and `Unfair(question)` (the player is asked
+    and can't answer: `solvable`, below). Any other ending has no
+    outcome and no command, so the dead-end check finds it;
+  - **a limit**, `fair.max_states` in `mystery.ron` (default 200 000),
+    given as `Limits::with_states`. `LimitReached` fails the check
+    loudly: "the case has more than N states". It never passes on a
+    partial search.
   - The bound: positions are finite, and the facts only grow, so a
     path has at most (number of facts + 1) fact sets on it, and the
     whole search at most (positions) × 2^(number of facts) states. In
@@ -109,19 +126,28 @@ None.
     anywhere in the case names what they find. Add it only with a
     property test that the reports are the same with and without it on
     every fixture and on random small cases.
-- **The rules**, each a pure function over the explored graph:
+- **The rules.** The first two are searches; the rest are plain passes
+  over `CaseGraph`:
   - `solvable`: in every reachable state where the player is asked
     (`@deduce` holds the story, or a testimony waits for a
     contradiction), the answer can be given from the facts of that
     state, plus what the asked mode itself can give (a testimony's
     presses). For links: every item of the right set is found or met.
     For blanks: every slot's answer is offered. For testimony: some
-    statement's `contradicted_by` holds a found clue;
+    statement's `contradicted_by` holds a found clue. One `solve_keyed`
+    whose goal is any `Unfair`: `Exhausted` is a pass. If it is
+    `Solved`, one more solve per deduction and testimony, its goal that
+    question's `Unfair`, gives each unfair question its own shortest
+    path. A question reachable only past an unfair one shows when that
+    one is fixed; the docs say so;
   - `no_dead_ends`: every reachable state can reach a closing ending
-    (`mystery.ron`'s `closing_endings`), found by searching the graph
-    backwards. Endings a writer lists in `other_endings` (a field this
-    ticket adds to `mystery.ron`, empty by default: a bad ending by
-    choice) are allowed stops, not dead ends;
+    (`mystery.ron`'s `closing_endings`): `check_no_dead_ends_keyed` with
+    the goal `Closed`. Endings a writer lists in `other_endings` (a
+    field this ticket adds to `mystery.ron`, empty by default: a bad
+    ending by choice) are allowed stops, not dead ends. It runs only
+    when `solvable` passes, as an unfair question would show again as a
+    dead end, and the report says when it was not run. It gives the
+    path to the first dead end and how many there are;
   - `meter_has_outcome`: if there is a meter, every penalty source
     (each testimony, each deduction with `penalty` above 0) has an
     `on_empty`, and a `GameOver` node reaches an ending;
@@ -172,7 +198,9 @@ None.
   - `wrong-node-clue`: a wrong answer's node finds a clue;
   - `unused-clue`: one warning; `colour-clue`: no warning;
   - `too-big`: a case built by the test that passes the limit, which
-    fails loudly.
+    fails loudly;
+- and one that breaks one rule twice, `two-unfair`: two deductions on
+  two branches, each unfair, both reported with their paths.
 
 **Out (do not do):**
 - story checks that aren't about the case (unknown characters, lines no
@@ -185,10 +213,12 @@ None.
 
 ## Implementation steps
 
-1. Write `CaseGraph` and the abstract `State` (with `Ord`, so it can sit
-   in a `BTreeMap`), built from the assets and 2724's story graph.
-2. Write the search with the memo, the parent edges and the limit.
-3. Write each rule and the backward search for `no_dead_ends`.
+1. Write `CaseGraph` and the abstract `State` (`Serialize` and `Eq`,
+   what a `SearchKey` needs), built from the assets and 2724's story
+   graph.
+2. Read the module docs of `crates/core/src/search.rs`, then write
+   `CaseSearch`: `TurnRules` and `SearchKey` over the graph.
+3. Write each rule: the two searches, then the plain passes.
 4. Write the report: steps as lines and choices, text and JSON.
 5. Call the check from `shuyi check` beside `shuyi_vn::check`.
 6. Add `hints`, `ShowHint`, the tries count and the board's hint lines.
@@ -196,9 +226,11 @@ None.
 
 ## Acceptance criteria
 
-- [ ] Each fixture case gives exactly its one finding, with the file
-      and line, and for path rules the path, matching a checked-in
-      report.
+- [ ] Each fixture case gives exactly its one finding (`two-unfair` its
+      two), with the file and line, and for path rules the path,
+      matching a checked-in report.
+- [ ] `shuyi_mystery::fair` has no search loop of its own: `solvable`
+      and `no_dead_ends` call `shuyi_core::search`.
 - [ ] `good` passes `shuyi check` with no warnings.
 - [ ] `too-big` fails with the limit message, and no fixture passes on
       a partial search.

@@ -30,10 +30,22 @@ game made with `shuyi new` can use none of it:
   (`crates/assets/src/lang.rs`, `from_files`, `from_files_in`) want
   `PackRules`, whose `new` takes limits for dialogue lines and the list of
   dialogue tokens. A small game has neither.
+- Those functions, and the pack's format (`LangPackRon`,
+  `crates/assets/src/lang/formats.rs:155`), read the source's text from
+  `lang/<source>/ui.ron`. A short-path game has it in `en.ron`, at the
+  bundle's root.
+- A release bakes the English, the palette and the font (`BasicData::bake`,
+  `basic.rs:186`), and no pack. Each pack would be parsed and checked
+  again at every start on the player's machine. In 2266's measure (a
+  source and two packs of 833 texts each) a text costs about 29,000
+  instructions, so a pack of 100 texts would cost about 3 million.
 
 Visions of Shuyi wrote a 257-line loader of its own. 2352 (the engine's
 own words in other languages) and 2353 (a debug language) don't cover
 this.
+
+Amended 2026-12-22 (audit): the packs are baked, the reader is told where
+the source text is, and the skills to change are named.
 
 ## Nick input
 
@@ -44,37 +56,83 @@ None.
 **In:**
 - One function in `shuyi_assets::lang` that reads a game's English and
   every pack under `lang/` from a bundle folder. The dialogue limits and
-  tokens are optional.
+  tokens are optional. It takes the path of the source's text (`en.ron`),
+  and parses that text once, not once a pack as `LangPackRon` does.
 - `BasicData` uses it at load and at reload, so a pack in `files/lang/`
   just works and changes under `--watch`. A game with only `en.ron` works
   as today, byte for byte in its view.
+- **A release bakes the packs.** `BasicData::formats` registers a
+  `LangPackRon` that is told where the source's text is, and
+  `Packed::<LangPack>`. `BasicGame::bake`
+  (`crates/platform/src/basic.rs:442`) adds each `lang/<tag>/lang.ron` it
+  finds: `BasicData::bake` sees no bundle, and `Bake::under` would take
+  the `ui.ron` files for packs too.
 - `BasicGame` can say which language the game is written in. English is
   the default.
 - `cargo shuyi check` and `lang-status` read the same packs the game does.
-- The book has a short "Add a language" section, on the example the test
-  uses. The skill that covers text points at it.
+- **The docs.** The book has a short "Add a language" section, on the
+  example the test uses. In `site/data/how-do-i.toml`, the row of "show
+  text" gives its translation phrases ("translate text", "language file",
+  "localize") to a new row that goes there and also takes "translate my
+  game".
+- **The skills.** `shuyi-screen`'s step 3 (its text by key) gains a few
+  lines: the folder and its two files, `cargo shuyi lang-status <tag>` for
+  what is missing, `check`, and links to `shuyi-import-art`'s rows for the
+  font's characters and a language's own picture. `shuyi-dialogue`'s *Keys
+  and languages* says today that a short-path game has its English only:
+  it says what a pack gives such a game instead.
 - **Either order with 2351:** if 2351 is done, the engine's English lies
   beneath the game's in the new function too. If not, 2351 adds it in
   this one function, not in each `Lang::new`.
 - **Either order with 2353:** if 2353 is done, the debug language is made
   from what this function reads. If not, 2353 adds it there.
+- **Either order with 3845:** if 3845 is done, and it lays the files of
+  the first frame first in the pack, the language packs join them. If
+  not, nothing to do (3845 lays them).
+- **Either order with 4156:** if 4156 is done, its check of the source's
+  plurals moves from `read_english` into this function. If not, nothing to
+  do (4156 puts it here).
 - **Either order with 4162:** if 4162 is done, take languages off the
   book's list of what a game outgrows the short path for. If not, 4162
   leaves that line to this ticket.
+- Step 1 of the book's project
+  (`site/content/learn/book/box-pusher/01-new.md`, lines 126-127) says a
+  game can be translated "by writing one more file like this one".
+  `BasicData::load` builds `Lang::new(english.0, BTreeMap::new())`
+  (`crates/ui/src/basic.rs:240`), so that is false today. With this ticket
+  the sentence names the `lang/<tag>/` folder and links the new section.
+- **Either order with 4193:** if 4193 is done, `check_key_placeholders`
+  checks a game's English as messages: keep that check in the new reader
+  and report no problem twice. If not, the reader takes the English through
+  the message check of `english_and_places_from_source`
+  (`crates/assets/src/lang.rs`), so a broken plural fails with its line.
+- **Either order with 3059:** if 3059 is done, `BasicTools::bake` names the
+  languages' folder (`GameBake::with_languages`) and
+  `BasicData::first_language` answers from the pack's `lang_code()`, so
+  `bake --lang` works on a short-path game with no code of its own; if not,
+  nothing to do (3059 does both).
 
 **Out (do not do):**
 - Translating the engine's own words: 2352.
 - Changing Visions' loader, or the pack format.
+- Reading only the player's language at the start. `Lang` holds every
+  pack today, and its status, its list of languages and its choice of one
+  read them all. A ticket of its own, if a real game's start shows the
+  need.
 - Fonts for another script: 4162 gives the font table.
 
-**Estimated size:** about 600 lines (code 200, tests 250, docs 150).
+**Estimated size:** about 700 lines (code 250, tests 300, docs 150).
 
 ## Implementation steps
 
 1. The function, with a pack that is broken, partly translated or of an
    unknown tag each giving the problems `from_files` gives today.
 2. `BasicData`'s load and reload, and `BasicGame`'s method.
-3. The test on a new template game, then the book and the skill.
+   `BasicReload` does nothing more for reloaded text today, as there were
+   no packs whose wide letters could change (`basic.rs:395`): now it hands
+   the context the new widths.
+3. The formats and the bake.
+4. The test on a new template game, then the book and the skills.
 
 ## Acceptance criteria
 
@@ -83,10 +141,16 @@ None.
       Japanese when the system's language is Japanese.
 - [ ] In the same game, `OptionRow::language()` lists both languages and
       the pick is there at the next start.
+- [ ] The same game started from its baked pack shows the same text, and
+      parses no RON of a language pack.
 - [ ] `cargo shuyi check` fails on a broken pack with its file and line,
       and `lang-status` counts what is not translated.
+- [ ] `{n, plural, one {# key}}` in `en.ron` fails `check` with its file
+      and line.
 - [ ] Changing `ui.ron` under `--watch` changes the text on screen.
 - [ ] A game with no `lang/` folder has the same frames as before.
+- [ ] `shuyi docs "translate my game"` answers with the new section, and
+      no skill says that a short-path game has English only.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
@@ -95,8 +159,9 @@ None.
 ## Tests required
 
 - Unit: the function with no pack, one, two, and a broken one, and with
-  and without dialogue limits.
-- Integration: the template game above, headless.
+  and without dialogue limits; with two packs, the source is parsed once.
+- Integration: the template game above, headless, from its files and from
+  its baked pack.
 
 ## Completion notes
 

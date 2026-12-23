@@ -27,6 +27,9 @@ Groom (2D strands as bone chains).
 of points in fixed point for procedural creatures. The DragonBones and
 Spine formats both carry such chains.
 
+Amended 2026-12-22 (audit): the wind is an either-order clause with 4313,
+and 3D chains are 3165's.
+
 ## Nick input
 
 None.
@@ -39,12 +42,14 @@ None.
   the animated pose.
 - Look-only by default (in the view's state); `in_rules: true` puts it
   in the simulation.
-- It reads 4313's wind when there is one.
+- **Either order with 4313:** if 4313 is done, a chain reads the wind at
+  its own place on each step, by a flag, and a flag's lean joins 4313's
+  golden; if not, nothing to do (4313 wires it).
 
 **Out (do not do):**
 - cloth sheets (4304);
 - ragdolls (4305);
-- 3D (3162).
+- 3D (3165 does it).
 
 **Estimated size:** about 700 lines (code 350, tests 250, docs 100).
 

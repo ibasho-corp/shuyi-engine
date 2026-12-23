@@ -29,11 +29,16 @@ view's `MeshDraw.pose`, 3103). 3103's software rasterizer draws skinned
 meshes in their bind pose. What is missing is playing more than one
 clip on a skeleton at once, and morph targets.
 
-ADR-0011 §4 samples clips in drawing only, in floats, and gameplay
-never reads a bone. 3102 keeps a clip's values as `f32`, and 3104
-samples them in `f32` on the CPU. So blending is a weighted sum of
-poses in `f32`, in drawing, where 3104 samples clips. It never reaches
-the rules, which stay in fixed point.
+Blending is in fixed point, so the rules may read a blended pose. ADR-0011
+§4 kept clips in floats and out of the rules, and 3104's ADR changes that:
+it puts the clip sampler in `shuyi-3d`'s pure part, in `Fx12`. The mix goes
+beside it. Inverse kinematics in the rules, root motion, ragdolls and
+simulated cloth (tickets of 2026-12-20) then all start from this one pose,
+instead of each writing a sampler or feeding floats to the rules. What the
+rules hit stays the simulation's own shapes unless a game asks for more.
+
+Amended 2026-12-22 (audit): the mix is in `Fx12` in `shuyi-3d`'s pure part,
+over 3104's sampler, not in `f32` in the painter.
 
 ## Nick input
 
@@ -42,11 +47,12 @@ None.
 ## Scope
 
 **In:**
-- **Blending:** an `AnimationMix` on a skeleton: a list of (clip, time,
-  weight); the pose is the weights' sum of each clip's pose, with
-  rotations blended by normalized quaternion sums, in `f32` in 3104's
-  clip sampler. Cross-fades over a time, and layers with a bone mask (an
-  upper body that waves while the legs walk).
+- **Blending:** an `AnimationMix` on a skeleton, beside 3104's clip
+  sampler in `shuyi-3d`'s pure part: a list of (clip, time, weight), the
+  weights in permille as 2D's are; the pose is the weights' sum of each
+  clip's sampled pose, with rotations blended by normalized quaternion
+  sums (3101's `FxQuat`), all in `Fx12`. Cross-fades over a time, and
+  layers with a bone mask (an upper body that waves while the legs walk).
 - **Morph targets:** 3102's reader keeps glTF morph targets (position
   and normal deltas, and their default weights) and clips that animate
   weights. The GPU painter (3104) applies them before skinning. The
@@ -55,12 +61,13 @@ None.
 - **The 3D view carries them.** 3103's `MeshDraw.pose` becomes an
   `AnimationMix` (one clip at weight 1 is today's `Pose`), and
   `MeshDraw` gains `morph_weights` (empty: the mesh's defaults; the
-  weights the mix's clips animate are sampled in drawing, in `f32`,
-  where 3104 samples clips). The draw's snapshot line prints each
-  (clip, time, weight, mask) and the morph weights; one clip at weight
-  1 and no weights print as before, so 3103's golden text holds.
-  3104's skinning blends the mix with this ticket's `f32` blend, in its
-  clip sampler.
+  weights the mix's clips animate come from the same sampler). The
+  draw's snapshot line prints each (clip, time, weight, mask) and the
+  morph weights; one clip at weight 1 and no weights print as before, so
+  3103's golden text holds.
+- **Drawing:** 3104's skinning turns the finished pose into `f32`. If
+  3104's ADR kept an `f32` path for drawing, the painter blends there too,
+  and a test holds the two poses within the bound that ADR gives.
 - Fixtures: a small glTF of our own with two clips and one morph target.
 
 **Out (do not do):**
@@ -74,9 +81,8 @@ None.
 
 ## Implementation steps
 
-1. Read 3102's types and ADR-0011's numbers.
-2. Write the mix and its `f32` blend in 3104's clip sampler, with
-   tests.
+1. Read 3102's types, 3104's sampler and its ADR.
+2. Write the mix beside the sampler, with tests.
 3. Carry the mix and the morph weights in the 3D view. Add morph
    targets to the reader and both painters.
 4. Run the gates.
@@ -86,6 +92,9 @@ None.
 - [ ] A mix of one clip at weight 1 equals the clip's pose exactly.
 - [ ] A cross-fade's pose moves from one clip to the other with no jump
       (property test on the step between frames).
+- [ ] The pose of a two-clip mix with a bone mask is a golden row, equal on
+      native and wasm32, and `clippy::float_arithmetic` finds nothing in
+      the mix.
 - [ ] A morph target at weight 1 moves its vertices by its deltas
       exactly in the software rasterizer (its pixel hash), and in the
       GPU painter within the tolerance of 3104's look test in the
@@ -95,7 +104,8 @@ None.
 ## Tests required
 
 - Unit: blend weights; bone masks; quaternion normalization.
-- Property: blending is the same on two runs and in the web build.
+- Property: a cross-fade's step between frames is bounded.
+- Golden: the mixed pose, native and wasm32.
 - Snapshot: a morphed mesh's 3D view text and its raster pixel hash.
 - Look test: the same mesh in the GPU painter, in the `render` job at
   3104's tolerance.

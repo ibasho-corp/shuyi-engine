@@ -45,7 +45,9 @@ repositories*).
      of every session or compaction;
   3. the loop per item: `docs` before guessing, build, `verify`,
      `monkey` (3479), `tour` (4003) and look at the sheet, `playtest
-     --against` (3481), commit;
+     --against last --fail-worse` (3481; the first run, with no baseline
+     yet, is a plain `playtest`; from another worktree, a `--report` file
+     instead of `last`), commit;
   4. decide and record, never ask;
   5. scope valves: a smaller working alternative before abandoning;
   6. stop only when `verify --complete` passes.
@@ -54,6 +56,11 @@ repositories*).
 - A worked example `check-skills` runs.
 - Misses from runs go through 3487's channel into every new game's
   `AGENTS.md`.
+
+**Either order with 3488:** if 3488 is done, step 1 writes the brief, the
+assumptions and the looks in `play.ron`'s `request`, `assumptions` and
+`looks`, and `DESIGN.md` holds only the prose; if not, step 1 writes them
+in `DESIGN.md`, and 3488 moves them.
 
 **Out (do not do):**
 - Shuyi Crew's orchestration. Prompts tied to one model.

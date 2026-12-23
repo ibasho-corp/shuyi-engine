@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["1120", "1123", "2109", "2335", "2337"]
+blocked_by: ["1120", "2109", "2335", "2337"]
 nick_input: none
 completed:
 ---
@@ -30,8 +30,8 @@ An artist animates bones in a tool; the game plays it back. Here:
 
 - the rig and its clips are our own RON (the source of truth, ADR-0007
   §4). 2216 imports DragonBones JSON into it;
-- poses are computed in `Fx` with 2335's `Angle` and sine table
-  (`shuyi_core::angle`), so a replay and `frame-png` give the same
+- poses are computed in `Fx` with 2139's `Angle` and sine table
+  (`shuyi_core::angle`, done), so a replay and `frame-png` give the same
   picture on every machine, and a game may read a bone's position for
   a hitbox;
 - the skin draws each slot as a rotated sprite. 2335 adds rotation to
@@ -41,6 +41,9 @@ Spine import is 2217: the official runtime in an opt-in module whose
 users bring their own Spine license, or a reader of our own into this
 module's `Rig`, which Nick picks when it is unparked (2026-10-20,
 `docs/decisions.md`).
+
+Amended 2026-12-22 (audit): 1123 leaves `blocked_by`, as an attachment
+needs only 2222's `Atlas` (done), and `Angle` is 2139's (done).
 
 ## Nick input
 
@@ -66,8 +69,8 @@ None.
   - `slots`, in draw order: name, bone, the attachment shown at rest,
     and a palette role for tint (optional), drawn as `Paint::Tinted`
     (2337);
-  - `attachments`: an atlas region (2222's `Atlas`, which 1123 imports sheets into) with an offset and
-    a rotation from its bone;
+  - `attachments`: an atlas region of 2222's `Atlas` (done) with an
+    offset and a rotation from its bone;
   - `skins`: named sets of attachments per slot (a sword and an axe on
     the same hand slot);
   - `clips`: a duration in ms, a repeat rule like 2231's clips
@@ -128,7 +131,7 @@ None.
 ## Implementation steps
 
 1. Read ADR-0010 §7, 2335's rotated sprites and `shuyi_core::angle`,
-   2222's `Atlas` and 1123's importers, 2109's `shuyi_core::ease`, and 2139's `Fx`. Check
+   2222's `Atlas`, 2109's `shuyi_core::ease`, and 2139's `Fx`. Check
    whether 2364 or 2104 is done (`crossed`).
 2. Write the ADR.
 3. Write the rig types, `RigRon`, its checks and its `Encode`, with

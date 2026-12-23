@@ -83,6 +83,11 @@ None.
   - The handshake comes first on each socket, inside the head's 5
     seconds: generalize `conn::serve` and `route` from `TcpStream` to
     any stream (`read_head` and `Player` are generic already).
+  - **Either order with 2661:** if 2661 is done, `route` and `answer` take
+    any stream already, and its paused-clock tests
+    (`crates/server/src/conn/tests.rs`) gain a case where the TLS
+    handshake uses up the head's 5 seconds; if not, this ticket makes them
+    generic.
   - Without `tls`: plain, as now (local development, the tests, and a
     Cloudflare Tunnel, 2618's fallback).
   - A log line at each certificate load, and the start line says TLS or

@@ -45,6 +45,9 @@ The script compiles to `Planned` frames of `RawInputEvent`s
 `Wheel` (`crates/ui/src/game.rs`). So every new step is a plan of
 events, played the same headless and over the link.
 
+Amended 2026-12-22 (audit): each new step states its frames for the
+link's timeout, and `ClickHit`'s lookup is one the tests share.
+
 ## Nick input
 
 None.
@@ -71,6 +74,14 @@ None.
     a picture button): it clicks the hit area that a widget recorded for
     that item (`Hit`, `crates/ui/src/frame/hit.rs`). No such area is
     `SH0001`, listing the frame's hit areas.
+  - The lookup behind `ClickHit` is `GlyphBuffer::hit_centre(widget,
+    item)`: the topmost match, clipped to the frame, its centre pixel. The
+    Harness gets `point_hit` and `click_hit` over it, and the hand-written
+    finders in `crates/ui/tests/it/cursor.rs`, `pointer_screens.rs` and
+    the others there, `crates/ui/src/screens/options/pointer_tests.rs`
+    (`centre_of`) and `examples/hello-grid/tests/it/focus.rs`
+    (`play_row`) call it. `cursor.rs` and `focus.rs` take the first match
+    by item alone today, so their calls gain a widget key.
   - Each click takes `right` or `double` (`Harness::right_click`,
     `double_click`, `crates/platform/src/harness/pointer.rs`).
   - At the script's end every key, button and pointer press still down
@@ -89,6 +100,12 @@ None.
   every new step but `ClickText`, which needs the frame's text and is
   refused over the link with a limit. **Either order with 2583:** both
   touch `check_play`; whichever lands second keeps the other's arm.
+  Each new step states its frames in `script::frames_of` (4544; if it
+  isn't there yet, in `attach::played`'s count and
+  `capture::input_frames`), since the link's client sizes its read
+  timeout from them. Today `attach::played`
+  (`crates/cli/src/contract/attach.rs`) counts every step but a wait as 2
+  frames, so a long `hold` would lose the link.
 - **Either order with 1121:** if 1121 is done, add `Stick { pad, stick,
   x, y }` (deflection in thousandths) and its `--stick` flag the same
   way; if not, nothing to do (1121 adds it: tell 1121 in the same PR).

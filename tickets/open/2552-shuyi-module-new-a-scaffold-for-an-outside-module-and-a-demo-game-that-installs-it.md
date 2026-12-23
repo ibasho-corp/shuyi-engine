@@ -89,6 +89,9 @@ A module should too.
   starts a module with one command, and every check passes before it
   writes the module's own code.
 
+Amended 2026-12-22 (audit): the either-order clause on the gates' copies
+names the file that holds the `run-gates` block.
+
 ## Nick input
 
 None. The naming rule is 2526's question, answered before this ticket
@@ -246,8 +249,9 @@ starts.
   The `run-gates` skill's template section gets the same lines.
   **Either order with 2033:** if 2033 is done, its test reads the
   `templates` job's `run: |` blocks that have a `cargo shuyi check`
-  line, and the first code block of `run-gates`' *A new game from each
-  template*, as copies of the game's gates: put the module's lines in a
+  line, and the first code block of
+  `.claude/skills/run-gates/reference/templates.md`, as copies of the
+  game's gates: put the module's lines in a
   step and a code block of their own, never in "Run its gates" or the
   game's block; if not, nothing to do (2033 checks that its rules skip
   those lines).

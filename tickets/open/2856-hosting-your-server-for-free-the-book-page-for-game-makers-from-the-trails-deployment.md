@@ -6,7 +6,7 @@ milestone: "Engine: networking"
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
-blocked_by: ["2618", "2791", "2854"]
+blocked_by: ["2618", "2791", "2854", "2855"]
 nick_input: none
 completed:
 ---
@@ -31,6 +31,11 @@ next example game, trails, is played online, on always-free hosting.
   to it to this ticket.
 - A game maker who uses the engine needs the same path, written for
   them and for their own server. That is this page.
+- **2855** writes the `shuyi-net` skill and leaves its *Hosting* section
+  to this ticket: the same path, for an agent.
+
+Amended 2026-12-22 (audit): this ticket also writes the skill's *Hosting*
+section, from the deployment that then exists, and is blocked by 2855.
 
 The facts this page starts from, checked on 2026-11-25 for the plan
 behind 2618 (re-check each on the day this ticket is worked, step 2):
@@ -133,30 +138,39 @@ Spending money stays the reader's call, as it is Nick's for trails.
      addresses (as 2616 builds it). A game that adds names or chat
      takes on moderation, and that is the reader's decision.
 - **The link from *Playing online***: 2854's section on where a server
-  runs now links this page as well as 2618's ADR.
+  runs now links this page as well as 2618's ADR (add the ADR's link if
+  2854 left it out).
 - **Glossary rows** for each word the page bolds (at least: TLS,
   certificate, egress, idle reclaim, reserved IP), so
   `cargo xtask check-book` passes.
+- **The skill's *Hosting* section**, in `skills/shuyi-net/SKILL.md`: an
+  agent follows it on the developer's account.
+  - What the developer does by hand: the account, a card some free tiers
+    ask for, the domain or IP certificate.
+  - Then each command from `deploy/trails/README.md` (2618) with the
+    check that proves it worked: the health endpoint answers `200`, the
+    certificate has more than 3 days left and `certbot renew --dry-run`
+    passes, and a quick-play join from the game's own client reaches a
+    room.
+  - It names the cost guard (2640), and says to stop and ask the
+    developer before anything that bills. It links this page.
 - **The docs map**: a page of the book needs no new row in
-  `docs/README.md`. 2855 adds a row for `deploy/trails/README.md`.
-  **Either order with 2855:** if 2855 is done, link this page from
-  that row as the game maker's version; if not, nothing to do (2855
-  links it).
-
-- **Either order with 2855:** if 2855 is done, link its *Hosting* section as the agent's version; if not, nothing to do (2855 links this page).
+  `docs/README.md` (2618 adds the row for `deploy/trails/README.md`; link
+  this page from that file). The `26xx` row's "read first" gains 2618's
+  ADR.
 
 **Out (do not do):**
 
 - Promoting any vendor beyond the facts: no affiliate links, no "best
   host".
-- Steps that enter a card, a password or a code for the reader, or that
-  an agent does on their account.
+- Steps in which an agent creates an account, enters a card, a password
+  or a code, or upgrades billing: those are the reader's own.
 - Docker and Kubernetes guides.
 - Changing `deploy/trails/` or the trails server. 2618, 2619 and 2791
   own them.
 
-**Estimated size:** about 450 lines (the page 350, glossary and links
-100).
+**Estimated size:** about 550 lines (the page 350, the skill's section
+100, glossary and links 100).
 
 ## Implementation steps
 
@@ -168,9 +182,11 @@ Spending money stays the reader's call, as it is Nick's for trails.
    list what changed since 2026-11-25.
 3. Write the page, with `newcomer` notes for a reader new to servers
    (what TLS, a port and a certificate are).
-4. Add the glossary rows, the link from *Playing online*, and the docs
-   map link.
-5. Run the site's checks as the `run-gates` skill lists them (its site
+4. Add the glossary rows, the link from *Playing online*, the link from
+   `deploy/trails/README.md` and the docs map's `26xx` row.
+5. Write the skill's *Hosting* section, and run `cargo shuyi check-skills
+   skills`.
+6. Run the site's checks as the `run-gates` skill lists them (its site
    job), and `cargo xtask check-links`.
 
 ## Acceptance criteria
@@ -185,7 +201,8 @@ Spending money stays the reader's call, as it is Nick's for trails.
       or upgrade billing, and never suggests padding CPU or memory.
 - [ ] `cargo xtask check-book` and the link checks pass.
 - [ ] The book's chapter is updated (2802): this is that update.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [ ] The skill has the *Hosting* section, and `cargo shuyi check-skills
+      skills` passes.
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
 - [ ] All gates in the `run-gates` skill pass.
 

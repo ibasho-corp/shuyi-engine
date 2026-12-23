@@ -1,6 +1,6 @@
 ---
 id: "3012"
-title: "Steam Deck target: a Linux build in the Steam Linux Runtime, 1280×800 fullscreen with integer scaling, Deck pad detection, resume after sleep, and the Deck Verified checks"
+title: "Steam Deck target: the Linux build takes the Deck's profile when it starts on one, 1280×800 fullscreen with integer scaling, Deck pad detection, resume after sleep, and the Deck Verified checks"
 type: feature
 milestone: After MVP
 model: sonnet-5.6 / gpt-6.1-terra
@@ -44,17 +44,22 @@ at 2a4ab1af, the engine at 0b9914ed), added to Steam as a non-Steam game:
   its own size inside wide borders. This ticket's *Display* is the fix on
   the Deck. Since then game#0935 (done) switched the game to
   `ScaleMode::Fit` (ADR-0140), which fills the Deck at × 1.5625.
-- **Which build a Deck runs.** *Display* below assumes the Deck runs a
-  build of its own (`SHUYI_TARGET=steam-deck`). Before building that, find
-  out from Steamworks' documentation whether Steam can hand a Deck a
-  different Linux build from the one a Linux PC gets (a depot or a
-  launch option of its own): if it can't, a Steam game ships one Linux
-  build to both, and the `steam-deck` profile has to be chosen when the
-  game starts, on the Deck, not when it is built. Steamworks has
-  `ISteamUtils::IsSteamRunningOnSteamDeck`, which needs Steamworks
-  (the game's 0903); a way that doesn't (an environment variable Steam
-  sets, the system's own name) wasn't confirmed on 2026-11-29, and is
-  for this ticket to verify on the Deck.
+- **A Deck runs the plain Linux build**, as this run shows, so the
+  profile is chosen when the game starts and not when it is built. The
+  code is most of the way there: `shuyi-app` embeds all three profiles in
+  every build and looks one up by id at run time (`PROFILES` and
+  `facts_for`, `crates/app/src/facts.rs`), and only `this_target()` is
+  fixed at build time, through `option_env!("SHUYI_TARGET")`. The `linux`
+  exporter already builds in the Deck's own runtime
+  (`crates/cli/src/export/desktop.rs:150-153`). A second program for the
+  Deck would add a build and a package, and leave the plain one as it is
+  above. Whether Steam can hand a Deck a build of its own wasn't
+  confirmed, and nothing here needs it to.
+- **How a game knows it is on a Deck** without Steamworks (whose
+  `ISteamUtils::IsSteamRunningOnSteamDeck` is the game's 0903) wasn't
+  confirmed either. Candidates, from general knowledge: the `SteamDeck`
+  environment variable Steam sets, `XDG_CURRENT_DESKTOP` for Game Mode,
+  and the names under `/sys/class/dmi/id`.
 - **In Desktop Mode, the Deck's A button did nothing**, while the D-pad
   and B worked. Steam's default Desktop layout sends keys, not a pad:
   Enter for A, Escape for B, the arrow keys for the D-pad, Space for Y.
@@ -63,6 +68,20 @@ at 2a4ab1af, the engine at 0b9914ed), added to Steam as a non-Steam game:
   doesn't meet it: the template's Confirm takes Enter, as Hello, Grid's
   does.
 
+**The loop's clock stops while the Deck sleeps.** `pacing::seconds()`
+(`crates/app/src/pacing.rs:340`) reads an `Instant`, which on Linux is
+`CLOCK_MONOTONIC` by std's documentation, and that clock doesn't count a
+suspend. After an hour asleep the next frame looks only a little late. So
+the rule ADR-0024 §5 and `docs/platform-backends.md:370` name (a gap of
+more than a second between frames sends `Resume`) misses the sleep, and
+fires on a slow frame instead. Without the `Resume`, the audio isn't
+restarted and held input isn't let go (`App::on_system_event`,
+`crates/platform/src/app.rs`).
+
+Amended 2026-12-22 (audit): one Linux program picks the Deck's profile at
+start, in place of a second build, and a sleep is found by comparing two
+clocks, not by a long frame.
+
 ## Nick input
 
 None. Running it on a real Deck is 3013.
@@ -70,22 +89,33 @@ None. Running it on a real Deck is 3013.
 ## Scope
 
 **In:**
-- **The `steam-deck` exporter** (3004):
-  - it reuses the `linux` exporter's build (3004):
-    `x86_64-unknown-linux-gnu` in the Steam Linux Runtime 3.0
-    ("sniper") SDK container, in CI, with 3004's path remapping and
-    path search, so the binary runs on the Deck's libraries. **Either
-    order with 3071:** if 3071 is done, the exporter also runs its
-    library audit against the `linux` list; if not, nothing to do (3071
-    runs it in `steam-deck` when it lands). 3004 set
-    the container up and recorded the image, so this exporter only adds
-    `SHUYI_TARGET=steam-deck` to the build (see *Display*) and changes
-    the package;
-  - it writes a `tar.gz` with a launch script and the notices;
-  - with `--release`, it keeps the debug file beside the package as
-    3004's `linux` exporter does (for 3441's `shuyi crash --symbols`).
+- **The target, chosen at start** (`crates/app/src/facts.rs`).
+  `this_target()` keeps `SHUYI_TARGET` as an override. Otherwise, on
+  Linux, it answers `steam-deck` when a pure `is_deck` over the
+  environment (and the system's names, if they are needed) says so.
+  - It says so in Game Mode only. In Desktop Mode the Deck is a PC with a
+    window and perhaps a keyboard, and stays `desktop`.
+  - **Either order with 2414:** if 2414 is done, take the signs it read
+    on the Deck; if not, write `is_deck` from the candidates in the
+    Context, with a comment that no Deck has confirmed them, and 2414
+    corrects them (3013 sees the result on the device).
+  - ADR-0060 §5 and `facts.rs`'s module comment say that only the build
+    can tell a Linux desktop from the Deck: amend both (`write-adr`).
+- **The `steam-deck` exporter** (3004) is a row of
+  `crates/cli/src/export/desktop.rs` beside `linux`, not an exporter of
+  its own: the same program, triple, container, launcher, notices and,
+  with `--release`, debug file (for 3441's `shuyi crash --symbols`). It
+  differs in its `profile()`, `steam-deck`, so the checks and the pack's
+  bake are the Deck's (`ExportCx::bake_pack`).
+  - The `linux` package's pack is baked for `desktop`, so a game with an
+    `assets@steam-deck` layer doesn't show it when that package runs on a
+    Deck. The `linux` export says so in its warnings, and the docs say
+    which package to ship then.
+  - **Either order with 3071:** if 3071 is done, the exporter also runs
+    its library audit against the `linux` list; if not, nothing to do
+    (3071 runs it in `steam-deck` when it lands).
 - **Display:**
-  - the build sets `SHUYI_TARGET=steam-deck`, so `shuyi-app` takes its
+  - with the target `steam-deck`, `shuyi-app` takes its
     platform facts from its embedded `targets/steam-deck.ron` (3053):
     not windowed (the backend shows full screen whatever
     `Frame::fullscreen` says, and the options screen hides the
@@ -115,14 +145,27 @@ None. Running it on a real Deck is 3013.
     reports for it, as 2414 records; if not, by gilrs's, and 2402
     carries the detection over when it lands;
   - the context starts with `ctx.device` on
-    `Device::Pad(PadKind::SteamDeck)` in the Deck's build, not on the
-    keyboard it doesn't have, so the first screen's help names the
-    Deck's buttons before the player presses one (3053's Out leaves
+    `Device::Pad(PadKind::SteamDeck)` when the target is `steam-deck`,
+    not on the keyboard it doesn't have, so the first screen's help names
+    the Deck's buttons before the player presses one (3053's Out leaves
     this here).
-- **Resume after sleep.** The Deck freezes a sleeping process without a
-  signal. When the macroquad backend sees more than 1 s between two
-  frames, it sends `Resume` (3003), so the game never runs a burst of
-  catch-up steps.
+- **Resume after sleep**, in every Linux build. The Deck freezes a
+  sleeping process without a signal. The macroquad backend compares, once
+  a frame, the change in `SystemTime` with the change in `Instant`: a pure
+  `time_slept(wall: Duration, mono: Duration)` gives the difference when
+  it is over 2 s, and nothing otherwise. When it gives a time, the backend
+  sends `Resume` (3003) and writes one log line with it. A slow frame moves both clocks alike and sends
+  nothing. A system clock set forward looks like a sleep, and costs one
+  `Resume`: say so in its comment. A burst of steps was never the danger
+  (`TickClock` caps a frame at 4, `crates/platform/src/tick.rs`).
+  - Amend ADR-0024 §5 and `docs/platform-backends.md`'s passage on the
+    Deck, which name the gap between frames.
+  - **Either order with 3386:** if 3386 is done, its backend already
+    works out the time slept from the same two clocks: send `Resume` when
+    there is one, and write no second rule, and test that a `Resume` sent
+    with no `Suspend` gives the game one `Away`; if not, 3386 answers with
+    this ticket's `time_slept` and reports the bare `Resume` when it
+    lands.
 - **Focus.** Since 3042 the macroquad backend sends `FocusLost` and
   `FocusGained` from miniquad's focus events on Linux as on every
   desktop, so nothing Deck-specific is added here. Under gamescope the
@@ -159,9 +202,12 @@ None. Running it on a real Deck is 3013.
 - Steamworks, Steam Input action sets (the game's 0903);
 - Steam achievements and Steam Cloud saves (3036, 3037);
 - measuring on the device (3013);
-- the new-game wizard's Steam Deck part. Either order: if 2504 is done,
-  add the Deck export to the built-in template's `target-steam-deck`
-  part's CI matrix in this PR; if not, 2504 adds it;
+- the new-game wizard's Steam Deck part. **Either order with 2504:** if
+  2504 is done, its `packages.yml` builds the Deck package from the plan
+  with nothing added; if not, nothing to do;
+- the Deck's on-screen keyboard over Steamworks (3037 does it, if Nick
+  says yes to 3527's question 2; a game may hand in its own through
+  `AppConfig::text_input`);
 - the release from a tag. From 3050 (done): the `steam-deck` exporter
   fills `Exporter::host()` (`Host::Linux`), `container()` (the sniper
   SDK image, `export::SNIPER`) and `ci()` (`InCi::Build`), which the
@@ -177,25 +223,22 @@ None. Running it on a real Deck is 3013.
   backend's keyboard, so it needs nothing from this ticket, nor this
   ticket from it.
 
+**Estimated size:** about 900 lines (code 350, tests 350, docs 200).
+
 ## Implementation steps
 
-1. Settle *Which build a Deck runs* (Context): read Steamworks'
-   documentation on depots and launch options, and look on the Deck for a
-   way to know it without Steamworks. If Steam can't hand the Deck a
-   build of its own, the profile is chosen when the game starts: change
-   steps 2 and 3 to that before writing the exporter, and record what was
-   found in the completion notes.
-2. Add the exporter over 3004's `linux` build, with
-   `SHUYI_TARGET=steam-deck` set for the build, and a CI step that runs
-   it in 3004's sniper container job.
+1. Write `is_deck` and the start-time choice in `this_target()`, and the
+   ADR amendments (ADR-0060 §5, ADR-0024 §5).
+2. Add the `steam-deck` row to the desktop exporters, the `linux`
+   export's warning, and a CI step that exports it in 3004's sniper
+   container job, after `linux`, so the program is built once.
 3. Add the fullscreen setting to the macroquad backend: where the facts
    say not windowed, fullscreen from the start and whatever the frame
-   says. The scaling is 2333's `place` with the game's `ScaleMode`
-   (without 2333, integer through `console::layout`).
+   says. The scaling is 2333's `place` with the game's `ScaleMode`.
 4. Add Deck pad detection and its `HelpKeys` names (positions stay
    positions).
-5. Add the resume after a gap, with a test through the headless backend
-   (a fake clock gap).
+5. Add `time_slept` and the `Resume` it sends, tested with two fake
+   clocks.
 6. Write the docs, and export an example.
 
 ## Acceptance criteria
@@ -204,26 +247,32 @@ None. Running it on a real Deck is 3013.
       3004's sniper container job. `tools/export-check/check.sh` finds
       no `GLIBC_` version above the floor in it (and 3071's audit
       passes, if 3071 is done).
-- [ ] The package's binary is built with `SHUYI_TARGET=steam-deck` (the
-      exporter's test reads its build command), and a headless test
-      with the `steam-deck` facts shows no Fullscreen row.
-- [ ] A test: a frame gap of 5 s produces `Resume`, and at most one
-      tick step.
+- [ ] `this_target` gives `steam-deck` for a Deck in Game Mode, and
+      `desktop` for a Deck in Desktop Mode and for a Linux PC, over
+      made-up inputs, and `SHUYI_TARGET` wins over all three. A headless
+      test with the `steam-deck` facts shows no Fullscreen row.
+- [ ] The `steam-deck` package holds the same program as the `linux` one
+      and a pack baked for `steam-deck`. The `linux` export of a game with
+      an `assets@steam-deck` layer warns.
+- [ ] `time_slept`: (3600 s, 0.02 s) is a sleep; (5 s, 5 s), (1 s,
+      0.02 s) and a system clock that went back are none. A sleep sends
+      one `Resume`, and the frame after it runs at most one tick step.
 - [ ] `check --target steam-deck` fails a fixture whose screen needs the
       keyboard for a required action, and passes the examples.
 - [ ] The help text on a fixture with `PadKind::SteamDeck` names the
       Deck's buttons (snapshot).
-- [ ] In the Deck's build, the first screen's help names the Deck's
-      buttons before any input (`ctx.device` starts on
+- [ ] On the Deck, the first screen's help names the Deck's buttons
+      before any input (`ctx.device` starts on
       `PadKind::SteamDeck`; a test).
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
 - Unit: `place` with `ScaleMode::Integer` (the scale and the letterbox)
-  at 1280 × 800 and 1280 × 720 (without 2333, `console::layout`); pad
-  detection by ids.
-- Integration: the export in CI; resume through the headless backend.
+  at 1280 × 800 and 1280 × 720; pad detection by ids; `is_deck` and
+  `time_slept` as above.
+- Integration: the export in CI; a `Resume` with no `Suspend` through the
+  headless backend.
 
 ## Completion notes
 

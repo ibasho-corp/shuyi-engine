@@ -26,6 +26,9 @@ Reverb Zones, Ambient Soundscapes (a place's sound).
 reverb zones out themselves, and 2363's Out excludes them too. No ticket
 owns them.
 
+Amended 2026-12-22 (audit): zones work through 3238's effect levels, and
+a change of room size on one bus passes through dry.
+
 ## Nick input
 
 None.
@@ -38,8 +41,11 @@ None.
   game.
 - Presets as data: room, hall, cave, outdoors, underwater (reverb size,
   damping, wet, and a low-pass).
-- The listener's place picks the zone; inside the `blend` band the bus
-  settings cross-fade; overlapping zones go by a priority.
+- The listener's place picks the zone; inside the `blend` band the zone
+  sets its effects' levels with 3238's `Ctx::set_effect_level`; between
+  two zones of other room sizes on one bus, the first fades to dry before
+  the second rises, as a slot takes new settings only at a wet level of 0.
+  Overlapping zones go by a priority.
 
 **Out (do not do):**
 - reverb traced from the room's shape (2911);

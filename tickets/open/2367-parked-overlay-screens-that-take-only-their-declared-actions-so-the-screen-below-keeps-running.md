@@ -13,7 +13,7 @@ completed:
 
 # 2367 — Overlay screens that let the screen below keep running
 
-> **Parked** (Nick, 2026-10-14: "document the parked (i.e. after MVP/parity) tickets for networking, styles for later"; on 2026-10-20 he kept parked the gaps the game doesn't need): the game doesn't ask for it, so this waits until after the MVP (`docs/ROADMAP.md`). It is unparked together with its first consumer: the unlock notice of 3036 or the first tick stage of 1119, whichever Nick unparks first. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Parked** (Nick, 2026-10-14: "document the parked (i.e. after MVP/parity) tickets for networking, styles for later"; on 2026-10-20 he kept parked the gaps the game doesn't need): the game doesn't ask for it, so this waits until after the MVP (`docs/ROADMAP.md`). It was to be unparked with its first consumer: the unlock notice of 3036 or the first tick stage of 1119, whichever Nick unparked first. The second has come: Nick unparked 1119 (D-2026-12-21.3), and its tick stage shipped (2137, `examples/snake` and `examples/trails`). His decision doesn't name this ticket, so it stays parked, and the question for him (the `ask-nick` skill) is whether it starts now. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
 
 ## Context
 
@@ -69,15 +69,20 @@ Why it matters. Visions of Shuyi is turn-based and its menus are modal,
 so it needs none of this now, and that is why this is parked. But two
 filed tickets build on the wrong assumption:
 
-- 3036's unlock notice is "an overlay screen" shown "for a few
-  seconds". Pushed over a tick stage, it stops the game. Over a
-  turn-based screen, it eats the player's presses for those seconds.
+- the unlock notice (split off 3036 into a parked ticket of its own,
+  blocked by this one) is an overlay screen shown for a few seconds.
+  Pushed over a tick stage as screens are today, it would stop the game.
+  Over a turn-based screen, it would eat the player's presses for those
+  seconds.
 - 1149's chat panel over a running match, and any toast or notice over a
-  stage of 1119, hit the same wall. So do the snake and the platformer of
-  the end goal (Nick, 2026-10-19), which wait with real time.
+  tick stage, hit the same wall. Snake and Trails (`examples/`) are such
+  stages today: anything pushed over them stops them.
 
 The new trait method has a default that keeps today's behaviour, so a
 game that doesn't use it sees no change.
+
+Amended 2026-12-22 (audit): the Parked note says that its condition has
+been met and that only Nick's answer is missing; the scope is unchanged.
 
 ## Nick input
 
@@ -148,7 +153,8 @@ None.
   (`crates/ui/src/module.rs`), so add a request on `Ctx` (for example
   `Ctx::push_over(Box<dyn Screen<G>>)`). `Game::step` pushes each one on
   top of the stack after the stack's update, in the order asked, and it
-  first runs in the next frame, as any push does. 3036's unlock notice
+  first runs in the next frame, as any push does. The unlock notice
+  (split off 3036 into a parked ticket of its own, blocked by this one)
   may use the same request.
 - **`covered` and `uncovered` follow running.** After each transition,
   in the walk or in `apply_in`, the stack compares the running screens
@@ -284,8 +290,8 @@ None.
 
 **Out (do not do):**
 
-- 3036's notice itself: 3036 builds it as an `Everything` screen (an
-  edit to 3036 says so);
+- the unlock notice (split off 3036 into a parked ticket of its own,
+  blocked by this one): that ticket builds it as an `Everything` screen;
 - 1149's chat panel: 1149 picks `Undeclared` if this is done (an edit to
   1149 says so);
 - per-player input contexts and seats (2406, parked);

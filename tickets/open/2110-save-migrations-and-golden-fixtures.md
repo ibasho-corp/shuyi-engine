@@ -178,7 +178,8 @@ players keep after a patch.
     reads through `read_save`, with a fixture folder of its own. A text it
     can't read is kept aside as below, not read as no progress.
     **Either order with 2878:** if 2878 is done, the form is version 2
-    (the levels won), it reads version 1 by hand and it keeps a refused
+    (the levels won and the levels opened), it reads version 1 by hand
+    and it keeps a refused
     text with code of its own: move both onto `Migrate` and the copy
     below, with fixtures of both versions; if not, 2878 builds its
     version 2 on these.
@@ -205,6 +206,10 @@ players keep after a patch.
     `cfg(feature = "std")` as `cargo xtask check-no-std` asks. The file
     types derive `PartialEq` and `Debug` for the guard. A fixture stays
     while its version is read.
+- **Either order with 4107:** if 4107 is done, add the copy of a refused
+  list to the `profiles::load` it left, which writes nothing when the list
+  or the listing of the keys can't be read; if not, nothing to do (4107
+  keeps the copy and puts these records in its model).
 - **The template's `AGENTS.md`** (`templates/shuyi-default/base/AGENTS.md`)
   gets a short "Saves" section: the engine checks its own settings, and a
   saved form of the game's own gets a `VERSION`, fixtures and a test that

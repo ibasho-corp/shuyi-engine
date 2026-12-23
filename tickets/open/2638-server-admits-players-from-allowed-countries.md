@@ -53,6 +53,9 @@ countries only: an online world with chat (delve), a game with a prize
 or a sale that some countries' rules forbid, or a game kept to the
 regions its owner can support.
 
+Amended 2026-12-22 (audit): the gate checks the address `http::counted`
+returns, not the proxy header's first, which a client writes itself.
+
 ## Nick input
 
 None.
@@ -74,7 +77,13 @@ default: rule 13).
   default, checks nothing.
 - **When:** right after the request head of `/play`, before the
   connection joins the director or the world. The address is the one
-  `per_ip` counts (the proxy header when `behind_proxy`). A refused
+  `http::counted` returns (`crates/server/src/http.rs`): the socket's
+  own, or, from the trusted proxy, the one its header names, which for
+  `X-Forwarded-For` is the right-most; the ones before it are whatever
+  the client wrote. `conn::route` calls `counted` once for each `/play`
+  and gives the result to the gate always, and to `Slot::count_as` only
+  when the socket is the proxy's, as today (another socket was counted
+  when it was admitted). Nothing else reads the header. A refused
   connection is upgraded, sent its kind's refusal, and closed: for rooms,
   2615's `Refusal` gains `Region`; for worlds, see the either-order
   clause above. So the game can show a reason, which a browser can't read
@@ -125,8 +134,10 @@ default: rule 13).
       and one in no range is refused.
 - [ ] The first and last address of a range are inside it; one past
       either end is not (IPv4 and IPv6).
-- [ ] With `behind_proxy`, the header's first address is checked, not
-      the socket's.
+- [ ] With `behind_proxy` and `X-Forwarded-For`, a request through the
+      proxy with `<allowed>, <refused>` is refused and one with
+      `<refused>, <allowed>` is admitted; from a socket that isn't the
+      proxy's, the header changes nothing.
 - [ ] A start with `countries` set and no readable table fails with the
       reason; a bad table at SIGHUP keeps the old one.
 - [ ] No log line and no file holds an address or a country of a
@@ -143,6 +154,7 @@ default: rule 13).
 - Unit: `CountryGate`'s parser and search (edges, merges, IPv6).
 - Property (proptest): for random ranges and addresses, `allows` agrees
   with a linear scan; random CSV bytes never panic.
-- Integration: a refused and an admitted client over sockets.
+- Integration: a refused and an admitted client over sockets, directly
+  and through a proxy header with two addresses in each order.
 
 ## Completion notes

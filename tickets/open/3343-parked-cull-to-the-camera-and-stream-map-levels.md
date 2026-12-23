@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["1120", "1124"]
+blocked_by: ["1120", "1124", "2335"]
 nick_input: none
 completed:
 ---
@@ -57,6 +57,9 @@ Graphics are a skin (`AGENTS.md` rule 9): the view decides what is
 drawn, and the rules never read the camera. Streaming here moves
 pictures and map data the view draws; what the rules read stays theirs
 (ADR-0002, ADR-0015 §2 keeps the camera out of the hash).
+
+Amended 2026-12-22 (audit): 2335 (rotated sprites) is a blocker of its own,
+since 1120 no longer brings it.
 
 ## Nick input
 
@@ -120,6 +123,9 @@ None. Cameras (1120) and map import (1124) stay tier 2 (Nick, 2026-12-01, `docs/
   teach `WorldView` and `LevelSet`. Update ADR-0128 §3's streaming
   line to point at this ticket's API, and ADR-0003 §5 to say world
   layers are culled before any painter reads them.
+- **Either order with 4312:** if 4312 is done, level loading skips the
+  layers that are off, read from the game's state and never from the
+  camera; if not, nothing to do (4312 reads what this ticket shipped).
 
 **Out (do not do):**
 - a spatial index for many entities' queries: 2708 (parked) builds the

@@ -47,7 +47,12 @@ session gives him the exact steps.
 - What the run needs that Claude Code's didn't: its MCP entry if not
   `.mcp.json` (`shuyi mcp install --dry-run` prints Codex's too, or the
   adapter writes it), and the workflow's step giving the agent's step its
-  secret, the YAML test extended to it.
+  secret, the YAML test extended to it. Codex's sandbox is documented as
+  having no network and no writes outside the workspace by default: read
+  that on the day, and if it holds, a step before the agent's fetches what
+  the game needs (the pinned toolchain, and `cargo fetch` for the engine
+  and its crates), as a new game's first build needs both and nobody is
+  there to approve.
 - `evals/README.md` and `docs/continuity.md`, if it exists, for the new
   secret.
 

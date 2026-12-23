@@ -29,23 +29,26 @@ What Shuyi has today:
   `String`, and only the game's own validators check it. Checks across
   assets run after loading, as functions the game calls (ADR-0019 §5;
   `docs/formats.md`, *Checks after loading*).
-- `GameTools::check` (`crates/cli/src/game.rs` line 103) returns what
-  the game's validators find, and `check::check`
+- `GameTools::check` (`crates/cli/src/game.rs`) returns what the game's
+  validators find, and `check::check`
   (`crates/cli/src/contract/check.rs`) lists it. A mistyped id is found
   only if the game wrote a check for it, or when the screen that loads
   it runs.
 - Every registered format decodes through `format::decode_with`
-  (`crates/assets/src/format.rs` line 303), called by
-  `Formats::decode`. A loader may also call `parse_ron` or `load_ron`
-  (`crates/assets/src/ron.rs`) itself, as the grid template's
-  `Data::load` does (`templates/grid/crates/game/src/lib.rs`).
-- `bundle::watch` (`crates/assets/src/bundle.rs` line 453) tells one
-  process-wide watcher of every file `Bundle::bytes` reads. It is set
-  once, and nothing calls it today. `Bundle::has` tells it nothing.
-  The grid template reads its files with `include_dir`'s `get_file`, not
-  through a bundle, so no watcher would see them.
-- `error::line_of` (`crates/assets/src/error.rs` line 69) finds a line
-  by searching a file's text.
+  (`crates/assets/src/format.rs`), called by `Formats::decode`. A loader
+  may also call `parse_ron` or `load_ron` (`crates/assets/src/ron.rs`)
+  itself.
+- `bundle::recording` (`crates/assets/src/bundle.rs`, from 2220) gives
+  the files a closure read on this thread. It nests, and puts the old
+  state back after a panic. `Bundle::has` tells it nothing.
+- **A game's tools already hand over its bundle and its formats:**
+  `GameTools::bake(None)` gives a `GameBake`, whose `bundle` and
+  `formats` are public. `BasicTools`, the grid stage's `Tools`, Hello,
+  Grid and `Fake` all offer it, and none of them bakes or loads anything
+  to answer. `verify`'s ship bar reads a game's `audio.ron` this way
+  (`audio` in `contract/verify/ship.rs`).
+- `error::line_of` (`crates/assets/src/error.rs`) finds a line by
+  searching a file's text.
 - Sizes: 2204's `shuyi bake` prints a pack's total size, 3004 writes
   sizes to `export-report.json`, and 3008 gates a package's size. None
   lists the files a game never reads, or the biggest ones.
@@ -61,16 +64,6 @@ Hello, Grid shows the second gap: it ships `font/Terminus-LICENSE.txt`
 and `font/atlas_1bit.bin` (`examples/hello-grid/files/font/`), and
 `Hello::load` (`examples/hello-grid/src/lib.rs`) reads neither.
 
-What is planned:
-
-- 2220's `Hot<T>` records the files each decode read;
-- 2228's `Bundle::versions` (done) reads every layer's copy of a file
-  through a helper shared with `Bundle::bytes`;
-- 2229 adds `.meta` settings files beside files;
-- 2515 lists each format's schema;
-  2517 adds `CheckOutput::warnings`; 2230 adds JSON and CSV tables;
-- 3004 and 3008 measure packages.
-
 Why it matters:
 
 - **The game first.** Visions of Shuyi's data names other files by id.
@@ -81,6 +74,11 @@ Why it matters:
 - **The end goal** (2026-10-19): agents write data files. A wrong id
   caught by `shuyi check` is the same kind of help the contract already
   gives for one file.
+
+Amended 2026-12-22 (audit): `check` takes the bundle and the formats from
+`GameTools::bake`, so no new method or type; `recording` is built; a
+reference's place (its bytes, and the line from them) in a RON text
+comes from its tree.
 
 ## Nick input
 
@@ -110,8 +108,9 @@ None.
   - **Collected while decoding (with `std`):** while this thread is
     inside `refs::collecting`, deserializing a `Ref<K>` records a
     `Reference { kind: &'static str, id: String, file:
-    Option<AssetPath>, line: Option<u32>, resolve: fn(&Formats,
-    &Bundle, &str) -> Result<(), Vec<ContentError>> }`. `kind` is
+    Option<AssetPath>, span: Option<Range<usize>>, line: Option<u32>,
+    resolve: fn(&Formats, &Bundle, &str) -> Result<(),
+    Vec<ContentError>> }`. `kind` is
     `K::NAME`. `resolve` is `Formats::load::<K>`, dropping the asset.
   - **`format::decode_with`**, inside `collecting` only:
     - it marks the file it decodes for this thread, and puts the outer
@@ -119,54 +118,41 @@ None.
       inside it records each reference under its own file;
     - a failed decode drops the references it recorded (so a format
       tried first and refused adds none);
-    - a successful one gives each of its references a line. The file's
-      bytes, as UTF-8, are searched for the id as a whole word (neither
-      neighbour a letter, a digit, `_`, `-`, `.` or `/`), starting after
-      the previous reference's match in that file, so two references to
-      one id get their own lines. If it isn't found there, the search
-      starts again from the top. Bytes that aren't UTF-8 (a pack's
-      binary asset) give no line. Add the search beside
-      `error::line_of`.
+    - a successful one gives each of its references a place: `span:
+      Option<Range<usize>>` on `Reference`, with `line` worked out from
+      it. For a text `ron_text::parse` reads, walk its values and map
+      keys in order, after the previous reference's, and match only a
+      string equal to the id once unescaped (raw strings too), so a
+      comment never matches. For JSON, CSV and any other text (a `.map`,
+      a `.dlg`), search for the id as a whole word (neither neighbour a
+      letter, a digit, `_`, `-`, `.` or `/`), after the previous match,
+      then from the top. Bytes that aren't UTF-8 give no place. Add the
+      search beside `error::line_of`.
   - A `Ref` read inside `collecting` but outside any `decode_with` (a
     loader that calls `parse_ron` itself) is recorded with no file and
     no line.
   - `refs::collecting<T>(f: impl FnOnce() -> T) -> (T, Vec<Reference>)`
     gives the references in the order they were read. It puts the old
-    state back when `f` panics, as `bundle::reading` does (`bundle.rs`
-    line 469). Nested, the outer call gets the inner one's references
-    too.
+    state back when `f` panics, as `bundle::recording` does. Nested, the
+    outer call gets the inner one's references too.
   - Without `std`, and outside `collecting`, a `Ref` records nothing
     and `decode_with` marks nothing.
-- **Reads recorded per thread** (`bundle::recording<T>(f: impl FnOnce()
-  -> T) -> (T, BTreeSet<String>)`, with `std`): the paths
-  `Bundle::bytes` found while `f` ran on this thread. Unlike `watch`, it
-  is scoped and can be used by more than one tool at once. Nested, the
-  outer call sees the inner one's reads too. `Bundle::has` still
-  records nothing.
 - **`Bundle::files_where(&self, keep: impl Fn(&Layer) -> bool) ->
   Vec<(&'static str, usize)>`**: the paths, sorted and once each, of the
   files of the layers `keep` accepts, each with its size in bytes in the
   first of those layers that has it. Like `has`, it reads nothing:
   neither `watch` nor `recording` hears of it.
-- **The game hands over its assets:** `GameTools::assets(&self) ->
-  Option<Result<GameAssets, String>>`, with `GameAssets { bundle:
-  Bundle, formats: Formats }`: the bundle and formats its `check`
-  loads with.
-  - The default calls `self.bake(None)`. `Ok` gives its bundle and
-    formats. The error `unsupported("bake and check --baked", "bake")`
-    (the game doesn't offer `bake`) gives `None`. Any other error gives
-    `Some(Err(e))`.
-  - Hello, Grid gets it through its `bake`, with no change.
-  - `shuyi_cli::BasicTools` (2511) writes it: a `Bundle` of its
-    `BasicGame`'s files layer (`BasicGame::bundle`), as
-    `BasicData::load` reads, and `BasicData::formats()`. It must not
-    load the data: a game
-    whose files are broken still gets its errors.
-  - `Fake` (`crates/cli/src/contract/fake.rs`) writes it, for the tests.
-  - The template's grid stage tools
-    (`templates/shuyi-default/stages/top-down-grid/crates/game/src/stages/top_down_grid/tools.rs`)
-    write `assets` as `BasicTools` does: 2501 moved the grid game's load
-    onto `BasicData`, and its `Tools` calls `BasicTools` for the rest.
+- **The game's assets come from `GameTools::bake(None)`,** which `check`
+  calls once: its `bundle` and `formats`, never its `bake`. No new
+  method.
+  - The error the default gives (`unsupported("bake and check --baked",
+    "bake")`, code SH3001) means the game doesn't offer it: no assets,
+    and a limit. Any other error fails the answer, as it does in `check
+    --baked`.
+  - Given up: a game that has a bundle and offers no `bake` gets the
+    limit, with no other way to hand it over.
+  - `GameTools::bake`'s doc gains a line: a plain `check` calls it too,
+    so it says what would be baked and does no heavy work itself.
 - **`shuyi check`** (`check::check`):
   - Only `game.check()` runs inside `refs::collecting` and
     `bundle::recording`. With `--baked`, `bake::check_baked` runs after,
@@ -204,20 +190,13 @@ None.
       bundle.
   - Without the game's assets, references are collected but not
     resolved, and there is no files report. The limits say so, naming
-    `GameTools::assets`. An `Err` from `assets` fails the answer, as an
-    error of `bake` does in `check --baked`.
+    `GameTools::bake`.
   - `check --baked` does all of this for its `check` half. `check
     --target` doesn't.
   - The answer changes shape: the schemas regenerated and their line
     added to `crates/cli/schemas/versions.json` (`docs/contract.md`,
     *The schemas*). Fields added to an answer break no client, so
     `contract::VERSION` stays (ADR-0150).
-- **From 2220 (done):** `bundle::recording` is in `bundle.rs` as described
-  above, its log per thread: reuse it. `Hot<T>` reads the same log
-  (`reads_of`), and also keeps the paths asked for and not found.
-- **From 2228 (done):** `Bundle::bytes` and `Bundle::versions` tell of a
-  read through one private helper (`bundle::tell_read`, which calls
-  `note_read`): record there, so `versions`' reads are recorded too.
 - **From 2229 (done):** a `<file>.meta` counts as read when its file
   was read, and a `_folder.meta` when any file in its folder or below
   was read: the ADR states that rule, and a test proves it
@@ -234,8 +213,8 @@ None.
   `JsonSchema` behind its `schema` feature: a string whose description
   names kind `K`. If not, 2515 adds that impl with the feature.
 - **Either order with 2517:** the unread files stay in `files` and do
-  not go in `CheckOutput::warnings`: they are a report about one run,
-  not a problem of a file.
+  not go in `CheckOutput::warnings`, where 2517 puts old names: they are
+  a report about one run, not a problem of a file.
 - **Either order with 2235** (nine-slices in a data file): if 2235
   is done, its entries' image paths are plain bundle paths: make them
   `Ref<ImageInfo>` (the `image` kind), so `check` gives a missing
@@ -258,17 +237,20 @@ None.
     line, and no `Ref` inside a `#[serde(untagged)]` enum, since serde
     may try a variant and drop it;
   - `docs/contract.md`: the `check` row says what it reports now, and
-    *What a game gives* gets an `assets` row.
-- **Size.** If the PR passes about 600 changed lines (the schemas
-  aside), move the files report (`recording`, `files_where`,
-  `FilesReport`) to a new ticket with the `write-ticket` skill, and
-  land the references first.
+    *What a game gives*' `bake` row says `check` reads it too.
 
-No API break: a new module, new methods with defaults, and a new answer
-field (**from 2086 (done):** `CheckOutput` is `#[non_exhaustive]`, so
-`files` is additive). `decode_with` changes only inside `collecting`. The game's next
-pin bump needs no change; its tools get the report through `bake` or by
-writing `assets`. Say so in the PR.
+**Estimated size:** about 1,050 lines (code 450, tests 420, docs 180).
+
+**Split:** past 800 lines, split off the files report (`files_where`,
+`FilesReport`, its text, and 3004's and 3008's parts above) into a new
+ticket with no blockers: it needs no `Ref`. A file reached only through a
+`Ref` then counts as read when both are in. The references stay here,
+since other tickets need them.
+
+No API break: a new module, a new `Bundle` method and a new answer field
+(`CheckOutput` is `#[non_exhaustive]`, 2086, done). `decode_with` changes
+only inside `collecting`. The game's next pin bump needs no change; its
+tools get the report through `bake`. Say so in the PR.
 
 - **Either order with 3848:** if 3848 is done, move its `RowRef` onto this ticket's collect-then-resolve pass (`refs::collecting`), so both report through one error list; if not, nothing to do (3848 shares this pass when it lands).
 
@@ -278,8 +260,6 @@ writing `assets`. Say so in the PR.
   asks;
 - short ids under a folder (`"forest"` for `tiles/forest`);
 - field paths in messages: serde doesn't tell a value where it sits;
-- moving the grid template's load onto a bundle and the registry (2501
-  moves it onto `BasicData`);
 - map objects read into a `Ref<K>` (parked 2232 marks its map's file
   when it lands);
 - JSON and CSV tables (2230) and schemas of formats (2515);
@@ -293,21 +273,19 @@ writing `assets`. Say so in the PR.
 
 ## Implementation steps
 
-1. Read ADR-0019, `crates/assets/src/bundle.rs` (`watch`, `reading`,
+1. Read ADR-0019, `crates/assets/src/bundle.rs` (`recording`, `reading`,
    `story_only`, `list`, `Files::get`), `format.rs` (`decode_with`,
    `Formats::decode`, `Formats::load`), `ron.rs`, `error.rs`,
    `crates/cli/src/contract/check.rs`, `contract/bake.rs`
-   (`check_baked`), `game.rs`, `contract/fake.rs`, and 2511's
-   `BasicTools` and `BasicGame`. Check whether 2220, 2228, 2229, 2501
-   and 2515 are in `tickets/done/`.
+   (`check_baked`), `contract/verify/ship.rs` (`audio`), `game.rs` and
+   `contract/fake.rs`.
 2. Write the ADR.
 3. Add `refs` with `Ref<K>`, `Reference` and `collecting`, then the
    marking, the dropping and the line search in `decode_with`.
-4. Add `bundle::recording` and `Bundle::files_where`.
-5. Add `GameAssets` and `GameTools::assets` with its default, and write
-   it in `BasicTools` and in `Fake`.
-6. Extend `check::check` and its text; regenerate the schemas and add
-   the version line.
+4. Extend `check::check` with the references, over `game.bake(None)`.
+5. Add `Bundle::files_where` and the files report, in `check`, its text,
+   `export-report.json` and `bench`.
+6. Regenerate the schemas and add the version line.
 7. Write the docs, settle the *Either order* clauses, and run the gates.
 
 ## Acceptance criteria
@@ -328,9 +306,12 @@ writing `assets`. Say so in the PR.
       on 2026-10-20) and its ten largest files. `check --baked` lists
       the same unread files.
 - [ ] A file of a test layer or a private layer is in neither list.
-- [ ] A game whose tools offer neither `assets` nor `bake` gets the
-      limit naming `GameTools::assets`, and so does a game from `shuyi
-      new grid` while the grid template loads without a bundle.
+- [ ] A new `blank` game and a new `grid` game each get the files report
+      from `cargo shuyi check`, with no change to the templates.
+- [ ] A game whose tools don't offer `bake` gets the limit naming
+      `GameTools::bake`, and one whose `bake` fails otherwise fails
+      `check` with that error.
+- [ ] A game whose files are broken still gets its errors, as today.
 - [ ] A game whose `check` reads no file through its bundle gets no
       files report, and the limit that says so.
 - [ ] `shuyi-assets` still builds for `thumbv7em-none-eabihf` without
@@ -347,13 +328,13 @@ writing `assets`. Say so in the PR.
     references, keeps each nested decode's references under its own
     file, records no file outside `decode_with`, and restores its state
     after a panic;
-  - the line search: two references to one id, an id that is part of a
-    longer word, bytes that aren't UTF-8;
-  - `recording` nests and sees only its own thread;
+  - the line search: two references to one id, a RON comment above that
+    names the id, an id in a comment above its value, an id in a raw
+    string, an id that is part of a longer word in a JSON text, bytes
+    that aren't UTF-8;
   - `files_where`: sizes, the first layer wins, and it records no read.
-- Unit, `shuyi-cli`: `GameTools::assets`' default with a game that
-  offers `bake`, one that doesn't, and one whose `bake` fails;
-  `BasicTools::assets` on broken files.
+- Unit, `shuyi-cli`, over `Fake`: `check` of a game that offers `bake`,
+  one that doesn't, and one whose `bake` fails.
 - Property: decoding a table with random `Ref` ids records exactly one
   reference per `Ref`, in order.
 - Integration: `check` on a fake game with a dangling reference, with

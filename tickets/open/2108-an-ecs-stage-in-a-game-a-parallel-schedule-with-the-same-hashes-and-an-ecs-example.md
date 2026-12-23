@@ -6,7 +6,7 @@ milestone: After MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2107", "2179", "2181", "2005"]
+blocked_by: ["2107", "2179", "2181", "2005", "4328"]
 nick_input: none
 completed:
 ---
@@ -48,6 +48,21 @@ schedule is 4256's, blocked on this ticket.
 [ADR-0189](../../docs/adr/0189-an-opt-in-ecs-of-our-own-beside-the-arena.md)
 §8 gives `EcsTickSim`'s steps.
 
+**Two things ADR-0189 §8 leaves open**, read from the code:
+
+- `World` is `Clone`, but an adapter also holds a `Schedule`, a `Vec` of
+  `Box<dyn System>` with no `Clone` (`crates/ecs/src/schedule.rs`).
+  `LookaheadPilot` needs `S: TickSim + Clone`, and `Schedule::run` takes
+  `&mut self` where `TurnRules::check` has `&self`.
+- A schedule can't refuse a command: systems that fail are 2155's, which
+  waits for this ticket. So `TurnRules`' `Error`, `legal_commands` and
+  `outcome` need another source.
+
+Amended 2026-12-22 (audit): the Scope says how an adapter is cloned and
+compared and where a refusal, the legal commands and the outcome come
+from; 4328 blocks it, so the chapter and the skill teach the final query
+API.
+
 ## Nick input
 
 None.
@@ -55,13 +70,35 @@ None.
 ## Scope
 
 **In:**
-- **Turn games:** an `EcsRules` adapter in `shuyi-ecs` (behind its
-  `ui` feature, depending on `shuyi-core`'s turn types) that applies a
-  command by inserting it as a resource and running a schedule, and
-  whose `check` runs it on a clone of the world (2179's `World:
-  Clone`). History
-  and undo (`shuyi_core::history`) work on the world's dump or on a
+- **Turn games:** an `EcsRules` adapter in `shuyi-ecs`, implementing
+  `shuyi_core::TurnRules` (the crate depends on `shuyi-core` already).
+  It is made from a world, a schedule and three plain functions of the
+  game's:
+  - `refuse(&World, &Command) -> Result<(), Error>`;
+  - `legal(&World) -> Vec<Command>`;
+  - `outcome(&World) -> Option<Outcome>`.
+
+  `check` is `refuse` alone: no clone and no run of the schedule.
+  `apply` calls `refuse`, then inserts the command as a resource, runs
+  the schedule and drains the `Vec<Event>` resource the game names, as
+  `EcsTickSim` does below. History and undo (`shuyi_core::history`) work on the world's dump or on a
   diff, whichever 2179's dump makes cheaper (measure).
+- **An adapter's clone.** Both adapters take the schedule as a function
+  that builds it, `fn() -> Schedule`, and a clone builds its own. A
+  `Local` starts at its default in the clone, which its doc already asks
+  a system to bear: the world's state never depends on one. Measure a
+  pilot's decision on `ecs-garden`-sized worlds. If building the
+  schedule shows there, `impl Clone for Schedule` is the other way: the
+  hidden `System` trait (`crates/ecs/src/system.rs`) gains
+  `clone_box(&self) -> Box<dyn System>`, and the `systems!` macro's
+  `IntoSystem` impl asks `Func: Clone` of every system. That breaks a
+  shipped crate (`Breaking:` line: a closure that captures a value that
+  is not `Clone` is no longer a system), and a closure's captured values
+  are then copied while its `Local`s start again.
+  The solver clones the state too (`Solver`'s `expand`,
+  `crates/core/src/search.rs`) and asks `Clone + Eq + Serialize` of it,
+  so the adapters write `PartialEq`, `Eq` and `Serialize` over the
+  `World` alone.
 - **Tick games. From 2137 (done):** an `EcsTickSim`, implementing
   `shuyi_core::tick::TickSim`, holding a `World` and a `Schedule`. Each
   `step`, as ADR-0189 §8 lists it:
@@ -84,10 +121,13 @@ None.
      see only that step.
 
   `hash` is `World::hash()` without the `TickInput` (the record's, not
-  the state's). `World` is `Clone` (2179), so the pilots' search
+  the state's). `EcsTickSim` is `Clone` (above), so the pilots' search
   (`S: TickSim + Clone`, `crates/core/src/bots/tick.rs`), `TickRecord`
   and `replay`, and `TickDriver`'s rewind work on an ECS game
   unchanged; a test runs a pilot on a small tick world.
+- **ADR-0189 §8 amended** (the `write-adr` skill): its last sentence
+  says `check` runs the schedule on a clone; it says instead what
+  `EcsRules` does, and how an adapter is cloned.
 - **Views:** a system can build the frame's plain-data view from
   queries; the skin paints it as any other (`AGENTS.md` rule 9).
 - **Luck. From 2114 (done):** each system that draws luck gets its own
@@ -116,7 +156,9 @@ None.
   says when an ECS fits (many things that mix their parts) and when the
   arena is faster (a few hundred things of a few kinds, ADR-0189 §1),
   and that code written for Bevy doesn't paste in: no derive,
-  components registered by name, queries iterated with `for_each`.
+  components registered by name, a query that only reads is iterated
+  (`for`, `iter`, `single`), and one that changes a part is visited with
+  `for_each`.
   **Either order with 2168:** if 2168 is done, the chapter says where
   its transform pass runs in a step, with a snippet; if not, nothing to
   do (2168 adds that paragraph).
@@ -137,10 +179,12 @@ None.
   `EcsTickSim` may name one message type whose messages become the
   command's or the step's `Vec<Event>`, with a test; if not, nothing to
   do (2154 adds that option to `EcsRules` and `EcsTickSim`).
+- a system that refuses a command by failing, with the rollback, and
+  `check` then running such a schedule on a cloned world (2155 does it);
 - moving the kit or any existing example to the ECS;
 - running systems on several threads: 4256.
 
-**Estimated size:** about 1,400 lines (code 500, tests 400, example 350,
+**Estimated size:** about 1,500 lines (code 550, tests 450, example 350,
 docs and skill 150).
 
 **Split:** past 1,100 lines, split off the book's chapter and the
@@ -148,8 +192,9 @@ module's skill into a new ticket.
 
 ## Implementation steps
 
-1. Write `EcsRules`, with history.
-2. Write the tick adapter.
+1. Write `EcsRules` over the game's three functions, its clone and its
+   history. Amend ADR-0189 §8.
+2. Write the tick adapter, cloned the same way.
 3. Fork a stream for each system that draws luck, with its test.
 4. Write the example, with its tests and web build, then the chapter,
    the skill and the catalog's rows.
@@ -161,6 +206,12 @@ module's skill into a new ticket.
       test passes.
 - [ ] Undo restores the world exactly (hash before equals hash after
       undo).
+- [ ] A refused command leaves the world's hash as it was, and `check`
+      accepts every command `legal_commands` lists on the example's
+      states (property test over random play).
+- [ ] An adapter and its clone, given the same commands or steps, keep
+      equal hashes when a system has a `Local` buffer; a cloned
+      `EcsTickSim` stepped 200 times beside its original shows it.
 - [ ] Two systems that draw luck give the same draws when a third system
       that draws none is added between them.
 - [ ] `EcsTickSim::hash` leaves the `TickInput` out, and a pilot plays
@@ -169,7 +220,8 @@ module's skill into a new ticket.
 
 ## Tests required
 
-- Unit: a command through `EcsRules`; undo.
+- Unit: a command through `EcsRules`; a refused one; undo; a clone of
+  each adapter with a `Local`.
 - Property: the same commands over random schedules give the same hash
   twice, with two systems that draw luck.
 - Integration: the example's harness and replay tests.

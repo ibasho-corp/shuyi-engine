@@ -38,13 +38,15 @@ completed:
 5. **An example from another genre:** a tycoon game's prices in cents;
    an RPG's drop rates in tenths of a percent.
 
+Amended 2026-12-22 (audit): how RON and JSON really hand over a number is written down, a bare decimal in JSON is refused, and packs and state hashes carry the raw integer.
+
 ## Nick input
 
 None.
 
 ## Open questions
 
-- Q1 [fact] Does a number reach a visitor without `f64`? | default: RON's text yes; JSON through a string | settled by agent: Scope, *Settled by the cold read*
+- Q1 [fact] Does a number reach a visitor without `f64`? | default: RON's only through its raw-value token; JSON's only when quoted or whole | settled by agent: Scope, *Settled by the cold read*
 - Q2 [technical] (needs Q1) Shortest text, or the input's form? | default: shortest; goldens use it | settled by agent: Scope, *Settled by the cold read*
 - Q3 [technical] Which forms are accepted? | default: `.5`, `5.`, `+1`, `-0` | settled by agent: Scope, *Settled by the cold read*
 - Q4 [technical] Where do file and line come from? | default: `decode_with` and the CSV cell | settled by doc: `crates/assets/src/format.rs:475`
@@ -64,20 +66,27 @@ None.
   writing and errors with file and line. `Dec` is its first
   implementor. The units themselves are the game's: the engine ships no
   percent or duration type here.
-- Serde: it reads the string `"23.45"` or the number token `23.45` in
-  RON, JSON and CSV cells without passing through `f64`. Step 1 decides
-  how (a visitor that takes the raw token where the format gives one,
-  such as serde_json's `arbitrary_precision` or RON's number text, and a
-  string fallback), and records it in the ADR. It refuses more digits
-  than `DIGITS` and values out of range with the file and line, and
-  writes the shortest exact text back.
+- Serde, in a text format (`is_human_readable()`): it reads `"23.45"` in
+  RON, JSON and CSV cells, and a bare `23.45` in RON and CSV cells,
+  without passing through `f64`. It refuses more digits than `DIGITS` and
+  values out of range with the file and line, and writes the shortest
+  exact text back.
+- Serde, in a binary format: the raw `i64`. A pack's postcard isn't
+  self-describing, so no visitor can choose between a string and a number
+  there, and `state_hash` and lockstep's messages say they aren't
+  human-readable too (`crates/core/src/hash.rs:319`), so a hashed `Dec`
+  builds no text. `Scaled` gives a game's own unit both halves.
 - `Fixed<F>` gains an opt-in `#[serde(with = "shuyi_core::fx::decimal")]`
   module that reads decimal text and refuses a value it can't hold
   exactly (`0.5` into `Fixed<8>` is exact; `0.45` is refused).
 - An ADR on reading decimals without floats.
 
 - **Settled by the cold read:**
-  - No `arbitrary_precision`: it unifies across the workspace. `Dec` reads RON's number text and JSON through a string fallback (a JSON file writes `"23.45"` for an exact value; a bare JSON number is read only when serde_json hands an integer).
+  - No `arbitrary_precision`: it unifies across the workspace. A JSON file writes `"23.45"`, or a whole number bare. A bare `23.45` there is an error that says to quote it: serde_json hands it to `visit_f64`, which refuses it without reading its value.
+  - RON (0.12.3, read in its source) gives a normal visitor a bare `23.45` as an `f32` or `f64`, and `deserialize_str` refuses it. Its raw text comes only through `deserialize_newtype_struct` with ron's private name `$ron::private::RawValue`, and the serializer writes bare text under the same name. `shuyi-core` may not depend on ron (`tools/layers.ron`), so it spells that name once, and a test in `shuyi-assets` fails when a ron update changes it. Any other format takes the name as an ordinary newtype's.
+  - Two traps of that route. ron drops the message of an error made inside that visitor (`ExpectedRawValue`): take the text out, then parse it and make the error after. The raw text of a quoted value keeps its quotes.
+  - Inside `#[serde(flatten)]` or an untagged enum serde has already read the number as a float, so a bare decimal there is refused with the same "quote it" error. The docs say so.
+  - If the ADR finds the private name too fragile, the fallback is quotes in RON too; the first criterion then changes with it.
   - The writer writes the shortest exact text (`5.00` in `Dec<2>` writes `5`); the golden files are written in that form, so their round trip is byte-equal.
   - Accepted: `.5`, `5.`, `+1` and `-0` (read as 0).
   - The file and line come from `format::decode_with` and a CSV cell's position, as for every other decode error.
@@ -87,14 +96,16 @@ None.
 - Changing `Fixed`'s default serialization (a break).
 - Formatting `Dec` for players (the text layer's: 4129).
 
-**Estimated size:** about 950 lines (code 370, tests 420, docs 160).
+**Estimated size:** about 1,000 lines (code 390, tests 450, docs 160).
+
+**Split:** past 1,000 lines, split off the `fx::decimal` module into a
+new ticket.
 
 ## Implementation steps
 
-1. Check how RON and serde_json hand a number token to a visitor
-   without a float, and whether a feature such as `arbitrary_precision`
-   changes other crates' behaviour in the workspace (`cargo tree -e
-   features`). Record the finding in the ADR.
+1. Prove the RON route above with a throwaway test: a bare and a quoted
+   decimal, in a struct field, in a list and after `Some(`, read and
+   written back. Record it, and the choice, in the ADR.
 2. Read Wurmvor Idle's `units/dec.rs`, then write the trait, and `Dec`
    and its arithmetic.
 3. Write its serde and the `fx::decimal` module.
@@ -104,13 +115,14 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `"23.45"` and `23.45` read to `Dec::<2>::from_raw(2345)` in RON, JSON and a CSV cell.
+- [ ] `"23.45"` and `23.45` in RON and in a CSV cell, and `"23.45"` in JSON, read to `Dec::<2>::from_raw(2345)`. A bare `23.45` in JSON is an error that says to quote it, and a bare `23` reads to 2300 hundredths.
+- [ ] A kind with `Dec` fields bakes and passes `Bake::check`, and the `state_hash` of a `Dec` equals that of its raw `i64`.
 - [ ] `23.456` into `Dec<2>` is an error naming the file and line.
 - [ ] A test's own unit type that reads `"62%"` through the trait works in RON and a CSV cell, and `"62"` or `"620%"` into it is an error naming the file and line.
 - [ ] The completion notes say which lines of Wurmvor Idle's `units/dec.rs` this lets it delete, and which it can't.
 - [ ] A value read and written back is byte-equal to its input for every golden case.
 - [ ] `0.45` into `Fixed<8>` through `fx::decimal` is an error; `0.5` reads to 128.
-- [ ] No `f32` or `f64` appears in the path (`cargo xtask check-layers`' float ban passes on `shuyi-core`).
+- [ ] No float's value is used or converted on the way (`visit_f32` and `visit_f64` only refuse), and `cargo xtask check-layers`' float ban passes on `shuyi-core`.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
@@ -121,7 +133,9 @@ None.
 - Unit: parsing edges (`-0.01`, `0`, `.5`, `5.`, too many digits, out
   of range).
 - Property: a round trip of any in-range raw value through text.
+- Property: a round trip of any raw value through postcard.
 - Golden: files in RON, JSON and CSV.
+- Unit, in `shuyi-assets`: ron still knows the raw-value name.
 
 ## Completion notes
 

@@ -46,6 +46,17 @@ the book's `LineBot` and its plan. This ticket moves those into the
 engine. Either order with 3762, and with 4042
 (whichever lands second uses the other's `playing`).
 
+**The reference's measure is wrong.** Tic-tac-toe's `bot_try` says it
+measures "the empty cells left", and counts `board.legal_commands()`
+after the game has ended (`tools.rs:138`). A finished board has no legal
+command (`Board::check` answers `Error::Over`,
+`evals/references/tic-tac-toe/crates/rules/src/lib.rs:164`), so a game won
+on turn 5 measures 0, not 4.
+
+Amended 2026-12-22 (audit): the reference's measure is fixed as it moves,
+and `BotEntrant` hands its bots their own seed, so a new entrant can't
+share the stage's luck.
+
 ## Nick input
 
 None.
@@ -70,6 +81,14 @@ None.
   (`fn(&St, u64) -> R`) and a boxed `Fn(u64) -> Vec<(R::Side,
   Box<dyn Bot<R>>)> + Send + Sync`, with `.with_measure(...)` and
   `.with_record(Fn(u64, &[R::Command]) -> Option<String>)`.
+- `BotEntrant` calls its bots function with `bot_seed(seed)`, not the
+  try's seed, and its docs say the seed is the bots' own (ADR-0135
+  section 5: the entrant decides). `start` and `with_record` still get
+  the try's seed. The grid template then drops its own `bot_seed` call,
+  which keeps its numbers. Tic-tac-toe's second bot draws from
+  `bot_seed(seed.wrapping_add(1))` today (`tools.rs:135`), which the
+  handed seed can't give: it takes the handed seed plus 1, wrapping, so
+  its picks change.
 - `PlaytestPlan::turns(title, stage, entrants, checks)` in
   `crates/cli/src/game.rs`, the turn twin of `ticks`: each try played
   by core's `play_try`, its commands counted, and its record from
@@ -79,6 +98,20 @@ None.
   `LevelRecord`, the template its `StageRecord` and its measure.
   Chapter `09-test.md`'s *A bot* section teaches the engine's
   `LineBot`.
+- Tic-tac-toe's measure counts the cells where `board.at(pos)` is `None`.
+  `with_measure`'s docs say that a finished game lists no legal command,
+  so a measure reads the state.
+- **Either order with 4518** (the balance skill's example): if 4518 is
+  done, move the skill's `Hero` onto `BotEntrant`, and let 4518's xtask
+  check accept a file that builds one; if not, nothing to do (4518 writes
+  the example on `BotEntrant` when it lands).
+- **Either order with 3476:** if 3476 is done, the count of
+  `site/tutorial/10-ship`'s lines leaves out the few that wire `solve`; if
+  not, nothing to do (3476 gives both counts when it lands).
+- **Either order with 3482:** if 3482 is done, `BotEntrant` also takes
+  `.with_stall_key(...)` (its `Entrant::stall_key`), and the grid template
+  names its piece's tile with it; if not, nothing to do (3482 adds both
+  when it lands).
 
 **Out (do not do):**
 - `BasicTools` for turn games: 3762.
@@ -116,9 +149,13 @@ tutorial and reference 200, the book and skills 250).
       and `cargo shuyi replay` of its record agrees at every step.
 - [ ] A fresh `shuyi new --template grid` game's playtest gives the same
       JSON for the same seeds as before the change.
+- [ ] In tic-tac-toe's reference, a try won on turn 5 measures 4 empty
+      cells, and a draw 0 (a test in its `tests/stage.rs`).
 - [ ] `LineBot::solve_keyed` on a walled-in level gives
       `NoLine::Exhausted`, and a search past its limit gives
       `LimitReached`.
+- [ ] A recording `BotEntrant`'s bots function never gets the seed
+      `start` got (a test).
 - [ ] `site/tutorial/10-ship`'s code lines (`cargo xtask template-lines
       site/tutorial/10-ship --json`) are at least 35 fewer than 975, and
       `cargo xtask tutorial-steps --check` passes.

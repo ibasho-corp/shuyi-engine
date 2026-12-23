@@ -128,6 +128,8 @@ None.
 - A soft edge between lights: a game picks an edge tile's light itself
   (the game has `dark` and `dark_edge`).
 - Animating a light over time (2369).
+- How the window draws many lights in few draw calls: 3228 does it (the
+  light travels in each sprite's vertices).
 
 **Estimated size:** about 700 lines (code 300, tests 300, docs 100).
 

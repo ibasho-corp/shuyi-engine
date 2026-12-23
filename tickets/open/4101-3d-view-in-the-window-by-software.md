@@ -21,7 +21,8 @@ completed:
 Part of the sprint of 2026-12-15 (`docs/ROADMAP.md`, *The sprint of 2026-12-15*; [decision of 2026-12-14](../../docs/decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished)).
 
 Nick asked for a 3D slice in the sprint. The 3D chain's GPU painter,
-3104, waits on 3017 (target capabilities), which is parked. 3103 gives
+3104, waits on `shuyi-app`'s winit backend and its web build (3326 and
+3330), which are parked. 3103 gives
 a 3D view as plain data and an integer software rasterizer for
 frame-png. This ticket shows that same raster in the window, uploaded
 as a picture each frame at a low resolution and scaled up whole, the

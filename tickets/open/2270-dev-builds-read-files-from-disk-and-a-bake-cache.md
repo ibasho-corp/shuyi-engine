@@ -1,6 +1,6 @@
 ---
 id: "2270"
-title: A desktop development build reads the game's files from disk, and shuyi bake skips unchanged files
+title: A desktop development build reads the game's files from disk, and an export bakes its pack without timing its loads
 type: feature
 milestone: After MVP
 model: opus-5.6 / gpt-6.2-sol
@@ -11,7 +11,7 @@ nick_input: none
 completed:
 ---
 
-# 2270 — A desktop development build reads the game's files from disk, and shuyi bake skips unchanged files
+# 2270 — A desktop development build reads the game's files from disk, and an export bakes its pack without timing its loads
 
 ## Context
 
@@ -41,24 +41,30 @@ code change (`crates/xtask/src/compile_times.rs`). Godot, Bevy, Defold and
 LÖVE all read loose files from disk in development and pack them only at
 export.
 
-The second half is the bake. `shuyi bake`, `shuyi check --baked` and every
-export decode and encode every file again on every run
-(`Bake::bake` in `crates/assets/src/pack/bake.rs` loops over
-`bundle.files_under("")` and calls `kind.encode` for each). The only cache
-is the Playdate's sound cache (`audio_cache` in
-`crates/cli/src/contract/bake.rs`, keyed by a CRC32 and length of the
-source, ADR-0102 §5). A bake at real-game scale, with one-bit pictures to
-dither for several targets, turns each export into minutes.
+**An export also decodes every asset many times over.** `bake` ends with
+a stage that times the loads (`load_time` in
+`crates/cli/src/contract/bake.rs`): `LOAD_RUNS` = 5 loads of every baked
+asset from the sources, then 5 from the pack. `ExportCx::bake_pack`
+(`crates/cli/src/export.rs`) reads only `ok` and the errors, so an export
+throws the times away. Counted from the code, a packed desktop or web
+export decodes every baked asset 13 times: 1 for the bake, 10 for the
+timing, 2 for `bake --check`. The Playdate's `prepare` runs no check and
+does 11. Without the timing they are 3 and 1. That is the decoding only:
+encoding and compressing aren't timed and may cost more. Today the ten
+loads take about 10 ms for the game's public assets (5 × 1.15 ms and
+5 × 0.85 ms, from `docs/formats.md`'s table), so this matters at a larger
+size only.
 
 The pieces this builds on exist: `shuyi_app::read_folder` reads a folder as
-a `Layer::owned` and watches it in a debug build (2207, 2220);
-`shuyi_assets::bundle::recording` and the crate's `reads_of` record every
-path a decode found or asked for (ADR-0057, ADR-0071); a pack is proven
-equal to its sources (ADR-0023). ADR-0128 §4 keeps decoding on one thread;
-this ticket doesn't change that.
+a `Layer::owned` and watches it in a debug build (2207, 2220). ADR-0128 §4
+keeps decoding on one thread; this ticket doesn't change that.
 
 From the engine blind-spot audit of 2026-11-23 (assets: "Development
 builds embed every file", "`shuyi bake` has no cache").
+
+Amended 2026-12-22 (audit): the bake cache leaves this ticket for one
+written only if step 7's numbers ask for it, the timed loads leave the
+exports, and step 7 also measures a packed export.
 
 ## Nick input
 
@@ -79,34 +85,31 @@ None.
   package has the feature. The template's `shuyi.ron` names it in
   `game.features`, so the tool program (`run`, `scene`, MCP `start`) reads
   from disk too.
+- **No timed loads in an export.** `BakeInput` gains `no_times: bool`
+  (`--no-times`, `#[serde(default)]`), which skips the timing stage.
+  `bake_pack` and the Playdate's `bake_input` set it, and `content_args`
+  passes it to the game's own tool program. `load_sources_us` and
+  `load_pack_us` are then 0, their docs say so, and the text leaves the
+  `load:` line out. A plain `shuyi bake` still times.
 - A measurement: `cargo xtask asset-times`, which makes a game with a
   synthetic folder of about 300 MB (noise PNG and WAV files), and times the
   clean build, the rebuild after one PNG changed, and the start-up, each
-  embedded and with `disk-files`, plus the program's peak memory. Its
-  numbers go in `docs/formats.md`, *Measurements*. It is run by hand, not
-  in CI.
-- A bake cache. `Bake` gains a `bake_with(formats, bundle, target, cache)`
-  over a `BakeCache` trait in `shuyi-assets` (no I/O there); `bake` is
-  `bake_with` and no cache. `shuyi-cli` keeps the cache on disk under
-  `target/shuyi/cache/bake-v<pack::VERSION>/`. `shuyi bake` and every
-  export use it. `shuyi check --baked` never reads it: it stays the full
-  proof.
-- A cached file is reused only when nothing it was made from changed: its
-  path, its kinds and their formats' ids, `pack::VERSION`, the bake's
-  stamp and target, `ENGINE_VERSION`, the tool program's own binary (its
-  length and modified time), and the bytes of every path its encode found
-  or asked for (an import settings file not found counts as absent). An
-  entry is written only for a file whose encode had no error.
-- `shuyi bake` reports how many files came from the cache: a new field of
-  `PackMade` (`#[non_exhaustive]`, so additive), in the contract's schema.
-- New public types follow ADR-0039: `BakeCache` is a trait; the entry it
-  stores (`CachedFile`) and what `bake_with` reports (`BakeReport`) are
-  `#[non_exhaustive]` with constructors or accessors. `Baked` is not
-  `#[non_exhaustive]`, so it is left as it is.
+  embedded and with `disk-files`, plus the program's peak memory; and
+  `shuyi bake --no-times`, whole and by its `bake_us`, with the bake's
+  peak memory. It also makes a packed export of that game and records its
+  start-up and peak memory: the pack is read whole and kept
+  (`crates/app/src/pack_file.rs:297`), an LZ4 file is kept again once
+  read (`crates/assets/src/pack/lazy.rs:16`), and the bake copies each
+  file it keeps as it is (`crates/assets/src/pack/bake.rs:535`). ADR-0128
+  §7's row *Desktop reads its pack file by file* has never had these
+  numbers. Its numbers go in `docs/formats.md`, *Measurements*. It is run
+  by hand, not in CI.
 - An ADR (the `write-adr` skill): the development build that embeds
-  nothing, and the bake cache's key. It amends ADR-0138 and ADR-0023.
+  nothing. It amends ADR-0138.
 
 **Out (do not do):**
+- The bake cache. *After the measurement* below says when it becomes a
+  ticket, and what that ticket must get right.
 - Decoding on worker threads, or splitting one large file's decode
   (ADR-0128 §4). If the measurement shows a hitch, write a ticket with
   its numbers. 3344's worker pool runs a game's `Think` jobs only, not
@@ -116,12 +119,12 @@ None.
   session its build is stale. That is 3414's (see the clause below).
 - Moving Hello, Grid, the tutorial's crates (`site/tutorial/`) or the
   game to `disk-files`. Each may later, in its own change.
-- Caching a step that reads many files apart from its file's entry. A
-  file's entry is keyed by every path its encode read, so such a file
-  simply misses when any of them changes; nothing more here.
-- A cache shared between machines or kept by CI. CI bakes from nothing.
-- Pruning old cache entries beyond deleting the folder of an older
-  `pack::VERSION`. `cargo clean` clears the rest.
+- Reading the desktop's pack file by file (ADR-0128 §7). The synthetic
+  folder is over that row's trigger on purpose; write the ticket only when
+  a real game's pack passes about 80 MB. That ticket lists 3845 in its
+  `blocked_by`, as a packed start reads every picture and sound today.
+- A disk layer that reads each file on first use. *After the measurement*
+  says when it becomes a ticket.
 
 **Either order with 3414:** if 3414 is done, a `disk-files` build lays no
 second disk layer on the headless path: its own files layer is already
@@ -130,10 +133,62 @@ read the overlay; add a test that a `disk-files` tool program reports an
 edited file as reloaded. If not, nothing to do (3414 lays its overlay over
 whichever layer the game has, and handles a `disk-files` build there).
 
-**Estimated size:** about 1,800 lines (code 850, tests 700, docs 250).
+**Either order with 4559:** if 4559 is done, the template's `files()`
+functions and `build.rs` are the engine's `shuyi::game_files!` and
+`shuyi_embed::game_build()`: add the `disk-files` branch there, and steps 1
+to 3 change only the template's feature list; if not, do steps 1 to 3 as
+written, and 4559 moves the branch into the macro.
 
-**Split:** past 900 lines, split off steps 7–11 (the bake cache) into a
-new ticket, blocked by nothing.
+**Either order with 3877:** if 3877 is done, `files()` of a `disk-files`
+build reads the folder with its tolerant read, so one file over the limit
+or held by an editor doesn't stop the game from starting; if not, nothing
+to do (3877 moves this build onto it).
+
+**After the measurement.** If the bake of about 300 MB takes more than 10
+seconds (a limit chosen here, not measured), write a ticket for a cache of
+the baked files, with these numbers and these rules:
+- An entry's key holds the file's path, kinds and format ids,
+  `pack::VERSION`, the bake's stamp, `ENGINE_VERSION`, and the bytes of
+  every path its encode found or asked for
+  (`shuyi_assets::bundle::recording`).
+- An entry's file is named by its path, target and stamp together. Named
+  by the path alone, two targets baked in turn overwrite each other.
+- It must know the code that encoded it, but not by the tool program's
+  length and time: a game that embeds its files relinks that program at
+  each asset edit, so the cache would never hit there. A fingerprint of
+  the sources on disk isn't enough either: an older program, or an MCP
+  server that has run since before an edit, would store old output as
+  new. So the fingerprint is written into the program at build time, or
+  the cache is skipped when a source is newer than the program.
+- `--content` bakes run a second program, which must not empty the first
+  one's entries.
+- `shuyi check --baked` and `bake --check` never read it.
+- Its tests run the real command on a game with embedded files: one PNG
+  changed bakes one file again, and targets A, B, A reuse every file the
+  third time.
+
+**A slow start too.** `read_folder` reads every byte and keeps it
+(`crates/app/src/folder.rs:164-169`), and `BasicGame::start` then
+fingerprints every shipped byte through `made()`
+(`crates/platform/src/basic.rs:457`). Both were read in the code, not
+measured. If the 300 MB game with `disk-files` takes more than 2 seconds to
+start (a limit chosen here, not measured), write a ticket with the numbers
+and these notes:
+- A lazy disk layer holds path, size and time from one walk of the folder,
+  and reads a file on its first use, through a trait `shuyi-app` implements
+  (`shuyi-assets` does no I/O). A file edited between the walk and its first
+  read is read at its new bytes and stamp.
+- It gains little while the load itself reads every picture
+  (`ImageTable::load_with`) and every sound. A criterion such as "the first
+  answer reads under 5% of the folder's bytes" holds only with 3845's work,
+  so that ticket lists 3845 in its `blocked_by` if it states one.
+- A lazy fingerprint is a separate change, and helps embedded builds too.
+  `Start::made(Made)` and the field `Start::made` are public, so add a
+  second method and don't change them. `Recorder::new` takes the stamp when
+  it is made (`crates/platform/src/app.rs:1500`), so it must accept a late
+  one. A record made after a hot reload hashes the bytes it was played with.
+
+**Estimated size:** about 950 lines (code 450, tests 350, docs 150).
 
 ## Implementation steps
 
@@ -162,8 +217,18 @@ new ticket, blocked by nothing.
    test is kept equal by leaving it out there; say so in a comment.
 5. `crates/cli/src/watch.rs`: when the game package's manifest has a
    `disk-files` feature, add it to the build's features. The template's
-   `shuyi.ron`: `game: (…, features: ["tools", "disk-files"])`.
-6. `crates/xtask/src/asset_times.rs` (new; registered in `main.rs`): make
+   `shuyi.ron`: `game: (…, features: ["tools", "disk-files"])`. The `cargo
+   shuyi` alias in the template's `.cargo/config.toml` names it too
+   (`--features tools,disk-files`), and so does the game crate's
+   dev-dependency on itself in `Cargo.toml.tmpl`: without the alias every
+   one-off command still embeds the files, and with only one of the two
+   `cargo xtask tools-reuse` fails, as the tools' units aren't in the test
+   build.
+6. `crates/cli/src/contract/bake.rs`: `no_times`, its argument, its usage,
+   the skipped stage and the text; set it in `export.rs`'s `bake_pack` and
+   `export/playdate.rs`'s `bake_input`. Regenerate the schemas and add
+   their line to `versions.json`.
+7. `crates/xtask/src/asset_times.rs` (new; registered in `main.rs`): make
    a game with `shuyi new grid` in `target/asset-times/` (as
    `compile_times` does with `make_game` and `Runner`), write the
    synthetic folder of about 300 MB into its `files/` from a fixed seed,
@@ -171,35 +236,13 @@ new ticket, blocked by nothing.
    rebuild after one PNG changed (three times, the median), each with and
    without `disk-files`; and the tool program's start-up to its first
    answer. Report the peak working set (Windows) or max RSS (Linux).
-   `--mb <n>` sets the size. Write its numbers in `docs/formats.md`,
-   *Measurements*, with the machine they ran on.
-7. `crates/assets/src/pack/bake.rs`: split the body of `Bake::bake`'s
-   loop into a function that makes one file's `Content` and returns the
-   paths it found and asked for (`reads_of` around the encode).
-8. Add `pub trait BakeCache { fn get(&mut self, path: &str) ->
-   Option<CachedFile>; fn put(&mut self, path: &str, file: CachedFile); }`
-   and `CachedFile`: the key's fixed part (a `ContentHash` of the kinds,
-   format ids, `VERSION`, stamp and target), each read path with the
-   `ContentHash` of its bytes or absent, and the `Content`; `to_bytes`
-   and `from_bytes`, refusing bytes of another `VERSION`. `bake_with` asks
-   the cache for each file, reuses an entry whose fixed part and every
-   read path's hash match the bundle now, else encodes and puts. Return
-   `(Baked, BakeReport)` with how many files were reused.
-9. `crates/cli/src/contract/bake_cache.rs` (new): a `BakeCache` on disk,
-   one file per path (its name a hash of the path) under
-   `target/shuyi/cache/bake-v<VERSION>/`, with a manifest holding
-   `ENGINE_VERSION` and the tool program's length and modified time
-   (`std::env::current_exe`); a different manifest empties the folder.
-   A file that can't be read or parsed is a miss, never an error.
-   Delete `bake-v*` folders of other versions.
-10. Use it in `contract::bake::bake` and in the exports' bakes
-    (`crates/cli/src/export.rs` `bake_pack`, `export/desktop.rs`). Not in
-    `check_file` or `shuyi check --baked`. Put the count in `PackMade`
-    and regenerate the schema.
-11. Docs: `docs/formats.md` (*Hot reload*: a `disk-files` build; *The
-    pack*: the cache, and that `check --baked` never reads it),
-    `docs/contract.md` (the new `PackMade` field), the new ADR, and the
-    book's `site/content/learn/book/assets-and-formats.md`.
+   Then the bake and its peak memory, and the packed export's start-up and
+   peak memory. `--mb <n>` sets the size. Write its numbers in
+   `docs/formats.md`, *Measurements*, with the machine they ran on, and
+   write the cache's ticket if they ask for it.
+8. Docs: `docs/formats.md` (*Hot reload*: a `disk-files` build),
+   `docs/contract.md` (the new input field), the new ADR, and the book's
+   `site/content/learn/book/assets-and-formats.md`.
 
 ## Acceptance criteria
 
@@ -209,45 +252,35 @@ new ticket, blocked by nothing.
 - [ ] In that build, a PNG changed in `files/` and a second `cargo build`
       compile nothing (`Fresh` for the game's package), and the running
       program shows the new picture under `run --watch`.
+- [ ] After a file in `files/` changes, the build behind `cargo shuyi check`
+      compiles no unit, and `cargo xtask tools-reuse` passes.
 - [ ] A `disk-files` program whose `files/` can't be read shows the
       unreadable-files problem naming the folder, and doesn't panic.
 - [ ] `cargo shuyi export` of a package built with `disk-files` is refused,
       naming the feature; a web build of it fails at compile time with the
       message from step 3.
+- [ ] `bake_pack` decodes each baked asset 3 times (the bake, then the
+      check's source and pack) and the Playdate's bake once, counted by a
+      test kind whose format counts its decodes. `--content` with
+      `--no-times` passes the flag on.
+- [ ] A plain `shuyi bake` still gives both load times; with `--no-times`
+      both are 0 and the text has no `load:` line.
 - [ ] `cargo xtask asset-times` runs at about 300 MB, and
-      `docs/formats.md` holds its numbers for both modes.
-- [ ] A second `shuyi bake` with no file changed reuses every file: the
-      count in `PackMade` equals the number of files, and the pack's bytes
-      equal the first bake's.
-- [ ] After one PNG changes, `shuyi bake` encodes exactly that file and
-      the files whose encode read it; after a `.meta` beside a picture is
-      added, that picture is encoded again; after the stamp or the target
-      changes, every file is.
-- [ ] A cached pack and a pack baked from nothing are byte-equal for the
-      template's game and for Hello, Grid.
-- [ ] A cache file cut short or of another `pack::VERSION` is a miss, and
-      the bake still succeeds.
-- [ ] `shuyi check --baked` reads no cache entry (a test with a cache
-      holding wrong bytes still proves the pack equal or not as before).
+      `docs/formats.md` holds its numbers for both modes, the bake and the
+      packed export. The completion notes name the cache's ticket and the
+      slow start's, or say why there is none.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
-- Unit: `CachedFile` round-trips through `to_bytes`/`from_bytes`, and
-  refuses another `VERSION` and cut bytes. `bake_with` with an in-memory
-  cache: a hit, a miss after a read path changed, a miss after an absent
-  import settings file appears, and a miss after the stamp changes.
-  `DEBUG_FEATURES` refuses `disk-files`. `watch.rs` adds the feature only
-  when the package has it (with the faked cargo the tests already use).
+- Unit: `DEBUG_FEATURES` refuses `disk-files`. `watch.rs` adds the feature
+  only when the package has it (with the faked cargo the tests already
+  use). The decodes counted, `--no-times` parsed and passed on.
   `asset_times` with the faked `Runner`, as `compile_times`' tests do.
-- Property: for random small bundles and random edits, `bake_with` over
-  a cache filled by the bake before gives bytes equal to `bake` from
-  nothing.
 - Snapshot / integration: CI's template job builds a new game with
-  `disk-files` and runs its tool program once; a `shuyi bake` run twice
-  over a fixture project reports the reused count; the contract schema
-  snapshot holds the new `PackMade` field.
+  `disk-files` and runs its tool program once; the contract schema
+  snapshot holds the new field.
 
 ## Completion notes
 

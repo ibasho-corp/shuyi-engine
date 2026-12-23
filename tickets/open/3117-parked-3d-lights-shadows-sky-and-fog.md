@@ -35,6 +35,9 @@ cascades or volumetric fog.
 Lights stay a look: rules never read shadow state. A stealth game's
 "seen" test is a rule over Fx12 geometry through 3105.
 
+Amended 2026-12-22 (audit): the new shadow passes cull through 3119's
+`visible` when it is there.
+
 ## Nick input
 
 None.
@@ -49,6 +52,9 @@ None.
 - **Shadows:** 3104 paints spot and point shadows (cube maps) and
   cascades; the raster reference paints them by testing against its
   own depth pass from the light, so frame-png shows them.
+- **Either order with 3119:** if 3119 is done, spot and point shadows and
+  each cascade ask its `visible` for the casters the light's own volume
+  touches; if not, nothing to do (3119 adds the passes).
 - **Sky:** `sky: Option<Sky>` on the view: `Cube { image }` (an asset
   kind from six images or one cross image through the image registry)
   or `Procedural { sun_dir, turbidity, colours }` in Fx12, drawn

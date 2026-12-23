@@ -24,7 +24,7 @@ data, channels turned on from the debug menu, and a read-only rule.
 1122 built the collision kit in `shuyi_core::collide`:
 
 - `TileCollision` (solid, empty, one-way-up);
-- `Aabb`;
+- `FxRect`;
 - a uniform-grid broad phase;
 - `Mover::move_x` and `move_y`, which return what they hit;
 - `Trigger` enter and leave events.
@@ -46,7 +46,7 @@ None.
   - `tile_gizmos(&TileCollision, view, to_px, &mut Gizmos)`: an
     outline per solid tile in the view (`Solid`), and a line on the top
     edge of each one-way tile (`Solid`);
-  - `box_gizmos(&[Aabb], to_px, &mut Gizmos)` (`Bounds`);
+  - `box_gizmos(&[FxRect], to_px, &mut Gizmos)` (`Bounds`);
   - `trigger_gizmos(&[Trigger], to_px, &mut Gizmos)` (`Trigger`), with
     the trigger's name as a label when it has one;
   - `hit_gizmos(&MoveResult, to_px, &mut Gizmos)`: a cross on the

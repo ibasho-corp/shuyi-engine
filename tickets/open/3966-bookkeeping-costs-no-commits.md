@@ -43,6 +43,14 @@ ticket's completion notes, and each one is a push and a CI run:
   3084 to `done/`, whose only change was two `Coordinated:` lines in that
   done ticket (+2 −0).
 
+**It goes on, less often.** The audit of 2026-12-22 counted the 40 or so
+PRs #1080–#1121: 14 commits in 7 of them (#1082, #1083, #1088, #1095,
+#1107, #1108, #1116) only record an agreement or a landing order, 9 of
+them after the PR opened. Such a push reuses the code jobs, but `api`,
+`crew`, `xtask-tests`, `site` and `tickets` run again: the five of those
+runs that passed took 292 job-minutes, 58 each. No commit of that window
+set a `Size:` number.
+
 What reads them:
 
 - The `Size:` line: `pr_size::size_problem` (the number and the reason)
@@ -65,6 +73,10 @@ put the macOS export back on every PR, which #866 had just fixed. Holding
 a waiter to an agreed order is 3760's `Waits on:` line; this ticket only
 moves where the record is kept.
 
+Amended 2026-12-22 (audit): the two lint checks that compared the notes
+with the base's copy are gone, one warning is in their place, and the
+estimate falls from 600 lines to 200.
+
 ## Nick input
 
 None.
@@ -81,31 +93,17 @@ None.
     ticket with a well-formed `Size:` line passes, and one without fails
     as today. Its messages and the module doc name the new form; the
     measured count stays in the report, as it is now.
-  - The ticket lint fails a `Size:` line that starts with a count when
-    the PR adds that line to the ticket it moves to `done/` (a line not
-    in the base's copy of the ticket): "the count is CI's (`cargo xtask
-    pr-size` prints it); write only why it wasn't split". Lines already
-    on the base are left alone. "Starts with a count" is
-    `leading_count(...).is_some()` on the text after `Size:`. This runs
-    on every `[NNNN]` PR, whatever its size: it reads the notes, not the
-    count.
 - **`Coordinated:` lines go in the PR body only.** Before the PR exists,
   they wait in the ticket's `## Progress` section (deleted at
   completion, ticket 3573) and go into the body at `gh pr create`; after
-  that, `gh pr edit <n> --body-file <file>`, with no commit.
-  - The ticket lint fails a `Coordinated:` line in the completion notes
-    of the ticket a `[NNNN]` PR moves to (or keeps in) `done/`, when the
-    base's copy of that ticket lacks the line: "an agreement is
-    recorded in the PR body (`work-ticket` §3); editing the body needs
-    no commit". This also fails #876's shape: a `[NNNN]` PR on a done
-    ticket that only adds agreements. Every `Coordinated:` line counts,
-    `Coordinated: no peers reachable`, `no peers` and `<address>
-    unreachable (…)` included: they all go in the body.
-  - "A line the base lacks", for both checks: the trimmed line, compared
-    exactly with the base copy's `notes_lines` (its body parsed with
-    `parse_ticket`, as `base_title` does). A retyped line counts as new.
-    When neither `tickets/done/<file>` nor `tickets/open/<file>` exists
-    on the base, every line is new.
+  that, `gh pr edit <n> --body-file <file>`, with no commit. Every
+  `Coordinated:` line counts, `no peers`, `no peers reachable` and
+  `<address> unreachable (…)` included.
+  - The ticket lint **warns** of a `Coordinated:` line in the completion
+    notes of the ticket a `[NNNN]` PR completes: "an agreement is recorded
+    in the PR body (`work-ticket` §3); editing the body needs no commit".
+    It compares nothing with the base. A warning is enough: the cost of a
+    miss is one cheap commit, as today.
 - The docs: `work-ticket` §2 (the unreachable peer's record), §3 (*Watch
   the size* and *The record*) and §6 (the body's list keeps
   `Coordinated:`), and `tickets/README.md`'s *Pull requests* paragraph on
@@ -119,12 +117,14 @@ None.
   `size_problem` here keeps those.
 - Holding a waiter to the order a `Coordinated:` line states: 3760 (its
   `Waits on:` line and the wake on merge).
+- A lint error for either line, or a comparison with the base's copy of
+  the ticket.
 - Rewriting `Size:` or `Coordinated:` lines in tickets already in
   `done/`.
 - Checking the PR body's lines: 3948 checks the body's gates block,
   numbers and mentions, and needs nothing from this ticket.
 
-**Estimated size:** about 600 lines (code 140, tests 380, docs 80).
+**Estimated size:** about 200 lines (code 60, tests 90, docs 50).
 
 ## Implementation steps
 
@@ -135,13 +135,8 @@ None.
 2. `crates/xtask/src/pr_size.rs`: `size_problem` drops the
    within-a-tenth arm; the `split` text and the module doc give
    `Size: <why it wasn't split>`.
-3. `crates/xtask/src/tickets.rs`: give `check_prs_done_ticket` the
-   base's copy of the done ticket (read with `file_at_base` at
-   `tickets/done/<file>`, else `tickets/open/<file>`; `base_rev` already
-   falls back to the merge base with `origin/main` when no `--base` is
-   given). When git can't read the base, skip both checks. Add the two
-   checks over the lines of the notes that the base's copy lacks
-   (`notes_lines(body, SIZE)` and `notes_lines(body, "Coordinated:")`).
+3. `crates/xtask/src/tickets.rs`: beside `check_prs_done_ticket`, the
+   warning when `notes_lines(body, "Coordinated:")` isn't empty.
 4. Edit `work-ticket` §2, §3 and §6 and `tickets/README.md` as the Scope
    says, and run the skills' sync with `-Check`.
 
@@ -153,13 +148,9 @@ None.
       at 2,400 counted lines (no number is compared).
 - [ ] A PR past 1,500 with no `Size:` line, or one with fewer than three
       words of reason, still fails.
-- [ ] The ticket lint fails a `Size: 1,820 counted lines, …` line the PR
-      adds to its done ticket, and passes the same line when the base
-      already holds it.
-- [ ] The ticket lint fails a `Coordinated:` line a `[NNNN]` PR adds to
-      its ticket's completion notes, in a ticket moved to `done/` by
-      this PR and in one already there (#876's shape), and passes one
-      the base already holds.
+- [ ] The ticket lint warns, and passes, on a `Coordinated:` line in the
+      completion notes of the ticket a `[NNNN]` PR completes, and says
+      nothing of the done tickets the PR doesn't name.
 - [ ] `work-ticket` and `tickets/README.md` name no number in the
       `Size:` line and no `Coordinated:` line in the completion notes,
       and `scripts/sync-agent-skills.ps1 -Check` passes.
@@ -174,7 +165,6 @@ None.
   line with a count, on a count with no reason, and with no line.
 - Unit (`pr_size`): `size_problem` past the limit with a reason, with an
   old numbered line far from the count, and with none.
-- Unit (`tickets.rs`): the two new checks on a done ticket whose base
-  copy (open, and done) has and lacks each line.
+- Unit (`tickets.rs`): the warning, with and without the line.
 
 ## Completion notes

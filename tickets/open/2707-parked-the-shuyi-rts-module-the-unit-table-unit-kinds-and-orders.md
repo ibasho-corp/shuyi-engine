@@ -47,6 +47,9 @@ It builds on:
 Units move in straight lines only here. Paths are 2709 and 2710,
 steering 2711, combat 2712.
 
+Amended 2026-12-22 (audit): unit ids come from `shuyi_core::Arena` (2170)
+and angles are `shuyi_core::Angle` (2139), both done.
+
 ## Nick input
 
 None.
@@ -96,14 +99,15 @@ None.
   when it is off (ADR-0015 §1); `view` is declared empty, filled by
   2716.
 - **Units, `shuyi_rts::units`** (ADR-0015 §3):
-  - `UnitId { index: u32, generation: u32 }`. An index of slots maps an
-    id to a row. A removed id's generation goes up, so a stale id never
-    finds a row. Free slots are reused last-freed first.
+  - The index from id to row is a `shuyi_core::Arena<Row>` (2170, done),
+    `Row` a newtype of the row's number, and `UnitId` a newtype of its
+    `Id<Row>`. The arena gives the generations, the reuse of slots (last
+    freed first) and the `u64` a save holds. `UnitTable::remove` swaps
+    the last row in and writes the moved unit's new `Row`.
   - `UnitTable`: one `Vec` per column, all the same length, dense:
-    `id`, `pos: FxVec2`, `vel: FxVec2`, `facing: Angle` (2335's
-    256-step `shuyi_core::angle::Angle`, which 1119 writes if 2335
-    isn't done first), `kind: KindIndex`, `owner: PlayerId`,
-    `health: i32`, `orders: OrderQueue`, `flags: UnitFlags`
+    `id`, `pos: FxVec2`, `vel: FxVec2`, `facing: Angle`
+    (`shuyi_core::Angle`, 2139, done), `kind: KindIndex`,
+    `owner: PlayerId`, `health: i32`, `orders: OrderQueue`, `flags: UnitFlags`
     (hand-written bit flags; no new dependency).
   - **Read the last state, write the next:** `pos` and `vel` have a
     second buffer (`pos_next`, `vel_next`). A pass reads the last
@@ -116,7 +120,7 @@ None.
     index, then spawns in the order queued.
   - `get(id) -> Option<UnitRef<'_>>`, a read view of one row, and
     column slices for passes (`positions()`, `kinds()`, …).
-  - serde of the whole table (rows in row order, plus the slot index,
+  - serde of the whole table (rows in row order, plus the arena,
     so ids round-trip), a `hash()` over every column in row order with
     the hash 1119's sims use, and a text dump: one line per row, `row
     id kind owner pos vel facing health orders flags`.
@@ -176,8 +180,8 @@ None.
   - `Build`, `Gather`, `Produce` and `Rally` are validated and queued,
     and the unit stands still with that order at the head (see *Out*).
 - **Buckets** (ADR-0015 §3): `Buckets { k }` with `runs(step, id) ->
-  bool` (`step % k == id.slot() % k`, where the slot is the
-  `UnitId`'s index, which a swap-remove never changes) and
+  bool` (`step % k == id.index() % k`, the index being the
+  `UnitId`'s slot in the arena, which a swap-remove never changes) and
   `due(step, &table)`, an iterator over this step's bucket in row order.
 
 **Out (do not do):**
@@ -194,8 +198,8 @@ None.
 
 1. Read 2705's report. Create `crates/rts` with its metadata, features,
    README start, `shuyi` feature and catalog status.
-2. Write `UnitId`, the slot index and `UnitTable`, with the property test
-   against a model before anything uses it.
+2. Write `UnitId`, `Row` and `UnitTable` over the arena, with the
+   property test against a model before anything uses it.
 3. Write `UnitKind`, `UnitKinds`, the `unit-kind` format, the fixtures
    and the error fixtures.
 4. Write `RtsCommand`, `Order`, `OrderQueue` and validation.
@@ -208,7 +212,9 @@ None.
 - [ ] Under random spawns and removals, `UnitTable` holds exactly what a
       `BTreeMap` model holds, its columns stay the same length, and no
       live id is ever reused (property test).
-- [ ] A stale `UnitId` never returns a row (property test).
+- [ ] After a removal the removed `UnitId` returns no row, and the unit
+      whose row moved is found at its new row (part of the model property
+      test).
 - [ ] Replaying an `RtsSim` record twice gives the same hash list
       (property test over random commands).
 - [ ] A queued order runs after the ones before it; an order that isn't

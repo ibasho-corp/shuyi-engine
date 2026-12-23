@@ -1,6 +1,6 @@
 ---
 id: "3073"
-title: "frame-png on a one-bit target paints sprites from the target's one-bit pictures, not grey rectangles"
+title: "frame-png and bench on a one-bit target draw sprites from the target's one-bit pictures, not grey rectangles"
 type: feature
 milestone: After MVP
 model: sonnet-5.6 / gpt-6.1-terra
@@ -11,7 +11,7 @@ nick_input: none
 completed:
 ---
 
-# 3073 — frame-png on a one-bit target paints sprites from its one-bit pictures
+# 3073 — frame-png and bench on a one-bit target draw its one-bit pictures
 
 ## Context
 
@@ -31,6 +31,17 @@ path, so a bundle of a one-bit pack feeds `to_one_bit` as it is. A
 frame-png of a stage in tiles still shows grey rectangles, so an artist
 can't see the sprites as the device will.
 
+**The bench has the same fault.** `one_bit_conversion` (same file) is the
+present hook `session_on` installs on a one-bit target, so `bench` counts
+what the Playdate's backend does to each frame. It hands `to_one_bit` the
+same `&()`. On the device the look has the game's pictures
+(`Hello::look`'s `OneBitLook::new`). So the `idle-map-tiles` scenario on
+`playdate` measures filling grey rectangles, not drawing one-bit sprites.
+`tests/it/onebit.rs` already shows that the two frames differ.
+
+Amended 2026-12-22 (audit): the bench's conversion draws the real pictures
+too, not only frame-png's.
+
 ## Nick input
 
 None.
@@ -45,7 +56,27 @@ None.
   with the standard formats (`Formats::load::<OneBitPicture>`, which
   dithers a PNG and reads a one-bit file as it is) into an `Images` of
   the example's own. Pick the smaller; say which in the PR.
-- The doc of `one_bit_picture` says what it paints. **From 2843
+- **One helper makes the pictures**, `one_bit_pictures(target)` in
+  `examples/hello-grid/src/tools.rs`, and both `one_bit_picture` and
+  `one_bit_conversion` pass them to `to_one_bit`. The conversion keeps
+  them for the program's life, as it keeps its font, so no frame decodes
+  or dithers.
+- **Either order with 3394:** if 3394 is done, give the same one-bit
+  pictures to the bench's hook (the `OneBitLook` that `session_on` in
+  `examples/hello-grid/src/tools.rs` hands to
+  `shuyi_platform::headless::one_bit_hook`), so the bench draws sprites and
+  not grey rectangles; if not, give them to `one_bit_conversion` in the
+  same file, as above, and 3394 keeps them.
+- **The bench's numbers.** The pictures are made in `session_on`, before
+  the first measured frame, so no frame counts the dither. They stay in
+  the heap, so the heap's peak may rise. The completion notes give
+  `idle-map-tiles` on `playdate` before and after, instructions and heap
+  (CI's `bench` measures them). A budget that moves says why, and the
+  table in `docs/targets/playdate.md` is updated if one of its two rows
+  changes (today `dialogue` is the heaviest frame, `idle-map-tiles` the
+  heap's peak).
+- The docs of `one_bit_picture` and `one_bit_conversion` say what they
+  draw. **From 2843
   (done):** the README has no *Targets* paragraph any more.
 - A snapshot of the stage in tiles on the Playdate
   (`frame-png --target playdate --stage --tiles`), beside the title's.
@@ -63,22 +94,32 @@ None.
 
 ## Implementation steps
 
-1. In `examples/hello-grid/src/tools.rs`, give `one_bit_picture` the
-   pictures, as **In** says, and pass them to `to_one_bit`.
-2. Add the stage snapshot to `tests/it/onebit.rs`.
-3. Update the doc comment.
+1. In `examples/hello-grid/src/tools.rs`, write `one_bit_pictures`, and
+   pass its pictures to `to_one_bit` in `one_bit_picture` and
+   `one_bit_conversion`.
+2. Add the stage snapshot and the conversion's test to
+   `tests/it/onebit.rs`.
+3. Update the doc comments, and the bench's numbers from CI.
 
 ## Acceptance criteria
 
 - [ ] `frame-png --target playdate --stage --tiles` shows the tileset
       drawn in `files@playdate/`, not grey rectangles (the snapshot).
 - [ ] The title's snapshot is unchanged.
+- [ ] The frame the bench's conversion makes of the stage in tiles on
+      `playdate` equals frame-png's, and differs from one drawn with `&()`
+      (test).
+- [ ] The completion notes give `idle-map-tiles` on `playdate` before and
+      after.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
 - Snapshot: the stage in tiles on the Playdate.
+- Integration: the conversion's frame against frame-png's and the grey
+  one. The hook drops its frame today (`black_box`), so split what it
+  converts with into a function the test can call.
 
 ## Completion notes
 

@@ -33,6 +33,17 @@ Scope). The sweep found what it misses:
 Without a guard, the next walker is written by hand again (`AGENTS.md`
 rule 14).
 
+The first point is wrong, and the first criterion below would do harm.
+`docs_rs.rs:279`'s `copy_tree` copies the files `git ls-files` lists, so
+a folder walk would copy `target/` too. `eval/run.rs:359`'s leaves out
+every link on purpose, since an unattended agent wrote the game it
+copies, and `shuyi_embed::walk` follows links. The files named here are
+also in xtask's light build, which has no `shuyi-cli`.
+
+The audit of 2026-12-22 proposes to close this ticket: 3450 now has its guard, keeps the `copy_tree` helpers apart with the reasons, and tests that the eval's copy leaves out a link.
+
+Amended 2026-12-22 (audit): the wrong claim is corrected, and the rest of the work is 3450's.
+
 ## Nick input
 
 None.

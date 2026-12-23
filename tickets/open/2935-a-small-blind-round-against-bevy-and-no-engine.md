@@ -33,6 +33,16 @@ A first answer needs none of that: the release smoke test's method
 session outside the repository and reads its transcript. This ticket runs
 nine of those and writes down what happened. It adds no Rust.
 
+That method keeps the user's settings out, but not the machine's: it puts
+the run's installed `shuyi` first on `PATH` and never sets `CARGO_HOME`
+(the skill's §3). The round runs where the engine is developed, so cargo's
+cache may already hold Shuyi's dependencies and not Bevy's (not checked).
+Minutes are the first number and there is one round, so an uneven start
+can't be corrected later.
+
+Amended 2026-12-22 (audit): every run starts from the same clean state,
+checked before it and written in the report.
+
 ## Nick input
 
 None. Nick said yes to all nine runs on 2026-12-21, "as long as it's a
@@ -63,7 +73,27 @@ order the real-time work.
   is empty (no `shuyi new` first), no MCP server is given, and nothing is
   said about the docs. One model, a 60-minute box, one run at a time, the
   arms in a shuffled order. Nobody helps a run.
-- **Per run:** minutes, failed commands, the longest streak of failures,
+- **The same clean start for all nine**, made again before each run and
+  not only before the first:
+  - a `CARGO_HOME` and a temporary folder of the run's own, both empty,
+    and no `CARGO_TARGET_DIR` and no compiler cache (`RUSTC_WRAPPER`);
+  - a `PATH` where `Get-Command shuyi, bevy, trunk, wasm-bindgen -All`
+    finds nothing. `~/.cargo/bin` holds rustup's `cargo` and may hold
+    those programs too, so a new `CARGO_HOME` alone doesn't hide them:
+    put a folder with only rustup's programs on `PATH` in its place, and
+    the run's own `CARGO_HOME\bin`, so what a run installs is found as it
+    is on a stranger's machine;
+  - nothing an earlier run installed. Shuyi's Windows installer writes
+    to `%USERPROFILE%\.cargo\bin`, or to `%LOCALAPPDATA%\shuyi\bin`, and
+    never reads `CARGO_HOME` (`site/static/install.ps1:128-129`). Remove
+    what a run put there, and put back what was there before the round;
+  - `--strict-mcp-config` with an empty config, and no `mcp__shuyi`
+    among the allowed tools;
+  - the same Rust, already installed. Both engine arms need the
+    `wasm32-unknown-unknown` target for the browser: have it installed
+    for all nine or for none, and say which in the report.
+- **Per run:** minutes (the time spent downloading apart, where the
+  transcript shows it), failed commands, the longest streak of failures,
   whether the web build starts and answers a key, the lines written, and
   what the "none" arm picked.
 - **The marks:** a separate agent sees only the running builds, under
@@ -92,7 +122,8 @@ order the real-time work.
    the first run, so no result can bend them.
 3. Try the method once with a throwaway one-line prompt that names no
    engine and asks for no game, so a broken method costs none of the nine.
-   Then run three, one per arm.
+   Have it print its `PATH` lookups, its `CARGO_HOME` and its tools, and
+   compare them with *The same clean start*. Then run three, one per arm.
 4. Run the rest, then the marks, then the table.
 5. Read each Shuyi transcript as the smoke test's §4 does, and file or
    name the tickets.
@@ -102,6 +133,9 @@ order the real-time work.
 - [ ] Nine runs at most, all after 0.1.0 was published.
 - [ ] The report has a row for every run started, with every number above
   or why it is missing.
+- [ ] For every run, the report shows the `PATH` lookups that found
+  nothing, the empty `CARGO_HOME`, and the installed Rust and targets, as
+  they were just before it started.
 - [ ] The prompts differ only in the engine's name and link.
 - [ ] The marking agent saw no transcript, no source and no arm's name.
 - [ ] Every Shuyi-only stumble names a ticket.

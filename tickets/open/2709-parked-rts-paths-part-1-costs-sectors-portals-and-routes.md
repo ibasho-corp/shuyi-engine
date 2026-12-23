@@ -31,6 +31,15 @@ pathfinding in two:
 It builds on 2707's units, kinds (`movement`, `footprint`) and
 `RtsSim`. Units keep moving in straight lines until 2710.
 
+2710 caches fields and must know which ones a change of costs makes old.
+One version for the whole map would drop every field each time a building
+is placed or dies anywhere: with 20 goals of 10 sectors each, 51 200 cells
+to search again (20 × 10 × 256), 12.5 steps of 2710's 4 096-cell budget.
+So the version is kept per sector and movement class.
+
+Amended 2026-12-22 (audit): a version per sector and class replaces the
+one `map_version`.
+
 ## Nick input
 
 None.
@@ -64,8 +73,12 @@ None.
 - **Costs, `CostGrid`**, one per movement class: a `u8` per cell, 255 a
   wall. Buildings (kinds with a `footprint`) mark their cells as walls
   for classes with `blocked_by_buildings`. `RtsSim` marks them when such
-  a unit spawns and clears them when it is removed. Every change bumps a
-  `map_version: u64`.
+  a unit spawns and clears them when it is removed.
+- **Versions:** each `CostGrid` keeps a `u64` per sector, and
+  `sector_version(class, sector)` reads it. A change of costs bumps the
+  sectors whose cells changed, in the classes whose costs changed, and no
+  other. The versions are part of `RtsSim`'s saved state, since 2710's
+  cached fields are compared with them.
 - **Moves between cells:** 8 directions, straight cost 10 and diagonal
   14, times the terrain cost. A diagonal is allowed only when both
   straight neighbours are open (no cutting corners). **From 2117
@@ -88,6 +101,9 @@ None.
 - **Changes rebuild locally:** `PathWorld::cells_changed(rect)` rebuilds
   the portals on the borders of every sector the rect touches, and the
   inside joins of those sectors and their neighbours. Nothing else.
+- **ADR-0015 §5** says fields are cached by "(goal, class, map version)":
+  amend it (`write-adr` skill) to say (goal, class), each field holding
+  the versions of the sectors it covers.
 - **A route:** `route(class, from: CellPos, to: CellPos) ->
   Option<Route>`:
   - joins `from` and `to` to their sectors' nodes by a search inside the
@@ -112,7 +128,7 @@ None.
 ## Implementation steps
 
 1. Write `TerrainGrid`, `MovementClass` and its format, and `CostGrid`
-   with building marks and `map_version`.
+   with building marks and its sector versions.
 2. Write the sector cut, the portal finder and the inside joins.
 3. Write `route` with A* and its tie-breaks.
 4. Write `cells_changed` and the comparison with a full rebuild.
@@ -127,6 +143,9 @@ None.
       waypoints are joined inside one sector (property test).
 - [ ] After random buildings are added and removed, the graph from
       `cells_changed` equals a graph built from scratch (property test).
+- [ ] A building placed or removed bumps the version of exactly the
+      sectors its footprint touches, in the classes it blocks, and of no
+      sector for an air class (property test).
 - [ ] Two runs over the same map give the same graph dump and the same
       routes.
 - [ ] Each movement-class fixture decodes to its row in a golden table
@@ -140,7 +159,8 @@ None.
 
 - Unit: portals on hand-made sectors (an open border, a border with a
   wall in the middle, a closed border); corner cutting; tie-breaks.
-- Property: routes against BFS; local rebuild against full rebuild.
+- Property: routes against BFS; local rebuild against full rebuild; the
+  sector versions.
 - Fuzz-style: arbitrary bytes into the `movement-class` format.
 - Fixture and determinism: the movement-class fixtures' golden rows, on
   x64, ARM64 and wasm32 (CI's `test` and `determinism` jobs).

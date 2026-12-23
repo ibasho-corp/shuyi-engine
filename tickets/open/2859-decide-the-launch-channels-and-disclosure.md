@@ -49,7 +49,7 @@ What the research found, in short:
   is aimed at names held without real work. 2862 checks it.
 - **Overclaiming:** "a 2D game engine" with no qualifier, while it does
   grid games only; any comparison with Bevy or Godot (the benchmark,
-  3432 and 2562, is parked and has no numbers).
+  3432 and 2562, is open and has no numbers yet).
 - **Unsolicited pitches to YouTubers read as spam** for an unknown
   project. Coverage like Fireship's comes from a clip people already
   share, so 2863 makes one and nobody is contacted.
@@ -58,8 +58,12 @@ What the research found, in short:
   (<https://itch.io/docs/creators/quality-guidelines>), and would get no
   entries without users. Entering 7DRL (a week-long roguelike jam that
   allows engines and earlier code, <https://itch.io/jam/7drl-challenge-2026>)
-  is the honest version, but the roguelike pieces (2119, 2120) are parked
-  until Visions of Shuyi launches (`docs/decisions.md`, 2026-10-22).
+  is the honest version. The roguelike pieces it needs, level generators
+  (2119) and field of view (2120), were unparked on 2026-11-28
+  (D-2026-11-28.28) and are `status: todo`. But D-2026-12-16.3 later made
+  the genre packs and new kinds of game wait until Shuyi Crew and Shuyi
+  Studio are ready, so building toward a roguelike in early 2027 is
+  still Nick's to say.
 - **Rule 12 (no PR or issue on another project)** rules out awesome lists,
   an arewegameyet.rs entry and This Week in Rust PRs. The official MCP
   Registry (a CLI with GitHub sign-in, no PR) and Anthropic's plugin
@@ -67,6 +71,9 @@ What the research found, in short:
 - **Traction has no number.** 1132 (the community files) and outside pull
   requests come back "if I get any traction" (`docs/decisions.md`,
   2026-11-01), and nothing defines it.
+
+Amended 2026-12-22 (audit): 2119, 2120 and the benchmark are no longer
+called parked, and question 6 asks what D-2026-12-16.3 leaves open.
 
 ## Nick input
 
@@ -99,9 +106,10 @@ with the `ask-nick` skill:
    May the skill pack be listed on skills.sh too, free, and from which
    release? *Recommended:* yes, from the first release (2866).
 6. **7DRL 2027** (late February to early March 2027) with a small
-   original roguelike made with the engine, which unparks 2119 and 2120
-   early? *Recommended:* Nick's call; it is the best trial channel found,
-   at 10–25 hours of his time in the jam week.
+   original roguelike made with the engine, yes or no? A yes also starts
+   the roguelike pieces it needs now, before Shuyi Crew and Shuyi Studio
+   are ready (D-2026-12-16.3). *Recommended:* Nick's call; it is the best
+   trial channel found, at 10–25 hours of his time in the jam week.
 7. **The paid game:** one plain sentence in posts ("carved out of a
    commercial tactics game I'm making, its first user; the engine is MIT
    or Apache, no paid tier, no telemetry"), never a store link, never its
@@ -122,8 +130,11 @@ with the `ask-nick` skill:
 - Each of 2860–2868 edited to follow the answers (a channel dropped from
   2865's checklist, 2868 unparked or left parked, 2862's rule for a
   crate a release leaves out).
-- If Nick says yes to 7DRL: 2119 and 2120 unparked (`status: todo`,
-  `Parked:` off their titles) and 2868 unparked, in this PR.
+- If Nick says yes to 7DRL: 2868 unparked (`status: todo`, `Parked:` off
+  its title), in this PR.
+- **Either order with 2860:** if 2860 is done, file a small ticket that
+  prints Nick's traction number beside the value in its run's summary
+  (this PR changes no code); if not, nothing to do (2860 prints it).
 
 **Out (do not do):**
 - Writing any post, page or kit (2861, 2865 and the others).
@@ -138,7 +149,7 @@ with the `ask-nick` skill:
 2. Write the nine questions with their options, one line on why each
    recommendation, and what each answer unblocks.
 3. Ask with `ask-nick`; record the answers in `docs/decisions.md`.
-4. Edit 2860–2868 (and 2119, 2120 if 7DRL is yes) to match.
+4. Edit 2860–2868 to match.
 
 ## Acceptance criteria
 

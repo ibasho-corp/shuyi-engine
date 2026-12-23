@@ -35,15 +35,12 @@ A request from the game.
    newtype re-declares 10 scripts as one-line forwarders (about 40
    production lines), only because `Harness::keys` and the others
    return `&mut Harness<G>`, which drops the wrapper's own methods from
-   a chain. This repository has 5 copies of `fn row` too
-   (`ui/src/debug/tests.rs:19`, `debug/camera/tests.rs:38`,
-   `dialogue/text_box/glyph/tests.rs:55`, `frame/draw/tests.rs:13`,
-   `frame/glyph_buffer.rs:815`).
+   a chain. This repository has 14 such row readers of its own (Scope).
 4. **The generic shape:** text readers on `GlyphBuffer` (`shuyi_ui`)
    and the same on the `Harness` for its current frame; a list of the
-   glyphs a frame draws that a `FontAtlasDef` lacks; and a
-   `forward_scripts!` macro that gives a game's wrapper type the
-   Harness's scripts, returning the wrapper.
+   glyphs a frame draws that a `FontAtlasDef` lacks; and a `Scripts`
+   trait that gives a game's wrapper type the Harness's scripts,
+   returning the wrapper.
 5. **An example from a game that isn't tactics:** a puzzle game's test
    checks that row 2 reads `LEVEL CLEAR` after the last move; a farming
    game wraps the Harness with `crops()` and `with_rain()` and writes
@@ -56,6 +53,16 @@ items only through `GlyphBuffer::items()` (`crates/ui/src/frame/glyph_buffer.rs:
 or the snapshot's `--- overlays ---` section. So "is the coin picture
 drawn over tile (5, 3)?" is a loop in every game's tests.
 
+7. **Why a trait and a test.** This ticket first planned a macro over 16
+scripts, kept in step by a doc comment. On 2026-12-22 the Harness has 33
+scripts of that shape: 23 in `crates/platform/src/harness.rs` and 10 in
+`harness/pointer.rs`. The list had fallen 17 behind before anyone wrote
+the macro, so the guard is a test that compares the two lists.
+
+Amended 2026-12-22 (audit): the scripts reach a wrapper through a trait
+with a test that none is missing, and two more row readers go, with a test
+that keeps them away.
+
 ## Nick input
 
 None.
@@ -67,27 +74,35 @@ None.
   `text_at(x, y, w)`, `rows()`, `shows(text)`, `glyphs_missing(font)`.
 - `Harness` (`crates/platform/src/harness.rs`): the same five on
   `self.game().buffer()`.
-- `forward_scripts!` (`#[macro_export]`, documented in the `harness`
-  module).
-- The 5 copies of `fn row` above use `row_text`.
-- **From 3258 (done):** the redundancy sweep counted 12 copies in
-  `crates/ui`, all to replace: `fn row` in `debug/tests.rs`,
-  `debug/camera/tests.rs`, `dialogue/text_box/glyph/tests.rs`,
-  `frame/draw/tests.rs`, `frame/glyph_buffer.rs` (its tests),
-  `widgets/ask/tests.rs`, `widgets/menu/glyph.rs`,
+- `Scripts` (`crates/platform/src/harness/scripts.rs`, in
+  `shuyi_platform::harness`): a trait with an associated type `Game:
+  GameData` and one required method, `fn harness(&mut self) -> &mut
+  Harness<Self::Game>`. Each script is a provided method that calls the
+  Harness's own and returns `&mut Self`. A game writes a three-line impl,
+  and a test file that chains scripts on the wrapper imports the trait.
+  The Harness's own methods stay as they are, so a plain `Harness` needs
+  no import and nothing breaks.
+- **The row readers in `crates/ui`, all 14 replaced:** `fn row` in
+  `debug/tests.rs`, `debug/camera/tests.rs`,
+  `dialogue/text_box/glyph/tests.rs`, `frame/draw/tests.rs`,
+  `frame/glyph_buffer.rs` (its tests), `frame/glyph_buffer/copy_tests.rs`
+  (it reads a missing cell as `?`: `text_at` reads a blank, so check its
+  cases), `widgets/ask/tests.rs`, `widgets/menu/glyph.rs`,
   `screens/profiles/glyph.rs` and `widgets/name_entry/tests.rs` (the
   last two trim: keep `.trim()` at their call sites), `fn text` in
   `screens/key_bindings/glyph/tests.rs` and
-  `screens/layout_picker/glyph.rs`, and `fn glyphs` in
-  `frame/glyph_buffer/caps_tests.rs`. 3258 tried it, and the ui's tests
-  passed unchanged with `row_text` as step 1 defines it; it left the
-  change here to keep its PR near 1,000 counted lines.
+  `screens/layout_picker/glyph.rs`, `fn glyphs` in
+  `frame/glyph_buffer/caps_tests.rs`, and `fn glyphs` in
+  `tests/it/cinematic.rs`, which is `rows()`. **From 3258 (done):** it
+  tried 12 of them, and the ui's tests passed unchanged with `row_text` as
+  step 1 defines it.
 - `site/content/learn/book/testing.md` (*The Harness*) and
   `skills/shuyi-test/SKILL.md`: the readers, and that a test of what
   happened reads a view, the readers being for looks and end-to-end
-  checks; the macro for a wrapper.
-- Additive only: no API break. Expected size: about 130 production
-  lines (readers 40, Harness 30, macro 60), about 25 test lines removed.
+  checks; the trait for a wrapper.
+- Additive only: no API break. Expected size: about 220 production
+  lines (readers 40, Harness 30, the trait 150: 33 documented methods of
+  four or five lines), about 80 test lines removed.
 
 - **Item readers** on `GlyphBuffer`, and the same on the `Harness` for
   its current frame:
@@ -104,13 +119,15 @@ None.
     holds `' '`.
 
   Additive. Expected size: about 90 production lines and 120 test lines
-  more. This brings the ticket to about 220 production lines.
+  more. This brings the ticket to about 310 production lines.
 
 **Out (do not do):**
 - Text runs, sprites and overlays: the readers read cells only.
 - A check of text against the atlas in `shuyi check` (that is 2350's).
-- A generic wrapper (`struct W<G>(Harness<G>)`): the macro takes a
-  concrete type.
+- The setters that say how a run is measured rather than play it:
+  `keep_logs`, `set_clock`, `set_scopes`, `set_memory`,
+  `set_heap_snapshots` and `set_present_hook`. A wrapper calls them on
+  `harness()`.
 
 ## Implementation steps
 
@@ -124,16 +141,18 @@ None.
    whose `font.glyph_rect` is `None`, in reading order.
 3. `Harness::row`, `text_at`, `rows`, `shows`, `glyphs_missing`,
    delegating to the current frame's buffer.
-4. `forward_scripts!($wrapper:ty, $field:tt, $game:ty)`: an inherent
-   `impl $wrapper` with every `&mut self -> &mut Self` script of
-   `Harness` from `music_load_delay` to `clear_audio` (keys, type_text,
-   hold, pad, hold_pad, wait, use_pad, crank, set_crank, act, system,
-   frame, change_file, music_load_delay, without_music, clear_audio),
-   each calling `self.$field.<script>(..)` and returning `self`, with a
-   doc line linking the Harness method. Types by `$crate::` paths;
-   `act` takes `<$game as GameData>::Action`. A doc comment on
-   `Harness` says a new script of that shape goes in the macro too.
-5. Replace the 5 `fn row` copies; update the book and the skill.
+4. `Scripts`: every `&mut self -> &mut Self` script of `Harness`, in
+   `harness.rs` and `harness/pointer.rs`, but the six setters under
+   **Out**. Each has a doc line linking the Harness's method; `act` takes
+   `<Self::Game as GameData>::Action`. Its guard, a unit test: read the
+   two files with `include_str!`, collect the `pub fn` whose signature
+   ends in `-> &mut Self`, and fail for each that is neither a method of
+   the trait nor in the test's list of the six, each with its reason.
+5. Replace the 14 row readers, and add the test that keeps them away: it
+   reads `crates/ui`'s sources and fails on a `fn row(`, `fn text(` or
+   `fn glyphs(` whose first argument is a `&GlyphBuffer`. It matches whole
+   names: `text_x(buf: &GlyphBuffer, ..)` in `widgets/name_entry/glyph.rs`
+   is the painter's own. Update the book and the skill.
 
 3b. Write the four item readers on `GlyphBuffer` with unit tests in
     `glyph_buffer/item_reader_tests.rs`, then the Harness delegates. The
@@ -148,11 +167,13 @@ None.
 - [ ] `Harness::row`, `text_at`, `rows`, `shows` and `glyphs_missing`
       exist.
 - [ ] A test wrapper over `shuyi_ui::toy::game()`
-      (`crates/platform/tests/it/harness.rs`) calls
-      `forward_scripts!` and compiles a chain
-      `w.keys("…").own_method()`.
-- [ ] `grep -rn "fn row(buf: &GlyphBuffer\|fn row(b: &GlyphBuffer" crates`
-      finds nothing.
+      (`crates/platform/tests/it/harness.rs`) implements `Scripts` in
+      three lines and compiles the chains `w.keys("…").own_method()` and
+      `w.click_text("…").own_method()`.
+- [ ] The scripts' test fails when a script is added to `Harness` and not
+      to `Scripts` (checked once by hand, then removed).
+- [ ] The row readers' test finds none in `crates/ui`, and fails on one
+      put back.
 - [ ] `items_at`, `items_in`, `sprites_of` and `nothing_drawn_in` exist
       on `GlyphBuffer` and `Harness`. Tests cover:
       - a sprite clipped by a panel: `items_at` inside its `dest` but

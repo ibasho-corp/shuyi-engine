@@ -25,6 +25,9 @@ Destruction, Fracture, Debris.
 No ticket breaks anything. Unreal's Chaos and Godot add-ons break a mesh
 by Voronoi cells made ahead of time.
 
+Amended 2026-12-22 (audit): the fracture is asked for in the mesh's import
+settings, not by a bake flag, so `shuyi bake --check` covers it.
+
 ## Nick input
 
 None.
@@ -32,8 +35,9 @@ None.
 ## Scope
 
 **In:**
-- `shuyi bake --fracture <mesh> --pieces n --seed s`: Voronoi cells
-  clipped against the mesh, inner faces given a second material, written
+- A `fracture: (pieces: n, seed: s)` import settings section beside the
+  mesh (ADR-0057, as 3149's `lods`), read by a plain `shuyi bake`: Voronoi
+  cells clipped against the mesh, inner faces given a second material, written
   as one asset with the whole and its pieces.
 - `Breakable { asset, strength }`: an impulse past the strength swaps
   the body for its pieces with the hit's velocity; pieces near the hit
@@ -56,7 +60,7 @@ ticket.
 1. Read 3161, 3111 and 3115 and what they shipped (types, files, ADRs)
    before writing anything; where a name below differs from the shipped
    one, the shipped one wins.
-2. Write the fracture in the tool.
+2. Add the `fracture` section and write the fracture in the tool.
 3. Add `Breakable` and the swap.
 4. Add the budget.
 5. Write the docs page.
@@ -65,6 +69,8 @@ ticket.
 
 - [ ] The pieces' volumes sum to the whole's within 1 percent, and two
   bakes with one seed are byte-equal.
+- [ ] A mesh changed after its bake fails `shuyi bake --check`, naming the
+  file.
 - [ ] A hit under the strength breaks nothing; one over it breaks the
   wall, and the pieces' momentum matches the impulse within tolerance.
 - [ ] Past the budget, piece count never exceeds it.

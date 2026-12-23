@@ -10,7 +10,7 @@ status: todo
 blocked_by: []
 nick_input: none
 completed:
-touches: ["crates/core/src/save.rs", "crates/assets/src", "crates/ui/src/storage.rs", "site/snippets/src/saves.rs", "site/content/learn/book/saves-and-settings.md"]
+touches: ["crates/core/src/save.rs", "crates/assets/src", "crates/ui/src/storage.rs", "crates/ui/src/storage/key_files.rs", "site/snippets/src/saves.rs", "site/snippets/src/rules.rs", "site/content/learn/book/saves-and-settings.md"]
 ---
 
 # 4316 — A typed save with one call each way
@@ -22,7 +22,7 @@ can use now, without a chain of older versions.
 
 To keep one best score, the book's page has a game write a struct, a
 `SaveFormat` impl, an error enum and two parses
-(`site/snippets/src/saves.rs`). Two mistakes are easy there.
+(`site/snippets/src/saves.rs`). Four mistakes are easy there.
 
 - **A forgotten version.** The page says so itself: "**Forgetting to
   raise `VERSION`.** No tool can catch this one."
@@ -33,10 +33,27 @@ To keep one best score, the book's page has a game write a struct, a
   writes a new save over one it couldn't read. The engine's own
   `LevelProgress::read` (`crates/ui/src/screens/levels.rs`) turns
   another version and a damaged text into "none" as well.
+- **A good copy nobody reaches.** Storage on files keeps the value before
+  the last write in `<key>.ron.bak`, but reads it only when the main file
+  is missing, empty, all zero bytes or not UTF-8 (`is_good`,
+  `crates/ui/src/storage/key_files.rs`). A text that doesn't parse is
+  returned as it is, and `Storage` has no call for the copy. The next
+  write then puts the broken text over it. So one bad write can cost the
+  whole save. 3045 (done) left this out of its scope.
+- **A save that reads but can't be.** The book's `Garden` derives
+  `Deserialize` over private fields that only `Garden::new` keeps in step
+  (`site/snippets/src/rules.rs`). A save with `at: 99` loads, and the next
+  `Plant` panics on `self.plots[self.at]`. The page's `restore` reads a
+  file the player picked, and `FormatCheck`
+  (`crates/ui/src/storage/bundle.rs`) calls such a save `Ready`, so an
+  import can put it over a good one. It takes a hand-edited file, but
+  agents copy this page. Found by reading, not run.
 
 `crates/core/src/save.rs` has `SaveFormat` (a name and a version) and
 `SaveHeader`, which reads only the version. Nothing joins them to
 `Storage`.
+
+Amended 2026-12-22 (audit): a damaged save falls back to the copy before it, and the book's save type refuses values its rules can't hold.
 
 ## Nick input
 
@@ -58,13 +75,38 @@ None.
   refused as older. The failure says what to do (raise `VERSION`, keep
   the old files, add a new one) and prints the new text, ready to copy.
 - **A kept save** in `shuyi-ui`, over `Storage`: one call reads, one
-  writes. Reading tells five things apart: none, a save, another
-  version, a damaged text, and storage that couldn't be read. After any
-  of the last three, a write through the same value is refused, so a save
-  that is still there is never written over. The game can start over on
-  purpose with a call that says so.
+  writes. Reading tells six things apart: none, a save, a save recovered
+  from the copy before it, another version, a damaged text, and storage
+  that couldn't be read. After any of the last four, a write through the
+  same value is refused, so a save that is still there is never written
+  over. The game lifts that on purpose, with a call that says so.
+- **The copy before, on `Storage`:** two provided methods, so no
+  implementation breaks.
+  - `read_previous(&self, key)` gives the copy when it is a good one, and
+    `None` by default. `KeyFiles` gives its `.bak`.
+  - `restore_previous(&mut self, key)` puts the copy back as the main file
+    and keeps the `.bak`, through the `.tmp` and a rename, as a write
+    does. By default it does nothing.
+  - Every wrapper forwards both: `FileStorage`, `SdkStorage`,
+    `ProfileStore` (with the profile's prefix) and `FaultyStorage`. One
+    that forgets would hide the copy without a word. Web storage keeps
+    no copy.
+- **Recovery.** On a damaged text the kept save tries `read_previous`, and
+  answers "recovered" when that reads. A newer or an older version is
+  never recovered so. When the game goes on from a recovered save, the
+  kept save calls `restore_previous` before it writes: a plain write
+  would first copy the damaged text over the only good copy.
+- **A write reads its own text back** before it stores it, so a save its
+  own reader refuses is an error at once and never replaces a good one.
+  It costs one parse a save.
+- **The book's save type checks itself as it is read:** `Garden` reads
+  through a private raw form with `#[serde(try_from = …)]`, which refuses
+  an `at` outside the plots, as core's `Grid` and `Bag` do (2191 does it
+  for more of core's types). `read_save` then answers damaged and
+  `FormatCheck` answers `Unreadable`, with no change to the engine.
 - **The book's page** keeps its best score with these calls, shows the
-  fixture test, and drops "No tool can catch this one".
+  fixture test, and drops "No tool can catch this one". It says that a
+  file the player picked is input to distrust, and shows the attribute.
 - The `shuyi-test` skill gets a short part on the test.
 - **Either order with 2786:** if 2786 is done, its `shuyi-save` skill and
   save recipe use these calls; if not, 2786 writes them with these calls.
@@ -83,16 +125,19 @@ None.
 - The engine's own stores that write after a failed read: 4107.
 - Core types inside a save: 4315 pins those.
 - Compression, encryption, cloud saves.
+- A copy of earlier saves on the web, and more than one copy anywhere.
 
-**Estimated size:** about 450 lines (code 180, tests 170, docs 100).
+**Estimated size:** about 620 lines (code 260, tests 240, docs 120).
 
 ## Implementation steps
 
 1. Read 2110's Scope for the names it builds on, and `profiles::load`,
    which already writes nothing after a failed read.
 2. Write the error and `read_save`, then the check, on a toy format.
-3. Write the kept save over `MemoryStorage` and `FaultyStorage`.
-4. Move the book's snippet and page onto it.
+3. Add the two methods to `Storage`, `KeyFiles` and each wrapper.
+4. Write the kept save over `MemoryStorage`, `FaultyStorage` and
+   `KeyFiles` on a fake folder.
+5. Move the book's snippet and page onto it, and give `Garden` its check.
 
 ## Acceptance criteria
 
@@ -100,10 +145,19 @@ None.
       error enum of its own.
 - [ ] A field renamed in the toy save without a new `VERSION` fails
       `check_saved_forms`, and the message holds the text to add.
-- [ ] A save of a newer version, of an older one, a damaged one and a
-      failed read each give their own answer.
-- [ ] After each of those four, a plain write leaves the stored text as
-      it was.
+- [ ] A save of a newer version, of an older one, a damaged one with no
+      good copy and a failed read each give their own answer.
+- [ ] After each of those four, and after a recovered save, a plain write
+      leaves the stored text as it was.
+- [ ] With `FileStorage` over a temporary folder: two good saves, then a
+      main file of `(gold: `, reads as the first save, recovered, and the
+      game goes on from it and writes. Over `KeyFiles`' fake folder, a
+      crash between any two of those file steps leaves a save that reads.
+- [ ] A type whose text doesn't read back is refused at the write, and the
+      stored text stays.
+- [ ] `read_previous` gives the copy through each of the four wrappers.
+- [ ] The book's `restore` of a file with `at: 99` is an `Err`, and a
+      bundle that holds it is `Unreadable`.
 - [ ] `shuyi-core` gains no dependency and still builds without `std`
       (`cargo xtask check-no-std`).
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
@@ -116,8 +170,10 @@ None.
   failing.
 - Unit: the kept save over `FaultyStorage`, a read that fails once and
   then works among them.
+- Unit: recovery over `KeyFiles`, with the power cut at each step of
+  `restore_previous` (`crates/ui/src/storage/power_cut.rs`).
 - The book's snippet with its fixture test, run as the other snippets
-  are.
+  are, and its two tests of a save with `at: 99`.
 
 ## Completion notes
 

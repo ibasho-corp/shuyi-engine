@@ -32,15 +32,9 @@ Bevy reads touches but has no on-screen controls.
 
 What Shuyi has (read 2026-10-20):
 
-- **No touch input.** `RawInputEvent` (`crates/ui/src/game.rs`) has
-  keys, text and pad buttons only, and no crate reads a touch or the
-  mouse. macroquad 0.4.16 has `touches()` (an id, a phase and a
-  position) on native and the web. The vendored
-  `crates/cli/web/mq_js_bundle.js` already forwards `touchstart`,
-  `touchmove`, `touchend` and `touchcancel` with each touch's
-  identifier. Nothing uses them.
-- **A phone can't start a game.** `Game::step` ends the "press any key"
-  wait (`KeyPrompt::Waiting`) on a key or a pad button only.
+- **One finger.** `RawInputEvent` has pointer events, and `shuyi-app`
+  reads a touch as the primary mouse button (2413, done). 2416 adds
+  every touch by id.
 - **The web target says nothing of phones.** `targets/web.ron` lists
   the pad's buttons, two sticks, `pointer: true` and `keyboard: true`,
   and no `touch`. `GameControls::fit` (`crates/ui/src/input/fit.rs`)
@@ -63,8 +57,7 @@ What is planned:
 - 2405 (done) brings the pointer to menus and grid maps, and 2413
   (done) reads the mouse and touches in `shuyi-app`.
   A tap is a click there, through macroquad's touch-as-mouse. Its
-  events carry no touch id, and it leaves several touches at once to
-  this ticket.
+  events carry no touch id.
 - 3002 (done) sent on-screen controls to 3015.
 - 3052 (After MVP) gives the web shell a download progress bar,
   readable errors and hosting notes; it adds no fullscreen button,
@@ -83,14 +76,16 @@ Why it matters:
   them.
 - **Other 2D games:** a link to a web build is opened on a phone as
   often as on a computer. A turn game (a puzzle, cards, tactics) plays
-  well with a d-pad and two buttons. Today a phone can't get past
-  "press any key".
+  well with a d-pad and two buttons.
 - **The end goal** (2026-10-19: a game "with a web ver" in under an
   hour): until the launch, the agent check measures turn games. Those
   would play from the same link on a phone.
 - It costs no store fees and no accounts, unlike 3015.
 
 This is too big for one PR. It asks Nick, then splits, as 3015 does.
+
+Amended 2026-12-22 (audit): a touch already reaches a game as one mouse
+button, so the split builds on 2416's touches by id.
 
 ## Nick input
 
@@ -171,7 +166,7 @@ grows past that, its painter goes in a ticket of its own.
    - `PadKind::Touch`, named like an Xbox pad in `button_name`, which is
      how the default set labels its buttons. It joins `PadKind::ALL`.
    - The controls show after the first touch, and hide after a key or a
-     real pad is used. Any touch ends the key prompt. **From 3053
+     real pad is used. **From 3053
      (done):** they also show from the start where `ctx.platform` says
      touch and no keyboard (on the web, item 3 makes it say so on a
      phone).
@@ -182,9 +177,8 @@ grows past that, its painter goes in a ticket of its own.
      pixels, and whether it is held), handed to the backend with the
      `Frame`. `shuyi-app` paints it over the whole display, in the bars
      around the console too.
-   - The touches: 2405's pointer events carry no id, so this ticket
-     reads each touch with its id in `shuyi-app`, from macroquad's
-     `touches()`, and keeps a touch on a control out of 2405's pointer.
+   - The touches: 2416's, by id; a touch on a control is kept out of
+     2405's pointer.
    - Harness touch scripts, like `Harness::pad`'s, and an ADR.
 2. **24xx: swipes as buttons.**
    - `Button::SwipeUp`, `SwipeDown`, `SwipeLeft` and `SwipeRight`: a
@@ -235,7 +229,7 @@ grows past that, its painter goes in a ticket of its own.
    - **Sign-off:** Nick plays Hello, Grid on his phone, opened from the
      QR code.
 
-- **Either order with 3052:** if 3052 is done, the web-touch target hides its `controls` line; if not, nothing to do (3052 reads the target when it lands).
+- **Either order with 3052:** if 3052 is done, the web-touch target never shows its touch line (`data-shuyi-controls` on `<html>`); if not, nothing to do (3052 reads the target when it lands).
 
 **Out (do not do):**
 - any code in this PR;
@@ -261,7 +255,7 @@ grows past that, its painter goes in a ticket of its own.
       3053 and 3015 are done (3015's clause above).
    2. Write the three tickets with the `write-ticket` skill: the next
       free ids in 24xx (two) and 30xx (one), milestone `After MVP`,
-      `status: todo`. The first is blocked by 2405; the second and the
+      `status: todo`. The first is blocked by 2405 and 2416; the second and the
       third by the first; the third also by 2528. Write the either-order
       clauses above with what step 3.1 found. If 2408 isn't done, also
       write the parked rumble follow-up named under **Out**.

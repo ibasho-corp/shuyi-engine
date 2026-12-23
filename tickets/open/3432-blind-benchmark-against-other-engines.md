@@ -55,21 +55,38 @@ mean a brief describes an original game in a genre's words: "a
 first-person shooter in corridors" is the DOOM case. Nick may veto this,
 as he may the 2026-10-26 rule.
 
+**Why 2562 comes first.** Nothing here needs the maze chase. 2562 blocks
+this ticket because the 2026-11-25 rules put the blind race after the
+A/B (D-2026-11-25.19). 2562's Q1 asks Nick whether that order may turn
+round. If he says yes, a ticket-only PR takes 2562 out of `blocked_by`
+here, and this ticket writes the shared module (*Shared with 2562*)
+itself.
+
+Amended 2026-12-22 (audit): the schedule and the answered money questions went, GameMaker joined the arms Nick may pick, and the reason 2562 blocks this is written down.
+
 ## Nick input
 
-**Decision** first, in one `ask-nick` round, with the cost of a round
-estimated from 2525's recorded runs (briefs × arms × k runs, each up to
-the time box):
+**Decision** first, in one `ask-nick` round. The runs use his Claude plan
+(D-2026-12-14.11), so it asks for no token budget (D-2026-11-28.41). It
+says how many runs a round is (briefs × arms × k, each up to the time
+box, and the judge's runs) and how many hours 2525's recorded runs
+suggest:
 
-1. **What may a round spend, and how often?** Offer, for example: one
-   round when it lands with k = 1 (indicative); one a quarter with
-   k = 3; one with each minor release of Shuyi. It comes out of 2525's
-   monthly cap, or a cap of its own.
+1. **May this one round run?** His yes of 2026-12-21 covers 2935's nine
+   runs alone, and another round asks again (D-2026-12-21.5). Propose
+   k = 1. Each later round is asked for when it is wanted, by hand, never
+   on a schedule (D-2026-12-14.14).
 2. **Which arms?** Proposed: Shuyi, Bevy, Godot, and "no engine named"
    (the same line without "with X - link", so the agent picks; the
-   report says what it picked). Unreal needs an Epic account, its EULA
-   and a source build of the editor on Linux (tens of gigabytes per run):
-   ask whether to add it, and if yes, write its ticket (step 1).
+   report says what it picked). Two more he may add, each as its own
+   ticket (step 1):
+   - GameMaker, a 2D engine whose vendor ships an agent path,
+     [gm-cli](https://github.com/YoYoGames/gm-cli) (the audit of
+     2026-12-22 read an MCP mode and a guest license in its README).
+     Before asking, check that this still holds and that it compiles and
+     runs a game headless on `ubuntu:24.04`, and say what was found.
+   - Unreal, which needs an Epic account, its EULA and a source build of
+     the editor on Linux (tens of gigabytes per run).
 3. **The briefs:** the four below, or others in their place.
 
 His answers go in `docs/decisions.md` and `evals/bench/bench.ron`.
@@ -160,7 +177,7 @@ His answers go in `docs/decisions.md` and `evals/bench/bench.ron`.
   never committed: other agents' games may pull in code under any
   license.
 - **The workflow:** `.github/workflows/agent-bench.yml`, run by hand
-  (`workflow_dispatch`) and on the schedule Nick chose, in 2525's
+  only (`workflow_dispatch`, no schedule: D-2026-12-14.14), in 2525's
   `agent-eval` environment, within its budget plan (`eval-plan` reserves
   the round's runs, judges included, or skips it and says why). The
   judge is a separate job step with its own budget cap and without the
@@ -168,7 +185,8 @@ His answers go in `docs/decisions.md` and `evals/bench/bench.ron`.
   `permissions: {}`, pinned actions, inputs through `env:`, no `push` or
   `pull_request` trigger, results committed by a job with no secrets.
 - **Pages:** the latest `<date>.md` as a page, linked from the site's
-  page of 2562's A/B. Numbers and the judge's one-line notes only.
+  page of 2562's A/B, or from the site's index if there is no such page
+  yet. Numbers and the judge's one-line notes only.
   **Every row is published, losses included,** with the run's versions
   (Nick, 2026-11-28: "absolutely publish every row. We don't want to hide
   anything. If we are missing in a category, our next release(s) should
@@ -206,8 +224,9 @@ His answers go in `docs/decisions.md` and `evals/bench/bench.ron`.
 data 250).
 
 **Split:** past 900 lines, split off the judge that plays the game
-(grade 2) into a new ticket, and grade the first round with 2562's
-judge over scripted frame captures.
+(grade 2) into a new ticket, and grade the first round with the shared
+module's judge over scripted frame captures. The estimate is already
+past that, so plan for the split at step 1.
 
 **Shared with 2562** (the redundancy sweep of 2026-11-28): the stream counter, the line
 splitter, the judge and the rubric format are library functions in one
@@ -217,9 +236,10 @@ blind benchmark has stay in `bench.rs`.
 
 ## Implementation steps
 
-1. Ask Nick (`ask-nick`) with the cost estimate; record his answers in
-   `docs/decisions.md`. If he adds Unreal or another engine, write its
-   ticket (`write-ticket`), blocked by this one.
+1. Ask Nick (`ask-nick`) with the runs and hours of a round; record his
+   answers in `docs/decisions.md`. If he adds GameMaker, Unreal or
+   another engine, write its ticket (`write-ticket`), blocked by this
+   one.
 2. Write `evals/bench/bench.ron`, the four briefs and `bench.rs`'s
    reading of them, with the tests on `from` and on the prompts.
 3. Write the blind start in `bench.rs` on 2525's run code, and the base
@@ -255,8 +275,10 @@ seeds from what exists).
 - [ ] One round ran in CI within the budget, and
       `evals/bench/results/<date>.json` and `.md` are committed with a
       row for every run of every arm.
-- [ ] The page is on Pages, linked from the A/B's page, and holds every
-      row of the round, the ones Shuyi loses included.
+- [ ] The page is on Pages, linked from the A/B's page or the site's
+      index, and holds every row of the round, the ones Shuyi loses
+      included.
+- [ ] `agent-bench.yml` has no trigger but `workflow_dispatch` (test).
 - [ ] No brief names or draws from an existing game.
 - [ ] `minutes_to_engine` is in every row of `results/<date>.json`, and a made-up stream whose
   first successful `shuyi` command is at minute 7 gives 7.

@@ -34,6 +34,20 @@ with the guard alone, and moves here. The template's copy of the hook
 itself is the game's conductor's work (crew#3719); this ticket only makes the
 line easy to find.
 
+The guard can't say its own version: `crates/guard/src/main.rs` ignores
+its arguments and exits 2 on an empty input, and doctor's probe keeps only
+a successful exit (`ThisMachine::output`,
+`crates/cli/src/contract/doctor.rs:217`). Asked for `--version`, an
+installed guard would read as missing. Its crate version wouldn't help
+either: it is the workspace's, the same for every commit between two
+releases. `cargo install --list` prints each installed program's source,
+and for a git source its revision, so doctor can ask cargo and the guard
+stays as it is.
+
+Amended 2026-12-22 (audit): doctor reads the installed revision from
+cargo, the row is optional and only in a game with the hook, and the
+problem code is dropped.
+
 ## Nick input
 
 None.
@@ -41,43 +55,65 @@ None.
 ## Scope
 
 **In:**
-- `shuyi doctor` (the contract's `doctor`): a check that `shuyi-guard`
-  is on the path, at the version the game's engine revision builds. When
-  it is missing, the finding names the install line above with the
-  game's revision filled in. A finding, not an error: a game without the
-  hook works.
+- `shuyi doctor` (the contract's `doctor`) gains an `optional` row,
+  `shuyi-guard`, made as `doctor/sidecar.rs` makes its own. It is there
+  only when the project has `scripts/guard-hook.sh`: without the hook
+  nothing in the game runs the guard. No template has that file today.
+  - The program is on the path: `Probe::starts`, which takes any exit.
+  - Its revision: from `cargo install --list`, compared with the commit of
+    the game's `Cargo.lock` (`contract::changes::lock::pin`). With no
+    commit on one side (a game on a checkout, a guard installed another
+    way), being on the path is enough, and the row says the revision isn't
+    known.
+  - Missing, or at another revision: the row fails with the install line
+    above as its `help`, the game's commit filled in. `doctor` still
+    passes. The row's `install` stays empty, since `shuyi setup` runs that
+    field.
 - `shuyi new`: its closing text names the same line once, when the game
   it wrote has `scripts/guard-hook.sh`. It reads the file, not a list of
   templates, so either order with crew#3719 holds: before crew#3719's template
   hook lands, `new` names nothing; after, it names the line, with no
   change to this code.
-- The problem code, its `explain` page and the contract's version, as
-  the contract's rules say.
 
 **Out (do not do):**
 - The template's hook and pre-push check: crew#3719.
 - Installing anything: `doctor` only says the line.
+- A problem code or a new field of the answer: an optional row needs
+  none.
+- Any change in `crates/guard`: the hook's program fails closed, and stays
+  without arguments.
 
-**Estimated size:** about 250 lines (code 100, tests 100, docs 50).
+**Estimated size:** about 200 lines (code 90, tests 90, docs 20).
 
 ## Implementation steps
 
-1. The `doctor` check and its finding, with a probe the tests replace.
-2. `shuyi new`'s line.
-3. The problem code's page, the contract's version, the skill pack.
+1. Install the guard once with the line above, and copy what `cargo
+   install --list` prints for it into a test. If it doesn't show the
+   revision, stop and say so in the ticket.
+2. The `doctor` row, over the `Probe` the tests replace.
+3. `shuyi new`'s line.
+4. The row in `docs/contract.md`'s `doctor`, and in the skill pack if a
+   skill lists the rows.
 
 ## Acceptance criteria
 
-- [ ] `doctor` on a machine without `shuyi-guard` names the install line
-      with the game's pinned revision; with it, says it is there.
-- [ ] `shuyi new` names the line once.
+- [ ] In a game with the hook file, `doctor` on a machine without
+      `shuyi-guard` gives the install line with the game's pinned commit
+      and still passes.
+- [ ] A guard of another revision fails the row, naming both revisions; a
+      guard of the game's revision passes it.
+- [ ] A game without `scripts/guard-hook.sh` has no such row.
+- [ ] `shuyi new` names the line once when the game has the hook file, and
+      not at all when it doesn't.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
-- Unit: the check with the guard found and missing (a probe).
+- Unit: the row with the guard found, missing, of another revision and of
+  an unknown one, and no row without the hook file (a probe, over the real
+  text of `cargo install --list`).
 - Integration: `doctor`'s answer and `new`'s text in the contract's
   tests.
 

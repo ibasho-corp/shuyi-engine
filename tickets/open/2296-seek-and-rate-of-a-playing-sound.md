@@ -42,7 +42,11 @@ None.
   at_ms, fade_ms }`, through `rewind_to` and `seek_exact`, with an
   optional short fade so the jump doesn't click.
 - **Position:** the scene's audio section reports each handle's
-  position in whole milliseconds, beside the music clock.
+  position in whole milliseconds, beside the music clock. It comes from what
+  the backend played (`player::Backend::played`, 4181), not from the wall
+  clock since the start, which runs ahead whenever the mix stood still.
+- **Either order with 4181:** if 4181 is done, use its `played`; if not, add
+  that provided method here, and 4181 uses it for the music clock.
 - **Rate:** `AudioRequest::SoundRate { id, permille, over_ms }` and a
   music twin: an integer ratio (no floats reach a game's state), ramped
   in whole milliseconds as fades are, applied by the mixer's resampler.
@@ -71,8 +75,10 @@ None.
 
 - [ ] A seek to 2,000 ms then a read of the position gives 2,000 ms
   within one mixer chunk.
-- [ ] A rate of 2,000 permille plays a 1-second clip in 500 ms in the
-  headless `Speaker`.
+- [ ] A rate of 2,000 permille plays a 1-second clip in 500 ms at the
+  in-house mixer's output (`crates/app/src/audio/in_house/tests.rs`); the
+  headless `Speaker`, which mixes nothing and knows no lengths, checks the
+  requests and the position clock.
 - [ ] A ramp from 1,000 to 500 over 200 ms changes the rate in steps of
   whole milliseconds, ending exactly at 500.
 - [ ] A replay of a session record with seeks gives the same music

@@ -21,6 +21,9 @@ and sponsor logos on its home page, and its foundation takes the money.
 Here the money goes to Nick: his accounts, his bank and tax details,
 his words about what it pays for.
 
+Amended 2026-12-22 (audit): `docs/continuity.md` is 2869's, and lists the
+two services by name only.
+
 ## Nick input
 
 **Setup**, before the code (these are Nick's alone; nobody does them for
@@ -67,14 +70,13 @@ and tells Nick in one line each. Neither was checked on 2026-10-20.
 - **The home page's sponsor strip:** the sponsors' names or logos, and a
   "Sponsor" button. It hides the list when `sponsors.toml` is empty.
 - **The README:** a line and a link to the Sponsor page.
-- **`docs/continuity.md`** (2869 or 2016): rows for GitHub Sponsors and
-  Ko-fi: what each controls, that Nick holds it, where its settings are
-  (a settings page, never a value), and this ticket. No payout, bank or
-  tax details. If `docs/continuity.md` exists (2869 or 2016 wrote it),
-  add the rows. If not, the ticket that writes it adds them: 2869 reads
-  the accounts that exist on the day, and 2016 lists these two.
-  **Either order with 2016:** if 2016 is done, add the rows; if not, add
-  them only if 2869 wrote the file, and otherwise 2016 adds them.
+- **`docs/continuity.md`** (2869 writes it): one line each for GitHub
+  Sponsors and Ko-fi, by name only. No holder, settings page, payout,
+  bank or tax details.
+  **Either order with 2016:** 2016 no longer writes this file, so nothing
+  changes if 2016 is done, or if not. If 2869 has written it, add one
+  line each for GitHub Sponsors and Ko-fi, by name only; otherwise 2869
+  lists them.
 - A sponsor's logo is their own mark, shown with their permission. It
   isn't the engine's asset, so it goes in `THIRD_PARTY_ASSETS.md` as
   "shown with permission", not under a license.
@@ -92,8 +94,8 @@ and tells Nick in one line each. Neither was checked on 2026-10-20.
 1. Wait for Nick's setup and his text.
 2. Check both platforms' fees and terms; tell Nick.
 3. Write `FUNDING.yml`, the page, the data file, the strip and the
-   README line, and the two rows in `docs/continuity.md` if it exists
-   (2869 or 2016).
+   README line, and the two lines in `docs/continuity.md` if 2869 has
+   written it.
 4. Run the gates, and ask for the sign-off.
 
 ## Acceptance criteria
@@ -102,8 +104,8 @@ and tells Nick in one line each. Neither was checked on 2026-10-20.
 - [ ] The Sponsor page is live with Nick's text and both buttons.
 - [ ] With an empty `sponsors.toml` the home page shows the button and no
       empty list; with one entry it shows the entry.
-- [ ] If `docs/continuity.md` exists (2869 or 2016), it has a row each
-      for GitHub Sponsors and Ko-fi, with no payout, bank or tax detail.
+- [ ] If `docs/continuity.md` exists (2869), it has a line each for
+      GitHub Sponsors and Ko-fi, by name only.
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required

@@ -1,57 +1,48 @@
 ---
 id: "3446"
-title: "frame-png --gif for a store or README picture: changed-rectangle frames, a crop, several time spans in one run, a held last frame, past 64 frames"
+title: "shuyi clip for a store or README picture: a crop, several time spans in one GIF, a held last frame"
 type: feature
 milestone: After MVP
 model: sonnet-5.6 / gpt-6.1-terra
-effort: high
+effort: medium
 status: todo
-blocked_by: []
+blocked_by: ["4016"]
 nick_input: none
 completed:
 ---
 
-# 3446 — `frame-png --gif` for a store or README picture
+# 3446 — `shuyi clip` for a store or README picture
 
 ## Context
 
 - **The game ticket:** game#1403
   (`github.com/ibasho-corp/visions-of-shuyi/blob/main/tickets/open/1403-the-readme-gif-from-frame-png-alone.md`),
   from the game's third engine-friction sweep, game#1397 (row C7). It is
-  not a blocker.
+  not a blocker. It names `frame-png`; the command is `clip` now.
 - **The job:** make an animated picture of a game's own moments for a
   README or a store page in one command, small enough to put on the
   page.
 - **The friction numbers:** sweep game#1397.
   - What the game would keep: about 40 lines, its table of clips.
-  - What it has today: about 350 production lines of
+  - What it had then: about 350 production lines of
     `crates/tools/src/readme_pictures.rs` (game ticket 1264).
   - Ratio: about 9×. Outcome 1, an engine feature.
-- **What the engine has:** `frame-png --gif` (`crates/cli/src/frame_png.rs`,
-  `codec::encode_gif`) stores every frame whole, so the file is about
-  twice the size it needs to be. It also has these limits:
+- **What the engine has:** `shuyi clip` (`crates/cli/src/contract/clip.rs`,
+  3713, done) makes a looping GIF of one span of a replay: `from`, `to`,
+  `stride`, `scale`, up to 600 frames (`MAX_CLIP_FRAMES`), with the
+  memory bounded (`MAX_HELD_BYTES`) and the file's size too
+  (`max_bytes`). 4016 makes it store each frame's changed rectangle, and
+  one longer frame for a picture that repeats, which is what makes the
+  file small.
+- **What is missing in `clip`:**
   - it can't leave out rows (a help bar, say);
-  - it caps a run at `MAX_CAPTURES` = 64 frames;
   - it can't skip from one stretch of time to another;
   - it doesn't hold the last frame before the loop.
-
-  So the game draws four clips, stitches them together, crops them and
-  computes the changed rectangles itself.
-- **The generic shape:**
-  - `--gif` keeps only each frame's changed rectangle, with
-    transparent unchanged pixels.
-  - A frame that repeats the one before it becomes one longer frame.
-  - `--crop x,y,w,h` (cells or pixels, as the other options read).
-  - `--span <from>..<to>`, repeatable: the frames of several stretches
-    in one file.
-  - `--hold <seconds>` on the last frame.
-  - A frame limit for `--gif` well above 64, with the time and memory
-    bound stated.
 - **An example from a game that isn't tactics:** a platformer's store
   GIF showing the first jump and the boss intro, without the debug
   overlay's row.
 
-**Either order with 4016:** if 4016 is done, reuse its changed-rectangle encoder in `codec.rs` behind this ticket's flags; if not, write the encoder here and 4016 reuses it for `clip`.
+Amended 2026-12-22 (audit): the work moved from `frame-png --gif` to `clip`, which has since gained the frame limit and one span; 4016 writes the only delta encoder.
 
 ## Nick input
 
@@ -60,46 +51,66 @@ None.
 ## Scope
 
 **In:**
-- The flags above, on `frame-png` and on the contract's `frame_png`
-  operation.
-- Delta encoding in `codec.rs` (with a per-frame palette, as today).
-- Help text.
-- **The API is additive.** It adds new flags and changes no default
-  output. `--gif` without the new flags writes the same bytes as before.
+- **`spans`** on `ClipInput`: a list of `{from, to}`, in frames as `from`
+  and `to` count them, in order. Refused with `from` or `to`, when one
+  ends before it starts, and when two overlap or are out of order; the
+  error names the span. `Pick` counts its stride from each span's own
+  first frame. `max_frames` caps all the spans together.
+- **`crop`**: a rectangle `x,y,w,h` in console pixels, clipped to the
+  frame (an empty result is an error), cut from each painted frame.
+- **`hold_ms`**: how long the last frame shows before the loop, 0 to
+  60,000, rounded to the GIF's hundredths of a second. Without it the
+  last frame shows as long as today.
+- The CLI flags `--span <from>..<to>` (repeatable), `--crop x,y,w,h` and
+  `--hold <seconds>`, for `clip` and `compare`.
+- **`compare`** nests `ClipInput`, so it takes them too: the same spans
+  in both runs, the crop on each half before they are joined, and the
+  hold on the joined last frame.
+- **The API is additive.** Without the new fields `clip` and `compare`
+  write the same bytes as before.
+- The schemas, the help text and `docs/contract.md`.
 
-- **Either order with 3468:** if 3468 is done, `--crop` reads its
-  rectangle with 3468's `frame_png::Crop::parse` and crops with its
-  `Crop::apply`; if not, add `Crop` here in `crates/cli/src/frame_png.rs`
-  (console pixels `x,y,w,h`, clipped to the frame, an empty result an
-  error) and 3468 uses it.
+- **Either order with 3468:** if 3468 is done, `crop` is its
+  `frame_png::Crop`; if not, add `Crop` here in
+  `crates/cli/src/frame_png.rs` (`parse` for `x,y,w,h`, `apply` on an
+  `Image`) and 3468 uses it.
 
 **Out (do not do):**
-- Lossy palettes or dithering.
-- WebP or video output.
+- Any new flag or field on `frame-png --gif` or the `frame_png`
+  operation. Its default bytes and its 64 frames stay.
+- The encoder: 4016 writes it.
+- Lossy palettes or dithering, WebP or video output.
 
-**Estimated size:** about 700 lines (code 300, tests 300, docs 100).
+**Estimated size:** about 400 lines (code 160, tests 180, docs 60),
+estimated from the steps.
 
 ## Implementation steps
 
 1. Read the game's `crates/tools/src/readme_pictures.rs` (public
-   repository): `Joiner`, `join` and `paint` are the reference.
-2. Add the delta encoder to `crates/cli/src/codec.rs`, behind an option
-   so today's output is unchanged.
-3. Add the span, crop and hold flags to `frame_png.rs`, with their
-   parsing and errors, and raise the GIF frame limit.
-4. Update the book's frame-png page and the `shuyi-ship` skill (store
-   pictures).
+   repository) if it is still there: `Joiner`, `join` and `paint` are the
+   reference for what the four clips need.
+2. `ClipInput`'s three fields and `check`, then `Pick` over several
+   spans.
+3. The crop in `paint`, after `Session::play_painting` answers. Read how
+   `Session::picture` picks the scale when the input gives none, and
+   scale the rectangle by it. The memory cap still counts whole frames,
+   since they are held whole while the run plays.
+4. The last frame's delay in the encoder as 4016 left it.
+5. The flags in `clip_arg`, the schemas, the book's *Tools for agents*,
+   and the `shuyi-ship` skill (store pictures).
 
 ## Acceptance criteria
 
-- [ ] Decoding a delta GIF gives frames pixel-identical to the whole-
-      frame GIF of the same run (a decoder round trip in the tests).
-- [ ] Two `--span` stretches give one file whose frame count is their
-      sum. A third, overlapping span is refused with a message.
-- [ ] `--crop` leaves the given rows out of every frame.
+- [ ] Two spans of 10 and 5 frames give `Gif::frames` 15 long, and a
+      third that overlaps is refused, naming it.
+- [ ] With a stride of 4, each span's first frame is painted.
+- [ ] `--crop` leaves the given rows out of every frame, and the GIF's
+      size is the crop's times the scale.
 - [ ] `--hold 3` makes the last frame's delay 3 s.
-- [ ] `--gif` with none of the new flags writes the same bytes as
-      before (a golden file).
+- [ ] `compare` with a crop and two spans keeps both halves the same
+      size and length.
+- [ ] `clip` and `compare` without the new fields, and `frame-png --gif`,
+      write the same bytes as before (golden).
 - [ ] The book's chapter is updated (2802), or the completion notes
       have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated, or the completion notes
@@ -108,9 +119,9 @@ None.
 
 ## Tests required
 
-- Unit: the changed-rectangle encoder, frame merging, and flag
-  parsing.
-- Integration: `frame-png` on the toy game with spans, crop and hold.
+- Unit: `ClipInput::check` on spans, `Pick` over spans with a stride and
+  a cap, and the flags' parsing.
+- Integration: `clip` on the toy game with spans, a crop and a hold.
 
 ## Completion notes
 

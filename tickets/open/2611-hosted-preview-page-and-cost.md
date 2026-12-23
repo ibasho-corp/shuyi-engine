@@ -63,6 +63,25 @@ deadline), and only example tests cover it. A server that faces the
 internet reads what anyone sends, so it gets a generated test of its
 bounds before anything is deployed.
 
+**A worker that dies says nothing of why.** Its closed pipe gives
+`STOPPED` (`server.rs`, `Worker::call`), and `Live::answered` turns every
+such error into a `500`. The memory `503` comes only after a good reply.
+So a worker ended by a limit of its own would read as a crash, to a
+visitor and in the load test's report.
+
+**Text drawn off the grid isn't in the reply's text.** `visible_text`
+(`crates/cli/src/preview/worker.rs`) keeps the snapshot's glyph rows
+alone. A text run (`GlyphBuffer::add_text`) is among the overlays, so
+its words never leave the worker, and `still_part` cuts its line at its
+size, so new words in the same rectangle count as holding still. The
+engine's menus and dialogue draw in cells, and no example or template
+here draws runs (searched on 2026-12-22), so the review of Hello, Grid
+below can't show it: a game with menus of text runs would give a screen
+reader nothing.
+
+Amended 2026-12-22 (audit): the server learns why a worker ended, and
+the reply's text holds text runs too.
+
 ## Nick input
 
 None. The estimate in the completion notes is for Nick to decide on later,
@@ -80,6 +99,16 @@ with the `ask-nick` skill; this ticket asks nothing.
   live region (`aria-live="polite"`), a button for each action, playable
   with Tab and Enter or Space alone; one action at a time; a message when
   the session ends or a limit refuses.
+- **The text holds text runs.** `Shown::text` is the glyph rows and the
+  words of the frame's text runs, in order of their place, and the still
+  part compares a run's words as well as its rectangle. The words come
+  from the frame's buffer through a `Session` method with a default, not
+  from parsing the snapshot's quoted strings. Only the words go out,
+  never a run's font, rectangle or colours. A backdrop's scene stays out,
+  its runs as its rows do today. This changes §3 and §4 of ADR-0141:
+  amend it as the `write-adr` skill says. The test
+  `the_visible_text_is_the_glyph_rows_trimmed_without_colours_or_overlays`
+  pins the old rule and changes with it.
 - Keys: the worker adds to each frame the player's keys for each action,
   from the game's keymap (`shuyi_ui::input::help_keys`), and the page binds
   those, translating the browser's key names to the engine's. No key is
@@ -110,8 +139,23 @@ with the `ask-nick` skill; this ticket asks nothing.
   worker's CPU time; elsewhere it stays the summed wall time of its
   actions, and the help (`preview.rs`, line 266), the log line and
   `docs/contract.md`'s or the README's row say which a system uses.
-  The worker also sets `RLIMIT_CPU` to `--cpu` plus 10 s, so a worker
-  stuck in one action ends.
+  The worker also sets `RLIMIT_CPU`'s soft limit to `--cpu` plus 10 s
+  and its hard limit a few seconds higher (at the hard limit Linux sends
+  `SIGKILL`, not `SIGXCPU`). It is a backstop: at the defaults
+  `--deadline` (5 s) kills a stuck action first, so only a raised
+  deadline or a game of several busy threads reaches it.
+- **Why a worker ended.** When a reply can't come (the pipe closed, or a
+  write to it failed), `Worker` takes its child's exit status before
+  `stop` kills it, and answers a typed end in place of a string:
+  - *CPU*, ended by `SIGXCPU`: the answer a session past `--cpu` gets;
+  - *memory*, an abort whose last line on stderr is Rust's `memory
+    allocation of N bytes failed`: the memory `503`, for a session's
+    start as for an action. The worker's stderr is piped through the
+    server and still copied to its log. A test reads the line from a real
+    failed allocation, so a new Rust that words it otherwise fails it;
+  - *crashed*, anything else: `500`, as today. A failed `mmap` or thread
+    start under the limit can surface as a panic, and reads as this; the
+    docs say so.
 - **A generated test of `preview::http::read`**, a `proptest` (already a
   dev-dependency of `shuyi-cli`) in `crates/cli/src/preview/http/tests.rs`:
   over arbitrary bytes, cut into arbitrary reads by a test reader that
@@ -138,7 +182,7 @@ with the `ask-nick` skill; this ticket asks nothing.
 - Video or sound streaming, matchmaking, accounts.
 - A claim that what is seen can't be copied.
 
-**Estimated size:** about 1,700 lines (code 700, tests 450, docs 300,
+**Estimated size:** about 1,850 lines (code 760, tests 530, docs 310,
 the CI job and its data 250).
 
 **Split:** past 1,000 lines, split off the load test, its CI job and the
@@ -148,10 +192,12 @@ worker's limits this ticket keeps.
 ## Implementation steps
 
 1. The worker's limits: `preview-worker --memory`, its `setrlimit` calls
-   on Linux, the CPU reading from `/proc/<pid>/stat`, the help and the
-   docs; the `proptest` of `http::read`.
+   on Linux, the CPU reading from `/proc/<pid>/stat`, the typed end in
+   `Worker::call` and `Live::answered`, the help and the docs; the
+   `proptest` of `http::read`.
 2. The worker's frame gains each action's keys (`Shown::keys`, from the
-   session's keymap); `Session` gains what gives them.
+   session's keymap) and its text the words of the text runs; `Session`
+   gains what gives them.
 3. The page and its paths in `crates/cli/src/preview/`, its policy, and
    the tests that it holds nothing of the game's.
 4. The load test and its CI job, under the limits; its report.
@@ -171,7 +217,14 @@ worker's limits this ticket keeps.
 - [ ] On Linux, a fixture worker that allocates 64 MB past
       `--memory 64` inside one action ends that session with the memory
       `503` before the action answers, and the server and the other
-      sessions go on.
+      sessions go on. One that allocates as much at its start gives the
+      same `503`, and one that panics still gives `500`.
+- [ ] On Linux, with `--deadline` raised past the CPU limit, a fixture
+      action that spins gives the answer of a session past `--cpu`, not
+      a `500`.
+- [ ] A fixture screen drawn with text runs alone gives its words in the
+      reply's text and in the page's live region, and a run whose words
+      change in the same rectangle isn't still.
 - [ ] On Linux, a session's `--cpu` counts its worker's CPU time: a
       fixture action that sleeps 2 s uses under 0.1 s of it, and one that
       spins 2 s uses at least 1.5 s; the help says which systems measure
@@ -196,8 +249,9 @@ worker's limits this ticket keeps.
 
 - Property: `http::read` over arbitrary bytes and reads (the Scope's
   bounds).
-- Integration: the worker's memory and CPU limits on Linux (skipped
-  elsewhere, saying so); the page's policy and what it holds; the keys a frame
+- Unit: the reply's text and the still part over a frame of text runs.
+- Integration: the worker's memory and CPU limits and its three ends on
+  Linux (skipped elsewhere, saying so); the page's policy and what it holds; the keys a frame
   gives; every kind of game file asked for and refused.
 - Load: bounded concurrent sessions, with their resources recorded,
   unless the Split moved the load test to its new ticket.

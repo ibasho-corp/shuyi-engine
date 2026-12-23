@@ -44,6 +44,8 @@ Shuyi Crew's profile calls `tickets conflicts {ids} --json`
 (`shuyi-crew.ron:12`), so that command and its version 1 answer stay
 ([ADR-0211](../../docs/adr/0211-ticket-commands-versioned-json.md)).
 
+Amended 2026-12-22 (audit): the give-up files are off the list of what names the report (3079 deleted them), the command's own places are on it, and 4213 and 4701 have clauses.
+
 ## Nick input
 
 None.
@@ -70,15 +72,22 @@ None.
 - The `work-ticket` skill's §1 loses the switch on a trusted `apart`: the
   session says in its one sentence what the tickets share, and keeps its
   pick unless the ticket is already open as a PR.
-- What names the deleted files: `pr_size.rs` (`is_generated`),
-  `sound_parity/give_up.rs` (`HISTORY`), the matching `git grep` in
-  `ci.yml`'s give-up step, `docs/README.md`'s two rows, the comments of
+- What names the deleted files or the command: `main.rs`, `usage.txt`,
+  `usage/tests.rs`, `tests/cli.rs`, `tickets/footprint.rs`, `pr_size.rs`
+  (`is_generated`), `docs/README.md`'s two rows, the comments of
   `tools/resources.ron`, and the open tickets `git grep -nE
   'conflict[-_]report|conflict-weights' -- tickets/open` finds.
 - An ADR that amends ADR-0187 §2 (the score), with the table above.
 - **Either order with 3914:** if 3914 is done, nothing to do; if not,
   nothing to do (it judges the other coordination tools, and replays its
   conflicts with `git merge-tree`, not with the report).
+- **Either order with 4213:** if 4213 is done, take the entries for
+  `conflict_report/` off its guard's allowed list; if not, nothing to do
+  (4213 leaves that folder alone).
+- **Either order with 4701:** if 4701 is done,
+  `registry:contract-version` is no longer `Exclusive`, so the tests take
+  another resource as their example; if not, nothing to do (4701 changes
+  the kind in `tools/resources.ron`).
 
 **Out (do not do):**
 - The messages between sessions, `tickets doubt` and the reserved

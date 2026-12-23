@@ -35,8 +35,12 @@ to one file. Standard formats always load, and our optimized one is
 derived from them and tested equal:
 
 - **APNG**, read with the `png` crate already in the tree
-  (`Cargo.lock`, 0.17 and 0.18), which decodes APNG frames. `ffmpeg -i
-  clip.mp4 -f apng clip.png` makes one;
+  (`Cargo.lock`, 0.17 and 0.18), which decodes APNG frames, from a file
+  named `.apng`. `ffmpeg -i clip.mp4 -f apng clip.apng` makes one. The
+  extension matters: a bake picks a kind's files by extension alone
+  (`paths_of` in `crates/assets/src/pack/bake.rs`), and a one-bit game
+  bakes every `.png` as a still (Hello, Grid's `under_as("",
+  OneBitFile)`);
 - **GIF**, through the `gif` crate. It is new: check its license is
   `MIT OR Apache-2.0` on crates.io and in its `Cargo.toml` at the
   version taken, and that `cargo deny check` passes (ADR-0002 §8).
@@ -50,6 +54,10 @@ A colour frame is made one-bit with the picture's import settings'
 `onebit` section (`crates/assets/src/bitmap/dither.rs`, ADR-0057), so a
 flipbook takes the same `(onebit: (dither: threshold))` or `bayer` a
 picture does. Bad Apple wants a threshold.
+
+Amended 2026-12-22 (audit): an APNG is named `.apng`, the pack keeps the
+baked bytes at the source's path, and `shuyi bake --flipbook` writes the
+loose `.flip` file a player needs.
 
 ## Nick input
 
@@ -84,14 +92,28 @@ None.
     PackBits). Write it down exactly, with an example.
 - **The formats**, registered as ADR-0007 says
   (`crates/assets/src/format.rs`): `flipbook: apng`, `flipbook: gif`,
-  `flipbook: flip`. APNG and GIF frames are composed with their
+  `flipbook: flip`. They claim `apng`, `gif` and `flip`; `flip` is also
+  known by its magic. A `.png` that holds an animation (an `acTL` chunk
+  before its first `IDAT`) stays a still picture, as today, and
+  `shuyi import clip.png --kind flipbook` says to rename it to `.apng`.
+  APNG and GIF frames are composed with their
   disposal and blend rules into whole frames before they are made
   one-bit. A GIF's frame delays and an APNG's `fcTL` delays must all be
   equal and give a whole rate; otherwise the problem says so, with the
   frame.
-- **The bake**: `shuyi bake` writes `.flip` beside the standard file in
-  the baked pack, and the bake's own test that a baked file equals
-  its source compares every frame.
+- **The bake**: `FlipFile`, the `.flip` format, implements `Encode`, so a
+  game bakes its flipbooks with `Bake::under_as(dir, FlipFile)`. The pack
+  then holds the `.flip` bytes at the source's own path (`clip.apng`),
+  found by their magic, as one-bit pictures are. The bake's own check
+  that a baked file equals its source compares every frame.
+- **A loose file**: `shuyi bake --flipbook <clip> --out <file>.flip`
+  reads one APNG or GIF with its import settings, writes it as a `.flip`,
+  reads that back and compares every frame before it answers ok. It bakes
+  no pack. Both paths are the project's, checked as `--out` is today. It
+  goes on `bake`, which may write, and not on `import`, which the MCP
+  server declares read-only (`Access::reads`, `crates/cli/src/mcp.rs`):
+  a new optional field of `BakeInput` and one of `BakeOutput`, with the
+  schemas and their line in `versions.json`.
 - **Limits**: `DEFAULT_MAX_BYTES` for the file, and a frame count of at
   most 30 frames a second for an hour. A file that breaks one is a
   problem, never a panic.
@@ -100,11 +122,17 @@ None.
   every frame of a small fixture (32 × 24, 40 frames, made by a test
   helper that draws moving shapes, committed under the crate's
   fixtures). CI's `determinism` job checks them on wasm32 too.
-- **`shuyi import`** (the CLI's import, `basictools`): `shuyi import
-  clip.png --kind flipbook` reads an APNG and prints its size, rate and
-  frame count.
+- **`shuyi import`** (the CLI's import, `Importers::standard`): `shuyi
+  import clip.apng` reads an APNG and prints its size, rate and frame
+  count. It writes nothing.
 - **The docs** (the `document` skill): the kinds reference and the
-  formats list name the kind and its three formats.
+  formats list name the kind and its three formats; `docs/contract.md`
+  gets the new option.
+
+**Estimated size:** about 1,400 lines (code 650, tests 600, docs 150).
+
+**Split:** past 1,000 lines, split off GIF reading (with its feature and
+its rows) into a new ticket.
 
 **Out (do not do):**
 - Colour, grey or sound in a flipbook: video playback is 2909's
@@ -114,6 +142,9 @@ None.
 - Playing a flipbook in a game: the player and the Bad Apple test are
   2779, painting a frame is 2399.
 - A frame-by-frame editor.
+- A GIF's first frame as a still picture (2293 reads it, and settles
+  there which of the two bakes takes a `.gif`). No still-picture format
+  claims `.gif` today.
 
 ## Implementation steps
 
@@ -125,8 +156,8 @@ None.
    its docs.
 3. Add APNG reading (compose, then dither), then GIF behind a `gif`
    feature on `shuyi-assets`, on by default where `png` is.
-4. Register the three formats; add the bake step and its equality
-   check.
+4. Register the three formats; add `FlipFile`'s `Encode` and the bake's
+   equality check, then `bake --flipbook`.
 5. The fixture helper, the golden rows, the fuzz-style tests, then
    `shuyi import`.
 6. The docs, then the gates.
@@ -135,8 +166,14 @@ None.
 
 - [ ] An APNG, a GIF and a `.flip` of the same frames decode to equal
       frames.
-- [ ] `shuyi bake` writes a `.flip` that decodes equal to its source,
-      and the equality is checked.
+- [ ] A pack baked with `under_as("", OneBitFile)` and `under_as("",
+      FlipFile)` from a folder with a still `a.png` and a `clip.apng`
+      holds one one-bit picture and one flipbook, each at its source's
+      path, and the pack's check compares every frame.
+- [ ] `shuyi bake --flipbook clip.apng --out clip.flip` writes a file that
+      decodes equal to its source, and makes no pack.
+- [ ] `shuyi import` of an animated `.png` as a flipbook says to rename it
+      to `.apng`.
 - [ ] `seek(n)` gives the same frame as playing from the start to `n`,
       for every `n` of the fixture.
 - [ ] Playing a 400 × 240 flipbook holds no more than the file and two
@@ -157,7 +194,8 @@ None.
   64 × 64 × 50; any bytes after the magic never panic (ADR-0007's
   fuzz-style test).
 - Snapshot / integration: the golden rows; the bake's equality check
-  over the fixture; `shuyi import` on the fixture's APNG.
+  over the fixture; `shuyi import` and `shuyi bake --flipbook` on the
+  fixture's APNG.
 
 ## Completion notes
 

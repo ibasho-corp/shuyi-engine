@@ -31,6 +31,16 @@ and animations skip ahead, the music's reported position leaps); a jump
 back is a frame of no time and a music position stuck at 0 until the
 clock catches up (3067's Context has the details).
 
+A jump back silences sounds as well (read, not run). `App` hands the raw
+time to the cue rules and the sound device (`crates/platform/src/app.rs`
+lines 1832-1869). Until the clock passes its old value, a play of a cue
+with `min_gap_ms` whose last play is later than the new time is dropped
+(`too_soon`, `crates/platform/src/audio/cues.rs` line 376), no counted copy
+ends (`Cues::apply` holds its clock at the highest time seen, line 234), so
+a cue at its `max_copies` stays full, and an ended voice clip still counts
+as sounding. A clock set back by a minute does so for a minute. The desktop
+reads an `Instant` and can't.
+
 3067 keeps the web on `Date.now()` and puts a monotonic web clock under
 **Out**: the browser's `performance.now()` needs a JS plugin of our own,
 since the web build uses macroquad's loader and no `wasm-bindgen` (game
@@ -49,6 +59,9 @@ never goes back. Every browser the web build runs in has it.
 time, which is `Date.now()`. After this ticket that time starts near 0 on
 every page load, so launches would share a few seeds, as they do on
 desktop. 3086 takes the seed from the system's time instead, on both.
+
+Amended 2026-12-22 (audit): a jump back also silences sounds, and the web
+may have to measure its time slept (3386).
 
 ## Nick input
 
@@ -119,8 +132,17 @@ None.
   `crates/app/WORKAROUNDS.md`'s plugin table (`cargo xtask check-pins`
   fails without one), and it passes strings and bytes at a pointer and
   a length, never as `sapp_jsutils` objects.
+- **Either order with 3386:** if 3386 is done, the frame clock no longer
+  counts a sleep on the web, so the macroquad backend answers `Platform`'s
+  time slept there too: the change in `Date.now()` less the change in
+  `performance.now()` since the last frame, when it is over 2 s, with a
+  test on two fake clocks (its `Date.now()` read joins the wall-time stamps
+  that keep their allow); if not, nothing to do (3386 adds the web's time
+  slept when it lands).
 
 **Out (do not do):**
+- A guard in `App` for a backend of a game's own whose clock goes back: no
+  such backend is known.
 - **The wall-time stamps** (Scope's *From 3576*): `crash.rs`'s
   `now_ms`, `sessions/web.rs`'s `unix_ms` and the probe's
   `wall_seconds()` keep the system's time. (The audio seed that read it
@@ -160,7 +182,7 @@ them into a row.
 
 - [ ] `grep -rn "date::now" crates/app` finds only the three wall-time
       stamps (`crash.rs`'s `now_ms`, `sessions/web.rs`'s `unix_ms`, the
-      probe's `wall_seconds()`), and
+      probe's `wall_seconds()`, and with 3386 done its time-slept read), and
       the wasm32 clippy gate passes with no other
       `clippy::disallowed_methods` allow.
 - [ ] `clock.js` provides exactly the `shuyi_clock_*` functions

@@ -60,10 +60,14 @@ None.
   missing ref, mends nothing, and says how to go on (`git branch
   --unset-upstream`, or push the branch again).
 
+**Either order with 3578:** if 3578 is done, `mend.rs`'s two strings
+already have no runs of spaces, so keep only their tests; if not, fix
+them here.
+
 **Out (do not do):**
 - The test of the pinned cargo's `target/` layout, and the `bump-rust`
   skill's step for it: 3577 has the layout test.
-- Checking every string literal of `xtask` for runs of spaces.
+- Checking every string literal for runs of spaces (3578 does it).
 - Changing which commits `check-merges` refuses.
 
 ## Implementation steps

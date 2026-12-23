@@ -37,6 +37,19 @@ counter (`crates/server/src/serve.rs:38`, `conn.rs:135`). It wraps after
 The game doesn't use `RoomId` (`gh search code --repo
 ibasho-corp/visions-of-shuyi RoomId`: no hits).
 
+No message carries a room's id (`crates/net/src/room/wire.rs`), so a
+wider one changes no byte on the wire. Reusing ids would end the promise
+that a log line names one room (`director.rs:28-29`), which
+`a_room_id_is_never_reused` (`director/tests.rs:334`) and the churn test
+(`tests/director.rs:410`) prove.
+
+The audit of 2026-12-22 proposes to close this ticket: 2646 fixes the
+same director, server and churn test, and its scope now holds all of this
+one's.
+
+Amended 2026-12-22 (audit): `RoomId` is widened to `u32` instead of
+reusing ids, and the ticket is proposed for closing into 2646.
+
 ## Nick input
 
 None.
@@ -44,45 +57,39 @@ None.
 ## Scope
 
 **In:**
-- `Director::open` reuses the lowest id not currently open, so it never
-  fails because ids ran out. The doc says "never reused while open".
-  (Choose this over widening `RoomId`: it keeps the wire's `u16` and the
-  public type; if the wire turns out to need ids that are never reused,
-  widen to `u32` instead and write a `Breaking:` line.)
+- `RoomId(pub u32)`: `open` takes `RoomId(self.next_room)` and moves on
+  with `checked_add`. Ids are still never reused.
 - The server's `PeerId` counter skips an id still in `Links::open`.
-- The churn test's `check()` gains "`Busy` implies `rooms.len() ==
-  rooms_max`".
-- **Either order with 2648:** if 2648 is done, its room fuzz calls
-  `check()` and picks the new line up, nothing to do; if not, nothing to
-  do (2648 calls `check()` when it lands).
+- The churn test checks, when a `Busy` is answered, that `rooms_max`
+  rooms are open.
 
 **Out (do not do):**
 - Widening `PeerId` (a public type the game's net code may name).
 
 ## Implementation steps
 
-1. In `crates/net/src/director.rs`, replace `next_room` with a search
-   for the lowest free id among `self.rooms` keys (a `BTreeMap`: walk
-   the keys for the first gap), and fix the doc on `RoomId`.
+1. In `crates/net/src/director.rs`, widen `RoomId` and use `next_room`
+   as it is; three test lines follow (`director/tests.rs:64` and `:345`,
+   `tests/director.rs:207`).
 2. In `crates/server/src/conn.rs`, take the next `PeerId` and skip it
    while `Links::open` holds it (the hub owns `Links`: ask it, or keep a
    set of live ids beside the counter).
-3. In `crates/net/tests/director.rs`, add the `Busy` line to `Churn::check`.
-4. Add the 70,000-room test in `crates/net/src/director/tests.rs`.
+3. In `crates/net/tests/director.rs`, check each `Busy` in `Server::tick`
+   as its event is handled: a room may close later in the same tick.
+4. Add the room-id test in `crates/net/src/director/tests.rs`.
 
 ## Acceptance criteria
 
-- [ ] A director test opens and closes 70,000 rooms (about 1 s in debug)
-      and gets no `Busy` while fewer than `rooms_max` rooms are open (the
-      guard, `AGENTS.md` rule 14).
-- [ ] `Churn::check` asserts that a `Busy` answer means `rooms.len() ==
-      rooms_max`.
+- [ ] A director whose `next_room` is set to 65,535 opens two more rooms,
+      ids 65,535 and 65,536, and answers no `Busy` (the guard,
+      `AGENTS.md` rule 14); `a_room_id_is_never_reused` still passes.
+- [ ] The churn test asserts that `Busy` is answered only with
+      `rooms_max` rooms open.
 - [ ] A server test: with the counter set near `u32::MAX` and an id held
       open, the next peer skips it.
-- [ ] `RoomId`'s doc says "never reused while open".
-- [ ] The completion notes have a `Behaviour:` line (room ids are reused
-      after a room closes) and a `Guard:` line naming the 70,000-room
-      test.
+- [ ] The completion notes have a `Breaking:` line (`RoomId`'s field is a
+      `u32`), a `Behaviour:` line (`Play` still opens rooms after 65,536
+      of them) and a `Guard:` line naming the room-id test.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
@@ -90,8 +97,8 @@ None.
 
 ## Tests required
 
-- Unit: the 70,000-room test; the wrapped `PeerId` skip.
-- Property: the churn's `check()` with the new `Busy` line.
+- Unit: the room past id 65,535; the wrapped `PeerId` skip.
+- Property: the churn test with its `Busy` check.
 
 ## Completion notes
 

@@ -33,6 +33,11 @@ reproduction).
 Real game words (name, version, `git describe`) are far under 255 bytes,
 so the impact is low.
 
+The audit of 2026-12-22 proposes to close this ticket: 2646 fixes it more
+simply, with `Director::new` cutting its own stamp by the wire's rule, so
+a build always welcomes itself and no error path is needed. Its proptest
+over texts of 0 to 600 bytes moves there too.
+
 ## Nick input
 
 None.

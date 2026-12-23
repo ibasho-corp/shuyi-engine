@@ -28,6 +28,8 @@ at a time and stop at what they hit (the TowerFall and Celeste way). That
 way they never tunnel through a wall and never overlap something they
 then have to be pushed out of.
 
+Amended 2026-12-22 (audit): the kit's boxes are `FxRect`, not a new `Aabb`.
+
 ## Nick input
 
 None.
@@ -38,7 +40,9 @@ None.
 - `shuyi_core::collide`:
   - `TileCollision` (solid, empty, one-way-up), built from a `Grid` and a
     rule per tile id;
-  - `Aabb`;
+  - boxes are `shuyi_core::FxRect` (2139, done), with its `contains` and
+    `overlaps`; no new box type. A test covers a box at the extremes of
+    `Fx`, where its right and bottom edges saturate;
   - a uniform-grid broad phase;
   - `Mover::move_x` / `move_y`, which keep the fractional remainder, step
     one pixel at a time, and return what they hit;

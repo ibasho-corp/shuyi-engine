@@ -26,7 +26,7 @@ small, and nothing states or checks it:
   counterexample:** `Pos::manhattan(Pos::new(0, 0), Pos::new(i32::MIN,
   i32::MIN))` panics in debug and returns `0` in release.
 - `Pos::step` and `Pos::step8` (`grid.rs:102-113`) compute `self.x + dx`
-  unchecked: `Pos::new(i32::MAX, 0).step(Dir::East)` panics in debug and
+  unchecked: `Pos::new(i32::MAX, 0).step(Dir::Right)` panics in debug and
   wraps in release.
 - The root `Cargo.toml`'s `[profile.release]` (line 86) keeps overflow
   checks off, so debug and release give different answers in the
@@ -44,6 +44,9 @@ already saturates; `Pos` should match it.
 circle (`crates/core/src/angle/tests.rs:125`); its error bound and mirror
 law are not checked over arbitrary points.
 
+Amended 2026-12-22 (audit): `Pos` also gets saturating operators, its
+distances take `self`, and the directions get compass aliases.
+
 ## Nick input
 
 None.
@@ -54,6 +57,16 @@ None.
 - `manhattan`, `step` and `step8` saturate; the doc says a position never
   wraps.
 - Full-`i32` proptests over `Pos`.
+- **`Pos` adds like the vector its aliases promise** (`Vec2`, `IVec2`,
+  `Point`, 3413): `Add`, `Sub`, `Neg`, `AddAssign`, `SubAssign`,
+  `Add<(i32, i32)>`, `From<(i32, i32)>` and `From<Pos> for (i32, i32)`,
+  all saturating, as `FxVec2` (`crates/core/src/fx/vec2.rs:177-207`) and
+  `Angle` have theirs. `manhattan` and `chebyshev` take `self` first:
+  `Pos::manhattan(a, b)` still compiles and `a.manhattan(b)` starts to.
+  Doc aliases `East`, `South`, `West` and `North` on `Dir`'s variants,
+  with their rows in `site/data/engine-terms.toml`. The kit's sums at
+  `crates/ui/src/grid/glyph/style.rs:248` and `grid/scene.rs:479` and
+  `:528` use the operators.
 - `#![warn(clippy::arithmetic_side_effects)]` on `grid.rs`, `path/` and
   `tick/` (about 24 sites), each site made checked, saturating, wrapping
   or `#[expect(clippy::arithmetic_side_effects, reason = "…")]` stating
@@ -77,7 +90,10 @@ None.
    `neighbors4` and `neighbors8` if they add. Document the rule on `Pos`.
 2. Add `#![warn(clippy::arithmetic_side_effects)]` at the top of
    `grid.rs` and of the `path` and `tick` modules; fix or `#[expect]`
-   each site it finds, with a reason that names the bound.
+   each site it finds, with a reason that names the bound. The lint flags
+   operators on user types too: put `Pos` in
+   `arithmetic-side-effects-allowed` in `clippy.toml`, with why (it
+   saturates).
 3. In `crates/core/src/bots/rollout.rs`, use `best.saturating_sub(mean)`
    and add a test that feeds `i64::MIN` as a mean.
 4. Add the proptests (below) in `crates/core/src/grid.rs`'s tests and
@@ -87,8 +103,10 @@ None.
 
 - [ ] `Pos::manhattan(Pos::new(0, 0), Pos::new(i32::MIN, i32::MIN))`
       returns `u32::MAX` in debug and release (a fixed test).
-- [ ] `Pos::new(i32::MAX, 0).step(Dir::East)` returns `Pos::new(i32::MAX,
+- [ ] `Pos::new(i32::MAX, 0).step(Dir::Right)` returns `Pos::new(i32::MAX,
       0)`, tested.
+- [ ] A doc test has `pos + dir.delta()` and `a.manhattan(b)`, and the
+      full-`i32` proptests cover `+`, `-` and negation.
 - [ ] The full-`i32` proptests pass: `manhattan` symmetric, at least
       `chebyshev`, nonzero for distinct points short of saturation;
       `step`, `step8`, `neighbors4` and `neighbors8` never panic.

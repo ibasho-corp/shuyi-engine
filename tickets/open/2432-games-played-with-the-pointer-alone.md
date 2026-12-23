@@ -72,6 +72,9 @@ request 18's branch): its action set is the engine's
 (`crates/game/src/stages.rs:9`), and its keymap binds the six moves to
 the default keys only because the engine requires it.
 
+Amended 2026-12-22 (audit): says what this ticket does beside the keymap
+checks and the repair that keeps rebound keys, in either order.
+
 ## Nick input
 
 None.
@@ -147,6 +150,14 @@ None.
   make 4051's waiver of `rebinding` refused (its code) for a game
   that doesn't state `POINTER_ONLY`; if not, nothing to do here (4051
   adds both when it lands).
+- **Either order with 4604** (an update keeps the player's rebound
+  keys): if 4604 is done, the saved layout's repair goes action by action
+  and no longer resets the table: pass `keys_required` to it in place of
+  `is_required`; if not, change the fallback as written here, and 4604
+  keeps that test in its own repair.
+- **Either order with 2427:** if 2427 is done, `GameControls::fit` skips
+  its `FitRule::NoKey` (a required action with no key in a layout) under
+  the statement; if not, nothing to do (2427 skips it).
 
 - **Settled when written:**
   - The statement is a `GameData` constant, as 2429 settled for
@@ -174,7 +185,7 @@ None.
   stay.
 - Checking that every screen of such a game records hits: a game's
   screens are its own.
-- Repairing a keymap (2427): only which actions need a key changes here.
+- A keymap's fixed and shadowed keys (2427 does them).
 - Swipes and several touches (2407, 2416).
 
 **Estimated size:** about 1,000 lines (code 400, tests 400, docs 200).

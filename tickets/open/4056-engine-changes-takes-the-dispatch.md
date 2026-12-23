@@ -34,11 +34,26 @@ completed:
    that call ("Unexpected inputs provided"), and the notice becomes a
    warning in the engine's run. A game today needs its own watcher
    workflow, as Visions of Shuyi wrote (2031's Context), to be told.
-   `cargo shuyi changes` already takes `--to` (`ChangesInput::to`,
-   `crates/cli/src/contract/changes.rs`).
 5. **An example from another genre:** any game made with `shuyi new`
    whose owner adds it to the engine's dependents: a farming game, a
    platformer.
+
+**The notice comes before the feed.** `notify-dependents.yml` and
+`pages.yml` both start on the push to `main`. The notice is one short step.
+The feed holds the commit only after Pages has built the API docs, the web
+examples and the tutorial's steps, and deployed (read from its steps; the
+time wasn't measured). So a run started by the notice reads a feed without
+the commit it was told of.
+
+**`--to` is the wrong place for the commit.** `cargo shuyi changes --to
+<sha>` answers SH3022 when the feed ends before that sha (`refuse`,
+`crates/cli/src/contract/changes.rs:683`), as it does when it ends before
+the game's pin. The workflow reads SH3022 as the pin's: it closes the open
+issue ("ends before this game's pin") and its last step fails the run. A
+`--to` older than the pin is a wrong argument (`:970`), which fails the
+run too.
+
+Amended 2026-12-22 (audit): the commit is never passed to `--to`, and the notice moves after the site's deploy.
 
 ## Nick input
 
@@ -46,23 +61,36 @@ None.
 
 ## Open questions
 
-- Q1 [fact] What does the dispatch send, and does `--to` take a short sha? | default: `engine_sha`; 7+ digits | settled by doc: `.github/workflows/notify-dependents.yml`, `crates/cli/src/contract/changes.rs`
-- Q2 [technical] (needs Q1) Where is the check, and how is an empty value handled? | default: a shell step; no `--to` | settled by agent: Scope, *Settled by the cold read*
+- Q1 [fact] What does the dispatch send? | default: `engine_sha`, a whole sha | settled by doc: `.github/workflows/notify-dependents.yml:50`
+- Q2 [technical] (needs Q1) Where is the check, and how is an empty value handled? | default: a shell step; the weekly run | settled by agent: Scope, *Settled by the cold read*
 - Q3 [technical] How does the template test read the input? | default: its existing YAML reading | settled by doc: `crates/cli/src/template/tests.rs`
 
 ## Scope
 
 **In:**
 - The template's `engine-changes.yml` takes an optional
-  `workflow_dispatch` input `engine_sha` (a string, empty by default).
-  When given, it reaches `cargo shuyi changes` as `--to` through `env`
-  (never an inline `${{ }}` in `run:`, so zizmor passes), after a check
-  that it is 7 to 40 hex digits; anything else fails the run naming the
-  input.
-- A run with `engine_sha` whose commit is past the feed's newest entry
-  (the site hasn't published it yet) is not an error: it is the
-  `past_feed` path the workflow already has (SH3022, ADR-0219), and the
-  issue is left as it was.
+  `workflow_dispatch` input `engine_sha` (a string, empty by default). It
+  is read through `env` (never an inline `${{ }}` in `run:`, so zizmor
+  passes), after a check that it is 7 to 40 hex digits; anything else
+  fails the run naming the input.
+- `engine_sha` is never passed to `--to`: the newest feed is always the
+  right plan. The step looks for it in the fetched feed's
+  `entries[].commits[].sha`. Found or not, the run is then the weekly run
+  over the feed as it is. When it isn't there, a `::notice::` says that
+  the site hasn't published that commit yet. `past_feed` keeps its one
+  meaning: the game's own pin is past the feed.
+- **The notice goes out when the feed can hold the commit.** The dispatch
+  moves to a `notify` job of `pages.yml` that needs `build` and `deploy`
+  and runs when either failed too (`if:` with `!cancelled()`, on `main`),
+  since Visions of Shuyi's watcher uses the same notice. It names the
+  `dependents` environment, which holds the token. `notify-dependents.yml`
+  keeps its start by hand; its script is called from one place, not
+  copied (`workflow_call`, or a script in `scripts/`). Not a
+  `workflow_run` trigger, which zizmor flags.
+- An amendment to ADR-0045 (§1, and "within a minute" in its
+  Consequences): dependents hear after the deploy. Pages runs one build
+  at a time and a waiting run is replaced by a newer one, so a commit in
+  between may give no notice; the newest one does.
 - The workflow's header comment says how to add the game to the
   engine's `DEPENDENT_WORKFLOWS` (`<owner>/<repo> engine-changes.yml`),
   and that the weekly schedule stays.
@@ -71,10 +99,16 @@ None.
 - The test that keeps the template's workflows checked
   (`crates/cli/src/template/tests.rs`, and actionlint and zizmor over
   them) covers the new input.
+- **Either order with 4572** (`changes --issue`): if 4572 is done, the
+  workflow has one `cargo shuyi changes --issue` step: the input's check
+  and the look-up with its notice are a small step beside the fetch, and
+  `engine_sha` is still not passed as `--to` (the Context says why); if
+  not, write them in the shell as above, and 4572 moves the workflow's
+  shell.
 
 - **Settled by the cold read:**
-  - The input is `engine_sha`, the name `notify-dependents.yml` sends; `cargo shuyi changes --to` takes 7 hex digits or more.
-  - A shell step checks `engine_sha` from `env` with a bash pattern, and passes no `--to` when it is empty.
+  - The input is `engine_sha`, the name `notify-dependents.yml` sends.
+  - A shell step checks `engine_sha` from `env` with a bash pattern, and an empty one is the weekly run.
 
 **Out (do not do):**
 - Running more often than on a dispatch and the weekly schedule.
@@ -88,12 +122,16 @@ None.
 ## Implementation steps
 
 1. Read the template's `engine-changes.yml`, the engine's
-   `notify-dependents.yml`, ADR-0045 and ADR-0219.
-2. Add the input, its check and its `env` path to `--to`.
-3. Update both comments, the `shuyi-upgrade` skill's section on the
-   issue if it names the triggers, and the book's line on hearing of
-   engine changes.
-4. Run actionlint and zizmor over the template's workflows, and the
+   `notify-dependents.yml` and `pages.yml`, ADR-0045 and ADR-0219.
+2. Add the input, its check, and the look-up in the fetched feed with its
+   notice.
+3. Extend `ci.yml`'s step *engine-changes publishes a report and stops on
+   an error* (the `templates` job), which runs the workflow's own script
+   over stand-ins: a feed without `engine_sha`, and a bad value.
+4. Move the notice after Pages' deploy, and amend ADR-0045.
+5. Update both comments, and the book's and `docs/change-feed.md`'s lines
+   on hearing of engine changes.
+6. Run actionlint and zizmor over the template's workflows, and the
    template tests.
 
 ## Acceptance criteria
@@ -101,6 +139,9 @@ None.
 - [ ] `gh workflow run engine-changes.yml -f engine_sha=<sha>` is accepted by a game made from the template (the workflow's `on:` has the input; checked by the template test reading the YAML).
 - [ ] An `engine_sha` of anything but 7–40 hex digits fails the run naming the input.
 - [ ] With `engine_sha` empty, the run is the weekly run as before.
+- [ ] With a feed that ends before `engine_sha` and an open issue, the run is green, prints the notice, and updates the issue from the feed as it is: it doesn't close it (the `templates` job's step).
+- [ ] No line of the workflow passes `--to`.
+- [ ] `pages.yml`'s `notify` job needs `deploy`, runs after a failed build, and starts nobody from a branch other than `main`. ADR-0045 says so.
 - [ ] actionlint and zizmor pass on the changed workflow.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
@@ -110,7 +151,8 @@ None.
 
 - Unit: the template test reads the input from the YAML.
 - Integration: the `templates` job's made game passes actionlint and
-  zizmor with the new input.
+  zizmor with the new input, and its script step covers a feed without
+  the commit and a bad value.
 
 ## Completion notes
 

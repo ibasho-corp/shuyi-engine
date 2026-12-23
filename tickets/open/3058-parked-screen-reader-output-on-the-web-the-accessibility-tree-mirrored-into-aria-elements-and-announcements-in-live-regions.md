@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2322", "3035"]
+blocked_by: ["2322"]
 nick_input: none
 completed:
 ---
@@ -20,9 +20,8 @@ completed:
 
 2322 builds an `AccessTree` from the engine's views and hands an
 `AccessUpdate` (the tree when it changed, and the frame's
-announcements) to `Platform::access`. 3035 gives it to the desktop's
-screen readers through AccessKit, and turns their requests into UI
-actions. It left the web to this ticket.
+announcements) to `Platform::access`, and maps a reader's requests to the
+game's actions.
 
 AccessKit has no adapter for the browser. In a page, a screen reader
 reads the DOM, so the tree has to become elements there: each node an
@@ -57,6 +56,9 @@ Three facts about the page shape the design:
 Only platform backends touch the page (`AGENTS.md` rule 5): the tree is
 plain data until here. Keys stay the player's (rule 8): a screen
 reader's request becomes a UI action, never a key.
+
+Amended 2026-12-22 (audit): a click goes to the game as 2322's
+`AccessRequest`, so this ticket needs nothing of the desktop's adapter.
 
 ## Nick input
 
@@ -167,20 +169,15 @@ None.
     returns its length, and `shuyi_access_click_hi(i)` and
     `shuyi_access_click_lo(i)` give an id's two 32-bit halves.
 - **Requests to actions:** each frame the backend reads the clicks and
-  gives each one to the game the way 3035 gives AccessKit's requests
-  (its Completion notes name the path), through 3035's mapping. A click
-  on a node is a `Focus` on it, then a `Click`, so a click on a menu
-  item moves the cursor there and confirms it through
-  `UiAction::Confirm`. A click on a node the last tree doesn't hold is
-  dropped. If 3035 left the mapping in the winit backend's crate, first
-  move the part that doesn't touch AccessKit beside the tree in
-  `shuyi-ui`, with its tests, so both backends share one copy.
+  gives each one to the game as 2322's `AccessRequest::Click`, whose
+  mapping lives in `shuyi-ui`: it moves the cursor to the item and
+  confirms it through `UiAction::Confirm`. A click on a node the last tree
+  doesn't hold is dropped there.
 - **The tree from the first frame.** A browser doesn't tell a page
-  whether a screen reader runs. If 3035 builds the tree only once a
-  screen reader asks (AccessKit's activation), the web backend asks
-  from the first frame. Measure the frame time of Hello, Grid's options
-  screen in the web build with the tree and without it, and write both
-  in the Completion notes.
+  whether a screen reader runs. So `wants_access` is true on the web from
+  the first frame. Measure the frame time of Hello, Grid's options screen
+  in the web build with the tree and without it, and write both in the
+  Completion notes.
 - **The shell:** `access.js` joins `SHELL` (`crates/cli/src/web.rs`),
   and `index.html` loads it after the bundle and before the game's
   `load(...)`, as it loads `gamepad.js`. `crates/cli/web/README.md`
@@ -206,7 +203,7 @@ None.
   is at hand, and say in the Completion notes whether it was done, with
   which browsers.
 - **Docs:** a section "The web" in `docs/accessibility.md` (2322's
-  guide, beside the desktop's from 3035): what the page holds, why the
+  guide): what the page holds, why the
   focus stays on the canvas, what a click does, and which checks were
   done.
 - **What changes for the game:** nothing to write. Its web build gets
@@ -227,22 +224,19 @@ None.
 
 ## Implementation steps
 
-1. Read 2322's `access` module, `AccessUpdate` and guide; 3035's
-   adapter, its request mapping and its Completion notes;
-   `pads/web.rs`, `gamepad.js` and the `gamepad_js_*` tests in
+1. Read 2322's `access` module, `AccessUpdate`, `AccessRequest` and
+   guide; `pads/web.rs`, `gamepad.js` and the `gamepad_js_*` tests in
    `crates/cli/src/web.rs`. Check whether the web build still runs on
    macroquad's loader.
-2. If 3035's request mapping is in the winit backend's crate, move it
-   into `shuyi-ui`.
-3. Write `access.rs`: the role table, the attributes, `Mirror` and
+2. Write `access.rs`: the role table, the attributes, `Mirror` and
    `encode`, with their tests.
-4. Write `access/web.rs` and `access.js`, and wire `Platform::access`
+3. Write `access/web.rs` and `access.js`, and wire `Platform::access`
    and the clicks in `backend.rs`.
-5. Add `access.js` to `SHELL` and `index.html`, with their tests, and
+4. Add `access.js` to `SHELL` and `index.html`, with their tests, and
    update `crates/cli/web/README.md`.
-6. Build Hello, Grid for the web, do the browser pane check, and NVDA's
+5. Build Hello, Grid for the web, do the browser pane check, and NVDA's
    if a machine is at hand. Measure the frame times.
-7. Write the guide's section, and run the gates (the examples' web build
+6. Write the guide's section, and run the gates (the examples' web build
    among them).
 
 ## Acceptance criteria
@@ -277,7 +271,7 @@ None.
   polite and assertive, and the same one twice; `encode`'s escapes and
   ids; a click's two halves made into a `NodeId`, and a click on a node
   that's gone dropped.
-- Unit: a click as 3035's `Focus` then `Click`, giving
+- Unit: a click as 2322's `AccessRequest::Click`, giving
   `UiAction::Confirm` on a menu.
 - Integration (`crates/cli/src/web.rs`): `access.js`'s functions and
   `version` against `access/web.rs`; its place in `index.html`; `SHELL`

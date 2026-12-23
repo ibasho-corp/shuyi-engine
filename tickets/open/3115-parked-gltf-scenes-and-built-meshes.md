@@ -20,9 +20,9 @@ completed:
 
 3102 loads meshes, materials, skeletons and clips from glTF, and its
 **Out** leaves "glTF's node tree and scenes (a level with many placed
-meshes)", saying to write a ticket if 3108 needs one. 2753 and 3107
-build meshes privately, and no ticket gives a game a mesh builder or
-shape meshes. The Bevy coverage audit of 2026-11-28 (`docs/ROADMAP.md`,
+meshes)", saying to write a ticket if 3108 needs one. No ticket gives a
+game a mesh builder or shape meshes, and 3107 would write a private one for
+its terrain (one mesh per chunk of tiles). The Bevy coverage audit of 2026-11-28 (`docs/ROADMAP.md`,
 *Bevy's game coverage*) found the 3D games these leave out: levels made
 in Blender with spawn points and doors, voxel and procedurally built
 worlds, and 3D board games built from primitives. Bevy loads glTF
@@ -30,6 +30,10 @@ scenes with node extras (`crates/bevy_gltf/src/assets.rs`;
 `examples/gltf/load_gltf_extras.rs`), builds shape meshes
 (`crates/bevy_mesh/src/primitives/dim3/`; `examples/3d/3d_shapes.rs`,
 `generate_custom_mesh.rs`) and draws lines (`examples/3d/lines.rs`).
+
+Amended 2026-12-22 (audit): the split into two tickets is due at pickup, not
+past a line count, and the claim that the 3D labyrinth builds its own
+meshes is gone (it places glTF ones).
 
 ## Nick input
 
@@ -51,7 +55,7 @@ None.
   capsule, cone, torus, plane) building 3102's `Mesh` in Fx12 with
   normals and texels, equal on every target.
 - **A mesh builder:** push vertices, triangles and quads with per-vertex
-  colours, for voxel chunks and procedural levels; 2753 and 3107 use it.
+  colours, for voxel chunks, procedural levels and a skin's terrain.
 - **Lines:** `Line3 { points, colour, width }` items in the 3D view,
   painted by both painters.
 - A game rebuilds a mesh from its state in the view layer, never in the
@@ -64,15 +68,22 @@ None.
 
 **Estimated size:** about 1,500 lines (code 700, tests 550, docs 250).
 
-**Split:** past 1,000 lines, split off shapes, the builder and lines
-into a new ticket.
+**Split:** past 1,000 lines, split off shapes, the builder, lines and the
+view-layer rebuild into a new ticket. The estimate is past that already, so
+step 1 does it before any code: about 750 lines each. The new ticket waits
+on 3102 and 3103 alone, takes this one's three criteria on the sphere, the
+cube and `Line3`, and takes this one's place in the `blocked_by` of 3107
+and 3156, which need the builder and not the scenes.
 
 ## Implementation steps
 
-1. Read 3102's loader, 3103's view, 3105's static meshes and 1124.
+1. Read 3102's loader, 3103's view, 3105's static meshes and 1124. Write
+   the split's ticket (`write-ticket`), fix the edges it names, and cut
+   this ticket's title, scope and criteria to the scenes.
 2. Add the scene kind, its flattening and extras.
 3. Add collision nodes as the clause says.
-4. Write the shapes and the builder; then `Line3` in both painters.
+4. In the split's ticket: the shapes and the builder; then `Line3` in both
+   painters.
 5. Write the docs page: a level with doors from extras.
 
 ## Acceptance criteria

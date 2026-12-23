@@ -31,15 +31,19 @@ completed:
     `Explorer` per party and calls 2741's move functions for it;
   - 2742: `CrawlView::build(map, explorer, shape, things)`, whose
     `things` show other parties in seen cells;
-  - 2744: the automap's `Seen` (kept per character here, on the server);
+  - 2744: the automap's `Seen`, which stands beside the `Explorer`: delve
+    keeps one per character, calls `Seen::mark` for each party member
+    after a move, and `Seen::forget` for each floor the loop reshapes;
   - 2745: `Party`, `PartyConfig { max }`, `Sheet`, `SheetDef`;
   - 2747: `MakeRules`, the making of a character from choices and the
     seed;
-  - 2119 (parked) plans seeded level generators; delve's deep floors are
-    made by the example's own generator here, and 2119's completion may
-    later replace it (**Out** below).
+  - `shuyi-procgen`: 2119 adds rooms with corridors on a grid of cells,
+    which the deep floors are made from (the clause in the Scope).
 - Its nearest relatives are `examples/snake` and `examples/trails`
   (their layout, tests, `shuyi.ron`, goldens).
+
+Amended 2026-12-22 (audit): the deep floors use 2119's rooms where they
+are there, since 2119 is no longer parked.
 
 ## Nick input
 
@@ -85,12 +89,14 @@ alike) and `window` (the screens, 3605) as trails' `room` and `window`.
     turns. Nothing of a cell the party can't see, of another party's
     numbers, or of a chest's contents;
   - **the loop:** every `cycle_steps`, the deep floors (2 to N) are made
-    again from a seed drawn from the world's `SimRng`, by the example's
-    own generator (`src/world/floors.rs`: rooms and corridors on 2741's
-    cells and edges, stairs placed, every cell reachable: a property
-    test); a party on a reshaping floor moves to the new floor's stairs
-    up; the automaps of reshaped floors are cleared. The fixed floor
-    never changes;
+    again from a seed drawn from the world's `SimRng`
+    (`src/world/floors.rs`): a grid of open and solid cells with rooms
+    and corridors, turned into a `CrawlMap` floor (an edge between an
+    open and a solid cell is a wall), then doors, and stairs in the
+    rooms. Every open cell of the finished floor is reachable from its
+    stairs up, doors included (a property test). A party on a reshaping
+    floor moves to the new floor's stairs up; the automaps of reshaped
+    floors are cleared. The fixed floor never changes;
   - **events** with their audiences: a party member's steps to the
     party; someone entering or leaving the town to those in it; the
     cycle's turning to all.
@@ -104,19 +110,23 @@ alike) and `window` (the screens, 3605) as trails' `room` and `window`.
   and six, the loop; goldens (`tests/golden/delve.ron`: 1,000 steps with
   20 bot characters; CI's `determinism` job on wasm32); a long run
   (`long/`, as trails').
+- **Either order with 2119:** if 2119 is done, delve turns on the
+  `shuyi-procgen` module and `floors.rs` calls its `rooms`, whose open
+  cells are one region already (`repair` only if delve changes the cells
+  after); if not, `floors.rs` makes the rooms and corridors itself, and
+  2119 replaces that part with its `rooms`.
 
 **Out (do not do):**
 - Battles, encounters, monsters, items, gold earned, death, the town's
   services (3604).
 - Screens and pictures (3605, 3602).
 - The server binary (3606), chat (3606 wires 2635 in).
-- Replacing the generator with 2119's (parked; **Out**: if 2119 is ever
-  done, its session may move delve onto it).
 
 **Estimated size:** about 1,500 lines (code 800, tests 550, data 150).
+With 2119 done, about 200 to 300 fewer (an estimate).
 
-**Split:** past 1,000 lines, split off the loop (the deep floors'
-generator, reshaping and its tests: `floors.rs`) into a new ticket that
+**Split:** past 1,000 lines, split off the loop (making the deep floors,
+reshaping and its tests: `floors.rs`) into a new ticket that
 3604 then also waits for; until then delve has the fixed floor only.
 
 ## Implementation steps
@@ -127,7 +137,7 @@ generator, reshaping and its tests: `floors.rs`) into a new ticket that
 3. Places, characters and the hall.
 4. Parties.
 5. Moving and seeing; the `View` and its patch.
-6. The loop and the generator.
+6. The loop and `floors.rs`, on 2119's `rooms` if it is done.
 7. `Offline` with bots; goldens, long run, README.
 
 ## Acceptance criteria
@@ -140,9 +150,9 @@ generator, reshaping and its tests: `floors.rs`) into a new ticket that
       refused `NotLeader`.
 - [ ] A player's view bytes hold nothing of a cell out of sight nor of
       another party's sheets (a test reads them).
-- [ ] After `cycle_steps`, floors 2 and deeper differ, every cell of
-      each is reachable, a party on one stands on its stairs up, and the
-      fixed floor is byte-for-byte the same.
+- [ ] After `cycle_steps`, floors 2 and deeper differ, every open cell
+      of each is reachable, a party on one stands on its stairs up, and
+      the fixed floor is byte-for-byte the same.
 - [ ] A departed member's character is out of the world and comes back
       on their return, in town if their party left.
 - [ ] `Offline` with 20 bots plays 1,000 steps to the golden hash, on
@@ -158,7 +168,8 @@ generator, reshaping and its tests: `floors.rs`) into a new ticket that
 
 - Unit: `src/world/tests.rs`, `src/world/floors/tests.rs`.
 - Property (proptest): random commands from 30 players over 500 steps
-  never panic; every generated floor is fully reachable.
+  never panic; every open cell of a finished floor, doors placed, is
+  reachable.
 - Golden and long run as above.
 
 ## Completion notes

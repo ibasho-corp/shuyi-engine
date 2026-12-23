@@ -86,8 +86,8 @@ None.
      and the public API (job `api`, ADR-0038). An invariant that nothing
      checks says "nothing yet".
   5. **Read these ADRs first.** About 10 to 15 ADRs that govern today,
-     each with one line on what it holds. Start from those the *What each
-     task reads* rows name already (0002, 0003, 0005, 0006, 0007, 0008,
+     each with one line on what it holds. Start from those the *Where to
+     start* rows name already (0002, 0003, 0005, 0006, 0007, 0008,
      0009, 0019, 0022, 0025, 0032, 0038, 0039, 0060). Name the superseded
      ones a reader may meet by mistake.
 - A generator and a check for part 1, in `crates/xtask/src/layers.rs`:
@@ -101,9 +101,8 @@ None.
   change that adds a crate, changes the frame's or a command's path, or
   adds or removes a check of an invariant". `cargo xtask check-docs` fails
   without it.
-- `architecture.md` added to the *Read first* cell of the `20xx`, `21xx`,
-  `23xx`, `30xx`, `32xx`, `33xx` and `35xx` rows of *What each task
-  reads*.
+- `architecture.md` added to the *Read first* cell of each row of *Where
+  to start* that covers block 20, 21, 23, 30, 32, 33 or 35.
 - About 300 lines of Markdown at most, so a session can read it whole.
 
 **Out (do not do):**
@@ -191,8 +190,9 @@ numbers.
 - [ ] Each row of the invariants table names a check that exists in
       `crates/xtask/src/gates.rs` or `.github/workflows/ci.yml`, or says
       "nothing yet".
-- [ ] The docs map has the page's row, and the seven *Read first* cells
-      link it. `cargo xtask check-docs` and `cargo xtask check-links` pass.
+- [ ] The docs map has the page's row, and each of those rows of *Where
+      to start* links it. `cargo xtask check-docs` and `cargo xtask
+      check-links` pass.
 - [ ] The completion notes have a `Book:` line saying why not (the
       page is for engine developers, not for people making games).
 - [ ] All gates in the `run-gates` skill pass.

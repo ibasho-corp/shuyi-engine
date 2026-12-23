@@ -52,6 +52,9 @@ resolves to 2750's `AbilityId` when the def is built, and `Use` casts
 it through 2750's `cast`; if not, `Use` returns an event with the
 ability's name, and 2750 wires it.
 
+Amended 2026-12-22 (audit): items and inventories are 2142's `Stack` and
+`Container` with this module's extra fields, not types of their own.
+
 **Who uses it** (ADR-0033 §17's bar for engine work): every RPG with gear: crawlers, top-down RPGs, roguelikes (unknown potions and scrolls), action RPGs (ADR-0034, which adds rolled modifiers), survival games' inventories.
 
 ## Nick input
@@ -64,22 +67,22 @@ None.
 - **`items.ron`**, asset kind `ItemDefs`, format `items-ron`:
   - `slots`: the game's slot names (for example the game's hands, head,
     body), each with how many of it a member has;
-  - `kinds`: each with an id, a name (text key), an unknown name (text
+  - `kinds`: each holds 2142's item-kind entry as a named field
+    `item: (...)`, not flattened, for its name, stack size (1 for
+    gear), weight and tags. Beside it: an id, an unknown name (text
     key; none means always known), a slot or none, `two_slots` (a list
-    of slots it fills at once), a stack size (1 for gear), tags,
-    `needs` (stat at least a value, a tag the member has, or any of
-    several tags), `cursed: bool`, a price, and `uses` (a count, or
-    none) and the ability it casts when used (an `AbilityId` 2750
-    resolves; a name here);
+    of slots it fills at once), `needs` (stat at least a value, a tag
+    the member has, or any of several tags), `cursed: bool`, a price,
+    and `uses` (a count, or none) and the ability it casts when used
+    (an `AbilityId` 2750 resolves; a name here);
   - names resolve to ids when built; fuzz-style test and golden row.
-- **`Item`** in `shuyi_rpg::item`: `{ kind: ItemKindId, count: u16,
-  known: bool, uses_left: Option<u16>, rolled: Vec<(ModId, i32)> }`.
-  `rolled` stays empty here; ADR-0034's loot (2758) fills it. Make the
-  struct one that can grow (2013's rule, `#[non_exhaustive]` and a
-  constructor).
-- **Inventories**: `Inventory { items, limit }` per member or one shared
-  (as `party.ron` says), with stacking by kind (and by `rolled`, which
-  must be equal to stack).
+- **`Item`** is `shuyi_core::items::Stack<ItemExtra>`, where
+  `ItemExtra` (`#[non_exhaustive]`, with a constructor, 2013's rule)
+  holds `known`, `uses_left` and `rolled`. `rolled` stays empty here;
+  ADR-0034's loot (2758) fills it.
+- **Inventories**: an inventory is a `Container<ItemExtra>`, per member
+  or shared as `party.ron` says. Stacks merge by kind, and only when
+  their `ItemExtra` is equal (2142's rule).
 - **Equipment**: `Equipment` per member, by slot. `equip` checks the
   slot, `needs` against the member's sheet and tags, and takes the
   displaced item back to the inventory (refused if it is full). An

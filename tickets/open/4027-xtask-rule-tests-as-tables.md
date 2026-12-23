@@ -49,6 +49,9 @@ None.
   example stays.
 - The PR body maps each old test name to its row.
 - **Behaviour:** none. Only tests change.
+- **Either order with 4298:** if 4298 is done, its table of
+  `contract/compat` cases stays and takes the older tests in as rows; if
+  not, nothing to do (4298 adds rows to this ticket's table).
 
 **Out (do not do):**
 - Changing a check's code or messages.

@@ -21,7 +21,8 @@ completed:
 - This ticket adds what makes it an RPG, as the design says, on the
   engine's `shuyi-rpg`:
   - 2748 and 2797: `BattleRules` with `ChoosingMode::Together`,
-    `choose_steps`, `MemberControl::Player`, `tick`, `join` and `leave`;
+    `choose_steps`, `MemberControl::Player`, and the commands `Advance`,
+    `Join` and `Leave`;
   - 2746: `Item`, `Inventory`, `Equipment`, unknown names, identifying,
     curses;
   - 2750: abilities with costs by charges or a pool, learned by level;
@@ -54,10 +55,10 @@ None.
   respawn timer (`world.ron`).
 - **Battles:** a party's battle is a `BattleRules` in delve's state,
   keyed by the party; each member's `MemberControl::Player(id)`; the world's
-  `step` calls the battle's `tick`; commands `Battle(Pick)` from a
+  `step` sends the battle `Advance { steps: 1 }`; commands `Battle(Pick)` from a
   member's player; the battle's events go to the party (2631's
   `Audience::Some`), and a "fighting" mark on the cell to others who see
-  it. A member whose player departs mid-battle `leave`s it (defends);
+  it. A member whose player departs mid-battle gets a `Leave` (defends);
   the party can't move until the battle ends.
 - **After a battle:** `Won` shares experience and rolls drops (2751) into
   a chest in the cell; opening it is the design's (a trap or not, the

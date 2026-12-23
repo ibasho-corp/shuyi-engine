@@ -74,8 +74,9 @@ None.
   or a type its file is read into (a glob per file or folder, kept
   short where a folder is all formats). A test fails when one is
   missing:
-  - **the registry's built-in kinds:** for every kind and format
-    `Formats::standard()` registers with every feature of
+  - **the registry's built-in kinds:** for every kind and format of the
+    registry that holds every standard format (`Formats::full()` if it
+    exists, else `Formats::standard()`), with every feature of
     `shuyi-assets` on, the file of the format's type and the file of its
     kind's type (`std::any::type_name`, its module path read as a file
     under `crates/assets/src`, `x.rs` or `x/mod.rs`) is matched by each
@@ -115,10 +116,10 @@ None.
     why one mark per rule and a reason.
 - **A change to the template's base reaches the project.**
   `site/tutorial/**` leaves `template-book`'s homes.
-  **Either order with 2850:** if 2850 is done, its check (step 1 equal
-  to the game `shuyi new` makes) is the rule for the project: add no
-  rule, check that step 1's import is the template's, and name 2850's
-  check in the docs map's row; if not, add a rule `template-tutorial`
+  **Either order with 2850:** if 2850 is done, step 1 is made from the
+  template and `cargo xtask tutorial-steps --check` is the rule for the
+  project: add no rule, and name that check in the docs map's row; if
+  not, add a rule `template-tutorial`
   (triggers `templates/shuyi-default/base/**`, home
   `site/tutorial/01-new/**`, mark `Book (tutorial):`), and change step
   1's import to `use shuyi::core::prelude::Made;`, carried to steps

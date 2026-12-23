@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["3105", "3106"]
+blocked_by: ["3105", "3106", "2320"]
 nick_input: none
 completed:
 ---
@@ -32,6 +32,9 @@ mesh picking and camera controllers
 `crates/bevy_picking`, `crates/bevy_camera_controller/src/`;
 `examples/3d/3d_viewport_to_world.rs`, `mesh_ray_cast.rs`,
 `examples/camera/pan_orbit_camera_*.rs`, `free_camera_controller.rs`).
+
+Amended 2026-12-22 (audit): the free-fly camera lives in 2320's debug view,
+so 2320 comes first.
 
 ## Nick input
 
@@ -62,7 +65,7 @@ None.
 **Estimated size:** about 1,200 lines (code 550, tests 450, docs 200).
 
 **Split:** past 1,000 lines, split off the rigs (third and fourth
-bullets) into a new ticket.
+bullets) into a new ticket, which takes the `blocked_by` on 2320.
 
 ## Implementation steps
 

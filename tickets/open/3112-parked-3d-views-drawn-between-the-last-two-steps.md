@@ -70,6 +70,9 @@ first-person player sees most. So rotations are blended too: a
 normalized blend (`nlerp`) of 3101's quaternions, for transforms that
 are pure rotations.
 
+Amended 2026-12-22 (audit): a view's water time (3153) is blended with the
+rest.
+
 ## Nick input
 
 None.
@@ -117,6 +120,9 @@ None.
   billboards, panics in a debug build and draws at `now` in a release
   build. Keys are matched through a sorted list of `prev`'s keys, with
   no hashing, so it builds without `std`.
+- **Either order with 3153:** if 3153 is done, `blend` also blends the
+  view's water time between the last two steps, so a smoothed boat and its
+  water agree; if not, nothing to do (3153 adds it).
 - **A transform's blend:**
   - the position: `Overstep::lerp` per axis, in `Fx12`;
   - the rotation: equal `rot`s are copied as they are, and overstep 0
