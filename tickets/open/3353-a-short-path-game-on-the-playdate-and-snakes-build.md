@@ -55,12 +55,10 @@ both crates for `thumbv7em`), `BasicGame::new` takes any `Layer`,
   conversion the device does. No game on `BasicTools` has a bench
   scenario today.
 
-**Either order with 3390:** if 3390 is done, `BasicGame::start`
-(`crates/platform/src/basic.rs:456`) already uses `Start::in_steps`, with a
-wait for the streamed pack and then the whole load as one step: split that
-step into a file a step and keep the wait before it; if not, this ticket
-moves it to `Start::in_steps`, and 3390 puts its wait before the first
-file.
+**From 3390 (done):** `BasicGame::start` uses `Start::in_steps`, with a
+wait for the streamed pack (`Arrivals::whole`) and then the whole load as
+one step (`once_arrived`, `crates/platform/src/basic.rs`): split that step
+into a file a step and keep the wait before it.
 
 Amended 2026-12-22 (audit): the scope starts from what already builds
 without `std`, bakes pictures one-bit, shares one one-bit look with Hello,

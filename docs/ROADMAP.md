@@ -42,11 +42,10 @@ Nick's Chapter 1 playtest (game ticket 0804):
 ## Phase 2: the MVP, parity with the game
 
 <!-- Left before the release: written on main by the adr-index bot (cargo xtask roadmap) from tickets/; no PR edits it. -->
-*5 tickets are left before the first release (2005).*
+*4 tickets are left before the first release (2005).*
 
 | Ticket | What | Ready |
 | --- | --- | --- |
-| 3390 | A short-path game's web release waits for its streamed pack before it loads, instead of failing for good when the pack is late | ready |
 | 3857 | A key written twice in a RON map is an error at its second place in every data file, not a value silently lost | ready |
 | 4247 | Every published crate builds from its own package, and CI proves it | ready |
 | 4249 | A game on an engine from crates.io: new names the released version, and modules and add work without a checkout | ready |
@@ -1653,7 +1652,7 @@ already. In each table the tickets the audit valued most come first.
 
 | Ticket | What |
 | ------ | ---- |
-| 3390 | A short-path game's web release waits for its streamed pack before it loads, instead of failing for good when the pack is late |
+| 3390 (done) | A short-path game's web release waits for its streamed pack before it loads, instead of failing for good when the pack is late |
 | 3391 | After a panic on the web nothing calls into the dead program again: the crash report kept is the game's own, and the music stops |
 | 3392 | The Playdate loads a game's sounds a slice a callback, as it loads the game, and its run report counts them |
 | 3393 | The Playdate export reads sounds with shuyi-sound, so a short Ogg file ends where it says and an 8- or 24-bit WAV exports |

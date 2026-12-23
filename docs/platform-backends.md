@@ -187,7 +187,9 @@ presents the game
 ([ADR-0097](adr/0097-a-load-in-steps-a-slice-a-frame-from-the-platform-and-the-one-shot-load-kept-beside-it.md)).
 A step that waits for the platform (`Progress::Wait`, a file not arrived)
 ends its frame's steps whatever the slice, and the next frame calls it
-again; between those frames is where a backend hands the load what arrived
+again; between those frames is where a backend hands the load what arrived.
+`Arrivals` is that wait for files, a count for the card with it; a game on
+the short path (`BasicGame`) uses it for its whole pack
 ([ADR-0128](adr/0128-asset-memory-bytes-handed-out-a-pack-read-file-by-file-folders-as-groups.md)
 §4).
 A failed load presents its errors until the player quits.

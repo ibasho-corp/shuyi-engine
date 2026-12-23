@@ -21,6 +21,9 @@ use crate::harness::{FRAME_DT, Harness};
 use crate::headless::{HeadlessPlatform, Presented};
 use crate::platform::Millis;
 
+/// Its pack arriving in parts, as a web page streams it.
+mod streamed;
+
 include!("../../../ui/src/basic/template_files.rs");
 
 /// Its files, with the dialogue preview's words in its language file.
