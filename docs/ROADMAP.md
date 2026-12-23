@@ -42,7 +42,7 @@ Nick's Chapter 1 playtest (game ticket 0804):
 ## Phase 2: the MVP, parity with the game
 
 <!-- Left before the release: written on main by the adr-index bot (cargo xtask roadmap) from tickets/; no PR edits it. -->
-*6 tickets are left before the first release (2005).*
+*5 tickets are left before the first release (2005).*
 
 | Ticket | What | Ready |
 | --- | --- | --- |
@@ -50,7 +50,6 @@ Nick's Chapter 1 playtest (game ticket 0804):
 | 3857 | A key written twice in a RON map is an error at its second place in every data file, not a value silently lost | ready |
 | 4247 | Every published crate builds from its own package, and CI proves it | ready |
 | 4249 | A game on an engine from crates.io: new names the released version, and modules and add work without a checkout | ready |
-| 4322 | Every script run ends: what a closure does counts against the operation limit, and a script can't sleep | ready |
 | 4514 | `shuyi changes` works for a game on a released engine: the change feed learns a release's tag after the fact, and refuses a build older than its newest entry | ready |
 <!-- End of the list. -->
 
@@ -1532,7 +1531,7 @@ already. In each table the tickets the audit valued most come first.
 
 | Ticket | What |
 | ------ | ---- |
-| 4322 | Every script run ends: what a closure does counts against the operation limit, and a script can't sleep |
+| 4322 (done) | Every script run ends: what a closure does counts against the operation limit, and a script can't sleep |
 | 4323 | The level solver takes a bound on the moves left, so a puzzle's far win is found in fewer states and a lost position is dropped |
 | 4324 | A pilot that keeps an action held presses it once, so a playtest never plays input no player could give |
 | 4325 | The turn planner's beam holds each position once, not once for every order of the same commands |
@@ -1671,6 +1670,7 @@ already. In each table the tickets the audit valued most come first.
 | 4805 | A changed icon, name or publisher always reaches the exported Windows program, and an unchanged icon is never called out of date |
 | 4806 | shuyi-cli's export has one way to list a build's crates, one zip reader and one walk for the features it refuses |
 | 4807 | The Playdate's system menu follows the language the player picks |
+| 4808 | An exported desktop game can start without a window: it loads its pack, plays some frames, writes a report and exits |
 
 **Online play:**
 

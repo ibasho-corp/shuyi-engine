@@ -25,10 +25,11 @@ use shuyi_ui::frame::ConsoleSpec;
 use shuyi_ui::frame::console::ScaleMode;
 use shuyi_ui::module::{Module, ModuleError};
 use shuyi_ui::settings::{Background, GameSettings};
-use shuyi_ui::{Ctx, Game, GameHooks, Screen};
+use shuyi_ui::{Ctx, Game, GameData, GameHooks, Screen};
 
-use crate::app::{Card, CrashRecord, Start, SystemHook};
+use crate::app::{Card, CrashRecord, Progress, Start, SystemHook};
 use crate::app_info::AppInfo;
+use crate::arrivals::Arrivals;
 use crate::platform::Look;
 
 /// The screen a game on the short path starts on, made on its context.
@@ -148,6 +149,25 @@ pub struct BasicGame<A: ActionSet, T: Debug + 'static = ()> {
 /// What a game on the short path is painted with: its font and pictures.
 fn look<A: ActionSet, T: Debug + 'static>(data: &BasicData<A, T>) -> Look<'_> {
     Look::new(&data.font, &data.images)
+}
+
+/// The steps of a load of the files in `bundle`: they wait until every one
+/// has arrived ([`Arrivals::whole`]), the card counting them, then `load`
+/// runs whole, in one step. Where nothing arrives in time that step is the
+/// first, and gives no count.
+fn once_arrived<G: GameData>(
+    bundle: Bundle,
+    load: impl FnOnce() -> Result<Game<G>, String>,
+) -> impl FnMut() -> Progress<G> {
+    let mut arrivals = Arrivals::whole(&bundle);
+    let mut load = Some(load);
+    move || {
+        if let Some(wait) = arrivals.poll(&bundle) {
+            return wait;
+        }
+        let past = || Err("the game's load ran past its end".to_owned());
+        Progress::done(load.take().map_or_else(past, |load| load()))
+    }
 }
 
 impl<A: ActionSet> BasicGame<A> {
@@ -444,7 +464,10 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     }
 
     /// How a backend starts it: a card with its name, then its context on
-    /// the platform and its first screen. A file that doesn't load, or a
+    /// the platform and its first screen. Where its files arrive in time (a
+    /// release build for the web, whose page streams the pack), the card
+    /// stays until all of them have, a bar counting its folders and root
+    /// files ([`Arrivals::whole`]). A file that doesn't load, or a
     /// module that can't be installed, is the load's error, which the
     /// platform shows in place of the game. A session record of it carries
     /// its [`made`](Self::made), and each frame's hash the state hash of its
@@ -462,9 +485,12 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
             self.on_system,
             self.pause_over,
         );
-        let mut start = Start::new(Card::text(self.app.name), look::<A, T>, move |setup| {
-            let ctx = self.ctx()?;
-            self.game(setup.ctx(ctx)).map_err(|e| e.to_string())
+        let card = Card::text(self.app.name);
+        let mut start = Start::in_steps(card, look::<A, T>, move |setup| {
+            once_arrived(self.bundle(), move || {
+                let ctx = self.ctx()?;
+                self.game(setup.ctx(ctx)).map_err(|e| e.to_string())
+            })
         })
         .made(made)
         .state_hash(Game::state_hash);
@@ -500,7 +526,8 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
 
     /// How a backend starts its dialogue preview
     /// ([`preview_game`](Self::preview_game)) over `folder`, as
-    /// [`start`](Self::start) starts the game: its card, then the preview.
+    /// [`start`](Self::start) starts the game: its card, until its files
+    /// have arrived, then the preview.
     /// A folder that couldn't be read (its `Err`, what went wrong), a file
     /// of the game's that doesn't load, or a module that can't be
     /// installed, is the load's error, which the platform shows in place of
@@ -516,11 +543,14 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     ) -> Start<BasicData<A, T>> {
         let made = self.made();
         let scale = self.scale_mode();
-        let start = Start::new(Card::text(self.app.name), look::<A, T>, move |setup| {
-            let folder = folder?;
-            let ctx = self.ctx()?;
-            self.preview_game(setup.ctx(ctx), folder, preview)
-                .map_err(|e| e.to_string())
+        let card = Card::text(self.app.name);
+        let start = Start::in_steps(card, look::<A, T>, move |setup| {
+            once_arrived(self.bundle(), move || {
+                let folder = folder?;
+                let ctx = self.ctx()?;
+                self.preview_game(setup.ctx(ctx), folder, preview)
+                    .map_err(|e| e.to_string())
+            })
         })
         .made(made)
         .scale(scale)

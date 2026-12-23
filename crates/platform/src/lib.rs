@@ -12,6 +12,8 @@
 //! - [`App`] ([`app`]): the game's screens and input state ([`shuyi_ui::Game`]), its
 //!   fixed simulation steps ([`tick`]), suspend and resume, and the
 //!   loading phase ([`Start`], [`Card`]);
+//! - [`Arrivals`] ([`arrivals`]): a load's wait for files that arrive in
+//!   time (a pack the page streams);
 //! - [`BasicGame`] ([`basic`]): a game on the short path, described once
 //!   for its binary, its tools and its tests, and the [`prelude`] such a
 //!   game names;
@@ -59,6 +61,7 @@ mod alloc_prelude {
 
 pub mod app;
 pub mod app_info;
+pub mod arrivals;
 pub mod audio;
 pub mod basic;
 #[cfg(feature = "capture")]
@@ -84,6 +87,7 @@ pub use app::{
     Progress, Setup, Start, SystemHook,
 };
 pub use app_info::{AppInfo, WindowIcon};
+pub use arrivals::Arrivals;
 pub use audio::{Audio, AudioFrame, Silent, SoundRequest};
 pub use basic::BasicGame;
 pub use dropped::DroppedFile;

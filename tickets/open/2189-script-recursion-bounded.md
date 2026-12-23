@@ -103,8 +103,8 @@ None.
    fields' docs.
 4. Reproduce the overflow of `==` and of `to_string` on a list nested
    1,000 deep, on a 1 MB thread in debug, and note the depth it takes.
-   Then list every function of the four registered packages
-   (`Runtime::new`, `lib.rs:99-102`) that reaches `call_native_fn_raw`,
+   Then list every function of the six registered packages
+   (`packages()`, `lib.rs`, from 4322) that reaches `call_native_fn_raw`,
    and register ours for those that recurse, with
    `Engine::register_fn`: a function on the engine is found before a
    package's. Check that `contains`, `index_of` and backtick strings reach

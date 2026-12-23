@@ -22,6 +22,9 @@
     land: (
         to: PullRequest,
     ),
+    // `land`'s push runs the pre-push hook (`gates --fast`): 20 s idle, and
+    // over the default limit of 60 on a busy machine (ticket 4088).
+    deadlines: (network_git_secs: 300),
     context: Some((
         // The ticket as Shuyi Crew's item (ticket 4046).
         item: Some("cargo xtask-process tickets show {id} --json"),
