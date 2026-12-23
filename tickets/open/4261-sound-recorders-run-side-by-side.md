@@ -18,7 +18,8 @@ completed:
 
 From the audit of 2026-12-22, where three auditors found it. This is a part
 of 4222 (*Parallel and sharded legs*) made a ticket of its own. 4222 waits
-for an ADR and for Nick's answer on the speed checks. This part needs
+for an ADR (the speed checks stay on
+pull requests, `D-2026-12-22.1`). This part needs
 neither, weakens no check, and stays in the shape 4222 aims at.
 
 In `.github/workflows/sound-parity.yml` the job `sound-parity` has `needs:
