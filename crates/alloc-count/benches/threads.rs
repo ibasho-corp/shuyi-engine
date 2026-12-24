@@ -148,6 +148,10 @@ unsafe impl<const COUNT: bool, const PEAK: bool, const TAGS: bool> GlobalAlloc
     }
 
     unsafe fn dealloc(&self, block: *mut u8, layout: Layout) {
+        // Never `alloc`'s, with no header in front of it (as the counter's).
+        if block.is_null() {
+            return;
+        }
         // SAFETY: `block` is `alloc`'s, with its header in front of it.
         let tag = unsafe {
             let tag = block.sub(2).cast::<u16>().read_unaligned();
@@ -162,6 +166,9 @@ unsafe impl<const COUNT: bool, const PEAK: bool, const TAGS: bool> GlobalAlloc
     }
 
     unsafe fn realloc(&self, block: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+        if block.is_null() {
+            return block;
+        }
         // SAFETY: as `dealloc`'s, and the new size is small.
         let (old_tag, base) = unsafe {
             let old_tag = block.sub(2).cast::<u16>().read_unaligned();
