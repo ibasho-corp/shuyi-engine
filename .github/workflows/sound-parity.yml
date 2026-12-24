@@ -65,8 +65,14 @@ jobs:
         run: |
           sudo apt-get -o Acquire::Retries=20 update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
           sudo apt-get -o Acquire::Retries=20 install -y --no-install-recommends vorbis-tools
-      - name: The gates' own tests
-        run: cargo test -p xtask --locked sound_parity
+      # The judge is the light build (ADR-0236), optimized: it reads every recording.
+      - name: The gates' own tests, and the judge
+        run: |
+          bash tools/sound-parity/side-by-side.sh \
+            "cargo test -p xtask --locked sound_parity" \
+            "CARGO_PROFILE_DEV_OPT_LEVEL=2 cargo build --bin xtask --no-default-features --target-dir target/process --locked"
+          mkdir -p target/sound-parity
+          cp target/process/debug/xtask target/sound-parity/xtask
       - name: The web sound ring's indices
         run: node tools/sound-parity/ring_test.js
       - name: The sound core, without std and for the web
@@ -98,13 +104,6 @@ jobs:
         run: |
           cargo xtask sound-parity corpus --out target/sound-parity --oracle
           cargo xtask sound-parity cells --dir target/sound-parity --revision "$REVISION"
-      # The light build (ADR-0236), optimized: it reads every recording.
-      - name: The judge
-        env:
-          CARGO_PROFILE_DEV_OPT_LEVEL: 2
-        run: |
-          cargo build --bin xtask --no-default-features --target-dir target/process --locked
-          cp target/process/debug/xtask target/sound-parity/xtask
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sound-parity-core${{ inputs.suffix }}
