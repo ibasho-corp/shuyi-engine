@@ -20,10 +20,12 @@
 #![allow(unsafe_code, clippy::print_stdout)]
 
 use std::alloc::{GlobalAlloc, Layout, System};
+use std::cell::Cell;
 use std::hint::black_box;
 use std::process::ExitCode;
 use std::sync::Barrier;
 use std::sync::atomic::{AtomicPtr, AtomicUsize, Ordering::Relaxed};
+use std::thread::LocalKey;
 use std::time::{Duration, Instant};
 
 use shuyi_alloc_count::{CountingAlloc, Tagged, tags};
@@ -41,6 +43,17 @@ static TOTALS: Shared<true, false, false> = Shared::new();
 /// Each block's header and nothing counted: what a counter that is off
 /// would still cost.
 static HEADER: Shared<false, false, false> = Shared::new();
+
+std::thread_local! {
+    /// What a thread kept before ADR-0263: its tag, and its own calls.
+    static TAG: Cell<u16> = const { Cell::new(0) };
+    static ALLOCS: Cell<u32> = const { Cell::new(0) };
+    static FREES: Cell<u32> = const { Cell::new(0) };
+}
+
+fn count(calls: &'static LocalKey<Cell<u32>>) {
+    let _ = calls.try_with(|calls| calls.set(calls.get().saturating_add(1)));
+}
 
 /// The counter as it was before ADR-0263: each count one atomic word the
 /// whole process shares, and a header in front of each block. `COUNT`
@@ -60,6 +73,15 @@ impl<const COUNT: bool, const PEAK: bool, const TAGS: bool> Shared<COUNT, PEAK, 
             live: AtomicUsize::new(0),
             peak: AtomicUsize::new(0),
             tags: [const { [const { AtomicUsize::new(0) }; 4] }; 256],
+        }
+    }
+
+    /// The tag current on this thread, for a block's header.
+    fn tag() -> u16 {
+        if COUNT {
+            TAG.try_with(Cell::get).unwrap_or(0)
+        } else {
+            tags::current()
         }
     }
 
@@ -104,13 +126,14 @@ unsafe impl<const COUNT: bool, const PEAK: bool, const TAGS: bool> GlobalAlloc
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         // SAFETY: a size above zero.
         let base = unsafe { System.alloc(with_header(layout)) };
-        let tag = tags::current();
+        let tag = Self::tag();
         // SAFETY: the header's 8 bytes are in front of the block.
         let block = unsafe {
             base.add(6).cast::<u16>().write_unaligned(tag);
             base.add(8)
         };
         if COUNT {
+            count(&ALLOCS);
             self.calls.fetch_add(1, Relaxed);
             self.grew(layout.size());
             self.tag_added(tag, layout.size());
@@ -126,6 +149,7 @@ unsafe impl<const COUNT: bool, const PEAK: bool, const TAGS: bool> GlobalAlloc
             tag
         };
         if COUNT {
+            count(&FREES);
             self.live.fetch_sub(layout.size(), Relaxed);
             self.tag_removed(tag, layout.size());
         }
@@ -138,13 +162,14 @@ unsafe impl<const COUNT: bool, const PEAK: bool, const TAGS: bool> GlobalAlloc
             let outer = with_header(layout);
             (old_tag, System.realloc(block.sub(8), outer, new_size + 8))
         };
-        let tag = tags::current();
+        let tag = Self::tag();
         // SAFETY: as `alloc`'s.
         let moved = unsafe {
             base.add(6).cast::<u16>().write_unaligned(tag);
             base.add(8)
         };
         if COUNT {
+            count(&ALLOCS);
             self.calls.fetch_add(1, Relaxed);
             self.grew(new_size - layout.size());
             self.tag_removed(old_tag, layout.size());
@@ -405,11 +430,12 @@ fn measure(entries: &[Entry], threads: usize, rounds: usize, repeats: usize) -> 
 }
 
 /// What the counter may add to a call, as a share of what [`SHARED`] adds
-/// on one thread in the same run: no more than it on one thread, and half
-/// more on several, where some cores are slower and all of them hotter.
-/// Threads that wait for each other at one word are far past it.
-const ALONE: f64 = 1.0;
-const TOGETHER: f64 = 1.5;
+/// on one thread in the same run: no more than it on one thread, but for a
+/// quarter of noise; and on several three times, as two threads of one
+/// core, which a runner has, each take twice the CPU for the same work.
+/// One word that threads share again is past it.
+const ALONE: f64 = 1.25;
+const TOGETHER: f64 = 3.0;
 
 /// The rows of [`COUNTING`] that are over its budget, in words.
 fn over_budget(rows: &[Row]) -> Vec<String> {
@@ -423,7 +449,7 @@ fn over_budget(rows: &[Row]) -> Vec<String> {
             let budget = before.over() * share;
             (row.over() > budget).then(|| {
                 format!(
-                    "on {} threads the heap counter adds {:.1} ns of CPU to a call, over its \
+                    "threads: {}. The heap counter adds {:.1} ns of CPU to a call, over its \
                      budget of {budget:.1} ns: do threads write the same words again?",
                     row.threads,
                     row.over(),

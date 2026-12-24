@@ -183,14 +183,17 @@ impl Level {
             return;
         }
         let live = part.live.get().wrapping_add(more);
-        let high = signed(part.high.get()).max(signed(live));
+        let high = part.high.get();
+        let rose = signed(live) > signed(high);
         if signed(live).unsigned_abs() < STEP {
             part.live.set(live);
-            part.high.set(high.cast_unsigned());
+            if rose {
+                part.high.set(live);
+            }
         } else {
             part.live.set(0);
             part.high.set(0);
-            self.moved(live, high.cast_unsigned(), part, all());
+            self.moved(live, if rose { live } else { high }, part, all());
         }
     }
 
