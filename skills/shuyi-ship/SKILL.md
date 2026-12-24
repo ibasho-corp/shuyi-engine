@@ -34,8 +34,8 @@ Ship only what `check --target` passes.
 
 1. **Pass the gates first** (`shuyi-gates`). Give the game its own id
    in `shuyi.ron`'s `app` (`io.github.<you>.<game>` in place of
-   `com.example.…`), and its icon (`icon`, one square PNG of 512 pixels
-   or more), then run `cargo shuyi app-info`: the player's saves are
+   `com.example.…`; `created_with` keeps the first one), and its icon
+   (`icon`, one square PNG of 512 pixels or more), then run `cargo shuyi app-info`: the player's saves are
    kept under the id, so it never changes after a release, and the
    window's icons are downscaled from the icon, except the sizes
    `icon_sizes` draws by hand (`{ 16: "art/icon-16.png" }`, for art that

@@ -135,6 +135,22 @@ impl Engine {
         })
     }
 
+    /// Whether the tools of the engine read a `created_with` that keeps the
+    /// engine and the names: an older engine refuses the whole `shuyi.ron`
+    /// for a field it doesn't know, and the game's `cargo shuyi` with it. A
+    /// checkout at `root` is read; a commit is known only when it is this
+    /// `shuyi`'s own, `built`.
+    fn reads_made_on(&self, root: Option<&str>, built: &str) -> bool {
+        match self {
+            Self::Main | Self::Release { .. } => true,
+            Self::Rev { rev } => built.starts_with(rev.as_str()),
+            Self::Path { .. } => root.is_some_and(|root| {
+                fs::read_to_string(Path::new(root).join("crates/cli/src/project.rs"))
+                    .is_ok_and(|text| text.contains("enum CreatedEngine"))
+            }),
+        }
+    }
+
     /// How a new game's `created_with` keeps it, made by a `shuyi` built
     /// from `commit` (empty when it isn't known).
     fn made_on(&self, commit: &str) -> CreatedEngine {
@@ -465,7 +481,9 @@ pub fn fill_for(name: &str, krate: &str, engine: &Engine, root: Option<&str>) ->
         engine_ref: engine_ref(engine).unwrap_or("main").to_owned(),
         engine_docs: engine_docs(engine, root),
         private_url: None,
-        made_on: Some(engine.made_on(BUILT_COMMIT)),
+        made_on: engine
+            .reads_made_on(root, BUILT_COMMIT)
+            .then(|| engine.made_on(BUILT_COMMIT)),
         storage: None,
     }
 }
@@ -599,6 +617,13 @@ fn plan_with(
                 picked.join(", ")
             }
         ));
+    }
+    if fill.made_on.is_none() {
+        limits.push(
+            "shuyi.ron's created_with leaves out the engine, the name and the id: the tools of \
+             this game's engine may be too old to read them"
+                .to_owned(),
+        );
     }
     if matches!(input.engine, Engine::Rev { .. })
         && engine_ref(&input.engine).is_none()

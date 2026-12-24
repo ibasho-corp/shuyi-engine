@@ -46,18 +46,26 @@ still turn on can't be found from what cargo resolved.
 2. **`Engine`'s default is that engine.** `Engine::Release` holds a version
    and its tag's commit. It writes `shuyi = "<version>"`, the docs at
    `v<x.y>` and at the tag, and the commit in a workflow's `uses:`. The
+   version is a requirement, not an exact pin: cargo may pick a later
+   compatible release, and the game's `Cargo.lock` records the one it
+   picked. The commit is exact. The
    other engines are asked for by name: `--engine-main`, `--engine-rev`,
    `--engine-path`, `--engine-release <version>@<commit>`. `new`'s printed
-   command leaves the default out.
+   command always names one, since another `shuyi`'s default is another
+   engine.
 3. **`created_with` keeps the engine, the name, the id and the saves'
-   folder** the files were filled with. All four are optional to read.
+   folder** the files were filled with. All four are optional to read. An
+   engine older than them refuses the whole `shuyi.ron`, so `new` leaves
+   them out, and says so, for a checkout whose reader lacks them and for a
+   commit that isn't the `shuyi`'s own, whose reader it can't know.
 4. **`shuyi`'s package carries the catalog,** in `.package/`, laid out as a
    checkout is: `docs/modules.ron`, each module's `README.md`, `skill/` and
    manifest under `crates/`, and its skill under `skills/`. The manifest is
    called `package.toml`, as cargo leaves out a folder that holds a
    `Cargo.toml`. `cargo xtask package-files` writes it, and git ignores it.
    `engine_root` answers that folder when no checkout is around the `shuyi`
-   crate cargo resolved, and `Catalog::read` reads both. A checkout's own
+   crate cargo resolved for the game's own dependency (another crate may
+   bring another), and `Catalog::read` reads both. A checkout's own
    copy may be stale, and is never read.
 5. **The released form is checked before the publish.**
    `scripts/check-new-game.sh` holds a new game to the engine its `shuyi`

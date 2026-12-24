@@ -227,6 +227,10 @@ Deviations:
 - `main`'s commit is kept only when cargo fetched the checkout. In a
   person's checkout the build script doesn't run at each commit, so a
   commit it wrote could be a wrong one.
+- `created_with` leaves the four fields out for a commit that isn't the
+  `shuyi`'s own, and for a checkout without them: an older reader refuses
+  the whole file. 4575 reads what it can from the game's `Cargo.toml` and
+  `app` there, or asks (written in 4575).
 - ADR-0041's line naming ADR-0261 is the adr-index bot's to write, after the
   merge (ADR-0205).
 - `release.yml`'s new steps on Linux after the publish run for the first
@@ -235,7 +239,9 @@ Deviations:
 No break: `Engine`, `CreatedWith` and `Fill` are `#[non_exhaustive]`.
 
 Behaviour: shuyi-cli: a `shuyi` from a release makes games on that release; one built from `main` still makes games on `main`
-Behaviour: shuyi-cli: a new game's `shuyi.ron` has `engine`, `name`, `id` and `storage` in `created_with`, which an engine older than this one refuses to load (a game made with `--engine-rev` at an older commit)
+Behaviour: shuyi-cli: a new game's `shuyi.ron` has `engine`, `name`, `id` and `storage` in `created_with`, but for a game on an engine that may not read them
+Behaviour: shuyi-cli: the command `new` prints names the engine always, `--engine-main` for `main`
+Behaviour: shuyi-cli: `modules` and `add` read the `shuyi` the game's own dependency resolved to, and refuse a workspace whose members depend on two
 
 Searched in the game's repository for `created_with`, `engine_root`,
 `shuyi_cli::catalog` and `contract::new`: only its pin notes and its copy of

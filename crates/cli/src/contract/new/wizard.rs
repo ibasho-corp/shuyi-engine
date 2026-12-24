@@ -647,9 +647,8 @@ pub fn command(
             _ => set(&mut words, None, &question.id, picked),
         }
     }
-    // The default is left out: it is this `shuyi`'s own engine.
+    // Always named: another `shuyi`'s default is another engine.
     match &input.engine {
-        engine if *engine == Engine::default() => {}
         Engine::Main => words.push("--engine-main".into()),
         Engine::Release { version, commit } => {
             words.extend(["--engine-release".into(), format!("{version}@{commit}")]);

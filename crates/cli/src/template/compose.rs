@@ -73,7 +73,8 @@ pub struct Fill {
     /// has one; a file that names it fails without.
     pub private_url: Option<String>,
     /// The engine the game is made on, which its `created_with` keeps with
-    /// the name and the id; none keeps none.
+    /// the name, the id and the storage; none keeps none of the four, for an
+    /// engine whose own tools may refuse a `shuyi.ron` with them.
     pub made_on: Option<CreatedEngine>,
     /// The name of the folder its saves are kept in, when it isn't the id,
     /// for `created_with`.
@@ -1063,11 +1064,11 @@ pub fn created_with(template: &Template, answers: &Answers, with: &Fill) -> Stri
             CreatedEngine::Path => "path".to_owned(),
         };
         let _ = writeln!(out, "        engine: {engine},");
-    }
-    let _ = writeln!(out, "        name: {},", string(&with.name));
-    let _ = writeln!(out, "        id: {},", string(&with.id));
-    if let Some(storage) = &with.storage {
-        let _ = writeln!(out, "        storage: {},", string(storage));
+        let _ = writeln!(out, "        name: {},", string(&with.name));
+        let _ = writeln!(out, "        id: {},", string(&with.id));
+        if let Some(storage) = &with.storage {
+            let _ = writeln!(out, "        storage: {},", string(storage));
+        }
     }
     out.push_str("        answers: {\n");
     for (question, picked) in &answers.0 {

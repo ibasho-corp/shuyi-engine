@@ -115,7 +115,7 @@ game one part at a time.
    ```
 
    Without it the game is on the engine this `shuyi` was built as: its
-   release, from crates.io, or, built from the repository, the engine's
+   release or a later compatible one, from crates.io, or, built from the repository, the engine's
    `main`, and then the answer's `limits` say so (`--engine-main` asks for
    it by name). `--engine-path <dir>` builds with a checkout
    on this machine instead. The answer lists the files made, the parts,

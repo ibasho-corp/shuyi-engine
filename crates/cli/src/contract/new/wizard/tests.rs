@@ -366,7 +366,7 @@ fn the_command_names_every_answer_by_its_flag() {
         line,
         "shuyi new moon --no-input --name 'Moon Garden' --perspective top-down-grid --online none \
          --world-drawing flat --kind tactics --scripting none --state plain --targets desktop,web \
-         --set private-files=no --examples"
+         --set private-files=no --examples --engine-main"
     );
     // No perspective is `--set perspective=`; `--id`, `--no-examples`, the
     // engine and the private repository follow.
@@ -397,7 +397,7 @@ fn the_command_names_every_answer_by_its_flag() {
         line.ends_with(" --examples --engine-path '../shuyi engine'"),
         "{line}"
     );
-    // The default engine, `main` for this build, is left out.
+    // A release is named too, as another `shuyi`'s default is another.
     input.engine = Engine::Release {
         version: "0.1.0".into(),
         commit: "a".repeat(40),

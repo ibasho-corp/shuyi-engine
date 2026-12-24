@@ -162,6 +162,55 @@ fn created_with_keeps_each_engine_and_one_without_them_still_loads() {
     );
 }
 
+/// An engine older than the four fields refuses a `shuyi.ron` that has them,
+/// so a game on one, or on one that can't be told, is made without.
+#[test]
+fn a_game_on_an_engine_that_may_not_read_them_keeps_no_engine_or_names() {
+    let dir = scratch("old-engine");
+    let old = "pub struct CreatedWith { template: String, version: String }";
+    for (file, text) in [("core/Cargo.toml", ""), ("cli/src/project.rs", old)] {
+        let file = dir.join("engine/crates").join(file);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, text).unwrap();
+    }
+    let root = engine_root(&dir, "engine").unwrap();
+    let checkout = engine_root(Path::new(env!("CARGO_MANIFEST_DIR")), "../..").unwrap();
+    let path = Engine::Path {
+        path: "engine".to_owned(),
+    };
+    let rev = |rev: &str| Engine::Rev {
+        rev: rev.to_owned(),
+    };
+    for (engine, root, built, reads) in [
+        (&path, Some(root.as_str()), COMMIT, false),
+        (&path, Some(checkout.as_str()), "", true),
+        (&rev("abc1234"), None, COMMIT, false),
+        (&rev("abc1234"), None, "", false),
+        (&rev(COMMIT), None, COMMIT, true),
+        (&rev(&COMMIT[..7]), None, COMMIT, true),
+        (&Engine::Main, None, "", true),
+        (&release(), None, "", true),
+    ] {
+        assert_eq!(engine.reads_made_on(root, built), reads, "{engine:?}");
+    }
+    // What the older engine's reader knows, and no more.
+    let mut input = NewInput::new("g").template("blank");
+    input.engine = rev("abc1234");
+    input.storage = Some("Moon Saves".to_owned());
+    let (plan, limits) = plan(&dir, &built_in(), &input, "Moon", "moon").unwrap();
+    let text = String::from_utf8_lossy(&plan.files[Path::new("shuyi.ron")]).into_owned();
+    let (_, created) = text.split_once("created_with: (").unwrap();
+    for field in ["engine:", "name:", "id:", "storage:"] {
+        assert!(!created.contains(field), "{field} in {created}");
+    }
+    assert!(created.contains("answers: {"), "{created}");
+    assert!(
+        limits.iter().any(|l| l.contains("created_with")),
+        "{limits:?}"
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
 /// A fresh empty folder under the system temp folder.
 fn scratch(name: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("shuyi-new-{name}-{}", std::process::id()));

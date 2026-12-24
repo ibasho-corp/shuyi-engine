@@ -164,8 +164,9 @@ Flags:
 - `--engine-main`, `--engine-rev <commit>`, `--engine-path <dir>` or
   `--engine-release <version>@<its tag's commit>`: the engine the game
   depends on. Without one it is the engine the `shuyi` that makes the game
-  was built as: a release's `shuyi` names its version on crates.io, any
-  other follows `main`
+  was built as: a release's `shuyi` names its version on crates.io (a
+  requirement cargo also meets with a later compatible release), any other
+  follows `main`
   ([ADR-0261](adr/0261-a-game-on-the-engine-from-crates-io.md)).
 - `--private-url https://github.com/<owner>/<repo>.git`: for a game with
   private files (`--set private-files=yes`,

@@ -19,6 +19,7 @@
 //! A module's feature of the `shuyi` crate is its crate's name without
 //! `shuyi-` ([`feature_of`]).
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -425,11 +426,7 @@ pub fn modules_of_features(manifest: &str) -> Result<Vec<ModuleCrate>, String> {
 /// `[dependencies]`.
 fn shuyi_entry(doc: &mut DocumentMut) -> Option<&mut Item> {
     // Looked at first: `Item::get_mut` adds a key that is missing.
-    let in_workspace = doc
-        .get("workspace")
-        .and_then(|w| w.get("dependencies"))
-        .and_then(|d| d.get("shuyi"))
-        .is_some();
+    let in_workspace = in_workspace(doc);
     let in_dependencies = doc
         .get("dependencies")
         .and_then(|d| d.get("shuyi"))
@@ -443,6 +440,14 @@ fn shuyi_entry(doc: &mut DocumentMut) -> Option<&mut Item> {
     } else {
         None
     }
+}
+
+/// Whether [`shuyi_entry`] is the workspace's.
+fn in_workspace(doc: &DocumentMut) -> bool {
+    doc.get("workspace")
+        .and_then(|w| w.get("dependencies"))
+        .and_then(|d| d.get("shuyi"))
+        .is_some()
 }
 
 /// The text of a `Cargo.toml` that has no `shuyi` entry, as an error.
@@ -521,7 +526,7 @@ pub fn engine_root(game: &Path) -> Result<PathBuf, String> {
         .map(|dir| game.join(dir));
     let shuyi = match by_path {
         Some(dir) => dir,
-        None => resolved_shuyi(game)?,
+        None => resolved_shuyi(game, in_workspace(&doc))?,
     };
     let checkout = shuyi.parent().and_then(Path::parent);
     let packaged = shuyi.join(PACKAGED);
@@ -537,16 +542,37 @@ pub fn engine_root(game: &Path) -> Result<PathBuf, String> {
         .ok_or_else(|| format!("{}: no engine checkout above it", shuyi.display()))
 }
 
-/// The folder cargo resolved the game's `shuyi` crate to.
-fn resolved_shuyi(game: &Path) -> Result<PathBuf, String> {
+/// The folder cargo resolved the game's own `shuyi` dependency to: the
+/// root package's, or the workspace members' for an entry `in_workspace`.
+/// Another crate may bring another `shuyi`, whose modules aren't the
+/// game's; two among the members are refused, as `add` edits one entry.
+fn resolved_shuyi(game: &Path, in_workspace: bool) -> Result<PathBuf, String> {
     #[derive(Deserialize)]
     struct Metadata {
         packages: Vec<Package>,
+        workspace_members: Vec<String>,
+        resolve: Resolve,
     }
     #[derive(Deserialize)]
     struct Package {
+        id: String,
         name: String,
         manifest_path: PathBuf,
+    }
+    #[derive(Deserialize)]
+    struct Resolve {
+        nodes: Vec<Node>,
+        root: Option<String>,
+    }
+    #[derive(Deserialize)]
+    struct Node {
+        id: String,
+        deps: Vec<Dependency>,
+    }
+    #[derive(Deserialize)]
+    struct Dependency {
+        name: String,
+        pkg: String,
     }
     let cargo = crate::cargo();
     let output = Command::new(cargo)
@@ -562,12 +588,38 @@ fn resolved_shuyi(game: &Path) -> Result<PathBuf, String> {
     }
     let metadata: Metadata = serde_json::from_slice(&output.stdout)
         .map_err(|e| format!("cargo metadata's output: {e}"))?;
-    metadata
+    let users = match metadata.resolve.root {
+        Some(root) if !in_workspace => vec![root],
+        _ => metadata.workspace_members,
+    };
+    let ids: BTreeSet<&str> = metadata
+        .resolve
+        .nodes
+        .iter()
+        .filter(|node| users.contains(&node.id))
+        .flat_map(|node| &node.deps)
+        .filter(|dependency| dependency.name == "shuyi")
+        .map(|dependency| dependency.pkg.as_str())
+        .collect();
+    let folders: Vec<&Path> = metadata
         .packages
-        .into_iter()
-        .find(|p| p.name == "shuyi")
-        .and_then(|p| p.manifest_path.parent().map(Path::to_path_buf))
-        .ok_or_else(|| "cargo metadata names no `shuyi` package for the game".to_owned())
+        .iter()
+        .filter(|p| p.name == "shuyi" && ids.contains(p.id.as_str()))
+        .filter_map(|p| p.manifest_path.parent())
+        .collect();
+    match folders.as_slice() {
+        [folder] => Ok(folder.to_path_buf()),
+        [] => Err("cargo metadata names no `shuyi` package for the game".to_owned()),
+        several => Err(format!(
+            "the game's crates depend on {} different `shuyi` packages: {}",
+            several.len(),
+            several
+                .iter()
+                .map(|folder| folder.display().to_string())
+                .collect::<Vec<_>>()
+                .join(", ")
+        )),
+    }
 }
 
 /// The first paragraph of the README in package folder `dir`, after its

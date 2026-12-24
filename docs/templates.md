@@ -143,8 +143,8 @@ with nothing asked, also its answer's `command`: `shuyi new <dir>
 the id, each concern's answers by
 its flag (none as `--set <id>=`), `--targets`, `--examples` or
 `--no-examples`, `--set` for the template's other questions, the engine
-(`--engine-main`, `--engine-release`, `--engine-rev`, `--engine-path`; none
-for the engine that `shuyi` was built as) and `--private-url`. Each word is
+(`--engine-main`, `--engine-release`, `--engine-rev`, `--engine-path`;
+always one, as another `shuyi`'s default is another engine) and `--private-url`. Each word is
 quoted so PowerShell and a POSIX shell read it the same; a word no quote
 keeps in both is quoted for a POSIX shell, and a limit says so.
 
@@ -152,7 +152,10 @@ The game's `shuyi.ron` keeps how it was made, under `created_with`: the
 template, its version, the engine, the name, the id and the saves' folder
 (when it isn't the id) the files were filled with, and every answer, the
 defaults among them. A game made before the engine and the names were kept
-has none of them, and loads. No tool reads it.
+has none of the four, and loads. Nor has a game on an engine whose own tools
+may be too old to read them, which would refuse the whole file: a checkout
+without them, or a commit that isn't the `shuyi`'s own. A limit says so.
+No tool reads it.
 
 ```ron
 created_with: (
