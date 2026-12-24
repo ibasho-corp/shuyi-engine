@@ -439,9 +439,17 @@ The sign-off also:
 - 2026-12-24, the game: its pin is at `d71b3ed30`, where the
   `visions-of-shuyi` status is `success`. The release commit is a later one
   and needs its own.
-- Next: the eval (step 1) once Nick says yes, the setup clicks, the
-  News introduction `site/content/news/intro/v0.1.0.md`, then 4724's merge.
-  The game's pin moves to the release commit after it.
+- 2026-12-24, the setup, set and read back: the `release` environment
+  (Nick its reviewer, *Prevent self-review* off, no bypass for admins, `v*`
+  tags alone), the tag ruleset 30453720 on `v*`, and immutable releases.
+  The 18 trusted publishers were read back on crates.io with the right
+  values. *Require trusted publishing for all new versions* stays off until
+  after the publish.
+- 2026-12-24, the introduction to 0.1.0 is merged (#1145). It names 2654's
+  bug, and opens the Release's text.
+- Next: the eval (step 1) once Nick says yes, then 4724's merge on his go.
+  The game's pin moves to the release commit after it. After the publish,
+  tick *Require trusted publishing* on each crate.
 
 ## Completion notes
 

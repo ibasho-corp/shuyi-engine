@@ -195,8 +195,9 @@ its tests pinned to it, and this repository's own CI passed on it.
    the tools from source*.
 
 `release.yml` runs step 2's and step 5's commands first, and stops on a
-failure; in a rehearsal each is a warning. Steps 3 and 4 are a session's work, not the workflow's: a release ticket's
-`blocked_by` holds their breaks.
+failure; in a rehearsal each is a warning. Steps 3 and 4 are a session's
+work, not the workflow's: a release ticket's `blocked_by` holds their
+breaks.
 
 ## A publish that stopped part way
 
