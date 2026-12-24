@@ -161,7 +161,7 @@ impl Level {
     }
 
     /// `more` bytes (signed) counted in the lane `claim`, whose part is
-    /// `parts(claim)` and whose neighbours' are `all`.
+    /// `part`, one of `all`.
     pub(super) fn change<'a, I: Iterator<Item = &'a Part>>(
         &self,
         claim: Claim,
@@ -171,6 +171,13 @@ impl Level {
     ) {
         let more = more.cast_unsigned();
         if claim.is_shared() {
+            if signed(more).unsigned_abs() >= STEP {
+                // Never put in the part, where a reading could take so many
+                // bytes for its highest point just as they move on.
+                let high = signed(more).max(0).cast_unsigned();
+                self.moved(more, part.live.get().wrapping_add(high), part, all());
+                return;
+            }
             let live = signed(claim.add(&part.live, more));
             if live > signed(part.high.get()) {
                 // Two threads here at once may leave the lower of theirs.
@@ -197,8 +204,8 @@ impl Level {
         }
     }
 
-    /// Takes `live` bytes that `part` held, `high` at the most, now that
-    /// `part` holds none, and raises the peak to the most there was.
+    /// Takes `live` bytes that `part` no longer holds, and raises the peak
+    /// to the most there was, when `part` was at `high`.
     #[cold]
     fn moved<'a>(
         &self,

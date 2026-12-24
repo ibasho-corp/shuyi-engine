@@ -78,19 +78,15 @@ in frames of 1/60 of a second. A test drives it and reads it:
 [Chapter 6](@/learn/book/games-and-screens.md#a-test-of-it) has a test of the flow, and
 [chapter 2](@/learn/book/frame-and-skins.md#why-tests-read-the-view) one that reads a view.
 
-## Many tests at once
+## What counting memory costs
 
-`cargo test` runs your tests on every core. Each Harness is a game of its own, so they
-share nothing. A debug build also counts your game's memory for `cargo shuyi run --perf`, in
-your tests too: a few nanoseconds for each allocation, on every core as on one. If your
-tests don't need the count, turn it off in `.cargo/config.toml`:
+A debug build counts its memory: a few nanoseconds an allocation, on one core or all. To turn
+it off, and lose the heap in `perf`, in `.cargo/config.toml`:
 
 ```toml
 [target.'cfg(all())']
 rustflags = ["--cfg", "shuyi_no_heap_count"]
 ```
-
-`perf` then shows no heap, and `bench` can't count instructions.
 
 ## A look
 

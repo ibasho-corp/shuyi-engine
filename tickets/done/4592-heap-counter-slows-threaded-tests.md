@@ -336,6 +336,7 @@ Deviations:
 For Nick: a game gets this by moving its engine version. Tarrowby Idle then
 takes its own `shuyi_no_heap_count` out, if it has one.
 
+Size: 2,170 counted lines, as 516 are the benchmark, 393 the tests of threads at once, and the design can't land without either.
 Guard: the `test` job's *The heap counter's cost is in its budget* on Windows and Linux, and `threads_at_once_count_in_lanes_of_their_own` in `crates/alloc-count`.
 Follow-ups: none
 Behaviour: shuyi-alloc-count, shuyi-app, shuyi-cli: the heap's peak, in total and by tag, is exact while one thread allocates between two readings, and otherwise within 64 KiB for each thread that does; live bytes, blocks, allocated bytes and calls stay exact.
