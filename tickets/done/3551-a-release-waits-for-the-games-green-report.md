@@ -1,6 +1,6 @@
 ---
 id: "3551"
-title: "A release can't be tagged until Visions of Shuyi, pinned to that exact commit, has reported green and this repository's own CI passed on it: cargo xtask game-green reads both"
+title: "A release can't be tagged until the game that holds it, pinned to that exact commit, has reported green and this repository's own CI passed on it: cargo xtask game-green reads both"
 type: infra
 milestone: MVP
 model: sonnet-5 / gpt-6.1-terra

@@ -102,7 +102,7 @@ None.
 - `docs/formats.md`'s *The pack* says so, for desktop and the web.
 
 Breaking: none (no public item changed).
-Behaviour: shuyi-app: a game whose pack beside the program has a file changed since the bake logs one warning for it, `<file>: <why>: bake it again with the game's export`, after the frame that first read it; on the web, a file past where the page's fetch broke logs one warning with what the page said. Searched the game: `gh search code --repo ibasho-corp/visions-of-shuyi 'pack_beside_program'` (its `startup` and the story preview lay the pack with `into_layer`; nothing reads the log's warnings).
+Behaviour: shuyi-app: a game whose pack beside the program has a file changed since the bake logs one warning for it, `<file>: <why>: bake it again with the game's export`, after the frame that first read it; on the web, a file past where the page's fetch broke logs one warning with what the page said. Searched the game: `gh search code --repo <the game's> 'pack_beside_program'` (its `startup` and the story preview lay the pack with `into_layer`; nothing reads the log's warnings).
 Book: none, no public API changed and the book has no chapter on a damaged pack; `docs/formats.md`'s *The pack* is the home.
 Skills: none, no schema, template, format or problem code changed; the log line is not a problem code.
 Guides: none, no new direction, module or move.

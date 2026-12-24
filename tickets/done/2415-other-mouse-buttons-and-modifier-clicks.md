@@ -167,7 +167,7 @@ Follow-ups: 2419, 2420, 2421
 Breaking: none. `Key` and `PointerInput` are `#[non_exhaustive]`; the
 new variants, field and type are additions.
 
-Behaviour: shuyi-app, shuyi-ui: a bare Shift, Ctrl or Alt, and the right and middle mouse buttons, now come as `RawInputEvent::Down` and `Up` and reach `FrameInput::pressed_chords`: a "press any key" check that reads it now ends on them too (the game's title screen, `crates/ui/src/screens/title.rs` `pressed`, found with `gh search code --repo ibasho-corp/visions-of-shuyi 'pressed_chords'`), and a session record holds them.
+Behaviour: shuyi-app, shuyi-ui: a bare Shift, Ctrl or Alt, and the right and middle mouse buttons, now come as `RawInputEvent::Down` and `Up` and reach `FrameInput::pressed_chords`: a "press any key" check that reads it now ends on them too (the game's title screen, `crates/ui/src/screens/title.rs` `pressed`, found with `gh search code --repo <the game's> 'pressed_chords'`), and a session record holds them.
 Behaviour: shuyi-assets: `Chord::parse` refuses `Shift+` before a mouse button or a modifier.
 Behaviour: shuyi-ui: the key bindings screen ignores a bare Shift, Ctrl or Alt while it waits for a key, and takes a right or middle click into the slot.
 Behaviour: shuyi-cli: the web page cancels the browser's menu on a right click, and its history step on the back and forward buttons, over the canvas.

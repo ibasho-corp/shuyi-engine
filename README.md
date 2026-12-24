@@ -77,8 +77,8 @@ playing in the browser, and, for an agent, [`llms.txt`](https://shuyi.dev/llms.t
 
 ## What it is for
 
-This release is for **turn-based and grid games drawn as pixel art**. Real time (free movement,
-collision, cameras and scrolling) and smooth, non-pixel 2D come in later releases ([the roadmap](docs/ROADMAP.md)).
+This release is for **pixel-art games on a grid, turn-based or in real time**. Free movement off the grid,
+scrolling and cameras, and smooth, non-pixel 2D come in later releases ([the roadmap](docs/ROADMAP.md)).
 
 - **Deterministic.** The same seed and the same inputs give the same game
   on every platform: replays, bug reports, bots and online play rest on it.
@@ -89,9 +89,6 @@ collision, cameras and scrolling) and smooth, non-pixel 2D come in later release
 - **Graphics are a skin,** and **players rebind everything**: screens say
   *what* to show, and react to actions, never to keys.
 - **AI-native.** One set of operations is a CLI, an MCP server and Agent Skills.
-
-It was carved out of the game it was built for, [Visions of Shuyi](https://github.com/ibasho-corp/visions-of-shuyi),
-which still runs on it and stays a separate, paid product.
 
 ## The crates
 
@@ -146,8 +143,7 @@ or conditions.
 ### Who owns it
 
 Shuyi Engine belongs to Nick Wentz personally. Its repository is hosted
-in the GitHub organization of Ibasho Corp., the company that makes
-Visions of Shuyi, for convenience only. That doesn't transfer the
+in the GitHub organization of Ibasho Corp. for convenience only. That doesn't transfer the
 engine's ownership, and gives Ibasho Corp. no rights in it beyond those
 the licenses above give everyone.
 
@@ -158,6 +154,6 @@ licenses above. You're welcome to say your game is "made with Shuyi
 Engine". Please give a fork its own name, and don't present a fork or a
 product as official.
 
-The game **Visions of Shuyi** isn't part of this repository and isn't
+A game made with the engine isn't part of this repository and isn't
 under these licenses. That covers its rules, story, characters, art and
 music.

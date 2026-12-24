@@ -35,6 +35,7 @@ use crate::changelog::{
     REPO_URL, is_release_tag, migrations, subject_pr, subject_ticket, workspace_version,
 };
 use crate::tickets::{behaviour_lines, breaking_lines, read_ticket_files};
+use crate::unnamed::scrub;
 
 #[cfg(test)]
 mod tests;
@@ -1020,13 +1021,15 @@ pub fn run(
     };
     Ok(Written {
         files: vec![
-            ("changes.json", feed + "\n"),
+            // A game that isn't out yet is named in no text of the feed, the
+            // entries of earlier builds included (ticket 4725).
+            ("changes.json", scrub(feed + "\n")),
             ("listing.json", listing + "\n"),
             (
                 "index.md",
-                index(&entries, &options.base_url, INDEX_BUDGET_BYTES),
+                scrub(index(&entries, &options.base_url, INDEX_BUDGET_BYTES)),
             ),
-            ("atom.xml", atom(&entries, &options.base_url)),
+            ("atom.xml", scrub(atom(&entries, &options.base_url))),
         ],
         note,
         warning,

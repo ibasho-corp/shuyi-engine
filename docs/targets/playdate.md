@@ -104,7 +104,7 @@ ships one language starts in it with `FirstLanguage::Fixed` instead.
 ## The game's stack
 
 The device gives the C stack about 10 KB, and a game's load or search can go
-deeper: a first device build of Visions of Shuyi crashed while loading, and the
+deeper: one game's first device build crashed while loading, and the
 same code used 15,256 bytes on a bigger stack. So on the device every call from
 the SDK into the game runs on a stack of its own from the heap, 64 KB unless
 the game says. The Simulator stays on the computer's stack, so it can run what

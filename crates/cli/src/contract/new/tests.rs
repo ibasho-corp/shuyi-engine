@@ -686,7 +686,7 @@ fn private_files_need_the_address_of_a_github_repository_and_only_they_take_one(
     }
     for good in [
         url,
-        "https://github.com/ibasho-corp/visions-of-shuyi-assets.git",
+        "https://github.com/studio/harbor-of-lanterns-assets.git",
         "https://github.com/o-p/g_h.1.git",
     ] {
         let (plan, _) = plan(
