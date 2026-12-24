@@ -1,7 +1,10 @@
 # `shuyi-playdate`
 
-Shuyi Engine's Playdate backend: `shuyi-platform`'s `Platform` on Panic's
-SDK, without `std`. A game names it from its `playdate` feature and says how
+Runs a Shuyi Engine game on the Playdate: its buttons and crank, its 1-bit screen, its saves and
+its sound, on Panic's SDK. It plays no voice clips yet, shows no picture on the loading card, and
+its speed and memory haven't been measured on a device.
+
+It is `shuyi-platform`'s `Platform`, without `std`. A game names it from its `playdate` feature and says how
 it starts with `shuyi_playdate::main!`; `shuyi export playdate` builds and
 packs it. How to make a game for it is in
 [`docs/targets/playdate.md`](../../docs/targets/playdate.md), and the choices

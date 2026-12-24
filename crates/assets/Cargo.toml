@@ -1,11 +1,16 @@
 [package]
 name = "shuyi-assets"
+description = "Shuyi Engine's assets: the bundle of files a game embeds, and the kinds of file in it (images, font atlases, palettes, grid maps, sounds, keymaps, languages, dialogue, target profiles), read with errors that name the file, the line and the column"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/shuyi-assets"
+readme = "README.md"
+keywords = ["game", "engine", "assets", "ron", "dialogue"]
+categories = ["game-engines", "parser-implementations", "no-std"]
 
 # What docs.rs documents: the features the API gate checks, its entry
 # in `API_CRATES` (crates/xtask/src/api.rs), which a test holds this

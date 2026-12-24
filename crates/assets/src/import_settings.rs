@@ -20,6 +20,7 @@
 use crate::prelude::*;
 
 use core::fmt;
+use core::marker::PhantomData;
 
 use ::ron::error::SpannedError;
 use ::ron::value::RawValue;
@@ -29,6 +30,8 @@ use serde::de::{DeserializeOwned, Deserializer, MapAccess, Visitor};
 use crate::bundle::Bundle;
 use crate::error::{ContentError, codes};
 use crate::format::join;
+use crate::ron::{TextPlace, read, repeat_error_at, to_u32};
+use crate::ron_text::RepeatedKey;
 
 /// A section of a settings file: a struct the step named [`SECTION`]
 /// reads (`onebit`, `indexed`), never named after a file format.
@@ -99,26 +102,6 @@ pub fn settings_chain(file: &str) -> Vec<String> {
     chain
 }
 
-/// A place in a settings file: a 1-based line and column (in characters).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Place {
-    line: u32,
-    column: u32,
-}
-
-impl Place {
-    /// The place of byte `offset` of `source`.
-    fn of(source: &str, offset: usize) -> Self {
-        let before = source.get(..offset).unwrap_or(source);
-        let line = 1 + before.matches('\n').count();
-        let column = 1 + before.rsplit('\n').next().unwrap_or("").chars().count();
-        Self {
-            line: to_u32(line),
-            column: to_u32(column),
-        }
-    }
-}
-
 /// One section of a settings file: its name, its text (from right after
 /// the colon, with the whitespace before the value) and where it is.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -128,10 +111,10 @@ pub(crate) struct Section<'a> {
     /// Its value's text.
     text: &'a str,
     /// Where the text starts: RON counts an error in it from here.
-    start: Place,
+    start: TextPlace,
     /// Where its name is (where its value starts if the name isn't found
     /// before the colon): where errors about the whole section point.
-    at: Place,
+    at: TextPlace,
 }
 
 impl Section<'_> {
@@ -145,19 +128,40 @@ impl Section<'_> {
     fn moved(&self, shown: &str, e: &SpannedError) -> ContentError {
         // `span.end` is the offending token, as `ron::parse_ron` reports it.
         let pos = e.span.end;
-        let line = to_u32(pos.line.saturating_sub(1));
-        let column = to_u32(pos.col);
-        let (line, column) = if line == 0 {
-            (
-                self.start.line,
-                self.start.column.saturating_add(column.saturating_sub(1)),
-            )
-        } else {
-            (self.start.line.saturating_add(line), column)
-        };
+        let place = self.in_file(TextPlace {
+            line: to_u32(pos.line),
+            column: to_u32(pos.col),
+        });
         ContentError::new(shown, e.code.to_string())
-            .at(line, Some(column))
+            .at(place.line, Some(place.column))
             .with_code(codes::PARSE)
+    }
+
+    /// The place in the file of `place`, one in the section's text.
+    fn in_file(&self, place: TextPlace) -> TextPlace {
+        let line = place.line.saturating_sub(1);
+        if line == 0 {
+            TextPlace {
+                line: self.start.line,
+                column: self
+                    .start
+                    .column
+                    .saturating_add(place.column.saturating_sub(1)),
+            }
+        } else {
+            TextPlace {
+                line: self.start.line.saturating_add(line),
+                column: place.column,
+            }
+        }
+    }
+
+    /// `repeat`, a key the section's text writes twice in one map, as an
+    /// error of the file shown as `shown`.
+    fn repeated(&self, shown: &str, repeat: &RepeatedKey) -> ContentError {
+        let first = self.in_file(TextPlace::of(self.text, repeat.first()));
+        let second = self.in_file(TextPlace::of(self.text, repeat.second()));
+        repeat_error_at(shown, first.line, second, repeat)
     }
 }
 
@@ -235,8 +239,8 @@ pub(crate) fn sections<'a>(
             Section {
                 name,
                 text,
-                start: Place::of(source, offset),
-                at: Place::of(source, at),
+                start: TextPlace::of(source, offset),
+                at: TextPlace::of(source, at),
             }
         })
         .collect();
@@ -277,7 +281,12 @@ pub(crate) fn read_section<S: ImportSettings>(
     shown: &str,
     section: &Section<'_>,
 ) -> Result<S, ContentError> {
-    ::ron::from_str(section.text).map_err(|e| section.moved(shown, &e))
+    let (settings, repeats) = read(&::ron::Options::default(), section.text, PhantomData)
+        .map_err(|e| section.moved(shown, &e))?;
+    match repeats.first() {
+        Some(repeat) => Err(section.repeated(shown, repeat)),
+        None => Ok(settings),
+    }
 }
 
 /// What a registry keeps of a section: whether a section's text reads as
@@ -316,10 +325,6 @@ pub(crate) fn orphan(bundle: &Bundle, path: &str, shown: &str) -> Option<Content
          with the file, or remove them"
     );
     Some(ContentError::new(shown, message).with_code(codes::MISSING_FILE))
-}
-
-fn to_u32(n: usize) -> u32 {
-    u32::try_from(n).unwrap_or(u32::MAX)
 }
 
 #[cfg(test)]

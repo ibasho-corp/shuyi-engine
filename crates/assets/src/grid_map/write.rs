@@ -91,7 +91,8 @@ impl<T, F> MapText<T, F> {
     /// - each `legend` and `features` entry that was added, changed or
     ///   taken out, one entry at a time ([`ron_text::set_entry`],
     ///   [`ron_text::remove_entry`]), its key found by the value it reads as
-    ///   (`(+1,8)` is `(1, 8)`, every time it is written): a feature that
+    ///   (`(+1,8)` is `(1, 8)`, and both go when a header spells one key
+    ///   in two ways): a feature that
     ///   moved is taken out at its old place and added at its new one. The
     ///   comment after an entry taken out stays: on a line of its own where
     ///   the entry had its line to itself, else where it was. A header with
@@ -124,7 +125,8 @@ impl<T, F> MapText<T, F> {
     ///
     /// # Errors
     ///
-    /// [`WriteError::Parse`] if `source` isn't a map of this format;
+    /// [`WriteError::Parse`] if `source` isn't a map of this format, or
+    /// writes a key twice (`SH2009`);
     /// [`WriteError::NoCharacter`] for a tile whose terrain has no
     /// character in `map.legend`; [`WriteError::Value`] for a value that
     /// doesn't write as RON, and [`WriteError::Edit`] for an edit the
@@ -208,7 +210,7 @@ impl<'a, K: DeserializeOwned + PartialEq + Serialize> Entries<'a, K> {
             .iter()
             .filter_map(|item| {
                 let written = &text[item.key()?];
-                let read = crate::ron::parse_ron::<K>(SOURCE, written).ok()?;
+                let read = crate::ron::parse_ron_value::<K>(SOURCE, written).ok()?;
                 (read == *key).then(|| (item.span(), written.to_owned()))
             })
             .collect())
@@ -219,7 +221,7 @@ impl<'a, K: DeserializeOwned + PartialEq + Serialize> Entries<'a, K> {
         Ok(self.matching(text, key)?.into_iter().next())
     }
 
-    /// `text` with every entry keyed `key` taken out.
+    /// `text` with every entry keyed `key`, however spelled, taken out.
     fn remove(&self, mut text: String, key: &K) -> Result<String, WriteError> {
         while let Some((span, written)) = self.find(&text, key)? {
             text = keep_trailing_comment(&text, span);
@@ -236,8 +238,9 @@ impl<'a, K: DeserializeOwned + PartialEq + Serialize> Entries<'a, K> {
             return ron_text::set_entry(&text, &[self.field], written, value)
                 .map_err(WriteError::Edit);
         }
-        // Not there, or written more than once: every one goes, and one is
-        // added.
+        // Not there, or there in more than one spelling (`(0,0)` beside
+        // `(+0,0)`, which the parser doesn't refuse): every one goes, and
+        // one is added.
         let text = self.remove(text, key)?;
         ron_text::set_entry(&text, &[self.field], &ron_of(key)?, value).map_err(WriteError::Edit)
     }

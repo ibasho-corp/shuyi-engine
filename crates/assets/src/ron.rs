@@ -2,14 +2,18 @@
 //! [`Ron`] reads any kind that serde reads: a game's own data tables.
 use crate::prelude::*;
 
+use core::cell::Cell;
 use core::fmt;
 use core::marker::PhantomData;
 
 use serde::de::{DeserializeOwned, DeserializeSeed};
 
 use crate::bundle::Bundle;
-use crate::error::{ContentError, codes};
+use crate::error::{ContentError, codes, excerpt};
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
+use crate::ron_text::{RepeatedKey, repeated_keys};
+
+mod watch;
 
 /// A RON file of a kind serde reads (`ron`, `.ron`, unless
 /// [`Ron::named`] says), read as [`parse_ron`] says: a game's data table,
@@ -83,7 +87,31 @@ pub fn load_ron<T: DeserializeOwned>(bundle: &Bundle, path: &str) -> Result<T, C
 
 /// Deserializes RON `source`; errors are attributed to `file` (a
 /// human-facing path) with RON's 1-based line and column.
+///
+/// A key written twice in one map, at any depth, is an error at its second
+/// place (`SH2009`): serde would keep the last and drop the others. Keys
+/// are compared as written, so `"a"` beside `r"a"`, or `1` beside `0x1`, is
+/// not seen ([`repeated_keys`]).
+///
+/// ```
+/// use std::collections::BTreeMap;
+///
+/// let twice = "{\n    \"wall\": 1,\n    \"wall\": 2,\n}";
+/// let error = shuyi_assets::parse_ron::<BTreeMap<String, u8>>("t.ron", twice).unwrap_err();
+/// assert_eq!((error.line, error.column), (Some(3), Some(5)));
+/// assert_eq!(
+///     error.message,
+///     "the key \"wall\" is written twice, here and on line 2: keep one"
+/// );
+/// ```
 pub fn parse_ron<T: DeserializeOwned>(file: &str, source: &str) -> Result<T, ContentError> {
+    parse_ron_seed(file, source, PhantomData)
+}
+
+/// Like [`parse_ron`], without its look for a key written twice: for a
+/// value a program wrote (a saved world's component), which has none, or
+/// for a reader that reports the repeats itself.
+pub fn parse_ron_value<T: DeserializeOwned>(file: &str, source: &str) -> Result<T, ContentError> {
     ::ron::from_str(source).map_err(|e| error(file, &e))
 }
 
@@ -93,10 +121,45 @@ pub fn parse_ron_implicit_some<T: DeserializeOwned>(
     file: &str,
     source: &str,
 ) -> Result<T, ContentError> {
-    ::ron::Options::default()
-        .with_default_extension(::ron::extensions::Extensions::IMPLICIT_SOME)
-        .from_str(source)
-        .map_err(|e| error(file, &e))
+    let (value, repeats) = parse_ron_repeats_implicit_some(file, source)?;
+    each_key_once(file, source, &repeats)?;
+    Ok(value)
+}
+
+/// [`parse_ron`]'s value and every key the text writes twice, for a reader
+/// that reports them among its other problems.
+pub(crate) fn parse_ron_repeats<T: DeserializeOwned>(
+    file: &str,
+    source: &str,
+) -> Result<(T, Vec<RepeatedKey>), ContentError> {
+    read(&::ron::Options::default(), source, PhantomData).map_err(|e| error(file, &e))
+}
+
+/// [`parse_ron_repeats`] with RON's `implicit_some` on.
+pub(crate) fn parse_ron_repeats_implicit_some<T: DeserializeOwned>(
+    file: &str,
+    source: &str,
+) -> Result<(T, Vec<RepeatedKey>), ContentError> {
+    let options = ::ron::Options::default()
+        .with_default_extension(::ron::extensions::Extensions::IMPLICIT_SOME);
+    read(&options, source, PhantomData).map_err(|e| error(file, &e))
+}
+
+/// The value `seed` reads from `source`, and the keys its maps repeat:
+/// looked for in the text only when the read met one ([`watch`]).
+pub(crate) fn read<'de, S: DeserializeSeed<'de>>(
+    options: &::ron::Options,
+    source: &'de str,
+    seed: S,
+) -> ::ron::error::SpannedResult<(S::Value, Vec<RepeatedKey>)> {
+    let repeated = Cell::new(false);
+    let value = options.from_str_seed(source, watch::Watched::seed(seed, &repeated))?;
+    let repeats = if repeated.get() {
+        repeated_keys(source)
+    } else {
+        Vec::new()
+    };
+    Ok((value, repeats))
 }
 
 /// Like [`parse_ron`], reading with `seed`: for a value whose shape is
@@ -106,9 +169,65 @@ pub fn parse_ron_seed<'de, S: DeserializeSeed<'de>>(
     source: &'de str,
     seed: S,
 ) -> Result<S::Value, ContentError> {
-    ::ron::Options::default()
-        .from_str_seed(source, seed)
-        .map_err(|e| error(file, &e))
+    let (value, repeats) =
+        read(&::ron::Options::default(), source, seed).map_err(|e| error(file, &e))?;
+    each_key_once(file, source, &repeats)?;
+    Ok(value)
+}
+
+/// The error of the first of `repeats`, `source`'s, if any.
+fn each_key_once(file: &str, source: &str, repeats: &[RepeatedKey]) -> Result<(), ContentError> {
+    repeats
+        .first()
+        .map_or(Ok(()), |repeat| Err(repeat_error(file, source, repeat)))
+}
+
+/// `repeat`, a key of `source`, as an error of `file` at its second place.
+pub(crate) fn repeat_error(file: &str, source: &str, repeat: &RepeatedKey) -> ContentError {
+    let first = TextPlace::of(source, repeat.first());
+    repeat_error_at(
+        file,
+        first.line,
+        TextPlace::of(source, repeat.second()),
+        repeat,
+    )
+}
+
+/// `repeat` as an error of `file` at `second`, its first place on line
+/// `first`.
+pub(crate) fn repeat_error_at(
+    file: &str,
+    first: u32,
+    second: TextPlace,
+    repeat: &RepeatedKey,
+) -> ContentError {
+    let message = format!(
+        "the key {} is written twice, here and on line {first}: keep one",
+        excerpt(repeat.key())
+    );
+    ContentError::new(file, message)
+        .at(second.line, Some(second.column))
+        .with_code(codes::DUPLICATE)
+}
+
+/// A place in a text: a 1-based line and column (in characters).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct TextPlace {
+    pub(crate) line: u32,
+    pub(crate) column: u32,
+}
+
+impl TextPlace {
+    /// The place of byte `offset` of `source`.
+    pub(crate) fn of(source: &str, offset: usize) -> Self {
+        let before = source.get(..offset).unwrap_or(source);
+        let line = 1 + before.matches('\n').count();
+        let column = 1 + before.rsplit('\n').next().unwrap_or("").chars().count();
+        Self {
+            line: to_u32(line),
+            column: to_u32(column),
+        }
+    }
 }
 
 /// RON's pretty form with its lines ended by `\n` on every system: the
@@ -165,13 +284,15 @@ pub(crate) fn error(file: &str, e: &::ron::error::SpannedError) -> ContentError 
         .with_code(codes::PARSE)
 }
 
-fn to_u32(n: usize) -> u32 {
+pub(crate) fn to_u32(n: usize) -> u32 {
     u32::try_from(n).unwrap_or(u32::MAX)
 }
 
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
+
+    use proptest::prelude::*;
 
     use super::*;
     use crate::bundle::Layer;
@@ -226,6 +347,90 @@ mod tests {
         let default = ::ron::ser::PrettyConfig::default();
         let text = to_string_pretty(&m, default).unwrap_or_default();
         assert!(text.contains('\n') && !text.contains('\r'), "{text:?}");
+    }
+
+    type Lists = Vec<BTreeMap<String, u8>>;
+
+    #[test]
+    fn a_key_written_twice_is_an_error_at_its_second_place() {
+        // Columns count characters, not bytes; the first repeat is told.
+        let src = "[\n  {\"a\": 1},\n  {\"é\": 1, \"é\": 2, \"é\": 3},\n]";
+        let want = "t.ron:3:12: the key \"é\" is written twice, here and on line 3: keep one";
+        let read = [
+            parse_ron::<Lists>("t.ron", src),
+            parse_ron_implicit_some::<Lists>("t.ron", src),
+            parse_ron_seed("t.ron", src, PhantomData::<Lists>),
+        ];
+        for result in read {
+            assert_eq!(result.unwrap_err().to_string(), want);
+        }
+        // Without the check, the last one stands, as serde keeps it.
+        let value = parse_ron_value::<Lists>("t.ron", src).unwrap();
+        assert_eq!(value[1]["é"], 3);
+    }
+
+    #[test]
+    fn one_key_in_two_maps_is_fine_and_a_text_ron_refuses_keeps_its_error() {
+        assert!(parse_ron::<Lists>("t.ron", "[{\"a\": 1}, {\"a\": 2}]").is_ok());
+        let error = parse_ron::<Lists>("t.ron", "[{\"a\": 1, \"a\": \"x\"}]").unwrap_err();
+        assert_eq!(error.code, Some(codes::PARSE));
+    }
+
+    #[test]
+    fn a_raw_value_is_walked() {
+        type Raw = Box<::ron::value::RawValue>;
+        assert!(parse_ron::<Raw>("t.ron", "{1: 2, 2: 2}").is_ok());
+        let error = parse_ron::<Raw>("t.ron", "[{1: 2, 1: 2}]").unwrap_err();
+        assert_eq!(
+            (error.column, error.code),
+            (Some(9), Some(codes::DUPLICATE))
+        );
+    }
+
+    /// A RON value, its maps' keys few enough to repeat often.
+    fn value() -> impl Strategy<Value = String> {
+        let leaf = prop_oneof![
+            (0..3u8).prop_map(|n| n.to_string()),
+            Just("-1".to_owned()),
+            Just("1.5".to_owned()),
+            Just("true".to_owned()),
+            Just("()".to_owned()),
+            Just("None".to_owned()),
+            Just("'a'".to_owned()),
+            Just("\"a long enough key\"".to_owned()),
+            Just("\"a long enough kez\"".to_owned()),
+            Just("b\"a\"".to_owned()),
+        ];
+        leaf.prop_recursive(4, 40, 4, |inner| {
+            let items = proptest::collection::vec(inner.clone(), 0..4);
+            let entries = proptest::collection::vec((inner.clone(), inner.clone()), 0..4);
+            prop_oneof![
+                items.clone().prop_map(|v| format!("[{}]", v.join(", "))),
+                items.prop_map(|v| format!("({},)", v.join(", ")).replace("(,)", "()")),
+                inner.clone().prop_map(|v| format!("Some({v})")),
+                (inner.clone(), inner).prop_map(|(a, b)| format!("(x: {a}, y: {b})")),
+                entries.prop_map(|v| {
+                    let v: Vec<_> = v.iter().map(|(k, v)| format!("{k}: {v}")).collect();
+                    format!("{{{}}}", v.join(", "))
+                }),
+            ]
+        })
+    }
+
+    proptest! {
+        // The read notices every repeat the walk of the text finds.
+        #[test]
+        fn a_read_refuses_what_the_walk_finds(text in value()) {
+            let walked = repeated_keys(&text);
+            match parse_ron::<::ron::Value>("t.ron", &text) {
+                Ok(_) => prop_assert!(walked.is_empty(), "{}", text),
+                Err(e) if e.code == Some(codes::DUPLICATE) => prop_assert!(!walked.is_empty()),
+                Err(e) => prop_assert!(false, "{}: {}", text, e),
+            }
+            // A value read and dropped is watched too.
+            let read = parse_ron::<serde::de::IgnoredAny>("t.ron", &text);
+            prop_assert_eq!(read.is_err(), !walked.is_empty(), "{}", text);
+        }
     }
 
     #[test]

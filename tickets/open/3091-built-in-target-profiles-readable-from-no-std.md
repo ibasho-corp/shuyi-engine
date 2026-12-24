@@ -47,16 +47,12 @@ A request from the game.
    Playdate's profile; a roguelike's tool that checks its HUD fits the
    Steam Deck's display.
 
-4247 moves `targets/` into `shuyi-assets` for publishing, and has
-`shuyi-app`, `shuyi-playdate` and `shuyi-cli` read the profiles from that
-crate. That needs the `BUILTIN` and `builtin` below, so whichever ticket is
-done first writes them.
-
-**Either order with 4247:** if 4247 is done, `targets/` is in
-`crates/assets/` and `BUILTIN` and `builtin` exist: this ticket adds what is
-left of its Scope (`PlatformFacts::builtin`, the test files, the book's
-line); if not, it writes them over `targets/` at the root, and 4247 moves
-the folder and `BUILTIN`'s paths with it.
+**From 4247 (done):** the profiles are in `crates/assets/targets/`, and
+`shuyi_assets::target::BUILTIN` and `builtin` exist, with their tests.
+`shuyi-app`, `shuyi-playdate` and `shuyi-cli` read the profiles through
+them, and the `targets` table of `crates/cli/build.rs` is gone. This ticket
+adds what is left of its Scope: `PlatformFacts::builtin`, the test files
+that still `include_str!` a profile, and the book's line.
 
 Amended 2026-12-22 (audit): the clause with 4247 replaces an Out line that
 ruled the move out, and the list of sites is corrected.
@@ -84,7 +80,6 @@ None.
 
 **Out (do not do):**
 - A game's own or overriding profiles (they stay files of the game).
-- Moving `targets/` into the crate (4247 does it).
 - Changing any profile's contents.
 
 ## Implementation steps

@@ -26,7 +26,9 @@ Budget(
     files: [
         (path: "AGENTS.md", read_by: "every session (CLAUDE.md imports it)", max_bytes: 10900),
         (path: "CLAUDE.md", read_by: "every Claude Code session", max_bytes: 100),
-        (path: "docs/README.md", read_by: "work-ticket §0.1; the document skill", max_bytes: 43000),
+        // 43,000 until 4247: ten published crates got a README for their
+        // crates.io page, and `check-docs` wants the map to link each file.
+        (path: "docs/README.md", read_by: "work-ticket §0.1; the document skill", max_bytes: 43500),
         (path: "tickets/README.md", read_by: "write-ticket; work-ticket §0.4, the open questions", max_bytes: 21000),
         (path: ".claude/skills/work-ticket/SKILL.md", read_by: "every ticket", max_bytes: 42900),
         // At most 8,000 bytes since the table of gates was generated (ticket

@@ -2,7 +2,7 @@
 
 What `shuyi export playdate` makes, what a game adds to run there, how to
 sideload it, and what doesn't work yet. The target's numbers are its
-profile's ([`targets/playdate.ron`](../../targets/playdate.ron)); the
+profile's ([`targets/playdate.ron`](../../crates/assets/targets/playdate.ron)); the
 backend is `shuyi-playdate` ([`crates/playdate`](../../crates/playdate/README.md)).
 The choices behind it are
 [ADR-0062](../adr/0062-the-playdate-backend-a-c-shim-a-one-bit-look-in-the-frames-look-and-a-game-library-built-as-a-static-library.md).

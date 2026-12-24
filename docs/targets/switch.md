@@ -1,6 +1,6 @@
 # The Nintendo Switch
 
-The Nintendo Switch ([`targets/switch.ron`](../../targets/switch.ron)), a planned target: its ticket, 3014, is parked.
+The Nintendo Switch ([`targets/switch.ron`](../../crates/assets/targets/switch.ron)), a planned target: its ticket, 3014, is parked.
 
 ## Budgets
 

@@ -153,7 +153,7 @@ impl Concerns {
     /// The concerns of the engine this `shuyi` was built from, as it
     /// embeds them.
     pub fn embedded() -> Result<Self, String> {
-        Self::parse(include_str!("../../../docs/modules.ron"))
+        Self::parse(include_str!(concat!(env!("OUT_DIR"), "/modules.ron")))
     }
 
     /// `docs/modules.ron`'s text, read.
@@ -346,7 +346,10 @@ impl Catalog {
         Ok(Self {
             root: PathBuf::new(),
             concerns,
-            modules: modules_of_features(include_str!("../../shuyi/Cargo.toml"))?,
+            modules: modules_of_features(include_str!(concat!(
+                env!("OUT_DIR"),
+                "/shuyi-features.toml"
+            )))?,
             skills: Pack::embedded(),
         })
     }

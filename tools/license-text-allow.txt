@@ -4,6 +4,7 @@
 # one phrase of crates/xtask/src/license_text.rs alone, then `#` and why.
 
 # License text on purpose.
+crates/*/LICENSE-*  # each published crate's copies of the root's two, which `check-publish` holds equal to them (ADR-0258)
 crates/cli/src/notices.rs  # writes a shipped game's NOTICES.txt
 crates/cli/src/notices/tests.rs  # the notices it is tested on
 crates/cli/src/web.rs  # tests that the web build's notices hold ours

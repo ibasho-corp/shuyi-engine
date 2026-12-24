@@ -89,7 +89,7 @@ const DEVICE_COMPILE_FLAGS: [&str; 13] = [
 
 /// The backend's C side, written beside the build's objects: it is compiled
 /// against the SDK's headers, which are never copied into the repository.
-const SHIM: &str = include_str!("../../../playdate/shim/shim.c");
+const SHIM: &str = include_str!(concat!(env!("OUT_DIR"), "/shim.c"));
 
 /// Where MSYS2 puts the device's compiler
 /// (`mingw-w64-ucrt-x86_64-arm-none-eabi-toolchain`).

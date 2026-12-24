@@ -193,7 +193,7 @@ mod tests {
         let profile = TargetProfile::from_source(
             "targets/playdate.ron",
             "playdate",
-            include_str!("../../../targets/playdate.ron"),
+            include_str!("../../assets/targets/playdate.ron"),
         )
         .unwrap_or_else(|e| panic!("{e:?}"));
         for (_, button) in BUTTONS {

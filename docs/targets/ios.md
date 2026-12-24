@@ -1,6 +1,6 @@
 # iOS
 
-iPhones ([`targets/ios.ron`](../../targets/ios.ron)), a planned target: its ticket, 3015, is parked.
+iPhones ([`targets/ios.ron`](../../crates/assets/targets/ios.ron)), a planned target: its ticket, 3015, is parked.
 
 ## Budgets
 

@@ -168,7 +168,7 @@ fn embedded_file(step: Option<&str>, file: &str) -> Option<String> {
 }
 
 /// The other engines' words, appendix A's table.
-const ENGINE_TERMS: &str = include_str!("../../../../../site/data/engine-terms.toml");
+const ENGINE_TERMS: &str = include_str!(concat!(env!("OUT_DIR"), "/engine-terms.toml"));
 
 /// A row of `engine-terms.toml`, the columns the table shows.
 #[derive(Debug, Deserialize)]

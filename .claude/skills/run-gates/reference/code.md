@@ -20,7 +20,7 @@ calls (xtask's `exercises`, `book`, `llms` and `tries`).
 **What a game is built from** (`builds_a_game` in `gates.rs`): the
 crates' code under `crates/` (not xtask's, and not a test's: a `tests/`
 or `benches/` folder, a `tests.rs`, a `.snap`), `templates/`, `skills/`,
-`targets/`, `.cargo/`, `docs/modules.ron`, `LICENSE-MIT`,
+`.cargo/`, `docs/modules.ron`, `LICENSE-MIT`,
 `LICENSE-APACHE`, and the root's `Cargo.toml`, `Cargo.lock` and
 `rust-toolchain.toml`. A diff touching none of those, such as a crate's
 test or `tools/compile-budget.ron`, builds no game locally.

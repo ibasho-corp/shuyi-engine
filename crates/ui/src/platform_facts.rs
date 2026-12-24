@@ -356,7 +356,7 @@ mod tests {
     }
 
     fn desktop() -> TargetProfile {
-        engine("desktop", include_str!("../../../targets/desktop.ron"))
+        engine("desktop", include_str!("../../assets/targets/desktop.ron"))
     }
 
     #[test]
@@ -370,19 +370,22 @@ mod tests {
     #[test]
     fn each_engine_profile_gives_its_facts() {
         let facts = |id, source| PlatformFacts::from_profile(&engine(id, source));
-        let web = facts("web", include_str!("../../../targets/web.ron"));
+        let web = facts("web", include_str!("../../assets/targets/web.ron"));
         assert_eq!(web.target, "web");
         assert!(!web.can_quit());
         assert!(web.windowed && web.pointer && !web.touch);
         assert_eq!(web.keyboard, Keyboard::Present);
         let deck = facts(
             "steam-deck",
-            include_str!("../../../targets/steam-deck.ron"),
+            include_str!("../../assets/targets/steam-deck.ron"),
         );
         assert!(deck.can_quit());
         assert!(!deck.windowed && !deck.pointer && deck.touch);
         assert_eq!(deck.keyboard, Keyboard::Absent);
-        let playdate = facts("playdate", include_str!("../../../targets/playdate.ron"));
+        let playdate = facts(
+            "playdate",
+            include_str!("../../assets/targets/playdate.ron"),
+        );
         assert!(!playdate.can_quit() && !playdate.windowed);
         assert!(!playdate.pointer && !playdate.touch);
         assert_eq!(playdate.keyboard, Keyboard::Absent);

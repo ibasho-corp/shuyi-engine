@@ -41,7 +41,7 @@ use crate::target::TargetProfile;
 pub(super) const STAMP: &str = "test 1";
 
 /// The engine's Playdate profile.
-const PLAYDATE: &str = include_str!("../../../../targets/playdate.ron");
+const PLAYDATE: &str = include_str!("../../targets/playdate.ron");
 
 /// A game of one file of every kind the built-in formats read, and the
 /// files they name.

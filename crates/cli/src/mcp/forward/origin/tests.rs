@@ -5,6 +5,15 @@ use std::path::{Component, PathBuf};
 
 use super::*;
 
+/// Where `embedded.rs` finds it, beside itself, as in `build.rs`.
+mod example_text {
+    pub use crate::contract::docs::corpus::example_text;
+}
+
+/// What `build.rs` embeds.
+#[path = "../../../../build/embedded.rs"]
+mod embedded;
+
 /// The repository's top folder.
 fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -38,33 +47,17 @@ fn literal(text: &str) -> Option<&str> {
     rest.split_once('"').map(|(inside, _)| inside)
 }
 
-/// Each string literal right after `call` in `text`.
-fn after<'t>(text: &'t str, call: &str) -> Vec<&'t str> {
-    text.match_indices(call)
-        .filter_map(|(at, _)| literal(&text[at + call.len()..]))
-        .collect()
-}
-
 #[test]
 fn the_inputs_cover_what_the_build_reads() {
     let top = repository();
-    let cli = top.join("crates/cli");
-    // What `build.rs` embeds and walks: its `.dir("…")` and its
-    // `Path::new("…")` sources, from the crate's folder. A folder under
-    // `OUT_DIR` is no literal, so it is left out.
-    let build = fs::read_to_string(cli.join("build.rs")).unwrap();
-    let mut read: Vec<(String, PathBuf)> = Vec::new();
-    for source in after(&build, ".dir(")
-        .into_iter()
-        .chain(after(&build, "Path::new("))
-    {
-        let path = folded(&Path::new("crates/cli").join(source));
-        read.push(("crates/cli/build.rs".to_owned(), path));
-    }
-    assert!(
-        read.iter().any(|(_, path)| path == Path::new("examples")),
-        "the examples' walk: {read:?}"
-    );
+    // What `build.rs` embeds, folders and files.
+    let folders_read = embedded::folders();
+    let mut read: Vec<(String, PathBuf)> = folders_read
+        .iter()
+        .map(|folder| folder.from)
+        .chain(embedded::FILES.map(|(_, from)| from))
+        .map(|from| ("crates/cli/build/embedded.rs".to_owned(), from.into()))
+        .collect();
     // What the engine's crates include from outside `crates/`, but
     // `xtask` (no part of `shuyi`), a test's and a doc test's.
     let mut files = Vec::new();
@@ -115,24 +108,71 @@ fn the_inputs_cover_what_the_build_reads() {
     for input in INPUTS.iter().filter(|input| !input.starts_with(':')) {
         assert!(top.join(input).exists(), "{input}");
     }
-    // Every folder of a build's output is one `build.rs` skips in that
-    // input's table: one it reads is an input. A table skips a pattern
-    // itself, or takes `NOT_TEXT`'s.
-    let not_text_at = build.find("const NOT_TEXT").unwrap();
-    let not_text = &build[not_text_at..not_text_at + build[not_text_at..].find("];").unwrap()];
-    for (under, folders) in BUILD_OUTPUT {
-        let source = format!("\"../../{}\"", under.trim_end_matches('/'));
-        let at = build
-            .find(&source)
-            .unwrap_or_else(|| panic!("build.rs reads no {source}"));
-        let table = &build[at..at + build[at..].find("write").unwrap()];
-        for folder in folders {
-            let skipped = format!("\"**/{folder}/**\"");
-            let skips = table.contains(&skipped)
-                || (table.contains("NOT_TEXT") && not_text.contains(&skipped));
-            assert!(skips, "build.rs's table of {under} skips no {skipped}");
+    // Every folder of a build's output is one that input's table skips: one
+    // it reads is an input.
+    for (under, outputs) in BUILD_OUTPUT {
+        let folder = folders_read
+            .iter()
+            .find(|folder| folder.from == under.trim_end_matches('/'))
+            .unwrap_or_else(|| panic!("no table reads {under}"));
+        for output in outputs {
+            let pattern = format!("**/{output}/**");
+            assert!(
+                folder.skip.contains(&pattern.as_str()),
+                "the table of {under} skips no {pattern}"
+            );
         }
     }
+}
+
+/// A table of `shuyi_embed::files!`.
+type Table = &'static [(&'static str, &'static [u8])];
+
+/// The tables this build embeds from the checkout are what `package-files`
+/// copies for a package to embed: both answer alike.
+#[test]
+fn a_package_embeds_what_the_checkout_does() {
+    let top = repository();
+    let tables: [(&str, Table); 6] = [
+        ("templates", shuyi_embed::files!("templates")),
+        ("skills", shuyi_embed::files!("skills")),
+        ("learn", shuyi_embed::files!("learn")),
+        ("snippets", shuyi_embed::files!("snippets")),
+        ("tutorial", shuyi_embed::files!("tutorial")),
+        ("examples", shuyi_embed::files!("examples")),
+    ];
+    let folders = embedded::folders();
+    assert_eq!(folders.len(), tables.len());
+    for (folder, (name, table)) in folders.iter().zip(tables) {
+        assert_eq!(folder.table, name);
+        assert_ne!(name, embedded::PACKAGE_FILES, "the single files' folder");
+        let mut copied = Vec::new();
+        for entry in folder.walk(&top).unwrap().files {
+            if let Some(content) = folder.content(&entry).unwrap() {
+                copied.push((entry.path, content));
+            }
+        }
+        let paths = |(path, _): &(String, Vec<u8>)| path.clone();
+        assert_eq!(
+            copied.iter().map(paths).collect::<Vec<_>>(),
+            table.iter().map(|(path, _)| *path).collect::<Vec<_>>(),
+            "{name}"
+        );
+        for ((path, content), (_, embedded)) in copied.iter().zip(table) {
+            assert!(content == embedded, "{name}: {path}");
+        }
+    }
+}
+
+/// The copies' folder is in the package, though git ignores it.
+#[test]
+fn the_manifest_packages_the_copies_git_ignores() {
+    let top = repository();
+    let package = embedded::PACKAGE;
+    let manifest = fs::read_to_string(top.join("crates/cli/Cargo.toml")).unwrap();
+    assert!(manifest.contains(&format!("\"/{package}/**\"")));
+    let ignored = fs::read_to_string(top.join(".gitignore")).unwrap();
+    assert!(ignored.contains(&format!("\n/crates/cli/{package}/\n")));
 }
 
 #[test]

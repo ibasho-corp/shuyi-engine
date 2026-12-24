@@ -49,7 +49,7 @@ None.
 
 **In:**
 - **`site/tutorial/tries.toml` is embedded** through the `tutorial` table
-  `crates/cli/build.rs` already writes. That table skips `**/*.toml`: let
+  `crates/cli/build/embedded.rs` already lists. That table skips `**/*.toml`: let
   the one file at its root through, and still skip each step's
   `Cargo.toml`. So no new path outside the crate is named, which 4247 would
   have to carry into the package.

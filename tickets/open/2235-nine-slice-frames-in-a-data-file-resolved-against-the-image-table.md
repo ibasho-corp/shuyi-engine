@@ -60,8 +60,8 @@ resolved frames as `PanelFrame`s (`PanelFrame::new(slice)
 .with_outset(def.outset)`), so its `nine_slice` answers with no work of
 its own beyond the lookup. ADR-0231 records it.
 
-Amended 2026-12-22 (audit): a name listed twice may already be refused by
-the RON reader itself (3857).
+Amended 2026-12-22 (audit): a name listed twice is refused by the RON
+reader itself (3857, done).
 
 ## Nick input
 
@@ -121,13 +121,10 @@ None.
   - borders past a given `rect`: `left + right > w` or `top + bottom >
     h`, added without overflow. Borders that meet (`left + right ==
     w`) are allowed: 2338 then draws no edge or centre there;
-  - an empty name, and a name listed twice (the either-order clause with
-    3857 below says who finds it).
-- **Either order with 3857:** if 3857 is done, `parse_ron` and
-  `parse_ron_implicit_some` refuse a key written twice in any RON map, so
-  write no scan for a name listed twice; if not, search the source as
-  `names::from_source` does (RON's map keeps only the last one), and 3857
-  takes the scan out.
+  - an empty name.
+- **A name listed twice** needs no scan: `parse_ron` and
+  `parse_ron_implicit_some` refuse a key written twice in any RON map, at
+  its second place (3857, done).
 - **`NineSliceDefs::resolve(&self, file: &str, images: &ImageTable) ->
   Result<BTreeMap<String, NineSlice>, Vec<ContentError>>`**: each
   entry's `NineSlice`, built with 2338's constructor, its `Picture`

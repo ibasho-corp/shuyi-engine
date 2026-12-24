@@ -9,6 +9,10 @@ license.workspace = true
 repository.workspace = true
 # Each example is listed below: `sound_probe.rs` is a program, not one of them.
 autoexamples = false
+documentation = "https://docs.rs/shuyi-app"
+readme = "README.md"
+keywords = ["game", "engine", "2d", "window", "audio"]
+categories = ["game-engines", "rendering"]
 
 # What docs.rs documents: the features the API gate checks, its entry
 # in `API_CRATES` (crates/xtask/src/api.rs), which a test holds this

@@ -142,6 +142,10 @@ pub const COMMANDS: &[(&str, Reads)] = &[
     ),
     ("lint-copy", Reads::Code("the workspace's manifests")),
     (
+        "package-files",
+        Reads::Code("what crates/cli/build/embedded.rs lists, which `shuyi`'s build reads"),
+    ),
+    (
         "skill-examples",
         Reads::Code("skills/ and the games `shuyi new` makes"),
     ),

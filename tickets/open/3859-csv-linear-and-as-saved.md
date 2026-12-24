@@ -93,9 +93,8 @@ None.
 **Out (do not do):**
 - Keeping each row's file and line in the asset (3848 does it).
 - A sheet of a workbook (3852 reads it through this code).
-- The scan for repeated ids in `crates/assets/src/names.rs` (3857 removes
-  it). If the names row of the class test can't pass with it there, leave
-  that row out and say so in the completion notes.
+- The repeated ids of `crates/assets/src/names.rs`: 3857 (done) took their
+  scan of the source out.
 - `yes`/`no`, dates, thousands separators or decimal commas.
 - Reusing one record between rows, or a row that borrows its cells: a
   small constant, not worth the change.

@@ -18,7 +18,7 @@ its device:
 
 ## The budgets
 
-Each profile in [`targets/`](../../targets/) has `budgets`
+Each profile in [`targets/`](../../crates/assets/targets/) has `budgets`
 (`shuyi_assets::target::Budgets`):
 
 - `frame_instructions`: the most instructions one frame may take;

@@ -137,7 +137,7 @@ jobs:
             formats)
               kept crates/assets/tests/fuzz-regressions/formats
               git ls-files -z -- ':(glob)examples/*/files/**' \
-                ':(glob)templates/**/crates/game/files/**' ':(glob)targets/*.ron' \
+                ':(glob)templates/**/crates/game/files/**' ':(glob)crates/assets/targets/*.ron' \
                 crates/assets/src/keymap/sample.ron | seed
               ;;
             pack)
