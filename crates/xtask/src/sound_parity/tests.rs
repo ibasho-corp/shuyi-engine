@@ -1854,6 +1854,54 @@ fn every_platform_needs_its_evidence_and_the_budget_says_so() {
 
 // -- the workflow --
 
+/// The jobs that record a platform, each named after it.
+const RECORDERS: [&str; 4] = [
+    "sound-parity-linux",
+    "sound-parity-browser",
+    "sound-parity-windows",
+    "sound-parity-macos",
+];
+
+fn the_workflow() -> serde_norway::Value {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join(".github/workflows/sound-parity.yml");
+    let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{e}"));
+    serde_norway::from_str(&text).unwrap_or_else(|e| panic!("{e}"))
+}
+
+/// The recorders start together: none waits for another job, and the judge waits for
+/// all of them. A recorder with a `needs` makes the chain as long as both.
+#[test]
+fn no_recorder_waits_for_another_job() {
+    let workflow = the_workflow();
+    let jobs = workflow["jobs"]
+        .as_mapping()
+        .unwrap_or_else(|| panic!("jobs"));
+    // Every job that records, not only those this test knows.
+    let recording: Vec<&str> = jobs
+        .iter()
+        .filter(|(_, job)| {
+            let steps = job["steps"].as_sequence().into_iter().flatten();
+            steps
+                .filter_map(|step| step["run"].as_str())
+                .any(|run| run.contains("sound-parity/capture.py "))
+        })
+        .filter_map(|(name, _)| name.as_str())
+        .collect();
+    assert_eq!(recording, RECORDERS);
+    for name in RECORDERS {
+        assert!(jobs[name].get("needs").is_none(), "{name} has a `needs`");
+    }
+    let waits: Vec<&str> = jobs["sound-parity"]["needs"]
+        .as_sequence()
+        .into_iter()
+        .flatten()
+        .filter_map(|job| job.as_str())
+        .collect();
+    assert_eq!(waits, RECORDERS, "the judge waits for each");
+}
+
 /// Where `upload-artifact` roots an artifact of `paths`: the one folder it was given,
 /// or the deepest folder that holds them all.
 fn artifact_root(paths: &[&str]) -> String {
@@ -1876,14 +1924,9 @@ fn artifact_root(paths: &[&str]) -> String {
 /// the gate saw no run of either.
 #[test]
 fn every_recording_comes_back_to_the_folder_it_was_made_in() {
-    use serde_norway::Value as Yaml;
-
     assert_eq!(artifact_root(&["a/b/c/"]), "a/b/c");
     assert_eq!(artifact_root(&["a/b/c/", "a/b/d/", "a/b/m.json"]), "a/b");
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let path = root.join(".github/workflows/sound-parity.yml");
-    let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{e}"));
-    let workflow: Yaml = serde_norway::from_str(&text).unwrap_or_else(|e| panic!("{e}"));
+    let workflow = the_workflow();
     // Each step of `action`: its artifact's name and its paths.
     let steps = |action: &str| -> Vec<(String, String)> {
         let jobs = workflow["jobs"].as_mapping().into_iter().flatten();
@@ -1898,7 +1941,7 @@ fn every_recording_comes_back_to_the_folder_it_was_made_in() {
     };
     let uploads = steps("/upload-artifact@");
     let downloads = steps("/download-artifact@");
-    assert_eq!(downloads.len(), 2, "Windows' and macOS's: {downloads:?}");
+    assert_eq!(downloads.len(), RECORDERS.len(), "{downloads:?}");
     for (name, into) in downloads {
         let (_, paths) = uploads
             .iter()
