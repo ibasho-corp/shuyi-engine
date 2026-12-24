@@ -104,7 +104,7 @@ fixed block under it is the install lines the README has.
 - [x] `changelog-markdown.snap` and `changelog-keep-a-changelog.snap` don't
       change.
 - [x] A tag with no introduction file warns and passes.
-- [ ] The notes name the rehearsal's run and say that its draft is gone. (not done: the session was told to publish nothing, so no rehearsal ran; see the notes)
+- [ ] The notes name the rehearsal's run and say that its draft is gone. (not done: dropped, the session was told to publish nothing, so no rehearsal ran; see the notes)
 - [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [x] `gates --fast` and xtask's clippy and tests pass locally.
