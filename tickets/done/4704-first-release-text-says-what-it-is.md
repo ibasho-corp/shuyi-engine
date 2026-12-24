@@ -159,8 +159,8 @@ keep their posts. ADR-0262 amends ADR-0251 §8.
   test runs it. `release.yml` doesn't change.
 - **The text's limit** now counts the closing "the rest is in" line too.
 - **Owner:** 0.1.0 has no introduction until
-  `site/content/news/intro/v0.1.0.md` exists (2005). A Zola `@/` link in one
-  would not work on GitHub: write whole addresses there.
+  `site/content/news/intro/v0.1.0.md` exists (2005). Its `@/` links are
+  written as whole addresses in the Release's text.
 - The News post's link works once the site is built after the release (`gh
   workflow run pages.yml`, `docs/releasing.md`).
 

@@ -25,7 +25,8 @@ while no tag existed, so the first tag would have removed the published
    which `check-install` holds), `cargo install --locked shuyi-cli`, the
    four `shuyi` archives by system and the News post's link; then the
    version's section. The 120,000 bytes cover the whole, cut after a
-   whole line.
+   whole line. The introduction's Zola links (`@/`) are written as whole
+   addresses there, and `--archives` names the files a rehearsal uploads.
 2. **The first release**, the oldest tag, has no section in that text or
    in its News post: a count of its tickets and a link to the changelog
    stand for it. `CHANGELOG.md` and the Changelog page keep the full list.
