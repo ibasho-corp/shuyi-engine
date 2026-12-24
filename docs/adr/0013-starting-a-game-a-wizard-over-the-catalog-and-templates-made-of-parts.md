@@ -20,6 +20,7 @@
 - **Extended by [ADR-0042](0042-the-template-format-merged-ron-and-cargo-files-a-generated-list-of-stages-and-short-names.md):** §3 (a template is a folder of data, made of parts)
 - **Superseded by [ADR-0148](0148-a-grid-stage-may-run-in-real-time.md):** §1 (two sentences on the time concern)
 - **Extended by [ADR-0186](0186-several-stages-in-one-new-game-a-flow-that-holds-the-stage-moves-and-a-door.md):** §4 (several perspectives make several stages and a flow; the flow, declared moves and the door, as built)
+- **Amended by [ADR-0261](0261-a-game-on-the-engine-from-crates-io.md):** §2 (`created_with` also keeps the engine and the names)
 <!-- /changed-by -->
 
 ## Context

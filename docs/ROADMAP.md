@@ -42,11 +42,10 @@ Nick's Chapter 1 playtest (game ticket 0804):
 ## Phase 2: the MVP, parity with the game
 
 <!-- Left before the release: written on main by the adr-index bot (cargo xtask roadmap) from tickets/; no PR edits it. -->
-*1 ticket is left before the first release (2005).*
+*0 tickets are left before the first release (2005).*
 
 | Ticket | What | Ready |
 | --- | --- | --- |
-| 4249 | A game on an engine from crates.io: new names the released version, and modules and add work without a checkout | ready |
 <!-- End of the list. -->
 
 The engine does everything the game needs today, from this repository,
@@ -1331,7 +1330,7 @@ Of these, the release waits for 4247 to 4250, split out of 2005, and
 | ------ | ---- |
 | 4247 (done) | Each crate on crates.io compiles from what was uploaded, so the first `cargo install shuyi-cli` works, and CI builds the packages before release day |
 | 4248 (done) | A game maker can read what a 0.1 release may break and what it keeps, and anyone can see how to report a security problem |
-| 4249 | A new game uses the released engine version, and `shuyi modules` and `shuyi add` still work on it |
+| 4249 (done) | A new game uses the released engine version, and `shuyi modules` and `shuyi add` still work on it |
 | 4250 (done) | The release is tried from start to end without publishing, so the first real tag isn't its first run |
 | 3747 (done) | A new agent's first hour has none of the small failures the first smoke test hit |
 | 2897 | A visitor sees a game first, a shared link has a picture, no card claims a feature that isn't built, and the search finds half-typed words |
