@@ -122,7 +122,7 @@ it fails on the others': only CI, with all of them, can pass.
 
 In CI each platform has a recorder, a job of its own: `sound-parity-linux`,
 `sound-parity-browser`, `sound-parity-windows` and `sound-parity-macos` (below). The four
-start together, beside `sound-parity-core` and `sound-parity-windows-core`, which run what
+start together, beside `sound-parity-core`, `-linux-core` and `-windows-core`, which run what
 needs no recording. `sound-parity` waits for the recorders and for `sound-parity-core`,
 which hands it the judge built, `cells.json` and the oracle, and judges what was recorded
 (tickets 4261 and 4222). All of them live in `.github/workflows/sound-parity.yml`, which `ci.yml` calls, so GitHub names

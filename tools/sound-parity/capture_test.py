@@ -537,6 +537,28 @@ class LoopbackRoundTrip(unittest.TestCase):
             self.assertEqual(loopback_test.main(["loopback_test.py", "mac-record", job]), 0)
         self.assertEqual(len(played), 2)
 
+    def test_a_round_trip_with_a_cycle_played_again_is_recorded_again(self):
+        """Calibration run 51515425689's run 14 (ticket 4222): sound after the signal's end,
+        the system playing its ring again a period late, is the runner's, not the route's."""
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        want = loopback_test.signal()
+        tail = want[-2 * capture.MAC_PERIOD :][: 2 * capture.MAC_CYCLE]
+        gap = array.array("h", [0] * (2 * (capture.MAC_PERIOD - len(tail) // 2)))
+        late = self.QUIET + want + tail + gap + self.QUIET
+        recordings = [late, self.QUIET + want + self.QUIET]
+
+        def recorder(tool: Path, record: Path) -> mock.Mock:
+            record.write_bytes(recordings.pop(0).tobytes())
+            return mock.Mock()
+
+        self.enterContext(mock.patch("loopback_test.DeviceRecorder", recorder))
+        self.enterContext(mock.patch("loopback_test.subprocess.run"))
+        self.enterContext(mock.patch("loopback_test.time.sleep"))
+        with contextlib.redirect_stderr(io.StringIO()) as said, contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(loopback_test.main(["loopback_test.py", "mac-record", str(folder)]), 0)
+        self.assertIn("a period late", said.getvalue())
+        self.assertEqual(recordings, [], "played twice, and the whole one is judged")
+
     def test_it_needs_the_jobs_folder_for_its_ledger(self):
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(loopback_test.main(["loopback_test.py", "mac-record"]), 2)

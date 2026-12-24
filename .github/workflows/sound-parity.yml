@@ -6,8 +6,8 @@ name: Sound parity
 # call never checks out another ref than its run's: a dispatch from main that
 # built another ref would run unreviewed code with main's cache scope (CodeQL's
 # cache poisoning, #382). Four recorders (`sound-parity-linux`, `-browser`,
-# `-windows` and `-macos`) start together, beside two jobs of what needs no recording
-# (`sound-parity-core` and `-windows-core`), and `sound-parity` judges what they
+# `-windows` and `-macos`) start together, beside three jobs of what needs no recording
+# (`sound-parity-core`, `-linux-core` and `-windows-core`), and `sound-parity` judges what they
 # recorded (ticket 4261), all in under ten minutes (ticket 4222, ADR-0260). The jobs API names them `<caller> / sound-parity-linux`
 # and so on, as tools/flaky.ron does.
 
@@ -39,10 +39,9 @@ env:
   QUICK: "--config 'profile.dev.package.\"*\".opt-level=0'"
 
 jobs:
-  # What needs no recording (ticket 4222): the gate's own tests, the sound core, the
-  # backend on the null output, and the decoders' and the mixer's cells, bit for bit,
-  # which leave here for the judge with what a separate decoder makes of the Ogg files
-  # and the judge itself, built once.
+  # What the judge needs that no recording makes (ticket 4222): the decoders' and the
+  # mixer's cells, bit for bit, what a separate decoder makes of the Ogg files, and the
+  # judge itself, built once, beside the gate's own tests.
   sound-parity-core:
     name: sound-parity-core
     runs-on: ubuntu-24.04
@@ -57,10 +56,8 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
-          # One cache for the three Linux jobs, so that `main` keeps no more of them.
+          # One cache for the Linux jobs, so that `main` keeps no more of them.
           shared-key: sound-parity-linux
-      - name: Set up Linux
-        run: bash scripts/setup-linux.sh
       - name: Install the separate decoder
         run: |
           sudo apt-get -o Acquire::Retries=20 update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
@@ -73,6 +70,39 @@ jobs:
             "CARGO_PROFILE_DEV_OPT_LEVEL=2 cargo build --bin xtask --no-default-features --target-dir target/process --locked"
           mkdir -p target/sound-parity
           cp target/process/debug/xtask target/sound-parity/xtask
+      - name: The corpus, what a separate decoder makes of it, and the cells of both
+        run: |
+          cargo xtask sound-parity corpus --out target/sound-parity --oracle
+          cargo xtask sound-parity cells --dir target/sound-parity --revision "$REVISION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sound-parity-core${{ inputs.suffix }}
+          path: |
+            target/sound-parity/cells.json
+            target/sound-parity/oracle/
+            target/sound-parity/xtask
+          if-no-files-found: error
+
+  # What needs no recording on Linux, and the judge doesn't wait for (ticket 4222): the
+  # sound core, and the backend on the null output.
+  sound-parity-linux-core:
+    name: sound-parity-linux-core
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # What the evidence names: the commit checked out.
+      - name: The revision
+        run: echo "REVISION=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - run: bash scripts/install-rust.sh
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+          # One cache for the Linux jobs, so that `main` keeps no more of them.
+          shared-key: sound-parity-linux
+      - name: Set up Linux
+        run: bash scripts/setup-linux.sh
       - name: The web sound ring's indices
         run: node tools/sound-parity/ring_test.js
       - name: The sound core, without std and for the web
@@ -100,18 +130,6 @@ jobs:
       # A scenario the output ran late in is refused and made again (ticket 3360).
       - name: Which recordings are made again
         run: python3 tools/sound-parity/capture_test.py
-      - name: The corpus, what a separate decoder makes of it, and the cells of both
-        run: |
-          cargo xtask sound-parity corpus --out target/sound-parity --oracle
-          cargo xtask sound-parity cells --dir target/sound-parity --revision "$REVISION"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: sound-parity-core${{ inputs.suffix }}
-          path: |
-            target/sound-parity/cells.json
-            target/sound-parity/oracle/
-            target/sound-parity/xtask
-          if-no-files-found: error
 
   # The recorders have no `needs`, so all four start together, and `sound-parity`
   # judges what they recorded (ticket 4261; xtask's tests hold both). This one records
@@ -131,7 +149,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
-          # One cache for the three Linux jobs, so that `main` keeps no more of them.
+          # One cache for the Linux jobs, so that `main` keeps no more of them.
           shared-key: sound-parity-linux
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
@@ -408,6 +426,12 @@ jobs:
         run: |
           bash tools/sound-parity/install-loopback.sh target/sound-parity/mac-record
           target/sound-parity/mac-record use "Shuyi Loopback"
+      # Every step that records the loopback keeps what the job spent on lost frames in
+      # its folder's ledger (`mac-patience.json`), and a runner that keeps losing them is
+      # given up, saying `this runner keeps losing frames` (ticket 4228) in a `runner
+      # given up` annotation that `flaky rerun` re-runs on a fresh runner (ticket 4234).
+      - name: A known signal comes back sample for sample
+        run: python3 tools/sound-parity/loopback_test.py target/sound-parity/mac-record target/sound-parity
       # Side by side, as each waits on one core at a time (ticket 4222): the corpus by the
       # light build of xtask (ADR-0236), which judges the recordings here too, from its
       # own path. Its dependencies aren't optimized: they build in half the time.
@@ -421,12 +445,6 @@ jobs:
             "cargo test -p shuyi-app $QUICK --locked in_house" \
             "python3 tools/sound-parity/capture_test.py"
           cp target/release/sound_probe target/sound-parity/probe
-      # Every step that records the loopback keeps what the job spent on lost frames in
-      # its folder's ledger (`mac-patience.json`), and a runner that keeps losing them is
-      # given up, saying `this runner keeps losing frames` (ticket 4228) in a `runner
-      # given up` annotation that `flaky rerun` re-runs on a fresh runner (ticket 4234).
-      - name: A known signal comes back sample for sample
-        run: python3 tools/sound-parity/loopback_test.py target/sound-parity/mac-record target/sound-parity
       - name: Record the backend
         run: |
           python3 tools/sound-parity/capture.py macos --set-device --dir target/sound-parity \
