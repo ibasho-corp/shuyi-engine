@@ -93,17 +93,39 @@ fn a_lane_holds_back_less_than_a_step() {
     }
 }
 
-/// The highest point between two readings counts, also when the bytes are
-/// held back all the while.
+/// Blocks made and freed on two threads, `(thread, bytes)`, read only at the
+/// end: the peak read, and the true one.
+fn unread_peak(changes: &[(usize, isize)]) -> (usize, usize) {
+    let (level, parts) = (Level::new(), [Part::new(), Part::new()]);
+    let (mut live, mut most) = (0, 0);
+    for &(thread, more) in changes {
+        level.change(Claim::of(thread), &parts[thread], more, || parts.iter());
+        live += more;
+        most = most.max(live);
+    }
+    assert_eq!(level.live(parts.iter()), live.cast_unsigned());
+    (level.peak(parts.iter()), most.cast_unsigned())
+}
+
+/// What a peak isn't, when a thread frees what another allocated and nothing
+/// reads between: exact. It is off either way, within the bound.
 #[test]
-fn a_peak_between_two_readings_is_kept() {
-    for claim in [Claim::of(0), Claim::shared()] {
-        let (level, part) = (Level::new(), Part::new());
-        let all = || std::iter::once(&part);
-        for more in [100, 50, -120, 20] {
-            level.change(claim, &part, more, all);
-        }
-        assert_eq!((level.live(all()), level.peak(all())), (50, 150));
+fn a_peak_is_within_its_bound_when_another_thread_frees() {
+    // Too high: the block freed elsewhere is still in the lane's highest
+    // point.
+    assert_eq!(unread_peak(&[(0, 100), (1, -100), (0, 100)]), (200, 100));
+    // Too low: the bytes were freed elsewhere after the highest point.
+    let kib = 1024;
+    let low = unread_peak(&[(0, 24 * kib), (1, -8 * kib), (0, -16 * kib)]);
+    assert_eq!(low, (16 * 1024, 24 * 1024));
+    // As far off as two threads can bring it, each just under a step.
+    let step = STEP.cast_signed() - 1;
+    let mut far = vec![(0, step), (1, -step)];
+    far.extend([(0, -step), (1, step)]);
+    far.extend([(1, step), (0, -step)]);
+    for changes in [&far[..2], &far[..4], &far[2..], &far[..]] {
+        let (read, most) = unread_peak(&[&[(0, 4 * step)], changes].concat());
+        assert!(read.abs_diff(most) <= 2 * BOUND, "{read} for {most}");
     }
 }
 
@@ -346,6 +368,34 @@ fn worker(heap: &Heap, orders: &Receiver<Order>, done: &Sender<Option<Handed>>) 
             (None, size) => Some(alloc_in(heap, tag, size)),
         };
         done.send(answer).unwrap();
+    }
+}
+
+proptest! {
+    /// A lane alone, its thread's own or the shared one, keeps the exact
+    /// peak however rarely it is read.
+    #[test]
+    fn one_lane_keeps_the_exact_peak(
+        changes in proptest::collection::vec((any::<bool>(), 1isize..100_000), 0..64),
+        shared in any::<bool>(),
+        every in 1usize..64,
+    ) {
+        let claim = if shared { Claim::shared() } else { Claim::of(0) };
+        let (level, part) = (Level::new(), Part::new());
+        let all = || std::iter::once(&part);
+        let (mut live, mut most) = (0isize, 0);
+        for (n, (grows, bytes)) in changes.into_iter().enumerate() {
+            // Never more freed than there is.
+            let more = if grows { bytes } else { -bytes.min(live) };
+            level.change(claim, &part, more, all);
+            live += more;
+            most = most.max(live);
+            if n % every == 0 {
+                prop_assert_eq!(level.peak(all()), most.cast_unsigned());
+            }
+        }
+        prop_assert_eq!(level.live(all()), live.cast_unsigned());
+        prop_assert_eq!(level.peak(all()), most.cast_unsigned());
     }
 }
 

@@ -17,9 +17,15 @@
 //! and frees between two readings, and otherwise within two `STEP`s for each
 //! thread that does.
 //!
+//! How far a peak can be off: a lane's highest point is known, and not
+//! when it was. Another thread that allocated or freed since then moved the
+//! bytes it is added to, by under two `STEP`s before a reading or a move
+//! settles them.
+//!
 //! There are [`LANES`]: one for each thread at once, and the last for the
 //! threads past those and for a thread being torn down. That one is
-//! shared, so its words are changed atomically.
+//! shared, so its words are changed atomically. Without `std`, and on the
+//! web, there is that one alone.
 
 use super::Word;
 
@@ -34,8 +40,8 @@ pub(super) const STEP: usize = 32 * 1024;
 ))]
 #[path = "lanes/many.rs"]
 mod claims;
-// A target with one thread (no `std`, no atomics, or the web): one lane,
-// always that thread's own.
+// Without `std` no thread can be told from another, and the web has one:
+// one lane, for all there are.
 #[cfg(not(all(
     feature = "std",
     target_has_atomic = "ptr",
@@ -180,8 +186,10 @@ impl Level {
             if signed(more).unsigned_abs() >= STEP {
                 // Never put in the part, where a reading could take so many
                 // bytes for its highest point just as they move on.
-                let high = signed(more).max(0).cast_unsigned();
-                self.moved(more, part.live.get().wrapping_add(high), part, all());
+                let held = part.live.get();
+                let now = signed(held.wrapping_add(more));
+                let high = signed(part.high.replace(held)).max(now);
+                self.moved(more, high.cast_unsigned(), part, all());
                 return;
             }
             let live = signed(claim.add(&part.live, more));
@@ -206,8 +214,8 @@ impl Level {
         }
     }
 
-    /// Takes `live` bytes that `part` no longer holds, and raises the peak
-    /// to the most there was, when `part` was at `high`.
+    /// Takes `live` bytes that aren't in `part`, and raises the peak to the
+    /// most there was before they came here, when `part` was at `high`.
     #[cold]
     fn moved<'a>(
         &self,

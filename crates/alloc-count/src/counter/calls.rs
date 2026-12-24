@@ -30,7 +30,8 @@ pub(super) fn count(calls: &Word) {
 }
 
 /// This thread's calls since its last take (or its start), read and reset
-/// in one step: never another thread's.
+/// in one step: never another thread's. None on a thread being torn down,
+/// once its state is gone; the whole program's counts still have those.
 pub fn take() -> ThreadCalls {
     let taken = |calls: &Word| u32::try_from(calls.replace(0)).unwrap_or(u32::MAX);
     thread::with(|thread| {

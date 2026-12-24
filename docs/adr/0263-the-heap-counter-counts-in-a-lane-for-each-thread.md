@@ -71,7 +71,11 @@
    | a thread's own calls | exact, as before |
 
    `App` reads the counter each frame, so a game whose other threads
-   allocate and free nothing in a frame has an exact peak.
+   allocate and free nothing in a frame has an exact peak. With more, a
+   lane knows its highest point and not when it was, so a peak can read too
+   high (a block made here, freed there and made again counts twice) or too
+   low (a block freed there after the highest point). Only one order of all
+   the threads' calls would tell, and keeping one is what made them wait.
 4. **Tags' tables are made when needed.** A lane's counts by tag take 8
    KiB, asked of `System` the first time the lane counts in a counter.
 5. **Our own slot on Windows** (`counter/thread/windows.rs`). What a thread
@@ -80,9 +84,10 @@
    `TlsGetValue`, so `std`'s guard runs once a thread and not three times a
    call. `windows-msvc` has native thread-locals, and uses the slot too, so
    CI's Windows tests run it.
-6. **One thread, one lane.** Without `std`, without atomics, or on the web
-   there is one lane and its table is inside the counter: the Playdate's
-   counts are as they were.
+6. **One lane without `std` and on the web.** Without `std` no thread can be
+   told from another, and the web has one. All count in one lane, changed
+   atomically where the target can, and its table is inside the counter: the
+   Playdate's counts, the peak too, are as exact as they were.
 7. **The budget is a check.** `cargo bench -p shuyi-alloc-count --bench
    threads -- --check` runs in CI's `test` job on Windows and Linux. The
    yardstick, measured in the same run, is the old design kept in the
