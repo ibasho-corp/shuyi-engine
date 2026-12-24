@@ -1642,16 +1642,18 @@ fn changes(root: &Path, args: &[String]) -> ExitCode {
         return usage_error(DONT_FIT);
     };
     let git = changelog::system_git(root);
+    let mut warnings = Vec::new();
     let errors: Vec<String> = changes::run(root, &options, &git)
         .and_then(|written| {
             // A note that can't be printed leaves the verdict as it is.
             let _ = writeln!(std::io::stdout().lock(), "{}", written.note);
+            warnings.extend(written.warning.clone());
             changes::write(&options.out, &written)
         })
         .err()
         .into_iter()
         .collect();
-    report("changes", &errors, &[])
+    report("changes", &errors, &warnings)
 }
 
 fn llms(root: &Path, args: &[String]) -> ExitCode {

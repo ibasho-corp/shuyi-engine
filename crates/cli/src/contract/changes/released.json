@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "repo": "https://github.com/ibasho-corp/shuyi-engine",
+  "entries": [
+    {
+      "from": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "to": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "version": "0.2.0",
+      "commits": [
+        {
+          "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "date": "2026-11-26T12:00:00+00:00",
+          "subject": "[2002] A label reads better (#12)",
+          "pr": 12,
+          "ticket": "2002",
+          "tag": null
+        }
+      ],
+      "api": [],
+      "breaking": [],
+      "behaviour": [
+        {
+          "ticket": "2002",
+          "crates": [
+            "shuyi-ui"
+          ],
+          "text": "the pause label reads `Paused` <not `PAUSE`> & stays \"on\""
+        }
+      ],
+      "migrations": [],
+      "quiet": false
+    },
+    {
+      "from": null,
+      "to": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "version": "0.2.0",
+      "commits": [
+        {
+          "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "date": "2026-11-25T12:00:00+00:00",
+          "subject": "[2001] A timer takes a Step (#11)",
+          "pr": 11,
+          "ticket": "2001",
+          "tag": "v0.2.0"
+        }
+      ],
+      "api": [],
+      "breaking": [
+        {
+          "ticket": "2001",
+          "crates": [
+            "shuyi-core",
+            "shuyi-ui"
+          ],
+          "text": "`Timer::new`: takes a `Step` instead of a `u32`"
+        }
+      ],
+      "behaviour": [],
+      "migrations": [
+        {
+          "ticket": "2001",
+          "since": "0.2.0",
+          "what": "A timer takes its step as a Step, not a number.",
+          "old": "Timer::new(u32)",
+          "new": "Timer::new(Step)",
+          "before": "let t = Timer::new(60);\n",
+          "after": "let t = Timer::new(Step::from_ticks(60));\n",
+          "find": [
+            "Timer::new(60)"
+          ]
+        }
+      ],
+      "quiet": false,
+      "note": "The feed starts here: earlier changes are in the changelog"
+    }
+  ]
+}

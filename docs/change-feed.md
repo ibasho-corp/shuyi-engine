@@ -75,13 +75,13 @@ doesn't know. Each entry, in this order:
 | `from` | The last build's commit (the range is after it), or `null` for the feed's first entry |
 | `to` | This build's commit, the range's last |
 | `version` | The workspace `version` of the root `Cargo.toml` at `to` |
-| `commits` | Each first-parent commit of `main` in the range, oldest first: `sha`, `date` (ISO 8601), `subject`, `pr` (the `(#NNN)` on the subject's end), `ticket` (the `[NNNN]` on its start) and `tag` (a `vX.Y.Z` on the commit), each `null` when absent |
+| `commits` | Each first-parent commit of `main` in the range, oldest first: `sha`, `date` (ISO 8601), `subject`, `pr` (the `(#NNN)` on the subject's end), `ticket` (the `[NNNN]` on its start) and `tag` (a `vX.Y.Z` on the commit), each `null` when absent. A release is tagged after its commit's build, so a later build fills an earlier entry's `tag` in (ADR-0256) |
 | `api` | Each engine crate whose public API changed: `crate` (its package name), `removed` and `added` (lines of `cargo public-api --simplified`), and `changed`, each `{ path, old, new }`: an item whose one line was removed and one added. An item whose path has several lines (a trait's overloads) is in `removed` and `added`. A crate new in the range is all `added`. The first entry has none: there was nothing to diff against |
 | `breaking` | Each `Breaking:` line of the range's tickets: `ticket`, `crates` (the names before its second `:`) and `text` (the rest, the item and what a game changes) |
 | `behaviour` | Each `Behaviour:` line, the same way: a change a game sees with no break of the API (a default, a validation, an error's text, an order) |
 | `migrations` | Each migration block of the range's tickets, with its `ticket`: `since`, `what`, `old`, `new`, `before` and `after` (a game's code), and `find` (strings in `before` that mark a call site to search for) |
 | `quiet` | `true` when `api`, `breaking`, `behaviour` and `migrations` are all empty |
-| `note` | On the feed's first entry only |
+| `note` | On the feed's first entry, and on one with no API diff |
 
 An item's `path` is its listing line's path with a generic's parameters
 left out: `pub fn shuyi_core::grid::Grid<T>::get(&self, …)` is
@@ -97,4 +97,9 @@ adds one entry and writes the files again (`atom.xml` from
 `changes.json`'s entries): `listing.json` holds
 this build's commit and listings for the next. A build that fails
 leaves the last site up, and the next entry covers its commits too. A
-build at a commit that already has its entry adds none.
+build at a commit that already has its entry adds none, but fills in a
+release's tag. A build at a commit that doesn't descend from the feed's
+newest (an old run started again) fails and writes nothing. With
+`listing.json` missing, or of another build than `changes.json`, the entry
+lists no API diff and says so in its `note`, and the build warns
+(ADR-0256).

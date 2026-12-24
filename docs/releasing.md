@@ -28,7 +28,10 @@ The workflow is `.github/workflows/release.yml`
   characters.
 - The changelog is per release; the change feed
   ([`change-feed.md`](change-feed.md)) is per push to `main`, published
-  by each build of the site, and a release changes nothing in it.
+  by each build of the site. A release adds one thing to it: the `tag` of
+  its commit, which the next build fills in (ADR-0256), and a game on the
+  released crates finds its version only by that. A tag starts no build,
+  so **once the release is public, run `gh workflow run pages.yml`**.
 
 - The prebuilt `shuyi`, on the tag's GitHub Release:
   `.github/workflows/binaries.yml` (ticket 3562) builds `crates/cli` in
@@ -61,8 +64,8 @@ The workflow is `.github/workflows/release.yml`
   `/v<x.y>/llms-full.txt` (`site/fetch-released-docs.sh`), and `llms.txt`
   lists it. A release without the file is skipped with a notice, and one
   whose file `release.yml` didn't attest for the tag fails the build. No
-  release starts that build: `gh workflow run pages.yml` does, or the next
-  push to `main`.
+  release starts that build: `gh workflow run pages.yml` does (the step
+  above, for the change feed's tag too), or the next push to `main`.
 
 A version on crates.io can never be replaced or deleted, only yanked.
 

@@ -1458,7 +1458,9 @@ Flags:
   without it, the feed's newest commit.
 - `--feed <file | URL>` (`feed`): the feed, a file from here or a URL;
   without it, `https://shuyi.dev/changes/changes.json`,
-  fetched with `curl -fsSL --max-time 30`.
+  fetched with `curl -fsSL --compressed`, given up on after 30 seconds
+  under 1 kB a second (or to connect). A `curl` that can't decompress is
+  asked again without `--compressed`.
 
 Answers: `from` (the pin's full sha), `to`, `quiet` (the entries of the
 range with nothing a game sees, counted and not listed) and `entries`,

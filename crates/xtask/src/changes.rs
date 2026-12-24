@@ -15,6 +15,12 @@
 //! agents) into `--out`. With no `listing.json` (the first build, or a lost
 //! store) the entry starts the feed with no API diff; the changelog keeps
 //! what came before.
+//!
+//! A release is tagged after the build of its commit, so each build also
+//! gives an earlier entry's commit its tag. A build at a commit that doesn't
+//! descend from the feed's newest writes nothing. A `listing.json` that is
+//! missing, or of another build than `changes.json`, is rebuilt: the entry
+//! follows the feed's newest and lists no API diff (ADR-0256).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
@@ -44,8 +50,16 @@ pub const SCHEMA: u64 = 1;
 /// The note of the feed's first entry.
 pub const FIRST_NOTE: &str = "The feed starts here: earlier changes are in the changelog";
 
+/// The note of an entry whose last build's listings are lost.
+pub const NO_DIFF_NOTE: &str =
+    "The API's changes aren't listed: the last build's listings are missing or another build's";
+
 /// One line a commit: its sha, its date, its decoration and its subject.
 const LOG_FORMAT: &str = "--format=%H%x09%cI%x09%D%x09%s";
+
+/// One line a tag: its name, its object and, for an annotated tag, the
+/// commit under it (empty for a light one).
+const TAG_FORMAT: &str = "--format=%(refname:short)%09%(objectname)%09%(*objectname)";
 
 /// How many characters of a sha the Markdown shows, and an agent searches.
 const SHORT: usize = 12;
@@ -183,7 +197,8 @@ pub struct Listings {
     pub crates: BTreeMap<String, Vec<String>>,
 }
 
-/// `changes.json` as written: the previous entries are kept as they were.
+/// `changes.json` as written: the previous entries are kept as they were,
+/// but for one a release's tag was filled into.
 #[derive(Serialize)]
 struct FeedOut<'a> {
     schema: u64,
@@ -227,6 +242,41 @@ pub fn parse_log(log: &str) -> Result<Vec<Commit>, String> {
         .collect::<Result<Vec<_>, _>>()?;
     commits.reverse();
     Ok(commits)
+}
+
+/// Each release tag of `git for-each-ref` [`TAG_FORMAT`]'s `text`, by its
+/// commit. A tag that isn't a release's is left out.
+pub fn parse_tags(text: &str) -> Result<HashMap<String, String>, String> {
+    let mut tags = HashMap::new();
+    for line in text.lines().filter(|l| !l.trim().is_empty()) {
+        let mut parts = line.split('\t');
+        let (Some(name), Some(object), Some(peeled)) = (parts.next(), parts.next(), parts.next())
+        else {
+            return Err(format!("git for-each-ref: unexpected line `{line}`"));
+        };
+        let commit = if peeled.is_empty() { object } else { peeled };
+        if is_release_tag(name) {
+            tags.insert(commit.to_owned(), name.to_owned());
+        }
+    }
+    Ok(tags)
+}
+
+/// Gives each commit of `entries` with no tag the one `tags` has for it, and
+/// returns the entries that changed.
+pub fn fill_tags(entries: &mut [Entry], tags: &HashMap<String, String>) -> Vec<usize> {
+    let mut changed = Vec::new();
+    for (at, entry) in entries.iter_mut().enumerate() {
+        for commit in entry.commits.iter_mut().filter(|c| c.tag.is_none()) {
+            if let Some(tag) = tags.get(&commit.sha) {
+                commit.tag = Some(tag.clone());
+                if changed.last() != Some(&at) {
+                    changed.push(at);
+                }
+            }
+        }
+    }
+    changed
 }
 
 /// The `git log` arguments of the range after `from` up to `to`, or of `to`
@@ -412,6 +462,8 @@ fn ticket_lines(commits: &[Commit], done: &[(String, String)]) -> Result<TicketL
 pub struct Inputs<'a> {
     /// The last build's listings, if the live site has them.
     pub previous: Option<&'a Listings>,
+    /// The `to` of the live feed's newest entry, if it has one.
+    pub feed_end: Option<&'a str>,
     pub listings: &'a BTreeMap<String, Vec<String>>,
     pub commit: &'a str,
     pub version: &'a str,
@@ -420,13 +472,28 @@ pub struct Inputs<'a> {
 }
 
 /// The new entry, or `None` when the last build was at this commit already.
+/// A commit the last build's doesn't lead to (an old run started again) is
+/// an error.
 pub fn build(
     inputs: &Inputs,
     git: &dyn Fn(&[&str]) -> Result<String, String>,
 ) -> Result<Option<Entry>, String> {
-    let from = inputs.previous.map(|p| p.commit.as_str());
+    let from = inputs
+        .feed_end
+        .or_else(|| inputs.previous.map(|p| p.commit.as_str()));
     if from == Some(inputs.commit) {
         return Ok(None);
+    }
+    // Not `--is-ancestor`: `git` answers "no" and "failed" alike.
+    if let Some(from) = from
+        && git(&["merge-base", from, inputs.commit])?.trim() != from
+    {
+        return Err(format!(
+            "the live feed is at {}, which {} doesn't descend from: run Pages on main's tip \
+             instead",
+            short(from),
+            short(inputs.commit)
+        ));
     }
     let mut range = String::new();
     let log = git(&log_args(from, inputs.commit, &mut range))?;
@@ -435,8 +502,17 @@ pub fn build(
         .previous
         .map_or_else(Vec::new, |p| diff(&p.crates, inputs.listings));
     let (breaking, behaviour, migrations) = ticket_lines(&commits, inputs.done)?;
-    let quiet =
-        api.is_empty() && breaking.is_empty() && behaviour.is_empty() && migrations.is_empty();
+    let note = match (from, inputs.previous) {
+        (None, _) => Some(FIRST_NOTE),
+        (Some(_), None) => Some(NO_DIFF_NOTE),
+        (Some(_), Some(_)) => None,
+    };
+    // An entry with no API diff may hold one, so it is never quiet.
+    let quiet = note != Some(NO_DIFF_NOTE)
+        && api.is_empty()
+        && breaking.is_empty()
+        && behaviour.is_empty()
+        && migrations.is_empty();
     Ok(Some(Entry {
         from: from.map(str::to_owned),
         to: inputs.commit.to_owned(),
@@ -447,7 +523,7 @@ pub fn build(
         behaviour,
         migrations,
         quiet,
-        note: from.is_none().then(|| FIRST_NOTE.to_owned()),
+        note: note.map(str::to_owned),
     }))
 }
 
@@ -749,6 +825,7 @@ pub fn atom(entries: &[Entry], base_url: &str) -> String {
 pub struct Written {
     pub files: Vec<(&'static str, String)>,
     pub note: String,
+    pub warning: Option<String>,
 }
 
 /// Reads `name` in `dir`, or `None` when it isn't there.
@@ -798,14 +875,17 @@ fn raw_entry(entry: &Entry) -> Result<Box<RawValue>, String> {
     RawValue::from_string(pretty.replace('\n', "\n    ")).map_err(at)
 }
 
-/// Makes the feed's files from the checkout at `root`, `options`' folders
-/// and the history through `git`.
-pub fn run(
-    root: &Path,
-    options: &Options,
-    git: &dyn Fn(&[&str]) -> Result<String, String>,
-) -> Result<Written, String> {
-    let previous_feed = match read_optional(&options.previous, "changes.json")? {
+/// What the live site holds of the feed.
+struct Previous {
+    /// `changes.json`'s entries as written, and as read.
+    raw: Vec<Box<RawValue>>,
+    entries: Vec<Entry>,
+    listing: Option<Listings>,
+}
+
+/// Reads the live feed's two files from `dir`, either missing.
+fn read_previous(dir: &Path) -> Result<Previous, String> {
+    let raw = match read_optional(dir, "changes.json")? {
         Some(text) => {
             let feed: FeedIn =
                 serde_json::from_str(&text).map_err(|e| format!("changes.json: {e}"))?;
@@ -820,11 +900,57 @@ pub fn run(
         }
         None => Vec::new(),
     };
-    let previous = read_optional(&options.previous, "listing.json")?
+    let listing = read_optional(dir, "listing.json")?
         .map(|text| {
             serde_json::from_str::<Listings>(&text).map_err(|e| format!("listing.json: {e}"))
         })
         .transpose()?;
+    let entries: Vec<Entry> = raw
+        .iter()
+        .enumerate()
+        .map(|(at, raw)| {
+            serde_json::from_str(raw.get())
+                .map_err(|e| format!("changes.json: entry {at} isn't schema {SCHEMA}'s: {e}"))
+        })
+        .collect::<Result<_, String>>()?;
+    Ok(Previous {
+        raw,
+        entries,
+        listing,
+    })
+}
+
+/// The warning for a `listing.json` of another build than the feed's newest
+/// entry, which is then left out: failing would stop every publish, and no
+/// run again would repair the pair.
+fn stale_listing(entries: &[Entry], listing: Option<&Listings>) -> Option<String> {
+    let (newest, listing) = (entries.first()?, listing?);
+    (newest.to != listing.commit).then(|| {
+        format!(
+            "changes.json ends at {} and listing.json is of {}: they are two builds' files, so \
+             listing.json is written again and no API diff is made against it",
+            short(&newest.to),
+            short(&listing.commit)
+        )
+    })
+}
+
+/// Makes the feed's files from the checkout at `root`, `options`' folders
+/// and the history through `git`.
+pub fn run(
+    root: &Path,
+    options: &Options,
+    git: &dyn Fn(&[&str]) -> Result<String, String>,
+) -> Result<Written, String> {
+    let Previous {
+        raw: mut previous_raw,
+        mut entries,
+        listing: mut previous,
+    } = read_previous(&options.previous)?;
+    let warning = stale_listing(&entries, previous.as_ref());
+    if warning.is_some() {
+        previous = None;
+    }
     let listings = read_listings(&options.listings)?;
     let manifest =
         fs::read_to_string(root.join("Cargo.toml")).map_err(|e| format!("Cargo.toml: {e}"))?;
@@ -834,6 +960,7 @@ pub fn run(
     let entry = build(
         &Inputs {
             previous: previous.as_ref(),
+            feed_end: entries.first().map(|e| e.to.as_str()),
             listings: &listings,
             commit: &options.commit,
             version: &version,
@@ -842,21 +969,23 @@ pub fn run(
         git,
     )?;
 
+    // A release is tagged after its commit's build, so look again.
+    let filled = if entries.is_empty() {
+        Vec::new()
+    } else {
+        let tags = parse_tags(&git(&["for-each-ref", TAG_FORMAT, "refs/tags"])?)?;
+        fill_tags(&mut entries, &tags)
+    };
+    for &at in &filled {
+        previous_raw[at] = raw_entry(&entries[at])?;
+    }
     let new_raw = entry.as_ref().map(raw_entry).transpose()?;
     let raws: Vec<&RawValue> = new_raw
         .as_deref()
         .into_iter()
-        .chain(previous_feed.iter().map(AsRef::as_ref))
+        .chain(previous_raw.iter().map(AsRef::as_ref))
         .collect();
-    let entries: Vec<Entry> = entry
-        .clone()
-        .into_iter()
-        .map(Ok)
-        .chain(previous_feed.iter().enumerate().map(|(at, raw)| {
-            serde_json::from_str(raw.get())
-                .map_err(|e| format!("changes.json: entry {at} isn't schema {SCHEMA}'s: {e}"))
-        }))
-        .collect::<Result<_, String>>()?;
+    let entries: Vec<Entry> = entry.clone().into_iter().chain(entries).collect();
     let feed = serde_json::to_string_pretty(&FeedOut {
         schema: SCHEMA,
         repo: REPO_URL,
@@ -885,6 +1014,10 @@ pub fn run(
             entries.len()
         ),
     };
+    let note = match filled.len() {
+        0 => note,
+        n => format!("{note}; entries given a release's tag: {n}"),
+    };
     Ok(Written {
         files: vec![
             ("changes.json", feed + "\n"),
@@ -896,6 +1029,7 @@ pub fn run(
             ("atom.xml", atom(&entries, &options.base_url)),
         ],
         note,
+        warning,
     })
 }
 
