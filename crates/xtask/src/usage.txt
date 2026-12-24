@@ -837,14 +837,15 @@ cargo xtask flaky sightings --runs <dir> --days <n> --repo <owner>/<name> --summ
     then those seen once. Exits 1 when one was seen twice.
 
 == changelog | ci
-cargo xtask changelog [--site <content dir>] [--format keep-a-changelog] [--release <X.Y.Z>] [--base <rev>]
+cargo xtask changelog [--site <content dir>] [--format keep-a-changelog] [--release <X.Y.Z> [--archives <version>]] [--base <rev>]
     CI, pages.yml and release.yml run this.
     Write the changelog from tickets/done/ and the first-parent history:
     Markdown on stdout; with --site, Zola pages (changelog.md
     and a post for each release, in news/generated/) in <content dir>; with
     --format keep-a-changelog, the shape of CHANGELOG.md, and with --release
-    too, that version's section alone, as its GitHub Release's text (cut at
-    what GitHub takes). Needs the tags and the whole history (a full
+    too, that version's GitHub Release's text: its introduction, the install
+    lines and archives (named by --archives' version, a rehearsal's, else by
+    <X.Y.Z>), then its section (cut at what GitHub takes). Needs the tags and the whole history (a full
     clone). Fails a migration block, in a ticket added to tickets/done/
     since <rev> (default: where HEAD left origin/main, else main), whose
     `since` is not the workspace version.

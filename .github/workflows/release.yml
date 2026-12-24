@@ -250,6 +250,7 @@ jobs:
       pages: read
     env:
       VERSION: ${{ needs.plan.outputs.version }}
+      TAG: ${{ needs.plan.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -269,7 +270,8 @@ jobs:
           set -euo pipefail
           mkdir docs-out
           cargo xtask changelog --format keep-a-changelog > docs-out/CHANGELOG.md
-          cargo xtask changelog --format keep-a-changelog --release "$VERSION" > docs-out/notes.md
+          # A rehearsal's archives are named by its tag, v<version>-pre.<commit>.
+          cargo xtask changelog --format keep-a-changelog --release "$VERSION" --archives "${TAG#v}" > docs-out/notes.md
           wc -c docs-out/*
       # What the Learn pages show, made as pages.yml makes it.
       - name: Write llms-full.txt

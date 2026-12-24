@@ -76,6 +76,10 @@ let t = Timer::new(Step::from_ticks(60));
 
 - [The workspace](https://github.com/ibasho-corp/shuyi-engine/blob/main/tickets/done/2001-the-workspace.md) ([#30](https://github.com/ibasho-corp/shuyi-engine/pull/30))
 
+### Assets and formats
+
+- [Load assets](https://github.com/ibasho-corp/shuyi-engine/blob/main/tickets/done/2201-load-assets.md) ([#20](https://github.com/ibasho-corp/shuyi-engine/pull/20))
+
 ### Docs and community
 
 - [The website](https://github.com/ibasho-corp/shuyi-engine/blob/main/tickets/done/2801-the-website.md) ([#25](https://github.com/ibasho-corp/shuyi-engine/pull/25))
@@ -154,7 +158,19 @@ The whole history is in the [changelog](@/changelog.md).
 +++
 title = "Shuyi Engine v0.1.0"
 date = 2026-11-01
-description = "2 tickets done."
+description = "3 tickets done."
+
+[taxonomies]
+tags = ["release"]
++++
+
+This first release holds 3 tickets, all the work since the start, each listed in the [changelog](@/changelog.md).
+
+=== news/generated/changes-2026-11.md ===
++++
+title = "Changes in November 2026"
+date = 2026-11-01
+description = "1 ticket done."
 
 [taxonomies]
 tags = ["release"]
@@ -164,6 +180,18 @@ tags = ["release"]
 
 - [The workspace](https://github.com/ibasho-corp/shuyi-engine/blob/main/tickets/done/2001-the-workspace.md) ([#30](https://github.com/ibasho-corp/shuyi-engine/pull/30))
 
+The whole history is in the [changelog](@/changelog.md).
+
+=== news/generated/changes-2026-10.md ===
++++
+title = "Changes in October 2026"
+date = 2026-10-25
+description = "1 ticket done."
+
+[taxonomies]
+tags = ["release"]
++++
+
 ## Docs and community
 
 - [The website](https://github.com/ibasho-corp/shuyi-engine/blob/main/tickets/done/2801-the-website.md) ([#25](https://github.com/ibasho-corp/shuyi-engine/pull/25))
@@ -171,6 +199,22 @@ tags = ["release"]
 ## Other changes
 
 - 1 Sonar fix
+
+The whole history is in the [changelog](@/changelog.md).
+
+=== news/generated/changes-2026-09.md ===
++++
+title = "Changes in September 2026"
+date = 2026-09-15
+description = "1 ticket done."
+
+[taxonomies]
+tags = ["release"]
++++
+
+## Assets and formats
+
+- [Load assets](https://github.com/ibasho-corp/shuyi-engine/blob/main/tickets/done/2201-load-assets.md) ([#20](https://github.com/ibasho-corp/shuyi-engine/pull/20))
 
 The whole history is in the [changelog](@/changelog.md).
 

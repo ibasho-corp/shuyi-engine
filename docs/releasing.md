@@ -28,10 +28,15 @@ The workflow is `.github/workflows/release.yml`
   neither.
 - `CHANGELOG.md` is a file of the GitHub Release, not of the repository:
   the workflow writes it from the tags and the history. The Release's
-  text is its section of the tag's version (`cargo xtask changelog
-  --format keep-a-changelog --release <X.Y.Z>`), cut at 120,000 bytes
-  with a line naming the file, as GitHub refuses a text over 125,000
-  characters.
+  text (`cargo xtask changelog --format keep-a-changelog --release
+  <X.Y.Z>`, [ADR-0262](adr/0262-a-releases-text-says-what-it-is.md)) is
+  the tag's introduction (`site/content/news/intro/vX.Y.Z.md`), if there
+  is one, then the install lines, the archives by system and the News
+  post's link, then its section of the tag's version; the first release
+  has the count of its tickets for that section. It is cut at 120,000
+  bytes with a line naming the file, as GitHub refuses a text over 125,000
+  characters. A missing introduction is a warning in the `docs` job and
+  stops nothing.
 - The changelog is per release; the change feed
   ([`change-feed.md`](change-feed.md)) is per push to `main`, published
   by each build of the site. A release adds one thing to it: the `tag` of
