@@ -25,6 +25,7 @@ use crate::install_lines::{LINES, SITE};
 use crate::tickets::{
     behaviour_lines, breaking_lines, extract_frontmatter, read_ticket_files, security_lines,
 };
+use crate::unnamed;
 
 /// The repository, for the links to a ticket and a PR.
 pub(crate) const REPO_URL: &str = "https://github.com/ibasho-corp/shuyi-engine";
@@ -1243,6 +1244,35 @@ fn since_errors(tickets: &[(String, String)], added: &[String], version: &str) -
     errors
 }
 
+/// An error for each done ticket whose part of the changelog names a game
+/// that isn't out yet (ticket 4725). The ticket's other text isn't read.
+fn named_tickets(releases: &[Release]) -> Vec<String> {
+    releases
+        .iter()
+        .flat_map(|release| &release.tickets)
+        .filter(|entry| {
+            let lines = [&entry.security, &entry.breaking, &entry.behaviour];
+            let blocks = entry
+                .migrations
+                .iter()
+                .flat_map(|m| [&m.what, &m.old, &m.new, &m.before, &m.after]);
+            [&entry.title, &entry.file]
+                .into_iter()
+                .chain(lines.into_iter().flatten())
+                .chain(blocks)
+                .any(|text| unnamed::names(text))
+        })
+        .map(|entry| {
+            format!(
+                "tickets/done/{}: its title, its name, a `Security:`, `Breaking:` or `Behaviour:` \
+                 line or a migration block {}: say \"the game\"",
+                unnamed::scrub(entry.file.clone()),
+                unnamed::WHY
+            )
+        })
+        .collect()
+}
+
 /// What the command writes: Markdown for stdout, or the site's pages.
 pub enum Output {
     Stdout(String),
@@ -1261,6 +1291,10 @@ pub fn run(
         .map_err(|e| vec![format!("tickets/done: {e}")])?;
     let log = git(LOG_ARGS).map_err(|e| vec![e])?;
     let releases = build(&tickets, &log)?;
+    let named = named_tickets(&releases);
+    if !named.is_empty() {
+        return Err(named);
+    }
     let added = added_tickets(root, options.base.as_deref(), git).map_err(|e| vec![e])?;
     if tickets.iter().any(|(file, _)| added.contains(file)) {
         let manifest = fs::read_to_string(root.join("Cargo.toml"))
@@ -2087,6 +2121,35 @@ mod tests {
                 .is_file()
         );
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_done_ticket_that_names_a_game_not_out_yet_is_refused_in_each_part() {
+        let game = ["Visions", "of", "Shuyi"].join(" ");
+        let errors = |title: &str, notes: &str| {
+            let tickets = [ticket("2801", title, "feature", "2026-10-20", notes)];
+            named_tickets(&build(&tickets, "").unwrap())
+        };
+        assert_eq!(errors("The website", BREAKING), Vec::<String>::new());
+        // The rest of a ticket isn't in the changelog.
+        assert_eq!(
+            errors("The website", &format!("Made for {game}.")),
+            Vec::<String>::new()
+        );
+        let in_block = BREAKING.replace("A timer takes", &format!("{game}'s timer takes"));
+        assert_ne!(in_block, BREAKING);
+        for (title, notes) in [
+            (format!("{game} waits"), "Done.".to_owned()),
+            ("A".to_owned(), format!("Breaking: shuyi-core: `f`: {game}")),
+            ("A".to_owned(), format!("Behaviour: shuyi-core: {game}")),
+            ("A".to_owned(), format!("Security: shuyi-core: {game}")),
+            ("A".to_owned(), in_block),
+        ] {
+            let found = errors(&title, &notes);
+            assert_eq!(found.len(), 1, "{title}: {notes}");
+            assert!(found[0].starts_with("tickets/done/2801-"), "{found:?}");
+            assert!(!unnamed::names(&found[0]), "{found:?}");
+        }
     }
 
     #[test]

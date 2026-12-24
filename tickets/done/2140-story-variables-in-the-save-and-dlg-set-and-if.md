@@ -358,7 +358,7 @@ after: |
   cargo shuyi bake   # bake again: a pack of version 29
 ```
 
-Behaviour: shuyi-assets: `@if` with nothing after it is told "@if needs a character id or a test" (was "@if needs one character id"), and an `@if` of more than one word is read as a test, so `@if a b` is told the test's error ("@if a b: expected and, or or the end, found \"b\"") rather than "@if needs one character id"; the game's `presence.rs` test names the old text (found with `gh search code --repo ibasho-corp/visions-of-shuyi "needs one character id"`)
+Behaviour: shuyi-assets: `@if` with nothing after it is told "@if needs a character id or a test" (was "@if needs one character id"), and an `@if` of more than one word is read as a test, so `@if a b` is told the test's error ("@if a b: expected and, or or the end, found \"b\"") rather than "@if needs one character id"; the game's `presence.rs` test names the old text (found with `gh search code --repo <the game's> "needs one character id"`)
 Behaviour: shuyi-assets: `@var` and `@set` are the engine's lines: a game directive of either name is no longer asked (the game's are `place`, `opening`, `dies` and `joins`)
 Behaviour: shuyi-assets: `DialogueFile::new(scenes)` names the file after its first scene (`file`), and declares no variable
 

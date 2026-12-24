@@ -15,7 +15,7 @@ Plans, tickets, skills, licenses and the README (ticket 2001). No code.
 
 ## Phase 1: the carve, in the game repository
 
-The game's tickets, worked in `github.com/ibasho-corp/visions-of-shuyi` after
+The game's tickets, worked in its own repository after
 Nick's Chapter 1 playtest (game ticket 0804):
 
 - **1102**: the `engine/` folder and a gate that keeps game code out of
@@ -240,7 +240,7 @@ These tickets, in order:
 | 2842 (done) | Every entry-point type has a tested example, and docs.rs shows every public feature |
 | 2843 (done) | The README is a front door, and the site has how-to pages and search |
 | 2786 | A cookbook of about 25 small tested examples, one task each, and shuyi-audio and shuyi-save skills in the pack |
-| 3551 (done) | A release can't be tagged until Visions of Shuyi, pinned to that exact commit, has reported green and this repository's own CI passed on it: cargo xtask game-green reads both |
+| 3551 (done) | A release can't be tagged until the game that holds it, pinned to that exact commit, has reported green and this repository's own CI passed on it: cargo xtask game-green reads both |
 | 3556 (done) | Before the first release, the constructor check reads `Result<Self>`, `Option<Self>` and private-field types, no item ships deprecated, and the errors and the contract's answers are under ADR-0039 (the other `open` types: 3901–3904) |
 | 3933 (done) | `cargo xtask api` fails an argued exhaustive type with no `//` reason, and the ones argued before ADR-0195 are marked in a group that only shrinks |
 | 3934 | Public types likely to grow can do so without breaking a game, and every other exhaustive type says why it can't |
@@ -321,7 +321,7 @@ He set four tiers for the work (`tickets/README.md`, *Tiers*; a ticket's
 
 | Tier | What |
 | ---- | ---- |
-| 0 | Affects Visions of Shuyi |
+| 0 | Affects the game |
 | 1 | The MVP |
 | 2 | Parity with the other engines, 3D and the genre packs included |
 | 3 | Past parity: Shuyi Studio (below) and the consoles |
@@ -332,10 +332,12 @@ notes. Three join the MVP: the one-command install (3562, with `shuyi
 setup` split off as 3582), and the MCP session's cost (3467, 3471).
 
 **What 1.0 is for (Nick, 2026-12-01,** [`decisions.md`](decisions.md)**).**
-The first release is for turn-based and grid games drawn as pixel art,
-and says so (2843). Four tier-2 tickets join the MVP: draw order (3282,
+The first release is for pixel-art games on a grid, turn-based or in
+real time (Snake and Trails run in real time), and says so (2843). Free
+movement off the grid, scrolling and cameras, and smooth, non-pixel 2D
+come later. Four tier-2 tickets join the MVP: draw order (3282,
 split out of 1120), the one number type (2139), and animation clips and
-animated tiles (2231, 2359). Cameras and scrolling (1120), real time
+animated tiles (2231, 2359). Cameras and scrolling (1120), free movement
 (1119, 1122, 2124), the importers (1123, 1124, 2274), particles (2103),
 effects (3237), smooth 2D's research (3236), positional sound (2363),
 script-written rules (2146) and the match-3 and brick-breaker examples
@@ -372,7 +374,7 @@ Claude projects / Cursor but for games. One chat pane, never need to
 start a new session per ticket or manually care about context windows,
 auto compact, orchestrate multiple tickets in a DAG, even when tickets
 are wrong about blockers / concurrency". It is for every game made with
-Shuyi, and Nick tries it first on Visions of Shuyi's work. Its layers
+Shuyi, and Nick tries it first on the game's work. Its layers
 serve the engine's own tickets too, where they fit (2026-12-02): the
 planner, the live state, landing, the conductor, the validator, and the
 messages between sessions that say which files each is starting on, so
@@ -1014,7 +1016,7 @@ Bevy 0.20, Godot 4.7, Unity 6, Unreal Engine 5.8, GameMaker, Defold and
 Construct 3 looked at features, and at how the engine is built. Its
 protections for the code are in the MVP (phase 2). What most 2D games
 expect is below, after the MVP and not parked. The rest is parked
-(*Parked*, below), and so is the real-time work, until Visions of Shuyi
+(*Parked*, below), and so is the real-time work, until the game
 launches.
 
 Some of these close the engine part of a game ticket, so they come when
@@ -1206,7 +1208,7 @@ stays first):
 
 Nick, 2026-10-19 ([`decisions.md`](decisions.md)): "it should take less
 than an hour to make a wide port range game with basic functionality,
-like snake or mario". On 2026-10-20 he put Visions of Shuyi first: the
+like snake or mario". On 2026-10-20 he put the game first: the
 real-time work both of those games need waits until the game launches.
 So the end goal has two chains, and each waits for the launch at its
 real-time step:
@@ -1919,7 +1921,7 @@ repositories*). Each names its `crew#` ticket, which waits for it.
 
 What the game Wurmvor Idle (`github.com/ibasho-corp/wurmvor-idle`), an
 idle game made with `shuyi new`, asked of the engine on 2026-12-19, in
-the engine's words. None changes what Visions of Shuyi gets.
+the engine's words. None changes what the game gets.
 
 | Ticket | What |
 | --- | --- |
@@ -2161,7 +2163,7 @@ add their part to the built-in template when they land.
 
 ### Export targets: the Steam Deck and the Playdate
 
-Nick, 2026-10-15 ([`decisions.md`](decisions.md)): Visions of Shuyi
+Nick, 2026-10-15 ([`decisions.md`](decisions.md)): the game
 should run on the Playdate and the Steam Deck. On the Playdate the rules
 are 1-bit graphics, a good frame rate, and the d-pad, A, B and the crank
 only. Every target has performance budgets
@@ -2200,8 +2202,8 @@ ticket 1025, parked until after launch.
 [ADR-0128](adr/0128-asset-memory-bytes-handed-out-a-pack-read-file-by-file-folders-as-groups.md)
 (2919, from 2906's numbers): a Playdate pack over about 6 MB doesn't fit
 its heap read whole, against a 40 MB budget, and a web pack over about
-12 MB can't arrive before the first frame, against 25 MB. Visions of
-Shuyi's public assets (0.6 MB packed) fit every budget in every way, so
+12 MB can't arrive before the first frame, against 25 MB. The
+game's public assets (0.6 MB packed) fit every budget in every way, so
 these come after the game's work, for a game that needs them. 2262, the
 one break, is in the MVP above. In order:
 
@@ -2442,8 +2444,8 @@ in what order they go. What stays parked: the editor (2506–2508), phones
 platform's winit chain, store services, Steam networking, accounts and
 chat, the community and governance files, and Shuyi Studio's research
 (crew#3718, tier 3, in Shuyi Crew). On 2026-12-01 four of the unparked ones joined the MVP:
-2139, 2231, 2359, and 3282 (1120's draw order, split out of it). The 2026-10-20 rule that real time waits for Visions of
-Shuyi's launch no longer holds for the unparked tickets.
+2139, 2231, 2359, and 3282 (1120's draw order, split out of it). The 2026-10-20 rule that real time waits for the
+game's launch no longer holds for the unparked tickets.
 
 Nick, 2026-10-14: "document the parked (i.e. after MVP/parity) tickets
 for networking, styles for later". Each one's title starts with
@@ -2451,10 +2453,10 @@ for networking, styles for later". Each one's title starts with
 
 On 2026-10-20 Nick put the game first, the way Jai is built for one game
 and happens to handle many ([`decisions.md`](decisions.md)): "unless
-these real-time work tickets overlap with visions of shuyi they should
-be parked until visions of shuyi is complete". So the real-time work
-(1119–1128, and the tickets built on it below) waits until Visions of
-Shuyi launches, not only until the MVP. The game's 0060 still unparks
+these real-time work tickets overlap with [the game] they should
+be parked until [the game] is complete". So the real-time work
+(1119–1128, and the tickets built on it below) waits until the
+game launches, not only until the MVP. The game's 0060 still unparks
 1119–1125, and a piece the game asks for through its `engine-change`
 skill is split out and unparked alone. On 2026-10-30 Nick unparked the
 demo chain alone: 2137 (1119's tick part), 2739, 2776, 2572 and 2562
@@ -2494,7 +2496,7 @@ channel is parked with the work it draws. The order, when unparked:
 On 2026-10-18 Nick added real-time strategy with a thousand units or
 more and the AI to run it, visual novels, and detective games
 ([`decisions.md`](decisions.md)). These wait longer than the rest:
-**until after Visions of Shuyi launches**, not just the MVP. The order
+**until after the game launches**, not just the MVP. The order
 inside each, when unparked:
 
 - **Real-time strategy** (ADR-0015): 2705 (measure first) and 2706, then
@@ -2556,7 +2558,7 @@ then asked that Steam achievements and cloud saves have tickets too
 ([`decisions.md`](decisions.md), 2026-10-20), and decided Spine import picks,
 when unparked, between the official runtime in an opt-in module
 whose users bring their own Spine license, and a reader of our own (the
-same day; Visions of Shuyi never uses Spine). The order, when unparked:
+same day; the game never uses Spine). The order, when unparked:
 
 - **Animation beyond clips:** particles (2103) and state machines over
   clips (2104) after 1123; skeletal animation (2105) after 2703, then
@@ -2608,8 +2610,8 @@ comparison*, has the rest). The order, when unparked:
   (2407) after 2405; paid signing (3051) after 3004 (done).
 
 The same day Nick added three kinds of game. Like real-time strategy,
-visual novels and detective games, they wait until after Visions of
-Shuyi launches. The order inside each, when unparked:
+visual novels and detective games, they wait until after the
+game launches. The order inside each, when unparked:
 
 - **Roguelikes:** field of view (2120) needs nothing; noise (2118),
   then the level generators (2119), then the example (2735).
@@ -2638,7 +2640,7 @@ of one first, any size allowed) and Diablo-likes, asked for the
 roguelike gaps, and set the bar: engine pieces must serve several kinds
 of game, a genre's habits go in its template, and each genre gets a demo
 ([`decisions.md`](decisions.md), ADR-0033 §17). They wait until after
-Visions of Shuyi launches. The order inside each, when unparked:
+the game launches. The order inside each, when unparked:
 
 - **Dungeon crawlers** (ADR-0033; 2741–2752 were unparked for delve on 2026-11-28, above): `shuyi-crawl` (2741), then the view
   (2742), then the 2D skins (2743, after 2336 and 2109) and the automap
@@ -2657,7 +2659,7 @@ Visions of Shuyi launches. The order inside each, when unparked:
   habits (2768) after them, 2735 and 2746.
 
 On 2026-10-24 Nick asked for local split screen, side by side and
-stacked, for up to four players, parked since Visions of Shuyi doesn't
+stacked, for up to four players, parked since the game doesn't
 need it ([`decisions.md`](decisions.md)). The order, when unparked:
 the layouts and the player's pick (2385) after 1120; a view per seat
 and the check per target (2386) after 2385 and 2406; a listener per
@@ -2674,10 +2676,10 @@ the A/B (2562) after 2572 and 2525 (*The end goal*, above).
 
 | Tickets | What | Unparked early if |
 | ------- | ---- | ----------------- |
-| 1119–1125 | Real time: fixed-step simulation, cameras, pointer and analog input, collision, animation, Tiled and LDtk, and a walkable town that starts a grid battle. Waits until Visions of Shuyi launches (2026-10-20) | the game's 0060 says the army walks around freely, or the game asks for a piece |
-| 1126–1128 | Isometric, side view (platformer), optional physics. Wait until Visions of Shuyi launches (2026-10-20) | — |
+| 1119–1125 | Real time: fixed-step simulation, cameras, pointer and analog input, collision, animation, Tiled and LDtk, and a walkable town that starts a grid battle. Waits until the game launches (2026-10-20) | the game's 0060 says the army walks around freely, or the game asks for a piece |
+| 1126–1128 | Isometric, side view (platformer), optional physics. Wait until the game launches (2026-10-20) | — |
 | 2231, 2359–2363, 2122–2124, 2232, 2406 | Real time from the second comparison: clips for any game, animated tiles, the tile-layer painter, drawing between steps, camera feel, positional sound, curves, game speed and hit-stop, collision queries, map objects as the game's types, and local multiplayer seats | the game asks for the piece (each ticket's Parked note says how) |
-| 2385–2387, 2774–2775 | Local split screen for two to four players: layouts side by side or stacked and the three- and four-player shapes with the player's pick, a view per seat with its camera, HUD rectangle and spare quarter, a check that views fit the target, a listener per view, an example and a template part | Nick asks (2026-10-24: "These will be parked since they're not needed for Visions of Shuyi") |
+| 2385–2387, 2774–2775 | Local split screen for two to four players: layouts side by side or stacked and the three- and four-player shapes with the player's pick, a view per seat with its camera, HUD rectangle and spare quarter, a check that views fit the target, a listener per view, an example and a template part | Nick asks (2026-10-24: "These will be parked since they're not needed for [the game]") |
 | 2364–2368, 2408, 2227, 2352, 2908 | Cinematic tracks, a beat clock, captions for sounds, overlay screens that let the screen below run, memory in the debug view, rumble, translator files, machine-translated engine screens, and research on right-to-left scripts | Nick asks |
 | 3047, 3054–3055, 2601, 2529 | Crash reports sent, leaderboards, presence, HTTP requests, several peers in one headless run | Nick asks; 2529 with networking |
 | 2603, 3083 | Server-held future content, and marked closed previews with supported capture limits (2602 and its split, 2609–2611, the hosted preview itself, were unparked on 2026-11-23 to be built and tested locally only) | Nick asks; networking stays parked |
@@ -2688,12 +2690,12 @@ the A/B (2562) after 2572 and 2525 (*The end goal*, above).
 | 2506–2508 | The editor (Godot- or Unreal-style): research on where it runs and how it talks to a running game through the tool contract, the shell with a live view, a tree and an inspector over settings files, and the graph panel over `*.graph.ron` | Nick asks (2026-10-19: "UI layer for visual code -- like Godot editor or Unreal Blueprints") |
 | 2317–2320 | The debug view's channels: collision bounds, level layouts, skeletons of procedural bodies, and 3D bones and colliders | the work each one draws is unparked (1122; 1120 and 1124; 2701 and 2702; 3102, 3103 and 3105) |
 | 1140–1141, 1143–1150 | Networking: lockstep, relay, LAN, Steam, sessions, referee server, rollback, accounts and ratings, chat, MMO and global chat research (1142 and the trails tickets were unparked on 2026-11-25, above) | the game's 0053 picks an online mode |
-| 2701–2704 | Procedural animation, a module (ADR-0010): bodies of points in `Fx`, limbs and gaits that find footholds, strips and rotated sprites to draw them, and a side-view cave example | Nick asks (2026-10-16: "this will be very late addition since it won't tie into visions of shuyi game") |
+| 2701–2704 | Procedural animation, a module (ADR-0010): bodies of points in `Fx`, limbs and gaits that find footholds, strips and rotated sprites to draw them, and a side-view cave example | Nick asks (2026-10-16: "this will be very late addition since it won't tie into [the] game") |
 | 2205–2206 | MIDI music, a module (ADR-0014): `.mid` and `.sf2` formats, a synth, cues that play a sequence, an example | Nick asks (2026-10-17: he chose to park it, since the game doesn't need it) |
 | 3014–3016 | Export targets that cost money and bring agreements: Nintendo Switch and the eShop, mobile (Android, iOS), research on PlayStation and Xbox | Nick asks (2026-10-15: "eventually nintendo eshop and maybe even mobile and console") |
 | 3017–3027 | The GBA and the DS (ADR-0012): target capabilities and the check that a game fits its target's hardware, toolchain research and the selling question, indexed colour, old ARM builds in CI, the GBA backend, its audio and device, two screens, the DS backend, DS hardware 3D, the DS device | Nick asks (2026-10-17: "I want GBA, and DS ports") |
 | 3101–3109 | 3D and HD-2D, as modules (ADR-0011): the 20.12 fixed-point space, glTF meshes, the 3D view and a software rasterizer, the GPU painter, 3D collision, cameras, the HD-2D diorama skin, and four templates with their examples (first person, third person, top-down 3D, HD-2D) | Nick asks (2026-10-17: "add true 3D support (all kinds, first person, third, top down with 3D models), and HD-2D") |
-| 2705–2720, 2733–2734 | Real-time strategy at scale, a module (ADR-0015): measuring units at scale, command sims, units in columns, a spatial grid, sectors and flow fields shared by armies, steering and formations, combat, fog of war, the economy (resources, workers, construction, production), AI for units, squads and commanders, the view and selection, parallel steps on desktops, budgets of a thousand units, an example, and lockstep multiplayer | Nick asks, after the game launches (2026-10-18: "make tickets parked for after visions of shuyi launches") |
+| 2705–2720, 2733–2734 | Real-time strategy at scale, a module (ADR-0015): measuring units at scale, command sims, units in columns, a spatial grid, sectors and flow fields shared by armies, steering and formations, combat, fog of war, the economy (resources, workers, construction, production), AI for units, squads and commanders, the view and selection, parallel steps on desktops, budgets of a thousand units, an example, and lockstep multiplayer | Nick asks, after the game launches (2026-10-18: "make tickets parked for after [the game] launches") |
 | 2721–2726 | Visual novels, a module (ADR-0016): a story as turn rules, stage directions, characters as data, the scene and skin, text speed, auto, skip, the backlog, going back, saves anywhere, the gallery, story checks and a route chart, voices, an example | the same |
 | 2727–2732 | Detective games, a module on top of visual novels (ADR-0016): clues and the case file, investigation, deductions, testimony, a fair-play check that every case can be solved, an example | the same |
 | 2402–2403, 2008 | The rest of the platform layer (ADR-0021): the controllers' replacement that 2903 chose (ADR-0147); separate repositories for owned pieces. Its sound chain (2573, 2210, 3030–3032, 2397, 3084, 3079; ADR-0066) was unparked on 2026-10-31, web saves (3033) on 2026-11-12, and file embedding (2215) and the macroquad research (3034) alone on 2026-11-22 | Nick asks |

@@ -15,8 +15,8 @@ parts = [
 +++
 
 This book teaches you to make games with Shuyi Engine, from installing it to putting a
-finished game online. This release of the engine is for turn-based and grid games drawn
-as pixel art: real time (free movement, collision, cameras and scrolling) and smooth,
+finished game online. This release of the engine is for pixel-art games on a grid,
+turn-based or in real time: free movement off the grid, scrolling and cameras, and smooth,
 non-pixel 2D come in later releases ([the roadmap](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/ROADMAP.md)). Each chapter takes one idea the engine is built on and shows it on
 a small game, Moon Garden. Then you use it in the book's project: a box-pushing puzzle
 you build a step at a time, from an empty folder to a game anyone can play in their

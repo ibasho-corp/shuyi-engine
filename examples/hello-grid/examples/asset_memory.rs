@@ -75,8 +75,8 @@ const FOLDER_STAMP: &str = "asset-memory";
 /// The seed of the synthetic files.
 const SEED: u64 = 2906;
 
-/// The public assets of Visions of Shuyi at its commit `38553774`
-/// (2026-11-16), by class: the mean bytes of a file, and the class's share
+/// The public assets of a game made with the engine, as they were on
+/// 2026-11-16, by class: the mean bytes of a file, and the class's share
 /// of all their bytes in thousandths. Only these numbers are kept here,
 /// never a file of the game.
 const PROPORTIONS: [(Class, u64, u64); 3] = [

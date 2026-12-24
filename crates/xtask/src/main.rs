@@ -180,6 +180,7 @@ mod tries;
 mod trim;
 #[cfg(feature = "engine")]
 mod tutorial_steps;
+mod unnamed;
 #[cfg(feature = "engine")]
 mod update_locks;
 mod usage;
@@ -611,14 +612,16 @@ fn ci_jobs_command(root: &Path, args: &[String]) -> ExitCode {
     )
 }
 
-/// `check-docs`: the docs map, the crates' docs, the ADRs' numbers, and the
-/// bot's blocks held to the PR's base (tickets 3565, 3906).
+/// `check-docs`: the docs map, the crates' docs, the ADRs' numbers, the games
+/// readers' pages don't name (ticket 4725), and the bot's blocks held to the
+/// PR's base (tickets 3565, 3906).
 fn check_docs(root: &Path) -> ExitCode {
     let mut errors = docs::run(root);
     errors.extend(docs::crate_docs(root));
     errors.extend(ids::duplicate_adrs(root));
     errors.extend(adrs::lint_repo(root));
     errors.extend(decisions::lint_repo(root));
+    errors.extend(unnamed::run(root, &changelog::system_git(root)));
     let (guard_errors, warnings) = adr_index::guard_with(root, |base| {
         let mut errors = adr_index::run(root, &adr_index::Mode::Untouched(base.into()));
         errors.extend(tickets::roadmap_guard::untouched(root, base));

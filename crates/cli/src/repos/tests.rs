@@ -358,14 +358,14 @@ fn the_name_comes_from_the_apps_name() {
         ("you", "moon-garden")
     );
     if let Some(app) = &mut project.config.app {
-        app.name = "Visions of Shuyi".to_owned();
+        app.name = "Harbor of Lanterns".to_owned();
     }
     assert_eq!(
         name(&project, &Args::default()).unwrap().path(),
-        "you/visions-of-shuyi"
+        "you/harbor-of-lanterns"
     );
-    let asked = parsed(&["--owner", "studio", "--name", "vos"]);
-    assert_eq!(name(&project, &asked).unwrap().path(), "studio/vos");
+    let asked = parsed(&["--owner", "studio", "--name", "hol"]);
+    assert_eq!(name(&project, &asked).unwrap().path(), "studio/hol");
     // `origin` wins, and must be on GitHub.
     let origin = Some("git@github.com:else/where.git");
     assert_eq!(
