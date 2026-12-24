@@ -79,11 +79,13 @@ None.
   `429`, as past `per_ip`. Derived from `per_ip`, so there is no new
   setting, and a load test that raises `per_ip` raises this.
 - **Not for 0.1.0:** Nick, 2026-12-23 (`D-2026-12-23.2`).
-- **Either order with 2005:** if 2005 is done, 0.1.0 shipped with this
-  hole named (`D-2026-12-23.3`): take the warning out of the docs and the
-  `README.md` of `crates/net` and `crates/server` and out of
-  `skills/shuyi-net/SKILL.md`, and the notes say from which release a
-  server may face the internet; if not, 2005 has nothing to name.
+- **From 4724 (done):** the hole is named (`D-2026-12-23.3`) in the crate
+  docs and the `README.md` of `crates/net` and `crates/server` and in
+  `skills/shuyi-net/SKILL.md` ("the open internet"): take it out of all
+  five.
+- **Either order with 2005:** if 2005 is done, 0.1.0 shipped with the hole
+  named, so the notes say from which release a server may face the
+  internet; if not, 2005 has nothing left to name.
 
 **Out (do not do):**
 - The month's budget of bytes and `Director::set_open` (2640).

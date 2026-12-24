@@ -85,8 +85,9 @@ A version on crates.io can never be replaced or deleted, only yanked.
 
 A pushed tag `vX.Y.Z` runs `release.yml`. A failure stops it there:
 
-1. `plan` runs `cargo xtask game-green` on the commit, then checks that
-   the tag is `v` and the workspace's version. `gates` checks what can go
+1. `plan` runs `cargo xtask game-green` on the commit and `cargo xtask
+   check-install --release` on its texts, then checks that the tag is `v`
+   and the workspace's version. `gates` checks what can go
    red after `main`'s CI was green: the advisories (`cargo deny`) and the
    crates' names on crates.io. Every other gate ran in that CI, which
    `game-green` requires.
@@ -181,8 +182,15 @@ its tests pinned to it, and this repository's own CI passed on it.
    causes becomes a ticket, and a break holds the release as step 3's
    do.
 
-`release.yml` runs step 2's command first, and stops on a failure. Steps
-3 and 4 are a session's work, not the workflow's: a release ticket's
+5. **`cargo xtask check-install --release` passes** at the release
+   commit. A tag fixes three copies of the texts: crates.io's pages of
+   `shuyi` and `shuyi-cli`, the Learn pages and skills inside `shuyi`, and
+   `llms-full.txt`. None may say that the engine isn't released, or
+   install `shuyi-cli` from the repository outside the quick start's *Build
+   the tools from source*.
+
+`release.yml` runs step 2's and step 5's commands first, and stops on a
+failure; in a rehearsal each is a warning. Steps 3 and 4 are a session's work, not the workflow's: a release ticket's
 `blocked_by` holds their breaks.
 
 ## A publish that stopped part way

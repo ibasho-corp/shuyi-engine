@@ -11,6 +11,11 @@
 //! I/O, no clock, no threads and no floats, so the same sends, and the
 //! same faults' seed, give the same deliveries on every target.
 //!
+//! **A server isn't for the open internet yet.** A client that leaves and
+//! joins again, or opens links again and again, can make a server send a
+//! round's whole history each step. Keep a server off the open internet
+//! until the release that fixes this.
+//!
 //! ```
 //! use shuyi_net::{Channel, MemoryNetwork, NetEvent, Transport};
 //!

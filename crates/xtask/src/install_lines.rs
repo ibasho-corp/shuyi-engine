@@ -14,6 +14,12 @@
 //! at the top, `contents: write` on its upload job alone, called by
 //! `release.yml` or started by hand, and never on a push: a tag would build
 //! the archives twice.
+//!
+//! `cargo xtask check-install --release` ([`release`]) is what a tag asks
+//! beside that (ticket 4724): crates.io's pages, the Learn pages and skills
+//! inside `shuyi`, and `llms-full.txt` are fixed at the tag, so none may say
+//! that the engine isn't released, or install `shuyi-cli` from the
+//! repository outside the quick start's section on it.
 
 use std::fs;
 use std::path::Path;
@@ -100,6 +106,172 @@ pub fn shortcode(text: &str) -> Vec<String> {
     ];
     let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
     check(SHORTCODE, text, &lines)
+}
+
+/// What a tag freezes or sends readers to, from the root: files, and
+/// folders (ending in `/`) whose every tracked file is read. The install
+/// scripts are left out: they keep their `--git` line for the time without a
+/// release, and the site serves them, so they change after a tag.
+pub const RELEASED: [&str; 6] = [
+    "README.md",
+    "site/content/learn/",
+    "site/content/_index.md",
+    "site/llms-header.md",
+    "skills/",
+    "templates/",
+];
+
+/// What none of [`RELEASED`] says at a tag, in lower case: that the engine
+/// isn't released yet.
+pub const UNRELEASED: [&str; 4] = [
+    "not yet released",
+    "isn't on crates.io",
+    "hold the names",
+    "first release",
+];
+
+/// Where a "first release" is a game's own: the file, and the words around
+/// it, as [`prose`] gives them.
+pub const GAMES_OWN: [(&str, &str); 2] = [
+    (
+        "site/content/learn/book/targets-and-export.md",
+        "before the first release, since the save folder follows it",
+    ),
+    ("skills/shuyi-ship/SKILL.md", "-m \"the first release\""),
+];
+
+/// The one section that may install `shuyi-cli` with `--git`, which the
+/// `release-smoke-test` skill names: its file and its heading.
+pub const FROM_SOURCE: (&str, &str) = (
+    "site/content/learn/book/quick-start.md",
+    "### Build the tools from source",
+);
+
+/// Checks [`RELEASED`] under `root` as a tag needs it: one error per phrase
+/// of [`UNRELEASED`] and per `--git` install, with its line.
+pub fn release(root: &Path) -> Vec<String> {
+    let tracked = match crate::adrs::tracked(root) {
+        Ok(tracked) => tracked,
+        Err(e) => return vec![e],
+    };
+    let mut errors = Vec::new();
+    for part in RELEASED {
+        let files: Vec<&String> = tracked
+            .iter()
+            .filter(|file| {
+                if part.ends_with('/') {
+                    file.starts_with(part)
+                } else {
+                    *file == part
+                }
+            })
+            .collect();
+        if files.is_empty() {
+            errors.push(format!(
+                "{part}: no tracked file (RELEASED, crates/xtask/src/install_lines.rs)"
+            ));
+        }
+        for file in files {
+            match fs::read(root.join(file)) {
+                // A picture or a font says nothing.
+                Ok(bytes) => {
+                    if let Ok(text) = String::from_utf8(bytes) {
+                        errors.extend(released(file, &text));
+                    }
+                }
+                Err(e) => errors.push(format!("{file}: {e}")),
+            }
+        }
+    }
+    errors
+}
+
+/// `text` as one line of lower-case prose, so that a phrase broken over two
+/// lines is found: comment and quote marks and emphasis off, each run of
+/// spaces one space. With it, each source line's start in the prose.
+fn prose(text: &str) -> (String, Vec<usize>) {
+    let mut prose = String::new();
+    let mut starts = Vec::new();
+    for line in text.lines() {
+        starts.push(prose.len());
+        let line = line
+            .trim_start()
+            .trim_start_matches(['#', '>', '/', '!', ' '])
+            .replace(['*', '_', '`'], "")
+            .replace('\u{2019}', "'")
+            .to_lowercase();
+        for word in line.split_whitespace() {
+            prose.push_str(word);
+            prose.push(' ');
+        }
+    }
+    (prose, starts)
+}
+
+/// The errors of the file `file`, whose text is `text`, at a tag.
+pub fn released(file: &str, text: &str) -> Vec<String> {
+    let mut errors = Vec::new();
+    let (prose, starts) = prose(text);
+    for phrase in UNRELEASED {
+        for (at, _) in prose.match_indices(phrase) {
+            let own = GAMES_OWN.iter().any(|(own_file, words)| {
+                *own_file == file
+                    && prose
+                        .match_indices(words)
+                        .any(|(start, _)| (start..start + words.len()).contains(&at))
+            });
+            if !own {
+                errors.push(format!(
+                    "{file}:{}: says \"{phrase}\", which a release fixes in place: write what \
+                     holds before and after the tag",
+                    starts.partition_point(|start| *start <= at)
+                ));
+            }
+        }
+    }
+    for number in git_installs(file, text) {
+        errors.push(format!(
+            "{file}:{number}: installs shuyi-cli with `--git`: a released page gives `cargo \
+             install --locked shuyi-cli`, and the repository's line stands only under `{}` of {}",
+            FROM_SOURCE.1, FROM_SOURCE.0
+        ));
+    }
+    errors
+}
+
+/// The lines of `text` where a command starts that installs `shuyi-cli` with
+/// `--git`, a command broken by `\` read whole, but for those in the section
+/// [`FROM_SOURCE`].
+fn git_installs(file: &str, text: &str) -> Vec<usize> {
+    let mut found = Vec::new();
+    let (mut fenced, mut kept) = (false, false);
+    let mut command = String::new();
+    let mut start = 0;
+    for (number, line) in (1..).zip(text.lines()) {
+        if line.trim_start().starts_with("```") {
+            fenced = !fenced;
+        } else if !fenced && line.starts_with('#') {
+            kept = file == FROM_SOURCE.0 && line.trim_end() == FROM_SOURCE.1;
+        }
+        if command.is_empty() {
+            start = number;
+        }
+        if let Some(part) = line.trim_end().strip_suffix('\\') {
+            command.push_str(part);
+            command.push(' ');
+            continue;
+        }
+        command.push_str(line);
+        if !kept
+            && ["install", "--git", "shuyi-cli"]
+                .iter()
+                .all(|w| command.contains(w))
+        {
+            found.push(start);
+        }
+        command.clear();
+    }
+    found
 }
 
 /// A line of `text` with its leading spaces, comment marks (`#`) and
@@ -284,6 +456,107 @@ mod tests {
     fn the_repository_passes() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         assert_eq!(run(&root), Vec::<String>::new());
+    }
+
+    #[test]
+    fn the_repository_could_be_tagged() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        assert_eq!(release(&root), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_tag_refuses_each_phrase_of_an_unreleased_engine() {
+        for (text, phrase) in [
+            ("# A\n\nEarly, and Not yet released.\n", "not yet released"),
+            (
+                "a\n\nThe engine isn't on crates.io yet.\n",
+                "isn't on crates.io",
+            ),
+            (
+                "a\n\nThe engine isn\u{2019}t on `crates.io` yet.\n",
+                "isn't on crates.io",
+            ),
+            ("a\n\nThe crates hold the names.\n", "hold the names"),
+            ("a\n\nUntil the engine's first release.\n", "first release"),
+        ] {
+            let errors = released("README.md", text);
+            assert_eq!(errors.len(), 1, "{text}: {errors:?}");
+            assert!(
+                errors[0].starts_with(&format!("README.md:3: says \"{phrase}\"")),
+                "{errors:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_phrase_broken_over_two_lines_is_found_where_it_starts() {
+        for text in [
+            "a\n**early and not yet\nreleased**: b\n",
+            "a\n> The crates hold\n> the names.\n",
+            "a\n# Until its first\n# release on crates.io\n",
+        ] {
+            let errors = released("templates/a", text);
+            assert_eq!(errors.len(), 1, "{text}: {errors:?}");
+            assert!(errors[0].starts_with("templates/a:2: "), "{errors:?}");
+        }
+    }
+
+    #[test]
+    fn a_games_own_first_release_stays_where_it_is_listed() {
+        let tag = "git tag -a v0.1.0 -m \"The first release\"\n";
+        assert_eq!(
+            released("skills/shuyi-ship/SKILL.md", tag),
+            Vec::<String>::new()
+        );
+        assert_eq!(released("skills/shuyi-net/SKILL.md", tag).len(), 1);
+        // The listed words alone, not the whole file.
+        let more = format!("{tag}Until the engine's first release, wait.\n");
+        assert_eq!(released("skills/shuyi-ship/SKILL.md", &more).len(), 1);
+    }
+
+    #[test]
+    fn a_tag_refuses_an_install_from_the_repository_outside_its_section() {
+        let line =
+            "cargo install --locked --git https://github.com/ibasho-corp/shuyi-engine shuyi-cli";
+        let page = |heading: &str| format!("{heading}\n\n```bash\n# a comment\n{line}\n```\n");
+        let kept = page(FROM_SOURCE.1);
+        assert_eq!(released(FROM_SOURCE.0, &kept), Vec::<String>::new());
+        assert_eq!(released("README.md", &kept).len(), 1);
+        let errors = released(FROM_SOURCE.0, &page("## Install the tools"));
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(
+            errors[0].contains("quick-start.md:5: installs"),
+            "{errors:?}"
+        );
+        // After the section's end, and broken over two lines.
+        let after = format!(
+            "{kept}\n## Next\n\n{}\n",
+            line.replace("--git", "\\\n  --git")
+        );
+        let errors = released(FROM_SOURCE.0, &after);
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(
+            errors[0].contains("quick-start.md:10: installs"),
+            "{errors:?}"
+        );
+        // What a released page gives, and another crate's repository.
+        let good = "cargo install --locked shuyi-cli\ncargo install --git https://x.org/y other\n";
+        assert_eq!(released("README.md", good), Vec::<String>::new());
+    }
+
+    #[test]
+    fn the_release_workflow_runs_the_check() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let text = fs::read_to_string(root.join(".github/workflows/release.yml")).unwrap();
+        let yaml: serde_norway::Value = serde_norway::from_str(&text).unwrap();
+        let steps = yaml["jobs"]["plan"]["steps"].as_sequence().unwrap();
+        assert!(
+            steps
+                .iter()
+                .filter_map(|step| step.get("run").and_then(serde_norway::Value::as_str))
+                .any(|run| run.contains("cargo xtask check-install --release")),
+            "the `plan` job doesn't run it"
+        );
     }
 
     #[test]

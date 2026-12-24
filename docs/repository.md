@@ -60,7 +60,8 @@ moves only when the engine needs a newer one
 
 ## A game that follows the engine
 
-A game depends on `shuyi`, by git revision until the first release:
+A game depends on `shuyi` by its version on crates.io or, to follow `main`
+ahead of a release, by git revision:
 
 ```toml
 [dependencies]

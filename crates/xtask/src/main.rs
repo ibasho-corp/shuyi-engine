@@ -16,7 +16,7 @@
 //! - `cargo xtask adrs [--write | --check | --untouched <base-ref>]` (alias `adr-index`)
 //! - `cargo xtask adrs-for <path>...`
 //! - `cargo xtask check-paths`
-//! - `cargo xtask check-install`
+//! - `cargo xtask check-install [--release]`
 //! - `cargo xtask check-readme`
 //! - `cargo xtask cli-notices --target <triple> --out <dir>`
 //! - `cargo xtask check-doc-examples`
@@ -310,7 +310,6 @@ fn check(name: &str) -> Option<Check> {
     Some(match name {
         "check-links" => links::run,
         "check-paths" => paths::run,
-        "check-install" => install_lines::run,
         "check-readme" => readme::run,
         "check-doc-examples" => doc_examples::run,
         "check-book" => book::run,
@@ -368,6 +367,7 @@ fn light_command(name: &str) -> Option<Command> {
         "fix" => fix_command,
         "crew" => |root, rest| crew(root, "crew", rest),
         "crew-pin" => |root, rest| crew(root, "crew-pin", rest),
+        "check-install" => check_install,
         "check-publish" => check_publish,
         "book-pad" => book_pad,
         "api" => api,
@@ -724,6 +724,16 @@ fn charter(root: &Path, args: &[String]) -> ExitCode {
         }
         Err(error) => report("charter", &[error], &[]),
     }
+}
+
+/// `check-install [--release]` (tickets 3562 and 4724).
+fn check_install(root: &Path, args: &[String]) -> ExitCode {
+    let errors = match args {
+        [] => install_lines::run(root),
+        [flag] if flag == "--release" => install_lines::release(root),
+        _ => return usage_error(DONT_FIT),
+    };
+    report("check-install", &errors, &[])
 }
 
 /// `check-publish [--order | --index]` (ticket 3510).

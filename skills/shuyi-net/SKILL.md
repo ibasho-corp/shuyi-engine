@@ -32,6 +32,11 @@ example (`examples/trails`) is one: its rules as a `RoomGame` in
 (`cargo doc`, or the crates' docs) say how; this skill teaches lockstep
 alone until its guidance for tick games is written.
 
+Such a server isn't for the open internet yet. A client that leaves and
+joins again, or opens links again and again, can make it send a round's
+whole history each step. Keep a server off the open internet until the
+release that fixes this.
+
 ## When to use it
 
 - Someone asks for online, LAN or networked play of a turn game.

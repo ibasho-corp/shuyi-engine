@@ -3,6 +3,11 @@
 //! port. The rooms and the director are `shuyi-net`'s, pure; this crate is
 //! the sockets and the clock around them. It never holds a rule.
 //!
+//! **Not for the open internet yet.** A client that leaves and joins again,
+//! or opens links again and again, can make a server send a round's whole
+//! history each step. Keep a server off the open internet until the release
+//! that fixes this.
+//!
 //! A game's own server binary reads its settings and calls [`run`], which
 //! blocks until a SIGTERM or a Ctrl-C:
 //!
