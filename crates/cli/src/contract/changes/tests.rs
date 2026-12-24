@@ -930,9 +930,20 @@ fn the_token_goes_with_a_compare_to_api_github_com_alone_on_curls_input() {
         ]
     );
     let (args, _) = curl_args(FEED_URL, false, None);
-    assert!(args.contains(&"--compressed".to_owned()), "{args:?}");
-    assert!(args.contains(&"--speed-limit".to_owned()), "{args:?}");
-    assert!(!args.contains(&"--max-time".to_owned()), "{args:?}");
+    assert_eq!(
+        args,
+        [
+            "-fsSL",
+            "--compressed",
+            "--connect-timeout",
+            "30",
+            "--speed-limit",
+            "1000",
+            "--speed-time",
+            "30",
+            FEED_URL
+        ]
+    );
 }
 
 #[test]

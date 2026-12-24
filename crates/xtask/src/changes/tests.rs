@@ -180,6 +180,7 @@ fn entry() -> Entry {
     let to = sha('d');
     let inputs = Inputs {
         previous: Some(&previous),
+        feed_end: None,
         listings: &after,
         commit: &to,
         version: "0.2.0",
@@ -375,6 +376,7 @@ fn the_first_entry_has_no_from_no_api_and_the_note() {
     let to = sha('d');
     let inputs = Inputs {
         previous: None,
+        feed_end: None,
         listings: &listings,
         commit: &to,
         version: "0.2.0",
@@ -403,6 +405,7 @@ fn a_build_at_the_last_commit_makes_no_entry() {
     let to = sha('d');
     let inputs = Inputs {
         previous: Some(&previous),
+        feed_end: None,
         listings: &listings,
         commit: &to,
         version: "0.2.0",
@@ -830,26 +833,53 @@ fn a_build_the_feeds_commit_does_not_lead_to_writes_nothing() {
 }
 
 #[test]
-fn the_two_files_of_two_builds_fail_and_either_alone_does_not() {
+fn a_listing_of_another_build_is_written_again_and_warned_of() {
     let fixture = Fixture::new("pair");
     let other = previous_listing().replace(&sha('0'), &sha('9'));
     fixture.previous("listing.json", &other);
     fixture.previous("changes.json", PREVIOUS_FEED);
-    let git = |_: &[&str]| -> Result<String, String> { panic!("no git call") };
-    let error = run(&fixture.root, &fixture.options(), &git).err().unwrap();
-    assert!(error.contains("two builds' files"), "{error}");
+    let git = range_git(&sha('0'), &sha('d'), history());
+    let written = run(&fixture.root, &fixture.options(), &git).unwrap();
+    let warning = written.warning.unwrap();
+    assert!(warning.contains("two builds' files"), "{warning}");
+    let feed: serde_json::Value = serde_json::from_str(&written.files[0].1).unwrap();
+    let entry = &feed["entries"][0];
+    assert_eq!(entry["from"], sha('0'));
+    assert_eq!(entry["api"], serde_json::json!([]));
+    assert_eq!(entry["note"], NO_DIFF_NOTE);
+    assert_eq!(entry["quiet"], false);
+    // The pair is one build's again, and the next build says nothing.
+    let listing: Listings = serde_json::from_str(&written.files[1].1).unwrap();
+    assert_eq!(listing.commit, sha('d'));
+    for (name, text) in &written.files[..2] {
+        fixture.previous(name, text);
+    }
+    let git = |_: &[&str]| Ok(String::new());
+    let written = run(&fixture.root, &fixture.options(), &git).unwrap();
+    assert_eq!(written.warning, None);
+}
 
-    fs::remove_file(fixture.root.join("previous/listing.json")).unwrap();
-    let log = history().lines().next().unwrap().to_owned();
-    let git = move |args: &[&str]| match args[0] {
-        "for-each-ref" => Ok(String::new()),
-        _ => Ok(log.clone()),
+#[test]
+fn an_older_build_is_refused_with_no_listing_too() {
+    let fixture = Fixture::new("older-alone");
+    fixture.previous("changes.json", PREVIOUS_FEED);
+    let git = |args: &[&str]| {
+        assert_eq!(args, ["merge-base", &sha('0'), &sha('d')]);
+        Ok(format!("{}\n", sha('d')))
     };
-    assert!(run(&fixture.root, &fixture.options(), &git).is_ok());
+    let error = run(&fixture.root, &fixture.options(), &git).err().unwrap();
+    assert!(error.contains("doesn't descend from"), "{error}");
+}
 
+#[test]
+fn either_file_alone_is_no_failure() {
+    let fixture = Fixture::new("alone");
+    fixture.previous("changes.json", PREVIOUS_FEED);
+    let git = range_git(&sha('0'), &sha('d'), history());
+    let written = run(&fixture.root, &fixture.options(), &git).unwrap();
+    assert_eq!(written.warning, None);
     fs::remove_file(fixture.root.join("previous/changes.json")).unwrap();
     fixture.previous("listing.json", &previous_listing());
-    let git = range_git(&sha('0'), &sha('d'), history());
     assert!(run(&fixture.root, &fixture.options(), &git).is_ok());
 }
 

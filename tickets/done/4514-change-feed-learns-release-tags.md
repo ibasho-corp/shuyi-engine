@@ -139,8 +139,7 @@ None.
       after.
 - [x] An entry whose tags didn't change is byte for byte what it was.
 - [x] A build at an ancestor of the feed's commit fails and writes no file.
-- [x] A `changes.json` and a `listing.json` of two builds fail. Either file
-      missing doesn't.
+- [ ] ~~A `changes.json` and a `listing.json` of two builds fail. Either file missing doesn't.~~ (not done: dropped, a failure there stops every publish of the site and no run again repairs the pair; the build warns and writes the listing again, ADR-0256)
 - [x] A feed whose first entry has no commit still answers.
 - [x] The compare request's arguments are unchanged, and no token goes with
       the feed's (`the_token_goes_with_a_compare_to_api_github_com_alone_on_curls_input`).
@@ -159,17 +158,19 @@ None.
 ## Completion notes
 
 The next build fills in a release's `tag` on an earlier entry; a build that
-doesn't descend from the feed's last one, or over two builds' files, fails
-and writes nothing; the CLI passes over an entry with no commit; the feed
+doesn't descend from the feed's last one fails and writes nothing, with or
+without `listing.json`; a `listing.json` of another build is written again,
+with a warning; the CLI passes over an entry with no commit; the feed
 is fetched compressed, with a stall limit (ADR-0256).
 
 - The live feed on 2026-12-23: 1,688,439 bytes, 197,314 compressed. Under
   5 MB, so no ticket to split it.
 - The CLI's `released.json` is what the xtask's test writes, and that test
   holds it to the command's output.
-- Deviations: the two-files check passes a feed with no entry (a build
-  over a lone `listing.json` of its own commit writes one). `docs/contract.md`
-  named the old `curl` line and follows.
+- Deviations (from the review of PR 1133): two builds' files warn instead
+  of failing; a lone `changes.json` no longer restarts the feed, so its
+  entry follows the newest with no API diff. `docs/contract.md` named the
+  old `curl` line and follows.
 - Documentation: `docs/releasing.md`, `docs/change-feed.md`,
   `docs/contract.md`, ADR-0256. The skill pack's line on `shuyi changes`
   still holds.

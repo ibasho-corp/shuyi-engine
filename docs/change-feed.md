@@ -81,7 +81,7 @@ doesn't know. Each entry, in this order:
 | `behaviour` | Each `Behaviour:` line, the same way: a change a game sees with no break of the API (a default, a validation, an error's text, an order) |
 | `migrations` | Each migration block of the range's tickets, with its `ticket`: `since`, `what`, `old`, `new`, `before` and `after` (a game's code), and `find` (strings in `before` that mark a call site to search for) |
 | `quiet` | `true` when `api`, `breaking`, `behaviour` and `migrations` are all empty |
-| `note` | On the feed's first entry only |
+| `note` | On the feed's first entry, and on one with no API diff |
 
 An item's `path` is its listing line's path with a generic's parameters
 left out: `pub fn shuyi_core::grid::Grid<T>::get(&self, …)` is
@@ -98,6 +98,8 @@ adds one entry and writes the files again (`atom.xml` from
 this build's commit and listings for the next. A build that fails
 leaves the last site up, and the next entry covers its commits too. A
 build at a commit that already has its entry adds none, but fills in a
-release's tag. A build at a commit that doesn't descend from the last
-one's (an old run started again), or over a `changes.json` and a
-`listing.json` of two builds, fails and writes nothing (ADR-0256).
+release's tag. A build at a commit that doesn't descend from the feed's
+newest (an old run started again) fails and writes nothing. With
+`listing.json` missing, or of another build than `changes.json`, the entry
+lists no API diff and says so in its `note`, and the build warns
+(ADR-0256).

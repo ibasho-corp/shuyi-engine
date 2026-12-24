@@ -18,8 +18,9 @@
 //!
 //! A release is tagged after the build of its commit, so each build also
 //! gives an earlier entry's commit its tag. A build at a commit that doesn't
-//! descend from the last one's, or over two files of different builds,
-//! writes nothing (ADR-0256).
+//! descend from the feed's newest writes nothing. A `listing.json` that is
+//! missing, or of another build than `changes.json`, is rebuilt: the entry
+//! follows the feed's newest and lists no API diff (ADR-0256).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
@@ -48,6 +49,10 @@ pub const SCHEMA: u64 = 1;
 
 /// The note of the feed's first entry.
 pub const FIRST_NOTE: &str = "The feed starts here: earlier changes are in the changelog";
+
+/// The note of an entry whose last build's listings are lost.
+pub const NO_DIFF_NOTE: &str =
+    "The API's changes aren't listed: the last build's listings are missing or another build's";
 
 /// One line a commit: its sha, its date, its decoration and its subject.
 const LOG_FORMAT: &str = "--format=%H%x09%cI%x09%D%x09%s";
@@ -457,6 +462,8 @@ fn ticket_lines(commits: &[Commit], done: &[(String, String)]) -> Result<TicketL
 pub struct Inputs<'a> {
     /// The last build's listings, if the live site has them.
     pub previous: Option<&'a Listings>,
+    /// The `to` of the live feed's newest entry, if it has one.
+    pub feed_end: Option<&'a str>,
     pub listings: &'a BTreeMap<String, Vec<String>>,
     pub commit: &'a str,
     pub version: &'a str,
@@ -471,7 +478,9 @@ pub fn build(
     inputs: &Inputs,
     git: &dyn Fn(&[&str]) -> Result<String, String>,
 ) -> Result<Option<Entry>, String> {
-    let from = inputs.previous.map(|p| p.commit.as_str());
+    let from = inputs
+        .feed_end
+        .or_else(|| inputs.previous.map(|p| p.commit.as_str()));
     if from == Some(inputs.commit) {
         return Ok(None);
     }
@@ -493,8 +502,17 @@ pub fn build(
         .previous
         .map_or_else(Vec::new, |p| diff(&p.crates, inputs.listings));
     let (breaking, behaviour, migrations) = ticket_lines(&commits, inputs.done)?;
-    let quiet =
-        api.is_empty() && breaking.is_empty() && behaviour.is_empty() && migrations.is_empty();
+    let note = match (from, inputs.previous) {
+        (None, _) => Some(FIRST_NOTE),
+        (Some(_), None) => Some(NO_DIFF_NOTE),
+        (Some(_), Some(_)) => None,
+    };
+    // An entry with no API diff may hold one, so it is never quiet.
+    let quiet = note != Some(NO_DIFF_NOTE)
+        && api.is_empty()
+        && breaking.is_empty()
+        && behaviour.is_empty()
+        && migrations.is_empty();
     Ok(Some(Entry {
         from: from.map(str::to_owned),
         to: inputs.commit.to_owned(),
@@ -505,7 +523,7 @@ pub fn build(
         behaviour,
         migrations,
         quiet,
-        note: from.is_none().then(|| FIRST_NOTE.to_owned()),
+        note: note.map(str::to_owned),
     }))
 }
 
@@ -807,6 +825,7 @@ pub fn atom(entries: &[Entry], base_url: &str) -> String {
 pub struct Written {
     pub files: Vec<(&'static str, String)>,
     pub note: String,
+    pub warning: Option<String>,
 }
 
 /// Reads `name` in `dir`, or `None` when it isn't there.
@@ -864,8 +883,7 @@ struct Previous {
     listing: Option<Listings>,
 }
 
-/// Reads the live feed's two files from `dir`, either missing: two of
-/// different builds are an error.
+/// Reads the live feed's two files from `dir`, either missing.
 fn read_previous(dir: &Path) -> Result<Previous, String> {
     let raw = match read_optional(dir, "changes.json")? {
         Some(text) => {
@@ -895,21 +913,25 @@ fn read_previous(dir: &Path) -> Result<Previous, String> {
                 .map_err(|e| format!("changes.json: entry {at} isn't schema {SCHEMA}'s: {e}"))
         })
         .collect::<Result<_, String>>()?;
-    // One file missing is a restart; two of different builds are not.
-    if let (Some(newest), Some(listing)) = (entries.first(), &listing)
-        && newest.to != listing.commit
-    {
-        return Err(format!(
-            "changes.json ends at {} and listing.json is of {}: they are two builds' files, so \
-             run the Pages build again",
-            short(&newest.to),
-            short(&listing.commit)
-        ));
-    }
     Ok(Previous {
         raw,
         entries,
         listing,
+    })
+}
+
+/// The warning for a `listing.json` of another build than the feed's newest
+/// entry, which is then left out: failing would stop every publish, and no
+/// run again would repair the pair.
+fn stale_listing(entries: &[Entry], listing: Option<&Listings>) -> Option<String> {
+    let (newest, listing) = (entries.first()?, listing?);
+    (newest.to != listing.commit).then(|| {
+        format!(
+            "changes.json ends at {} and listing.json is of {}: they are two builds' files, so \
+             listing.json is written again and no API diff is made against it",
+            short(&newest.to),
+            short(&listing.commit)
+        )
     })
 }
 
@@ -923,8 +945,12 @@ pub fn run(
     let Previous {
         raw: mut previous_raw,
         mut entries,
-        listing: previous,
+        listing: mut previous,
     } = read_previous(&options.previous)?;
+    let warning = stale_listing(&entries, previous.as_ref());
+    if warning.is_some() {
+        previous = None;
+    }
     let listings = read_listings(&options.listings)?;
     let manifest =
         fs::read_to_string(root.join("Cargo.toml")).map_err(|e| format!("Cargo.toml: {e}"))?;
@@ -934,6 +960,7 @@ pub fn run(
     let entry = build(
         &Inputs {
             previous: previous.as_ref(),
+            feed_end: entries.first().map(|e| e.to.as_str()),
             listings: &listings,
             commit: &options.commit,
             version: &version,
@@ -1002,6 +1029,7 @@ pub fn run(
             ("atom.xml", atom(&entries, &options.base_url)),
         ],
         note,
+        warning,
     })
 }
 
