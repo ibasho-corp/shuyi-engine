@@ -6,14 +6,15 @@ use alloc::vec::Vec;
 use core::alloc::{GlobalAlloc, Layout};
 use core::ptr;
 
-use super::calls;
+use super::lanes::{Claim, Level, Part, Tables};
 use super::tags::{self, TAGS};
-use super::{CountingAlloc, Word};
+use super::{Caller, CountingAlloc, Total, Word};
 use crate::TagCounts;
 
 /// What a [`CountingAlloc::with_tags`] counts by tag: for each of the
 /// [`TAGS`], its live bytes and blocks, the bytes ever allocated under
-/// it, and the peak of its live bytes.
+/// it, and the peak of its live bytes. With `std` each thread counts in a
+/// table of its own, 8 KiB.
 ///
 /// **The header.** Each block carries the tag it counts under in a header
 /// in front of it of `max(align, 8)` bytes, for the block's alignment
@@ -22,7 +23,8 @@ use crate::TagCounts;
 /// for the block and its header, at the block's alignment. The counts
 /// are the bytes asked for: a header's bytes are never counted.
 pub struct Tagged {
-    tags: [TagWords; TAGS],
+    levels: [Level; TAGS],
+    pub(super) tables: Tables,
 }
 
 impl core::fmt::Debug for Tagged {
@@ -31,46 +33,73 @@ impl core::fmt::Debug for Tagged {
     }
 }
 
-/// One tag's counts.
+/// One tag's counts in one lane. The words wrap: a lane that frees more
+/// than it allocated is below zero, and the lanes' sum isn't.
 struct TagWords {
-    live: Word,
+    live: Part,
     blocks: Word,
     allocated: Word,
-    peak: Word,
 }
 
 impl TagWords {
     const fn new() -> Self {
         Self {
-            live: Word::new(),
+            live: Part::new(),
             blocks: Word::new(),
             allocated: Word::new(),
-            peak: Word::new(),
         }
+    }
+}
+
+/// One lane's counts by tag, on cache lines of its own.
+#[cfg_attr(feature = "std", repr(align(128)))]
+pub(super) struct Table([TagWords; TAGS]);
+
+impl Table {
+    pub(super) const fn new() -> Self {
+        Self([const { TagWords::new() }; TAGS])
     }
 }
 
 impl Tagged {
     const fn new() -> Self {
         Self {
-            tags: [const { TagWords::new() }; TAGS],
+            levels: [const { Level::new() }; TAGS],
+            tables: Tables::new(),
         }
     }
 
+    /// The parts of the live bytes of the tag in `slot`.
+    fn parts(&self, slot: usize) -> impl Iterator<Item = &Part> + Clone {
+        self.tables.used().map(move |table| &table.0[slot].live)
+    }
+
+    /// `word` of the tag in `slot` in each lane, added up, wrapping.
+    fn sum(&self, slot: usize, word: impl Fn(&TagWords) -> &Word) -> usize {
+        self.tables
+            .used()
+            .fold(0, |sum, table| sum.wrapping_add(word(&table.0[slot]).get()))
+    }
+
     /// A block of `size` bytes now counts under `tag`.
-    fn add(&self, tag: u16, size: usize) {
-        let words = &self.tags[tags::slot(tag)];
-        let live = words.live.add(size);
-        words.peak.max(live);
-        words.blocks.add(1);
-        words.allocated.add(size);
+    fn add(&self, claim: Claim, tag: u16, size: usize) {
+        let slot = tags::slot(tag);
+        let (claim, table) = self.tables.of(claim);
+        let words = &table.0[slot];
+        claim.add(&words.blocks, 1);
+        claim.add(&words.allocated, size);
+        let more = size.cast_signed();
+        self.levels[slot].change(claim, &words.live, more, || self.parts(slot));
     }
 
     /// A block of `size` bytes no longer counts under `tag`.
-    fn remove(&self, tag: u16, size: usize) {
-        let words = &self.tags[tags::slot(tag)];
-        words.live.sub(size);
-        words.blocks.sub(1);
+    fn remove(&self, claim: Claim, tag: u16, size: usize) {
+        let slot = tags::slot(tag);
+        let (claim, table) = self.tables.of(claim);
+        let words = &table.0[slot];
+        claim.add(&words.blocks, usize::MAX);
+        let less = size.cast_signed().wrapping_neg();
+        self.levels[slot].change(claim, &words.live, less, || self.parts(slot));
     }
 }
 
@@ -120,9 +149,7 @@ impl<A> CountingAlloc<A, Tagged> {
     pub const fn with_tags(inner: A) -> Self {
         Self {
             inner,
-            live: Word::new(),
-            peak: Word::new(),
-            allocs: Word::new(),
+            total: Total::new(),
             tags: Tagged::new(),
         }
     }
@@ -134,16 +161,22 @@ impl<A> CountingAlloc<A, Tagged> {
         let names = tags::names();
         let wide = |n: usize| u64::try_from(n).unwrap_or(u64::MAX);
         let mut rows = Vec::new();
-        for ((tag, words), (class, name)) in (0u16..).zip(&self.tags.tags).zip(names) {
-            let (live, allocated) = (words.live.get(), words.allocated.get());
+        for ((tag, level), (class, name)) in (0u16..).zip(&self.tags.levels).zip(names) {
+            let slot = usize::from(tag);
+            let live = level.live(self.tags.parts(slot));
+            let allocated = self.tags.sum(slot, |words| &words.allocated);
             if live == 0 && allocated == 0 {
                 continue;
             }
+            // Below zero only while another thread counts a block this
+            // reading saw freed.
+            let blocks = self.tags.sum(slot, |words| &words.blocks);
+            let blocks = usize::try_from(blocks.cast_signed()).unwrap_or(0);
             let mut row = TagCounts::new(tag, name).with_class(class);
             row.live_bytes = wide(live);
-            row.live_blocks = u32::try_from(words.blocks.get()).unwrap_or(u32::MAX);
+            row.live_blocks = u32::try_from(blocks).unwrap_or(u32::MAX);
             row.allocated_bytes = wide(allocated);
-            row.peak_bytes = wide(words.peak.get());
+            row.peak_bytes = wide(level.peak(self.tags.parts(slot)));
             rows.push(row);
         }
         rows
@@ -158,8 +191,7 @@ impl<A: GlobalAlloc> CountingAlloc<A, Tagged> {
     ///
     /// `alloc`'s contract: `layout`'s size is above zero.
     unsafe fn alloc_tagged(&self, layout: Layout, zeroed: bool) -> *mut u8 {
-        self.allocs.add(1);
-        calls::allocated();
+        let caller = Caller::allocating(&self.total);
         let Some((outer, header)) = outer(layout) else {
             return ptr::null_mut();
         };
@@ -176,11 +208,10 @@ impl<A: GlobalAlloc> CountingAlloc<A, Tagged> {
         }
         // SAFETY: `base` has `header` bytes and the block's after them.
         let block = unsafe { base.add(header) };
-        let tag = tags::current();
         // SAFETY: `block` has its header in front of it.
-        unsafe { write_tag(block, tag) };
-        self.grew(layout.size());
-        self.tags.add(tag, layout.size());
+        unsafe { write_tag(block, caller.tag) };
+        self.total.grew(caller.claim, layout.size());
+        self.tags.add(caller.claim, caller.tag, layout.size());
         block
     }
 }
@@ -201,7 +232,7 @@ unsafe impl<A: GlobalAlloc> GlobalAlloc for CountingAlloc<A, Tagged> {
     }
 
     unsafe fn dealloc(&self, block: *mut u8, layout: Layout) {
-        calls::freed();
+        let claim = Caller::freeing();
         // Never a block of this allocator's (the caller's contract), and
         // with no header in front of it to read.
         if block.is_null() {
@@ -217,13 +248,12 @@ unsafe impl<A: GlobalAlloc> GlobalAlloc for CountingAlloc<A, Tagged> {
         let tag = unsafe { read_tag(block) };
         // SAFETY: as above: the start and layout `inner` gave.
         unsafe { self.inner.dealloc(block.sub(header), outer) };
-        self.live.sub(layout.size());
-        self.tags.remove(tag, layout.size());
+        self.total.shrank(claim, layout.size());
+        self.tags.remove(claim, tag, layout.size());
     }
 
     unsafe fn realloc(&self, block: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
-        self.allocs.add(1);
-        calls::allocated();
+        let caller = Caller::allocating(&self.total);
         // As `dealloc`'s: no block, and no header to read.
         if block.is_null() {
             return ptr::null_mut();
@@ -251,12 +281,11 @@ unsafe impl<A: GlobalAlloc> GlobalAlloc for CountingAlloc<A, Tagged> {
         // SAFETY: `inner` kept the header's bytes and the block's (up to
         // the smaller size) at `base`, so the block is `header` after it.
         let moved = unsafe { base.add(header) };
-        let tag = tags::current();
         // SAFETY: `moved` has its header in front of it.
-        unsafe { write_tag(moved, tag) };
-        self.resized(layout.size(), new_size);
-        self.tags.remove(old_tag, layout.size());
-        self.tags.add(tag, new_size);
+        unsafe { write_tag(moved, caller.tag) };
+        self.total.resized(caller.claim, layout.size(), new_size);
+        self.tags.remove(caller.claim, old_tag, layout.size());
+        self.tags.add(caller.claim, caller.tag, new_size);
         moved
     }
 }

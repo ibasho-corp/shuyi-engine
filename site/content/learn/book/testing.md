@@ -78,6 +78,16 @@ in frames of 1/60 of a second. A test drives it and reads it:
 [Chapter 6](@/learn/book/games-and-screens.md#a-test-of-it) has a test of the flow, and
 [chapter 2](@/learn/book/frame-and-skins.md#why-tests-read-the-view) one that reads a view.
 
+## Counting memory
+
+A debug build counts its memory: some nanoseconds an allocation. To turn it off, and
+lose `perf`'s heap, in `.cargo/config.toml`:
+
+```toml
+[target.'cfg(all())']
+rustflags = ["--cfg", "shuyi_no_heap_count"]
+```
+
 ## A look
 
 Most tests shouldn't care how the game looks, so that a new color breaks nothing. A test of

@@ -46,9 +46,10 @@ pub fn reading() -> Option<Counts> {
 
 /// This thread's calls to the heap since its last reading, taken
 /// ([`crate::calls::take`]): never another thread's. `None` in a build
-/// that doesn't count ([`COUNTING`]).
+/// that doesn't count ([`COUNTING`]), and on a thread being torn down, once
+/// its state is gone.
 pub fn thread_reading() -> Option<ThreadCalls> {
-    COUNTING.then(crate::calls::take)
+    COUNTING.then(crate::calls::taken).flatten()
 }
 
 /// The heap's counts by tag now ([`CountingAlloc::rows`](crate::CountingAlloc::rows));
@@ -118,7 +119,11 @@ mod tests {
 
     /// Another thread allocates and frees all the while, and this
     /// thread's reading counts only its own calls.
-    #[cfg(all(debug_assertions, not(shuyi_no_heap_count)))]
+    #[cfg(all(
+        debug_assertions,
+        not(shuyi_no_heap_count),
+        not(target_family = "wasm")
+    ))]
     #[test]
     fn a_threads_reading_counts_only_its_own_calls() {
         use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};

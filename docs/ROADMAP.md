@@ -42,11 +42,10 @@ Nick's Chapter 1 playtest (game ticket 0804):
 ## Phase 2: the MVP, parity with the game
 
 <!-- Left before the release: written on main by the adr-index bot (cargo xtask roadmap) from tickets/; no PR edits it. -->
-*1 ticket is left before the first release (2005).*
+*0 tickets are left before the first release (2005).*
 
 | Ticket | What | Ready |
 | --- | --- | --- |
-| 4704 | A GitHub Release opens with what it is and how to install it, the first one lists no ticket titles, and the monthly News posts keep their addresses | ready |
 <!-- End of the list. -->
 
 The engine does everything the game needs today, from this repository,
@@ -1455,6 +1454,7 @@ already. In each table the tickets the audit valued most come first.
 | 4589 | A game's tools fail with a typed ToolError: a broken file keeps its code and line, and "not offered" is no text prefix |
 | 4590 | A playtest plan adds lines of its own to the report: notes on the stage, and a table worked out from an entrant's tries |
 | 4591 | Two agents in one checkout: a second export waits for the first instead of deleting its files, and start says when it waits for another build |
+| 4592 | Investigate the debug heap counter's cost when threads allocate at once, and choose a way that keeps a game's tests fast |
 
 **Developing the engine: CI, build, tests, gates and what a session reads:**
 
@@ -1503,7 +1503,7 @@ already. In each table the tickets the audit valued most come first.
 | 4701 | Two PRs that change the tool contract no longer always conflict: `schemas/versions.json` goes |
 | 4702 | The sound gate stops comparing one build with itself, and what served quad-snd alone leaves it |
 | 4703 | `cargo xtask set-version 0.1.1` raises the engine's version everywhere at once, and docs/releasing.md says when to run it |
-| 4704 | A GitHub Release opens with what it is and how to install it, the first one lists no ticket titles, and the monthly News posts keep their addresses |
+| 4704 (done) | A GitHub Release opens with what it is and how to install it, the first one lists no ticket titles, and the monthly News posts keep their addresses |
 | 4705 | CI reuses an earlier run job by job: a merge whose tree its pull request tested, and a push that changes only tests |
 | 4706 | One fuzz job builds the fuzz crate once and runs its targets side by side, instead of a job and a build for each target |
 | 4707 | One tested script keeps a workflow's GitHub issue: the five copies of find, edit, comment and close call it, and the five planned ones will |

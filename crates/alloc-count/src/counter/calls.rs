@@ -13,69 +13,35 @@
 //! # let _ = calls.allocs;
 //! ```
 //!
-//! The count is per thread with `std` (a `thread_local!` with a `const`
-//! initializer and no destructor, as the current tag's: reading it never
-//! allocates), and one static for the target's one thread without. It
+//! The count is per thread with `std` (kept beside the current tag:
+//! reading it never allocates), and one static for the target's one thread
+//! without. It
 //! counts the calls to every [`CountingAlloc`] of the program, tagged or
 //! not; a program has one, its global allocator.
 //!
 //! [`CountingAlloc`]: crate::CountingAlloc
 
+use super::{Word, thread};
 use crate::ThreadCalls;
 
-#[cfg(feature = "std")]
-std::thread_local! {
-    /// This thread's calls to `alloc`, `alloc_zeroed` and `realloc`.
-    static ALLOCS: core::cell::Cell<u32> = const { core::cell::Cell::new(0) };
-    /// This thread's calls to `dealloc`.
-    static FREES: core::cell::Cell<u32> = const { core::cell::Cell::new(0) };
-}
-
-/// The calls on a target's one thread, without `std`.
-#[cfg(not(feature = "std"))]
-static ALLOCS: super::Word = super::Word::new();
-/// As [`ALLOCS`], for `dealloc`.
-#[cfg(not(feature = "std"))]
-static FREES: super::Word = super::Word::new();
-
-/// Counts one call to `alloc`, `alloc_zeroed` or `realloc` on this thread.
-pub(crate) fn allocated() {
-    #[cfg(feature = "std")]
-    {
-        let _ = ALLOCS.try_with(|c| c.set(c.get().saturating_add(1)));
-    }
-    #[cfg(not(feature = "std"))]
-    {
-        ALLOCS.add(1);
-    }
-}
-
-/// Counts one call to `dealloc` on this thread.
-pub(crate) fn freed() {
-    #[cfg(feature = "std")]
-    {
-        let _ = FREES.try_with(|c| c.set(c.get().saturating_add(1)));
-    }
-    #[cfg(not(feature = "std"))]
-    {
-        FREES.add(1);
-    }
+/// Counts one call in `calls`, the calling thread's own.
+pub(super) fn count(calls: &Word) {
+    calls.set(calls.get().saturating_add(1));
 }
 
 /// This thread's calls since its last take (or its start), read and reset
-/// in one step: never another thread's.
+/// in one step: never another thread's. None on a thread being torn down,
+/// once its state is gone; the whole program's counts still have those.
 pub fn take() -> ThreadCalls {
-    #[cfg(feature = "std")]
-    {
-        let allocs = ALLOCS.try_with(|c| c.replace(0)).unwrap_or(0);
-        let frees = FREES.try_with(|c| c.replace(0)).unwrap_or(0);
-        ThreadCalls::new().with_allocs(allocs).with_frees(frees)
-    }
-    #[cfg(not(feature = "std"))]
-    {
-        let wide = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
+    taken().unwrap_or_default()
+}
+
+/// As [`take`]; `None` once the thread's state is gone.
+pub(crate) fn taken() -> Option<ThreadCalls> {
+    let taken = |calls: &Word| u32::try_from(calls.replace(0)).unwrap_or(u32::MAX);
+    thread::with(|thread| {
         ThreadCalls::new()
-            .with_allocs(wide(ALLOCS.take()))
-            .with_frees(wide(FREES.take()))
-    }
+            .with_allocs(taken(&thread.allocs))
+            .with_frees(taken(&thread.frees))
+    })
 }
