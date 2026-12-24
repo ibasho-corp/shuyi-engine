@@ -142,6 +142,7 @@ fn everything() -> State {
         pin: Pin::Committed,
         checkout: true,
         hooks: Hooks::Absent,
+        lock: true,
     }
 }
 
@@ -540,6 +541,7 @@ fn a_full_run_makes_everything_in_order_then_a_second_makes_nothing() {
         changes,
         [
             "git init --quiet -b main",
+            "cargo generate-lockfile",
             "git add --all",
             "git commit --quiet -m First commit",
             "gh repo create you/moon-garden --public --source . --remote origin",
@@ -745,7 +747,7 @@ fn a_dry_run_only_reads_and_prints_the_plan() {
         serde_json::json!({
             "step": "git",
             "status": "planned",
-            "about": "the game's folder as a git repository, with a first commit"
+            "about": "the game's folder as a git repository, with a first commit and its Cargo.lock"
         })
     );
 }
@@ -756,6 +758,7 @@ fn a_dry_run_only_reads_and_prints_the_plan() {
 fn a_failure_at_any_step_stops_and_a_second_run_finishes() {
     for fail in [
         "git init",
+        "cargo generate-lockfile",
         "git commit --quiet -m First",
         "gh repo create you/moon-garden ",
         "gh repo create you/moon-garden-assets",
@@ -974,9 +977,10 @@ fn a_new_game_gets_its_hooks_set_and_committed_executable() {
         ]
     );
     assert_eq!(
-        fake.changes()[..5],
+        fake.changes()[..6],
         [
             "git init --quiet -b main",
+            "cargo generate-lockfile",
             "git add --all",
             "git update-index --chmod=+x -- scripts/git-hooks/post-checkout",
             "git commit --quiet -m First commit",
@@ -1259,6 +1263,54 @@ fn the_private_repository_first_commit_explains_and_keeps_its_folders() {
     // With no kind folder, files/ keeps itself.
     let bare = private_files("Moon", &slug(GAME), "shuyi", &[]);
     assert!(bare.iter().any(|(path, _)| path == "files/.gitkeep"));
+}
+
+#[test]
+fn the_first_commit_holds_the_lock_and_the_plan_says_which_it_makes() {
+    let scratch = Scratch::new("lock");
+    let project = scratch.project(false);
+    let mut fake = scratch.fake();
+    let report = repos(&project, &Args::default(), &mut fake);
+    assert!(report.ok, "{report:?}");
+    assert!(
+        report.steps[0].about.ends_with("and its Cargo.lock"),
+        "{}",
+        report.steps[0].about
+    );
+    assert!(fake.committed.contains("Cargo.lock"), "{:?}", fake.committed);
+
+    // A game built before has its lock: none is made.
+    let scratch = Scratch::new("lock-there");
+    fs::write(scratch.root().join("Cargo.lock"), "version = 4\n").unwrap();
+    let project = scratch.project(false);
+    let mut fake = scratch.fake();
+    let report = repos(&project, &Args::default(), &mut fake);
+    assert!(report.ok, "{report:?}");
+    assert!(
+        report.steps[0].about.ends_with("with a first commit"),
+        "{}",
+        report.steps[0].about
+    );
+    assert!(!fake.changes().iter().any(|l| l.starts_with("cargo ")));
+    assert!(fake.committed.contains("Cargo.lock"), "{:?}", fake.committed);
+}
+
+#[test]
+fn a_lock_cargo_cant_make_fails_the_step_and_nothing_is_pushed() {
+    let scratch = Scratch::new("lock-fails");
+    let project = scratch.project(false);
+    let mut fake = scratch.fake();
+    fake.fail = Some("cargo generate-lockfile".to_owned());
+    let report = repos(&project, &Args::default(), &mut fake);
+    assert!(!report.ok, "{report:?}");
+    assert_eq!(statuses(&report)[0], ("git", Status::Failed));
+    let error = report.error.as_deref().unwrap();
+    assert!(error.contains("injected failure"), "{error}");
+    let changes = fake.changes();
+    assert_eq!(
+        changes,
+        ["git init --quiet -b main", "cargo generate-lockfile"]
+    );
 }
 
 #[test]

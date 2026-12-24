@@ -63,6 +63,10 @@ const README: &str = include_str!("repos/private-readme.txt");
 const GITATTRIBUTES: &str = include_str!("repos/gitattributes.txt");
 const GITIGNORE: &str = include_str!("repos/gitignore.txt");
 
+/// The game's lock file, which the template's CI requires of a commit: made
+/// before the first one (ticket 4055).
+const LOCK: &str = "Cargo.lock";
+
 /// Who may see a repository.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -414,6 +418,8 @@ pub struct State {
     pub checkout: bool,
     /// The game's git hooks.
     pub hooks: Hooks,
+    /// Whether the game's folder has its `Cargo.lock`.
+    pub lock: bool,
 }
 
 /// The game's git hooks ([`HOOKS`]), and whether git runs them.
@@ -449,6 +455,7 @@ impl Default for State {
             pin: Pin::Missing,
             checkout: false,
             hooks: Hooks::Absent,
+            lock: false,
         }
     }
 }
@@ -1127,6 +1134,7 @@ pub fn observe(
         branch,
         origin,
         hooks,
+        lock: root.join(LOCK).is_file(),
         ..State::default()
     };
     state.game_repo = observe_game(host, root, &game, &state)?;
@@ -1366,7 +1374,14 @@ fn about(step: &Step, inputs: &Inputs, state: &State, rules: Option<&PrivateAsse
     let private_url = private.map_or_default(|p| p.repo.url());
     let pin_file = rules.map_or("private.rev", |r| r.pin_file.as_str());
     match step.thing {
-        Thing::Git => "the game's folder as a git repository, with a first commit".to_owned(),
+        Thing::Git => {
+            let lock = if step.make && !state.lock {
+                format!(" and its {LOCK}")
+            } else {
+                String::new()
+            };
+            format!("the game's folder as a git repository, with a first commit{lock}")
+        }
         Thing::Hooks => match &state.hooks {
             Hooks::Elsewhere(path) => {
                 format!("git's hooks: core.hooksPath is {path}, left as it is")
@@ -1477,6 +1492,11 @@ fn make(ctx: &mut Ctx, step: &Step) -> Result<Option<String>, Failure> {
             if ctx.state.git == Git::None {
                 ctx.git("git init", &["init", "--quiet", "-b", "main"])?;
             }
+            // The template's CI fails a commit without the lock, and no
+            // build has made it yet.
+            if !ctx.state.lock {
+                make_lock(ctx)?;
+            }
             ctx.git("git add", &["add", "--all"])?;
             // Executable in the commit, so a clone on Linux or macOS runs
             // them without a warning.
@@ -1540,6 +1560,25 @@ fn make(ctx: &mut Ctx, step: &Step) -> Result<Option<String>, Failure> {
         }
     }
     Ok(None)
+}
+
+/// Writes the game's `Cargo.lock`, without a build.
+fn make_lock(ctx: &mut Ctx) -> Result<(), Failure> {
+    let root = ctx.project.root.clone();
+    must(
+        ctx.host,
+        "cargo generate-lockfile",
+        "cargo",
+        &["generate-lockfile"],
+        &root,
+    )
+    .map(drop)
+    .map_err(|f| {
+        f.help(
+            "fix what cargo said (the network, and the engine the game's Cargo.toml names, must \
+             be reachable), then run this again: nothing was committed or pushed",
+        )
+    })
 }
 
 fn make_game_repo(ctx: &mut Ctx) -> Result<(), Failure> {

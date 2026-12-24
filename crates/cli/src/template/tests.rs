@@ -1863,3 +1863,70 @@ fn a_template_question_may_not_be_the_engines() {
         "{error}"
     );
 }
+
+// What the template's CI requires of a commit (ticket 4055).
+
+/// The files a workflow's steps test are committed (`[ ! -f <file> ]`).
+fn required_files(workflow: &str) -> Vec<&str> {
+    workflow
+        .split("[ ! -f ")
+        .skip(1)
+        .filter_map(|rest| rest.split_once(" ]").map(|(file, _)| file.trim_matches('"')))
+        .collect()
+}
+
+/// The files `workflow` requires that a first commit of `committed` lacks.
+fn lacking<'a>(
+    workflow: &'a str,
+    committed: &std::collections::BTreeSet<String>,
+) -> Vec<&'a str> {
+    required_files(workflow)
+        .into_iter()
+        .filter(|file| !committed.contains(*file))
+        .collect()
+}
+
+/// Each of the engine template's games, made and then given its
+/// repositories by `repos` over the fake host: the first commit holds every
+/// file its `ci.yml` requires.
+#[test]
+fn a_new_games_first_commit_holds_what_its_ci_requires() {
+    use crate::repos::fake::Fake;
+    use crate::repos::{Args, repos};
+
+    let names: Vec<String> = built_in().unwrap().short_names.keys().cloned().collect();
+    for name in names.iter().map(String::as_str).chain(["blank+private"]) {
+        let dir = std::env::temp_dir().join(format!(
+            "shuyi-template-commit-{name}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let root = dir.join("game");
+        std::fs::create_dir_all(dir.join("temp")).unwrap();
+        apply(&built_in_plan(name), &root, false).unwrap();
+        let project = crate::project::Project::load(&root).unwrap();
+        let mut fake = Fake::new(&root, &dir.join("temp"));
+        let report = repos(&project, &Args::default(), &mut fake);
+        assert!(report.ok, "{name}: {report:?}");
+        let workflow = std::fs::read_to_string(root.join(".github/workflows/ci.yml")).unwrap();
+        assert_eq!(required_files(&workflow), ["Cargo.lock"], "{name}");
+        assert_eq!(lacking(&workflow, &fake.committed), [""; 0], "{name}");
+        // Nor may the game ignore one, which `git add` would leave out.
+        let ignored = std::fs::read_to_string(root.join(".gitignore")).unwrap();
+        for file in required_files(&workflow) {
+            assert!(
+                !ignored.lines().any(|line| line.trim_start_matches('/') == file),
+                "{name}: .gitignore drops {file}"
+            );
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
+#[test]
+fn a_file_ci_requires_and_the_first_commit_lacks_is_found() {
+    let workflow = "run: |\n  if [ ! -f Cargo.lock ]; then exit 1; fi\n  \
+                    [ ! -f \"assets.lock\" ] && exit 1\n";
+    let committed = std::collections::BTreeSet::from(["Cargo.lock".to_owned()]);
+    assert_eq!(lacking(workflow, &committed), ["assets.lock"]);
+}

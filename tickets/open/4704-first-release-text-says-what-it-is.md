@@ -2,8 +2,8 @@
 id: "4704"
 title: "A GitHub Release opens with what it is and how to install it, the first one lists no ticket titles, and the monthly News posts keep their addresses"
 type: feature
-milestone: After MVP
-tier: 2
+milestone: MVP
+tier: 1
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
