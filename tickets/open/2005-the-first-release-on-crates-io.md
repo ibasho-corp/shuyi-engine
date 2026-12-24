@@ -429,9 +429,15 @@ The sign-off also:
   is on, and the Security tab has its policy; the `release` environment, a
   tag rule for `v*` and immutable releases don't exist yet. The 18 crates
   of `check-publish --order` are at 0.0.0, owned by `Zafnok` alone.
-- Next: Nick's go for the rehearsal and the eval (step 1), their setup
-  clicks, the game's pin moved to the release commit, the News
-  introduction `site/content/news/intro/v0.1.0.md`, then 4724's merge.
+- 2026-12-24, the rehearsal: green on `main` at `cc9bea84d`
+  ([run 51531766710](https://github.com/ibasho-corp/shuyi-engine/actions/runs/51531766710)),
+  31 minutes, 11 files in the draft. The Windows archive's checksum and
+  attestation were verified, and the draft is deleted. `game-green` was red
+  in it, a warning there, as expected: the game's pin hasn't moved. It ran
+  before 4724's step in `plan` and 4704's changes.
+- Next: 4704, the eval (step 1) once Nick says yes, the setup clicks, the
+  News introduction `site/content/news/intro/v0.1.0.md`, then 4724's merge.
+  The game's pin moves to the release commit after it.
 
 ## Completion notes
 
