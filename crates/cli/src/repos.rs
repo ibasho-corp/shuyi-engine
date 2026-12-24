@@ -64,7 +64,7 @@ const GITATTRIBUTES: &str = include_str!("repos/gitattributes.txt");
 const GITIGNORE: &str = include_str!("repos/gitignore.txt");
 
 /// The game's lock file, which the template's CI requires of a commit: made
-/// before the first one (ticket 4055).
+/// before the first one.
 const LOCK: &str = "Cargo.lock";
 
 /// Who may see a repository.
