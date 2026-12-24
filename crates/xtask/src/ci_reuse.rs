@@ -617,6 +617,11 @@ const NOT_READ: &[(&str, &str, &str)] = &[
         "a scratch game's folder",
     ),
     (
+        "crates/cli/tests/it/registry.rs",
+        ".claude/skills",
+        "a scratch game's folder",
+    ),
+    (
         "examples/hello-grid/tests/it/contract.rs",
         "AGENTS.md",
         "a scratch game's file",
