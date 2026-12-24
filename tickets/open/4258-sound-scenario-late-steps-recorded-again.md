@@ -103,9 +103,9 @@ None.
   changed.
 - The gate's shape, its scenarios and how long it takes: 4222.
 
-**Either order with 4222:** if 4222 is done, put the refusal on every path
-that records a scenario from a real device in the gate it built; if not,
-nothing more (4222 keeps the refusal in what it reshapes).
+**From 4222 (done):** natively only `silence`, `onset`, `wav_44k` and `crossfade` are
+recorded, all through the same `play_once` of each player, `--again` included, so the two
+calls this ticket names cover every path.
 
 ## Implementation steps
 

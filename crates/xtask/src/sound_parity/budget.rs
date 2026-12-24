@@ -13,8 +13,7 @@ use std::path::Path;
 use serde::Deserialize;
 
 use super::compare::Tolerance;
-use super::decoders::DecoderLimit;
-use super::mixer::{MixerLimit, MixerMemory};
+use super::speeds::{DecoderLimit, MixerLimit, MixerMemory};
 use super::{Budget, Contract, Limit, Own, TOOL};
 
 /// One loosened number of `budget.ron`, written in its `raises` list.

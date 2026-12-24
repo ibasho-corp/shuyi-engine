@@ -46,6 +46,7 @@ import sys
 import tempfile
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -63,7 +64,12 @@ RUNS = 2
 TIMEOUT = 30
 # Runs thrown away first so that caches and the page's code are warm.
 WARMUP = 2
-PAIRS = 9
+PAIRS = 7
+# The slowed runs, and the pairs of decodes and of mixes: their limits are far from
+# every one stored (ADR-0260), so three say what nine did, as seven
+# timed runs say what eighteen did.
+BURNS = 3
+SHARES = 3
 # The injected slowdown of the `burn` side, in percent of each phase.
 BURN = 100
 # The Ogg fixtures: their source, and the comments of the one with a region.
@@ -536,6 +542,11 @@ MAC_PAUSE_S = 15.0
 # does its 104th lossy recording, twice the most seen (run 11's came 47 minutes in).
 MAC_BURSTS = 1
 MAC_LOSSY = 104
+# How long after the builds a macOS job's timings begin (ticket 4222). For two to three
+# minutes after a build the runner's virtual machine runs faster, the reference workload
+# three times and the timed one twice, so `own:cpu_ms` read 0.46 to 0.60 where its limit
+# was set on 0.34 to 0.46. The recordings that no speed is read from fill the wait.
+MAC_SETTLE_S = 140.0
 # Where every process of a macOS job that records keeps what the job has spent, in
 # its `--dir`, beside the uploaded platform folders, not in them.
 MAC_LEDGER = "mac-patience.json"
@@ -1259,12 +1270,13 @@ class Browser:
         return lines
 
 
-def write_run(player: Native | Metered | Browser, run: Path, backend: str) -> None:
-    """Every scenario once, after one thrown away: a cold process isn't what is measured."""
+def write_run(player: Native | Metered | Browser, run: Path, names: list[str]) -> None:
+    """Every scenario of `names` once, after one thrown away: a cold process isn't what
+    is measured."""
     run.mkdir(parents=True, exist_ok=True)
     player.play("scenario onset\n", run / "warmup.pcm")
     (run / "warmup.pcm").unlink()
-    for name in scenario_names(backend):
+    for name in names:
         perf: dict[str, float] = {}
         lines = player.play(f"scenario {name}\n", run / f"{name}.pcm", perf)
         # When the recording's first frame was heard: the wall clock of its steps'.
@@ -1275,6 +1287,21 @@ def write_run(player: Native | Metered | Browser, run: Path, backend: str) -> No
             stalled = stalls_said(read_probe(lines)[2])
             if stalled:
                 print(f"{run.name} {name}: {stalled}", file=sys.stderr, flush=True)
+
+
+def record_again(player: Native | Metered | Browser, base: Path) -> None:
+    """Once more, in every run, each scenario that `cargo xtask sound-parity recordings`
+    listed in `again.txt` (ticket 4222): a recording from a device can fail by chance.
+    The first ones stay beside, in the run's `first`, and the matrix says so."""
+    names = (base / "again.txt").read_text(encoding="utf-8").split()
+    print(f"::warning::{base.name}: recording {', '.join(names) or 'nothing'} again", file=sys.stderr, flush=True)
+    for run in sorted(base.glob("run-*")) if names else []:
+        first = run / "first"
+        first.mkdir()
+        for name in names:
+            for kept in run.glob(f"{name}.*"):
+                kept.rename(first / kept.name)
+        write_run(player, run, names)
 
 
 def first_loud(samples: array.array, frame: int) -> int | None:
@@ -1481,14 +1508,13 @@ def timings(base: Path, name: str) -> Iterator[TextIO]:
     partial.replace(final)
 
 
-def write_perf(player: Native | Metered | Browser, base: Path) -> None:
-    """Warm up, then pairs in turn, a, b, b, a: drift falls on neither, and neither
-    side lines up with every other run. The slowed runs come after, so they can't.
-    One run of the reference workload between each pair's two sides (ticket 3942), its
-    side `reference`, so that it and both sides share the same moment of the runner."""
-    for _ in range(WARMUP):
-        one_perf(player, base, "warmup", -1, 0)
-    one_reference(player, base, -1)
+def write_perf(player: Native | Metered | Browser, base: Path, settled: float | None = None) -> None:
+    """Warm up, then the timed runs, side `a`, each with one of the reference workload
+    after it (ticket 3942), its side `reference`, so that both share the same moment of
+    the runner. Always in that order: every timed run then opens its stream after the
+    same wait, which decides which of two paths Windows gives it (ticket 4222). The
+    slowed runs come after, so they can't line up with any, or, where the timings wait
+    until `settled` on the wall clock, before."""
     rows: list[dict[str, object]] = []
     with timings(base, "perf.jsonl") as out:
 
@@ -1497,15 +1523,23 @@ def write_perf(player: Native | Metered | Browser, base: Path) -> None:
             out.write(json.dumps(row) + "\n")
             out.flush()
 
+        def slowed() -> None:
+            for pair in range(BURNS):
+                write(one_perf(player, base, "burn", pair, BURN))
+
+        if settled is not None:
+            slowed()
+            time.sleep(max(0.0, settled - time.time()))
+        for _ in range(WARMUP):
+            one_perf(player, base, "warmup", -1, 0)
+        one_reference(player, base, -1)
         for pair in range(PAIRS):
-            first, second = ("a", "b") if pair % 2 == 0 else ("b", "a")
-            write(one_perf(player, base, first, pair, 0))
+            write(one_perf(player, base, "a", pair, 0))
             write(one_reference(player, base, pair))
-            write(one_perf(player, base, second, pair, 0))
-        for pair in range(PAIRS):
-            write(one_perf(player, base, "burn", pair, BURN))
+        if settled is None:
+            slowed()
     # Where each side's cycles go, for the log (ticket 3376).
-    for line in thread_table([row for row in rows if row["side"] in ("a", "b")]):
+    for line in thread_table([row for row in rows if row["side"] == "a"]):
         print(f"{base.name} threads: {line}", file=sys.stderr, flush=True)
 
 
@@ -1513,10 +1547,9 @@ def write_decoders(player: Native | Metered | Browser, base: Path) -> None:
     """`shuyi-sound`'s whole decodes, a process per pair. The recording says nothing
     here."""
     record = base / "decoders.pcm"
-    for pair in range(WARMUP):
-        player.play(f"decoders {pair}\n", record)
+    player.play("decoders 0\n", record)
     with timings(base, "decoders.jsonl") as out:
-        for pair in range(PAIRS):
+        for pair in range(SHARES):
             for line in player.play(f"decoders {pair}\n", record):
                 event = json.loads(line)
                 if event["event"] == "failed":
@@ -1531,10 +1564,9 @@ def write_mixer(player: Native | Metered | Browser, base: Path) -> None:
     """The mixer's offline render, a process per pair: the gate reads its share of the
     sound's length. The recording says nothing."""
     record = base / "mixer.pcm"
-    for pair in range(WARMUP):
-        player.play(f"mixer {pair}\n", record)
+    player.play("mixer 0\n", record)
     with timings(base, "mixer.jsonl") as out:
-        for pair in range(PAIRS):
+        for pair in range(SHARES):
             for line in player.play(f"mixer {pair}\n", record):
                 event = json.loads(line)
                 if event["event"] == "failed":
@@ -1546,25 +1578,36 @@ def write_mixer(player: Native | Metered | Browser, base: Path) -> None:
 
 
 def recorded(args: argparse.Namespace, platform: str) -> Path:
-    """A platform's folder: emptied first, unless only its timings are measured again."""
+    """A platform's folder: emptied first, unless some of it is recorded again."""
     base = args.dir / platform
-    if not args.perf_only:
+    if not args.perf_only and not args.again:
         shutil.rmtree(base, ignore_errors=True)
     base.mkdir(parents=True, exist_ok=True)
     return base
 
 
-def write_platform(args: argparse.Namespace, player: Native | Metered, platform: str) -> None:
+def write_platform(args: argparse.Namespace, player: Native | Metered, platform: str, settling: Callable[[], None] | None = None) -> None:
     """One system's recordings, timings, decodes and mixes, or with `--perf-only` its
-    timings again, the recordings kept."""
+    timings again, the recordings kept, or with `--again` the scenarios that failed.
+    Given what to record while the runner is `settling`, that and all but the timings come
+    first, and those `MAC_SETTLE_S` after the probe was put in place, as the builds end."""
     base = recorded(args, platform)
+    if args.again:
+        record_again(player, base)
+        return
     for number in range(0 if args.perf_only else RUNS):
         run = base / f"run-{number}"
-        write_run(player, run, "in-house")
+        write_run(player, run, scenario_names("in-house"))
         write_meta(run, args.revision, "in-house", {"probe_bytes": args.probe.stat().st_size, "build_seconds": args.build_seconds})
-    write_perf(player, base)
+    if settling is None or args.perf_only:
+        write_perf(player, base)
+        write_decoders(player, base)
+        write_mixer(player, base)
+        return
+    settling()
     write_decoders(player, base)
     write_mixer(player, base)
+    write_perf(player, base, args.probe.stat().st_mtime + MAC_SETTLE_S)
 
 
 def native(args: argparse.Namespace) -> int:
@@ -1574,7 +1617,7 @@ def native(args: argparse.Namespace) -> int:
     with sink() as target:
         player = Native(args.probe.resolve(), args.dir.resolve(), target, PROBE_WITHOUT, PROBE_WITH)
         write_platform(args, player, base.name)
-        if not args.perf_only:
+        if not args.perf_only and not args.again:
             write_pulse_latency(player, target, base)
         if args.take_device:
             write_native_device_loss(player, target, base)
@@ -2152,9 +2195,12 @@ def macos(args: argparse.Namespace) -> int:
         subprocess.run([str(tool), "use", MAC_DEVICE], check=True)
     # On the job's ledger in `--dir`, which every step that records shares.
     player = Mac(args.probe.resolve(), args.dir.resolve(), tool)
-    write_platform(args, player, "macos-in-house")
-    if args.take_device:
-        write_mac_device_loss(player, args.dir / "macos-in-house")
+
+    def settling() -> None:
+        if args.take_device:
+            write_mac_device_loss(player, args.dir / "macos-in-house")
+
+    write_platform(args, player, "macos-in-house", settling)
     return 0
 
 
@@ -2166,15 +2212,34 @@ def browser(args: argparse.Namespace) -> int:
     shutil.copytree(args.dir / "corpus", stage / "corpus")
     shutil.copy(TOOL / "scenarios.ron", stage / "scenarios.ron")
     wasm = next(stage.glob("*.wasm"))
+    base = recorded(args, "browser-in-house")
+
+    def record(number: int) -> None:
+        # A page of its own beside the other's: the order it reads is a file there.
+        run, own = base / f"run-{number}", args.dir / f"page-{number}"
+        shutil.rmtree(own, ignore_errors=True)
+        shutil.copytree(stage, own)
+        with sink() as target:
+            player = Browser(own, target)
+            try:
+                player.open()
+                write_run(player, run, scenario_names("in-house-web"))
+                write_meta(run, args.revision, "in-house-web", {"probe_bytes": wasm.stat().st_size, "build_seconds": args.build_seconds, "chromium": player.version})
+            finally:
+                player.close()
+
+    if not args.perf_only and not args.again:
+        # Both runs at once, each with a sink and a browser of its own (ticket 4222): what
+        # is heard is judged here, never how long it took. The timings come after, alone.
+        with ThreadPoolExecutor(RUNS) as pool:
+            list(pool.map(record, range(RUNS)))
     with sink() as target:
         player = Browser(stage, target)
         try:
             player.open()
-            base = recorded(args, "browser-in-house")
-            for number in range(0 if args.perf_only else RUNS):
-                run = base / f"run-{number}"
-                write_run(player, run, "in-house-web")
-                write_meta(run, args.revision, "in-house-web", {"probe_bytes": wasm.stat().st_size, "build_seconds": args.build_seconds, "chromium": player.version})
+            if args.again:
+                record_again(player, base)
+                return 0
             write_perf(player, base)
             write_decoders(player, base)
             write_mixer(player, base)
@@ -2224,6 +2289,7 @@ def main() -> int:
     parser.add_argument("--revision", default="")
     parser.add_argument("--build-seconds", type=float, default=0.0)
     parser.add_argument("--perf-only", action="store_true", help="only the timings, again")
+    parser.add_argument("--again", action="store_true", help="only the scenarios `cargo xtask sound-parity recordings` found failed, once more")
     parser.add_argument("--set-endpoint", action="store_true", help="on a runner: set the virtual endpoint's format first")
     parser.add_argument("--set-device", action="store_true", help="macos, on a runner: make the loopback device the default output first")
     parser.add_argument("--recorder", type=Path, help="macos: mac-record.m, built")

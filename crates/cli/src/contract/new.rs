@@ -774,8 +774,9 @@ fn make(cwd: &Path, input: &NewInput) -> Result<(NewOutput, Vec<String>), (Code,
         }
     })?;
     limits.push(format!(
-        "the game was made, not built: run `cargo test` in {} and commit the Cargo.lock it \
-         writes",
+        "the game was made, not built, and has no Cargo.lock yet: `shuyi repos` makes it with \
+         the first commit, and for a game kept local, run `cargo test` in {} and commit the \
+         Cargo.lock it writes",
         input.dir
     ));
     let output = NewOutput {

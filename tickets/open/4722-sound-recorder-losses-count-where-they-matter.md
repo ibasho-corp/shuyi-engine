@@ -85,7 +85,8 @@ None.
   a ratio may be off.
 - The patience and its numbers (4045, 4228), and a step the runner played
   late (4258).
-- The cells and scenarios themselves: 4702 and 4222.
+- The cells and scenarios themselves: 4702. (4222, done, made the timed runs one side,
+  nine, and records a failed scenario once more with `--again`, through the same `play`.)
 
 ## Implementation steps
 

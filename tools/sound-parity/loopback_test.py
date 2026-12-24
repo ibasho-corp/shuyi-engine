@@ -26,7 +26,7 @@ import time
 import wave
 from pathlib import Path
 
-from capture import RATE, DeviceRecorder, mac_patience, whole
+from capture import RATE, DeviceRecorder, LostFrames, mac_patience, replayed, whole
 
 FRAMES = 2 * RATE
 
@@ -65,13 +65,16 @@ def compare(want: array.array, got: array.array) -> str | None:
 
 def played(tool: Path, wav: Path) -> array.array:
     """What the loopback gave back while `afplay` played `wav`: a `LostFrames` if the
-    recorder lost any of it."""
+    recorder lost any of it, or the system played a cycle of it again a period late, as
+    `Mac.play_once` refuses in every other recording (ticket 4222)."""
     recording = wav.with_suffix(".pcm")
     recorder = DeviceRecorder(tool, recording)
     recorder.flowing()
     subprocess.run(["afplay", str(wav)], check=True)
     time.sleep(0.5)
     recorder.stop()
+    if copies := replayed(recording):
+        raise LostFrames(f"the system played a cycle again a period late ({copies[0][1]} frames at frame {copies[0][0]})")
     raw = recording.read_bytes()
     return array.array("h", raw[: len(raw) // 4 * 4])
 
