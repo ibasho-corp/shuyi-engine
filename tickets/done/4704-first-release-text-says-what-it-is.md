@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-24
 ---
 
 # 4704 — A release's text says what it is
@@ -92,22 +92,22 @@ fixed block under it is the install lines the README has.
 
 ## Acceptance criteria
 
-- [ ] The first release's text is under 5 KB, starts with the introduction
+- [x] The first release's text is under 5 KB, starts with the introduction
       or the install lines, and holds no ticket's title (a test over the
       fixture of two tags).
-- [ ] The second release's text has the same start, then its *Added*,
+- [x] The second release's text has the same start, then its *Added*,
       *Changed* and *Fixed*, and stays under the limit with a long
       introduction (a test).
-- [ ] In a history with a month before its first tag, `changes-<month>` is
+- [x] In a history with a month before its first tag, `changes-<month>` is
       written with the same path as before the tag (`changelog-site.snap`,
       its fixture extended by one month).
-- [ ] `changelog-markdown.snap` and `changelog-keep-a-changelog.snap` don't
+- [x] `changelog-markdown.snap` and `changelog-keep-a-changelog.snap` don't
       change.
-- [ ] A tag with no introduction file warns and passes.
-- [ ] The notes name the rehearsal's run and say that its draft is gone.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and xtask's clippy and tests pass locally.
+- [x] A tag with no introduction file warns and passes.
+- [ ] The notes name the rehearsal's run and say that its draft is gone. (not done: the session was told to publish nothing, so no rehearsal ran; see the notes)
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and xtask's clippy and tests pass locally.
 
 ## Tests required
 
@@ -116,5 +116,56 @@ fixed block under it is the install lines the README has.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line.)*
+A Release's text is now the tag's introduction, if there is one, the install
+lines, the four `shuyi` archives by system and the News post's link, then the
+version's section. The first release has a count of its tickets for that
+section, in the text and in its News post. The months before the first tag
+keep their posts. ADR-0262 amends ADR-0251 §8.
+
+- **The rehearsal was not run** (the acceptance line about it stays
+  unticked): the session that worked this was told to publish nothing, no
+  draft Release and no run of `release.yml`. In its place, on the real
+  history with `v0.1.0` tagged in a throwaway bare clone, the command wrote
+  a text of under 1 KB for 850 tickets, a News post of 240 bytes and the
+  three monthly posts. The text's first 20 lines:
+
+  ````text
+  ### Install
+
+  On Linux and macOS:
+
+  ```sh
+  curl -fsSL https://shuyi.dev/install.sh | sh
+  ```
+
+  On Windows, in PowerShell:
+
+  ```powershell
+  irm https://shuyi.dev/install.ps1 | iex
+  ```
+
+  Then:
+
+  ```sh
+  shuyi setup --yes
+  ```
+
+  ````
+
+  No ticket: the rehearsal before 0.1.0 (`docs/releasing.md`, *Rehearsing a
+  release*) shows the same text in its draft, to be read and deleted then.
+- **Deviation:** the missing introduction's warning is printed by `cargo
+  xtask changelog --release` to stderr, not by a step of `release.yml`, so a
+  test runs it. `release.yml` doesn't change.
+- **The text's limit** now counts the closing "the rest is in" line too.
+- **Owner:** 0.1.0 has no introduction until
+  `site/content/news/intro/v0.1.0.md` exists (2005). A Zola `@/` link in one
+  would not work on GitHub: write whole addresses there.
+- The News post's link works once the site is built after the release (`gh
+  workflow run pages.yml`, `docs/releasing.md`).
+
+Book: none, no public API, format or game-facing behaviour changes.
+Skills: none, no schema, template, format or problem code changes.
+Coordinated: 4055 (4055 sets this ticket's `milestone` and `tier`; this ticket edits below the frontmatter and its `status` and `completed` lines).
+Coordinated: told 2005 and 4222 before the first edit.
+Follow-ups: none
