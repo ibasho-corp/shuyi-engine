@@ -566,6 +566,7 @@ What a release waits for, and how it publishes.
 - [`D-2026-12-23.2`](decisions.md#2026-12-23-four-bugs-of-the-audit-join-010-and-online-play-ships-with-its-servers-bug-named): 2654 isn't for 0.1.0.
 - [`D-2026-12-23.3`](decisions.md#2026-12-23-four-bugs-of-the-audit-join-010-and-online-play-ships-with-its-servers-bug-named): `shuyi-net` ships in 0.1.0 with that bug named.
 - [`D-2026-12-24.1`](decisions.md#2026-12-24-a-new-games-lock-file-and-the-releases-own-text-join-010): 4055 and 4704 join the first release: both are in 2005's `blocked_by`.
+- [`D-2026-12-24.2`](decisions.md#2026-12-24-the-heap-counters-fix-joins-010): 4592 joins the first release: it is in 2005's `blocked_by`.
 
 ## security
 
