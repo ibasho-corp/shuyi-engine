@@ -3,7 +3,7 @@
 //! change (so a second run sees the first's work), and records every
 //! call. Nothing reaches the network.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -72,6 +72,8 @@ pub struct Fake {
     /// The pin file's text at the last commit.
     pub committed_pin: String,
     pub commits: Vec<String>,
+    /// The paths the game's first commit held, from its root.
+    pub committed: BTreeSet<String>,
     /// The game's `core.hooksPath`.
     pub hooks_path: Option<String>,
     /// The files `git update-index --chmod=+x` marked, by their path.
@@ -100,6 +102,7 @@ impl Fake {
             origin: None,
             committed_pin: String::new(),
             commits: Vec::new(),
+            committed: BTreeSet::new(),
             hooks_path: None,
             executable: Vec::new(),
             fail: None,
@@ -173,6 +176,11 @@ impl Fake {
                 ok("")
             }
             ("git", args) if at_root => self.git_here(args),
+            // Writes the lock in the game's folder, as cargo would.
+            ("cargo", ["generate-lockfile"]) if at_root => {
+                fs::write(self.root.join("Cargo.lock"), "version = 4\n").unwrap();
+                ok("")
+            }
             // The private repository's first commit, in its own folder.
             ("git", ["init" | "add" | "commit", ..]) => ok(""),
             // ... pushed to a repository that is there and empty.
@@ -415,6 +423,9 @@ impl Fake {
             }
             ["add", ..] => ok(""),
             ["commit", "--quiet", "-m", message, ..] => {
+                if self.git != Git::Committed {
+                    paths_in(&self.root, "", &mut self.committed);
+                }
                 self.git = Git::Committed;
                 self.committed_pin = self.pin_text();
                 self.commits.push((*message).to_owned());
@@ -490,6 +501,21 @@ fn files_in(dir: &Path, prefix: &str, out: &mut BTreeMap<String, String>) {
             files_in(&entry.path(), &format!("{name}/"), out);
         } else {
             out.insert(name, fs::read_to_string(entry.path()).unwrap());
+        }
+    }
+}
+
+/// The path of every file under `dir`, `.git` folders apart.
+fn paths_in(dir: &Path, prefix: &str, out: &mut BTreeSet<String>) {
+    for entry in fs::read_dir(dir).unwrap().flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name == ".git" {
+            continue;
+        }
+        if entry.path().is_dir() {
+            paths_in(&entry.path(), &format!("{prefix}{name}/"), out);
+        } else {
+            out.insert(format!("{prefix}{name}"));
         }
     }
 }

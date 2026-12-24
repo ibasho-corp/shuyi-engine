@@ -4546,3 +4546,17 @@ release and putting it back after:
   after the release. Until 2654 is done, the docs of `shuyi-net` and
   `shuyi-server` say what a client can do, and that a server isn't for the
   open internet.
+
+## 2026-12-24: a new game's lock file and the release's own text join 0.1.0
+
+Source: Nick. Asked "Add 4055 and 4704 before the release?":
+
+> "Yes, add both"
+
+4055 makes a new game's first push carry its `Cargo.lock`, so its first CI
+run is green. 4704 makes a GitHub Release open with what it is and how to
+install it, lists no ticket titles in the first one, and keeps the monthly
+News posts' addresses.
+
+**Rule:** `D-2026-12-24.1` (releases) 4055 and 4704 join the first release:
+both are in 2005's `blocked_by`.

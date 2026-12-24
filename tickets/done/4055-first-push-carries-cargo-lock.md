@@ -2,14 +2,14 @@
 id: "4055"
 title: "A new game's first push carries its Cargo.lock, so its first CI run on main passes"
 type: bug
-milestone: After MVP
-tier: 2
+milestone: MVP
+tier: 1
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
-nick_input: decision
-completed:
+nick_input: none
+completed: 2026-12-24
 ---
 
 # 4055 — A new game's first push carries its Cargo.lock
@@ -46,27 +46,15 @@ fix lived in a sentence, not a guard (`AGENTS.md` rule 14).
 
 ## Nick input
 
-**Decision:** does the first release wait for this fix? No ticket that
-the first release waits for needs it, so it joins that list only on
-Nick's word (D-2026-12-14.3). The work can start without the answer. The
-answer changes only the milestone.
-
-- **Yes:** the first release ships it. Everyone who makes a game and its
-  repositories with the released tools gets a green first check. The
-  release waits for one more small fix.
-- **No:** the release may ship without it. Until the fix lands, a new
-  game's very first check on GitHub is red, and the person has to add one
-  file by hand to turn it green.
-
-**Recommendation:** yes. It is small, and a red mark on a game's first
-minute is the first thing a new maker would see.
+The first release waits for this fix (D-2026-12-24.1): it is in 2005's
+`blocked_by`.
 
 ## Open questions
 
 - Q1 [technical] How does `Host` run cargo so the fake records it? | default: the host's command runner | settled by agent: Scope, *Settled by the cold read*
 - Q2 [technical] How does the guard find the files `ci.yml` requires? | default: its `[ ! -f … ]` steps | settled by agent: Scope, *Settled by the cold read*
 - Q3 [fact] Does a `.gitignore` drop `Cargo.lock`? | default: no | settled by agent: Scope, *Settled by the cold read*
-- Q4 [product] Does the first release wait for this fix? | default: yes, it joins 2005's `blocked_by` with `milestone: MVP` and `tier: 1` | open
+- Q4 [product] Does the first release wait for this fix? | default: yes, it joins 2005's `blocked_by` with `milestone: MVP` and `tier: 1` | settled by nick: 2026-12-24: a new game's lock file and the release's own text join 0.1.0
 
 ## Scope
 
@@ -107,13 +95,13 @@ minute is the first thing a new maker would see.
 
 ## Acceptance criteria
 
-- [ ] Over the fake host, `repos` on a fresh game runs `cargo generate-lockfile` before the first commit, and `Cargo.lock` is in it.
-- [ ] A failing `cargo generate-lockfile` fails the step with its output, and no push follows.
-- [ ] A folder that already has commits is not touched (the existing tests pass unchanged).
-- [ ] The template guard test fails when a template's `ci.yml` requires a file the first commit lacks (checked by a fixture `ci.yml`).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] Over the fake host, `repos` on a fresh game runs `cargo generate-lockfile` before the first commit, and `Cargo.lock` is in it.
+- [x] A failing `cargo generate-lockfile` fails the step with its output, and no push follows.
+- [x] A folder that already has commits is not touched (the existing tests pass unchanged).
+- [x] The template guard test fails when a template's `ci.yml` requires a file the first commit lacks (checked by a fixture `ci.yml`).
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -123,6 +111,25 @@ minute is the first thing a new maker would see.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, a `Guard:` line, and always a `Follow-ups:`
-line naming the tickets it leaves or saying `Follow-ups: none`.)*
+`repos`' first-commit step runs `cargo generate-lockfile` in the game's
+folder when it has no `Cargo.lock`, before `git add`, and the plan's line
+then ends "and its Cargo.lock". A failure fails the step with cargo's
+output, and nothing is committed or pushed. `new`'s closing note and the
+book's *On GitHub* say where the lock comes from. Nick's answer (Q4) is in
+`docs/decisions.md`: 4055 and 4704 join 2005's `blocked_by`, and 4704 has
+`milestone: MVP` and `tier: 1`.
+
+The template guard runs `repos` over the fake host on each of the engine
+template's games, and compares the files its `ci.yml` tests for
+(`[ ! -f <file> ]`) with the first commit's, and with `.gitignore`.
+
+Deviations: none.
+
+Guard: `a_new_games_first_commit_holds_what_its_ci_requires` (`crates/cli/src/template/tests.rs`) fails when a template's `ci.yml` requires a file the first commit lacks.
+Follow-ups: none
+Behaviour: shuyi-cli: `repos` runs `cargo generate-lockfile` before a game's first commit when it has no `Cargo.lock`, so it now needs cargo and what resolving the game's dependencies needs; its `git` line and `new`'s closing note changed their text.
+Templates: none, only a test of the template was added; neither the format nor the composer changed.
+Skills: none, no schema, template, format or problem code changed, and the pack says nothing of the lock.
+Coordinated: told 2005 (`aeb4799ed191dab3c`), 4222 (`a8a4cac3fe8105b9d`) and 4704 (`a047d23532683bf11`) before the first edit
+Coordinated: 2005 (#1140 adds 4724 to the same `blocked_by` line; this lands first and #1140 keeps all three ids)
+Coordinated: 4704 (this changes only its `milestone` and `tier` lines; 4704 moves its file and edits below the frontmatter)
