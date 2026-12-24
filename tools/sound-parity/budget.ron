@@ -334,13 +334,14 @@
     // absolute median and the ratio moved, worst to best over the median, which a limit
     // set from the worst median rests on, and their interquartile range over the median.
     // How often each fails a change that did nothing (ticket 4222, ADR-0260), over the
-    // stored jobs of each platform: the chance that nine runs' median passes the limit, by a
-    // log-normal through the jobs' medians. No job's did. In brackets, how often the
-    // spread does, so that CI measures again. Each needs nine runs (`MIN_RUNS`).
-    // windows: cpu_ms 6e-6 (3.5%), peak_kib 0 (0%), latency_ms 6e-22 (4.5%), path_ms 0 (3.4%).
-    // linux: cpu_ms 7e-4 (0.3%), peak_kib 0 (0%), latency_ms 5e-10 (0%), path_ms 0 (0%).
-    // browser: cpu_ms 0 (0%), peak_kib 0 (0%), latency_ms 0 (0.2%).
-    // macos: cpu_ms 1e-3 (0.2%), peak_kib 0 (0.1%), latency_ms 5e-6 (0%), path_ms 8e-12 (0%).
+    // stored jobs of each platform, 72 on Windows, 71 on Linux, 69 in the browser and 49
+    // settled ones on macOS: the chance that seven runs' median passes the limit, by a
+    // log-normal through the jobs' medians (no job's did). In brackets, how often the spread
+    // passes, and CI measures again. Each needs seven runs (`MIN_RUNS`). 0 is under 1e-9.
+    // windows: cpu_ms 3e-4 (0.9%), peak_kib 0 (0%), latency_ms 0 (3.9%), path_ms 0 (1.7%).
+    // linux: cpu_ms 1e-3 (4.3%), peak_kib 0 (0%), latency_ms 5e-9 (0%), path_ms 0 (0%).
+    // browser: cpu_ms 0 (1.5%), peak_kib 0 (0%), latency_ms 0 (2.2%).
+    // macos: cpu_ms 2e-3 (0.9%), peak_kib 0 (0.1%), latency_ms 5e-6 (0%), path_ms 1e-9 (0%).
     own: {
         // CPU 0.277 to 0.533 of the reference's (spread at most 0.155): across the jobs
         // the ratio moved 0.758 and the absolute median 1.402 (51.7 to 194.0 million

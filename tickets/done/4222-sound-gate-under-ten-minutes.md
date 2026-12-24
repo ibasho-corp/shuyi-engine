@@ -333,21 +333,30 @@ this one, with the ADR and the target staying here.
 ## Completion notes
 
 **What was done.** The gate's longest chain of jobs went from 22 to 24 minutes of runner
-time to under ten, every check and every speed limit kept. The shape, each cell's new check
+time to about nine, every check and every speed limit kept. The shape, each cell's new check
 and the options measured are [ADR-0260](../../docs/adr/0260-the-sound-gate-records-only-what-needs-a-device.md)'s.
 
-- `sound-parity-core` and `sound-parity-windows-core` run what needs no recording; the first
+- `sound-parity-core`, `-linux-core` and `-windows-core` run what needs no recording; the first
   hands the judge its cells, its oracle and the judge built.
 - Natively four scenarios are recorded, and the other fourteen are held by the backend's own
   tests on the null output (four new, macOS on pull requests too) and by the decoders' and
   the mixer's cells. The browser records every scenario but `loop`.
-- Nine timed runs, three slowed, three of the decoders and the mixer.
+- Seven timed runs, three slowed, three of the decoders and the mixer; on macOS they wait
+  until its machine has settled after the builds.
 - The probe is a program of `shuyi-app` and not an example.
 - A failed scenario is recorded once more, both kept, with a warning in the summary.
 
-**Three ordinary runs** are this pull request's own (being measured).
+**Three ordinary runs** of this pull request, the longest leg and then the judge, queue
+time left out: being measured; the first, 51524464814, took 8.9 minutes (macOS 8.6, the judge 0.4).
 
-**Twenty runs on one commit:** run 51515425689 of `calibrate.yml` (running).
+**Twenty runs on one commit:** run 51524455229 of `calibrate.yml`, on `04ce4ec4e`: the last ones are running.
+
+**A false start, found by its numbers.** The first shape timed macOS a minute after its
+builds. A pull request run read its CPU at 0.60 of the reference's, against a limit
+of 0.57. It was no noise: 13 such jobs read 0.46 to 0.60, and four of the old gate on `main`
+at the same hour (run 51518123564) 0.37 to 0.45. For two to three minutes after a build
+that runner is faster, the reference more than the sound. The timings now wait it out, and
+the limit stands (ADR-0260 §7).
 
 **The twins go red.** Each fault was put in, and `cargo test -p shuyi-app in_house` and
 `cargo xtask sound-parity mixer` run:
@@ -377,17 +386,17 @@ and 69 `raises` entries came. The `raises` are 4702's to clear.
 
 Deviations:
 
-- **4702's cells went here** (the 34 that compare a build with itself): nine runs of one side
-  need them gone. 4702 says what is left to it.
+- **4702's cells went here** (the 34 that compare a build with itself): seven runs of one
+  side need them gone. 4702 says what is left to it.
 - An Ogg decode isn't the same on every system, which the ticket didn't know: each system's
   own test holds it to a sample of `oggdec`'s output, in a small file beside the corpus.
 - Counted instructions were measured and not taken, as they save no time (4723).
 - The scenarios kept weren't shortened: natively they are 15 seconds in all.
 - `crates/app/examples/sound_probe.rs` keeps its path, which ADRs and `changes.yml` name.
-- No give-up of a false-fail rate for the recorded scenarios: none of them failed in the
-  stored jobs, so the rate given is of the timings.
+- macOS's round trip of a known signal is made again when the system played a cycle twice, as
+  every other recording was (`replayed`): it failed one job of the first calibration.
 
-Size: 1,990 counted lines, the parts can't land apart: the target and "no cell lost" hold only for the whole shape, and it was finished and tested as one
+Size: 2,130 counted lines, the parts can't land apart: the target and "no cell lost" hold only for the whole shape, and it was finished and tested as one
 Coordinated: told 3857 and 4247 before the first edit, no answer needed; 4249 told of the probe's move from an example to a program
 Behaviour: shuyi-app: the hidden `sound-probe` feature builds a program, `sound_probe`, where it built an example of that name; no game turns it on
 Book: none, CI's own jobs and a hidden feature changed, and nothing a game sees

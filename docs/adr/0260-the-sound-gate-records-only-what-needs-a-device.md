@@ -5,9 +5,9 @@
 - **Related tickets:** 4222 (this), 4261, 3079, 3908, 4202, 4271, 4702, 4708
 - **Amends:** ADR-0066 (its gate's shape: which stages need a real output);
   ADR-0067 (natively a scenario is recorded only where a device is needed; the
-  probe is a program, not an example; timings are nine runs held to limits of
-  their own, not nine pairs); ADR-0229 §1 (`own` reads one side, nine runs) and
-  §2 (the reference follows each timed run); ADR-0252 §3 (`performance` goes)
+  probe is a program, not an example; timings are seven runs held to limits
+  of their own, not nine pairs); ADR-0229 §1 (`own` reads one side, seven runs) and
+  §2 (the reference follows each timed run; macOS's wait for the machine); ADR-0252 §3 (`performance` goes)
 - **Extends:** ADR-0236 (the sound gate's judge runs in the light build)
 - **Governs:** `.github/workflows/sound-parity.yml`, `tools/sound-parity/`,
   `crates/xtask/src/sound_parity.rs`, `crates/xtask/src/sound_parity/`,
@@ -37,7 +37,8 @@ repository's caches are at GitHub's 10 GB, and the sound jobs run too seldom now
 
 1. **What gives the same answer every time is checked with no device.** The decoders'
    and the mixer's cells run once, on Linux, in `sound-parity-core`, which writes them to
-   `cells.json` for the judge (`cargo xtask sound-parity cells`). The backend's and the
+   `cells.json` for the judge (`cargo xtask sound-parity cells`). `sound-parity-linux-core`
+   and `-windows-core` run the rest, which the judge doesn't wait for. The backend's and the
    player's own tests on the null output (`in_house`) run on Linux, Windows and macOS on
    every pull request that runs the gate. The mixer is integer code, and its cells passed
    on all three systems (run 51507195051), so one is enough. **An Ogg decode is not the
@@ -50,11 +51,13 @@ repository's caches are at GitHub's 10 GB, and the sound jobs run too seldom now
    player's music clock), with latency, underruns, CPU, memory, and a device lost or
    moved. The browser runs no `in_house` test, so it keeps every scenario but `loop`,
    whose every fault `loop_gapless` fails too.
-3. **Nine timed runs, three slowed, three of the decoders and of the mixer.** Each timed
-   run is followed by one of the reference workload, always in that order. Medians of nine
-   of a job's eighteen runs, drawn 400 times from each of 25 stored jobs a platform, never
-   passed a limit. The most any stored decode or mix took is under a fifth of its
-   limit, and the least any slowed run showed was 1.66 against a floor of 1.5.
+3. **Seven timed runs, three slowed, three of the decoders and of the mixer.** Each timed
+   run is followed by one of the reference workload, always in that order. Medians of seven
+   of a job's eighteen runs, drawn 400 times from each of 28 stored jobs a platform, passed a
+   limit in one draw of 500 on macOS's CPU and never elsewhere, and nine did no better. The
+   most any stored decode or mix took is under a fifth of its limit, and the least any
+   slowed run showed was 1.66 against a floor of 1.5. Fewer runs also hear fewer seconds of
+   music: 21 for a gap to show in, where there were 54.
 4. **A build isn't compared with itself.** `perf:<metric>` set side `b` over side `a` of
    one probe: a build twice as slow is so on both sides, so no change could fail it. They
    go with their limits, and with the `slowdown:` cells of file reads and decodes, whose
@@ -68,7 +71,13 @@ repository's caches are at GitHub's 10 GB, and the sound jobs run too seldom now
    `shuyi-sound`). A recorder builds it beside its probe (`side-by-side.sh`), and
    `sound-parity-core` hands the judge job one already built. The probe is a program of
    `shuyi-app`: as an example it built the dev-dependencies too, 160 crates for 90.
-7. **The browser's two runs of the scenarios are recorded at once,** each with a sink and
+7. **macOS's timings wait for its machine.** For two to three minutes after a build the
+   runner is faster, the reference about three times and the timed workload twice, so
+   `own:cpu_ms` read 0.46 to 0.60 of the reference's where its limit, 0.57, was set on 0.34
+   to 0.46. The old gate's scenarios had filled that time unseen. So on macOS all that no
+   speed is read from comes first, the slowed runs included, and the timed runs begin
+   `MAC_SETTLE_S` (140 s) after the probe is built. The limit stays.
+8. **The browser's two runs of the scenarios are recorded at once,** each with a sink and
    a browser of its own. The timings come after, alone.
 
 ### Each mandatory cell ticket 3079 left, and what checks it now
@@ -102,37 +111,41 @@ checks red (ticket 4222's notes).
 
 ### What it costs, and how often it is wrong
 
-Measured on CI with no cache, in seconds, on the scratch branch `scratch/4222-prototype`
-(run 51507195051, then 51511452140 twice):
+Measured on CI with no cache, in seconds of a job (runs 51507195051, 51511452140, 51515425689
+and 51524455229):
 
 | Option | Before | After | Taken |
 | --- | --- | --- | --- |
-| Native recordings, 36 to 8, and 29 timed runs to 14 | 439 to 608 | 192 to 245 | Yes |
-| The browser's timed runs the same, its two scenario runs at once | 668 | 407, then 333 | Yes |
-| The corpus by the light xtask, beside the probe as a program, together | 173 to 431 | 116 to 139, then 71 to 191 with unoptimized dependencies | Yes |
-| A judge that builds nothing | 225 | 19 to 23 | Yes |
+| Native recordings from 36 to 8, timed and slowed runs from 29 to 12 | 439 to 608 | 170 to 300 | Yes |
+| The same in the browser, whose two runs of the scenarios are made at once | 668 | 290 to 333 | Yes |
+| The corpus by the light xtask, beside the probe as a program | 173 to 431 | 71 to 191 | Yes |
+| A judge that builds nothing | 225 | 19 to 29 | Yes |
 | Tests with no recording in jobs of their own | 282 to 318 of a recorder | 0 | Yes |
-| Decoders and mixer counted by callgrind (GPL, a CI tool) | about 12 of a Linux recorder | 62, and a probe's build | No |
+| Decoders and mixer counted by callgrind (GPL, a CI tool) | about 12 of the Linux recorder | 62, and a probe's build | No |
 
-A job's longest leg and the judge then make 480 to 530 seconds. A macOS runner that keeps
-losing frames (tickets 4045 and 4228) takes longer: one of the first two took 590.
+The longest leg and the judge then make 7.9 to 9.8 minutes in 15 of the first 17
+calibration runs that ended, 9.2 in the middle one. The other two took 10.1, on a macOS machine that lost many recordings, and 11.4, where the
+browser's timings were measured again. macOS is the longest, for its wait (§7) and the
+recordings its machine loses frames in and makes again (tickets 4045 and 4228).
 
-**False reds.** `budget.ron` has each timing's rate beside `own`, over 27 to 31 jobs a
-platform. None failed. By a log-normal through the jobs' medians the largest are macOS's CPU,
-1 in 800, and Linux's, 1 in 1,400; the fifteen together fail 1 run in 500. More often, about 1
-run in 9, one is `inconclusive` and measured again in its job, which costs two and a half
-minutes. The 67 other mandatory cells read from a device never failed in the same jobs.
+**False reds.** `budget.ron` has each timing's rate beside `own`. Over 49 to 72 jobs a
+platform (macOS's settled ones alone) no job's median passed its limit. By a log-normal
+through the jobs' medians the largest rates are macOS's CPU, 1 in 500, and Linux's, 1 in 770,
+and 1 − (1 − p)^n over the fifteen timings is 1 run in 280. More often, about 1 run in 7, one
+is `inconclusive` and measured again in its job, which costs two to three minutes and can
+take that run past ten. The 67 other mandatory cells read from a device failed in none of the
+stored jobs, but for one scenario of the browser that its second recording passed (§5).
 
 ## Consequences
 
-- A sound pull request learns its result in under ten minutes, and the four native
-  scenarios left are those no false red was ever seen on. The recordings that were judged
+- A sound pull request learns its result in about nine minutes, past ten when a timing is
+  measured again or macOS's machine keeps losing frames. The four native scenarios left are those no false red was ever seen on. The recordings that were judged
   wrong by chance (`future_pause`, `loop`, `loop_gapless`, `ogg_44k`) are gone natively.
-- It holds more runners at once: two core jobs beside the four recorders and the judge.
+- It holds more runners at once: three core jobs beside the four recorders and the judge.
   It still starts one macOS runner (ADR-0239), which runs the backend's tests too.
 - An `in_house` test is now the only check of a native scenario: deleting one takes a
   cell away. The table above says which.
-- The browser stays the long recorder until its tests run on wasm.
+- macOS is the longest leg, and then the browser, until its tests run on wasm.
 - A decoder or a mixer a few times slower still passes its share, as before: those limits
   are ten times the worst measured. A ticket (4723) takes up counted instructions.
 
@@ -143,8 +156,11 @@ minutes. The 67 other mandatory cells read from a device never failed in the sam
   would hold them tighter, not faster: ticket 4723.
 - **One job that makes the corpus for all:** a recorder would wait for it, and the light
   build has to be there anyway to judge the timings.
-- **Fewer than nine timed runs:** six put a median of macOS's CPU past its limit in 1 draw of
-  450, where nine never did.
+- **A higher limit for macOS's CPU, or no wait:** 13 jobs that didn't wait read 0.46 to 0.60
+  of the reference's, three over the limit, while the old gate, run beside them on `main`
+  (51518123564), read 0.37 to 0.45. The machine had changed, not the sound, so the machine
+  is waited for.
+- **Six timed runs or five:** six put macOS's CPU past its limit in 1 draw of 130.
 - **Splitting a platform's scenarios over two runners:** not needed, and a failed cell
   would no longer name one job to re-run. macOS may have one runner alone.
 - **One job that builds every probe:** each recorder would wait for it (4261 took such
