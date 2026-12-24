@@ -145,6 +145,8 @@ mod no_bpy;
 mod no_std;
 mod outline;
 // Ticket 4242's guard: a test, so only built for tests.
+#[cfg(feature = "engine")]
+mod package_files;
 #[cfg(test)]
 mod pacman;
 mod paths;
@@ -409,6 +411,7 @@ fn light_command(name: &str) -> Option<Command> {
 fn engine_command(name: &str) -> Option<Command> {
     let run: Command = match name {
         "cli-notices" => cli_notices,
+        "package-files" => |root, rest| bare(rest, || package_files_command(root)),
         "skill-examples" => skill_examples,
         // Their parsers' words go through the one path; they parse again.
         "eval-grade" => eval_grade,
@@ -429,6 +432,18 @@ fn engine_command(name: &str) -> Option<Command> {
         _ => return None,
     };
     Some(run)
+}
+
+/// `package-files` (ticket 4247).
+#[cfg(feature = "engine")]
+fn package_files_command(root: &Path) -> ExitCode {
+    match package_files::run(root) {
+        Ok(count) => {
+            eprintln!("{count} files in crates/cli/.package/");
+            report("package-files", &[], &[])
+        }
+        Err(error) => report("package-files", &[error], &[]),
+    }
 }
 
 /// A light build runs none of the engine's commands.

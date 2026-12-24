@@ -72,6 +72,9 @@ mod downloads;
 mod expr;
 mod install;
 mod macos;
+// Ticket 4247's guard: a test, so only built for tests.
+#[cfg(test)]
+mod packages;
 mod retries;
 mod reuse;
 

@@ -211,7 +211,7 @@ fn a_playdates_a_and_b_are_east_and_west_named_as_printed_on_it() {
 /// `PadKind::Playdate` names `A` and `B`, and its one chord reads `A+B`.
 #[test]
 fn a_playdates_a_and_b_are_the_buttons_its_profile_lists() {
-    let source = include_str!("../../../../../targets/playdate.ron");
+    let source = include_str!("../../../../assets/targets/playdate.ron");
     let profile = shuyi_assets::target::TargetProfile::from_source("playdate", "playdate", source)
         .unwrap_or_else(|e| panic!("{e:?}"));
     let playdate = PadKind::Playdate;

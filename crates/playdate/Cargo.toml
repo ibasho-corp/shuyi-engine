@@ -7,6 +7,10 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/shuyi-playdate"
+readme = "README.md"
+keywords = ["game", "engine", "playdate", "console"]
+categories = ["game-engines", "embedded", "no-std"]
 
 # What docs.rs documents: the features the API gate checks, its entry
 # in `API_CRATES` (crates/xtask/src/api.rs), which a test holds this

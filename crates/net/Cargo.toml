@@ -7,6 +7,10 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/shuyi-net"
+readme = "README.md"
+keywords = ["game", "multiplayer", "netcode", "lockstep", "deterministic"]
+categories = ["game-engines", "network-programming"]
 
 # What docs.rs documents: the features the API gate checks, its entry
 # in `API_CRATES` (crates/xtask/src/api.rs), which a test holds this

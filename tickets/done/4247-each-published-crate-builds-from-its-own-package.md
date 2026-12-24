@@ -6,10 +6,10 @@ milestone: MVP
 tier: 1
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-23
 ---
 
 # 4247 — Each published crate builds from its own package
@@ -161,28 +161,28 @@ None.
 
 ## Acceptance criteria
 
-- [ ] CI's package step and `release.yml`'s `package` job compile the
+- [x] CI's package step and `release.yml`'s `package` job compile the
       package of every published crate, and neither says `--no-verify`
       (the PR's `checks` log shows all 18).
-- [ ] A path that leaves its crate, put as a trial into `crates/cli/src`
+- [x] A path that leaves its crate, put as a trial into `crates/cli/src`
       and then into `crates/app/src`, fails CI's step.
-- [ ] `release.yml`'s `publish` job compiles nothing: the test fails when
+- [x] `release.yml`'s `publish` job compiles nothing: the test fails when
       `--no-verify` is taken from it, added to `package`, or another
       `cargo` command joins the job.
-- [ ] `cargo package --list` of `shuyi-cli` names one skill's
+- [x] `cargo package --list` of `shuyi-cli` names one skill's
       `SKILL.md`, a page of `crates/cli/errors/` and the template's four
       hidden or script files above.
-- [ ] `shuyi`, compiled from its package outside a checkout, answers
+- [x] `shuyi`, compiled from its package outside a checkout, answers
       `new`, `docs` and `modules`.
-- [ ] Each published crate's package has both licenses and a README,
+- [x] Each published crate's package has both licenses and a README,
       and its `Cargo.toml` has the five metadata fields.
-- [ ] Every published crate's README opens with what it does today, the
+- [x] Every published crate's README opens with what it does today, the
       early ones say what they don't do yet, and the README test fails a
       crate with no README and one with a listed word.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -194,5 +194,66 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+Done on 2026-12-23. All 18 crates compile from their own packages, in a
+folder outside the checkout, and CI does it on every pull request.
+[ADR-0258](../../docs/adr/0258-packages-hold-what-their-build-reads.md) has
+the choices, `docs/releasing.md` the use.
+
+- **The profiles** are in `crates/assets/targets/`, embedded as
+  `shuyi_assets::target::BUILTIN` and read with `builtin(id)`. Messages
+  still say `targets/<id>.ron`.
+- **What `shuyi-cli` embeds** is listed once, in
+  `crates/cli/build/embedded.rs`. `cargo xtask package-files` copies it into
+  `crates/cli/.package/` (503 files, 2.7 MB), which git ignores and the
+  crate's `include` packages. The folder is hidden, so the repository's
+  checks don't read the copies as docs or manifests. The package is 2.0 MB
+  compressed; crates.io takes 10 MB.
+- **The trials**, on Nick's machine: an `include_str!` of the root's
+  `README.md` added to `crates/app/src/lib.rs`, then to
+  `crates/cli/src/lib.rs`, failed the package step each time, in that
+  crate.
+- **The packaged `shuyi`** made a game, searched the docs and listed the
+  modules from a temporary folder (`scripts/check-packaged-shuyi.sh`, a
+  step of CI's `checks`). `modules` was asked on a game whose engine is the
+  checkout: on one from crates.io it is 4249's.
+- **The time this adds to `checks`:** 3 minutes
+  ([run 51497422407](https://github.com/ibasho-corp/shuyi-engine/actions/runs/51497422407)):
+  the step took 3 min 0 s, against 3 s on `main` before, and the job 7
+  minutes of its 45. Its log compiles all 18 crates.
+- **Not run:** `release.yml`. A rehearsal makes a draft release and public
+  attestations, so it is 2005's, as step 4 says. The new parts of its
+  `package` job are CI's own commands, but `publish`'s download of the
+  copies has run nowhere.
+
+Deviations:
+- The ticket asked for an amendment of ADR-0152 and a sentence in
+  ADR-0251. An accepted ADR isn't edited, so both are ADR-0258, which names
+  them. The `Governs:` lines of ADR-0008, 0012 and 0097 name the moved
+  folder.
+- Cargo calls files git ignores uncommitted changes, so the three package
+  commands pass `--allow-dirty`. Each runs `git diff --exit-code HEAD`
+  first. `.cargo_vcs_info.json` in `shuyi-cli`'s package says `dirty`, as
+  4249 expects.
+- `publish` packages `shuyi-cli` from the checkout too, so it needs the
+  copies: the `package` job hands them over as an artifact.
+- The license files are committed in each crate's folder, and
+  `check-publish` holds them equal to the root's, so
+  `tools/license-text-allow.txt` allows them.
+- `templates/` stays at the root, with a copy like `skills/`.
+- The `snippets` table leaves out `site/snippets/Cargo.toml`, which no page
+  shows: a folder with a `Cargo.toml` is left out of a package.
+- `shuyi-procgen`'s README says what it doesn't do yet too.
+
+Size: 5,206 counted lines, 3,546 of them the two license files in 18 folders; the rest can't land apart, since CI's step only passes once every crate builds from its package
+Guard: CI's step *Package the engine crates together* compiles every package outside the checkout, and `crates/xtask/src/workflows/packages.rs` fails a workflow that stops doing so
+Follow-ups: none
+Game: nothing to adopt, the engine's public API only gains `target::BUILTIN` and `target::builtin`, and the game names no file of `targets/` (searched `targets/desktop.ron`, `shuyi-engine/targets`, `include_str targets` and `engine_profiles` in its code: one call of `engine_profiles`, which is as it was)
+Book: only its link to the profiles' folder; the line on `builtin` is in 3091's scope
+Skills: none, no schema, template, format or problem code changed
+Behaviour: shuyi-app: a game's program holds all seven target profiles, not three, about 4 KB more
+
+Coordinated: told 3390, 3857, 4261, 4322 and 4514 before the first edit
+(4514 owns the change-feed and `llms-full.txt` bullets of
+`docs/releasing.md`, 4322 two passages of `crates/script/README.md`, 4261
+the comments above `ci.yml`'s `sound-parity` job; whoever lands second
+merges)

@@ -543,7 +543,7 @@ fn a_game_without_a_crash_record_gives_none() {
 /// no keyboard and always full screen.
 #[test]
 fn the_load_hands_the_platforms_facts_to_the_game() {
-    let source = include_str!("../../../../targets/steam-deck.ron");
+    let source = include_str!("../../../assets/targets/steam-deck.ron");
     let deck = TargetProfile::from_source("steam-deck.ron", "steam-deck", source).unwrap();
     let facts = PlatformFacts::from_profile(&deck);
     let start = Start::new(

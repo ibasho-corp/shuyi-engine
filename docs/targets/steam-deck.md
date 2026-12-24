@@ -1,6 +1,6 @@
 # The Steam Deck
 
-Valve's Steam Deck ([`targets/steam-deck.ron`](../../targets/steam-deck.ron)), a Linux PC: a game's `shuyi export linux` package runs there.
+Valve's Steam Deck ([`targets/steam-deck.ron`](../../crates/assets/targets/steam-deck.ron)), a Linux PC: a game's `shuyi export linux` package runs there.
 
 ## Budgets
 

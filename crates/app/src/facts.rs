@@ -3,7 +3,7 @@
 //! `desktop` elsewhere. One binary serves Linux desktops and the Steam
 //! Deck, so only the build can tell them apart: the Deck's exporter sets
 //! `SHUYI_TARGET=steam-deck`. The facts are read from the engine's profile
-//! of that id, embedded from `targets/`, and never typed twice.
+//! of that id, embedded in `shuyi-assets`, and never typed twice.
 //!
 //! One fact is the backend's, not the profile's: files dropped on the
 //! window reach the game on `desktop` and `web`, where miniquad reads a
@@ -14,19 +14,12 @@
 //! `SHUYI_GRAPHICS` names one ([`preview_graphics`]), so a lesser
 //! target's stills can be seen on the desktop.
 
-use shuyi_assets::target::TargetProfile;
+use shuyi_assets::target::builtin;
 use shuyi_platform::{Loader, Start};
 use shuyi_ui::{FileDrops, GameData, GraphicsTier, PlatformFacts};
 
-/// The engine's profiles of the targets this backend builds, by id.
-const PROFILES: [(&str, &str); 3] = [
-    ("desktop", include_str!("../../../targets/desktop.ron")),
-    ("web", include_str!("../../../targets/web.ron")),
-    (
-        "steam-deck",
-        include_str!("../../../targets/steam-deck.ron"),
-    ),
-];
+/// The ids of the engine's profiles of the targets this backend builds.
+const TARGETS: [&str; 3] = ["desktop", "web", "steam-deck"];
 
 /// The target's id: `set` when the build set one, else `web` on the web
 /// (`wasm`) and `desktop` elsewhere.
@@ -46,16 +39,14 @@ pub(crate) fn this_target() -> &'static str {
 /// The facts of the target `id`, read from its embedded profile; an error
 /// naming `id` and the ids known when this backend has no profile of it.
 pub(crate) fn facts_for(id: &str) -> Result<PlatformFacts, String> {
-    let Some((_, source)) = PROFILES.iter().find(|(known, _)| *known == id) else {
-        let known: Vec<&str> = PROFILES.iter().map(|(known, _)| *known).collect();
+    if !TARGETS.contains(&id) {
         return Err(format!(
             "this build is for the target \"{id}\" (SHUYI_TARGET), which shuyi-app has no \
              profile of: it knows {}",
-            known.join(", ")
+            TARGETS.join(", ")
         ));
-    };
-    let file = format!("targets/{id}.ron");
-    TargetProfile::from_source(&file, id, source)
+    }
+    builtin(id)
         .map(|profile| PlatformFacts::from_profile(&profile).with_file_drops(file_drops(id)))
         .map_err(|errors| {
             let lines: Vec<String> = errors.iter().map(ToString::to_string).collect();
@@ -143,7 +134,7 @@ mod tests {
 
     #[test]
     fn each_embedded_profile_gives_its_facts() {
-        for (id, _) in PROFILES {
+        for id in TARGETS {
             let facts = facts_for(id).unwrap_or_else(|e| panic!("{e}"));
             assert_eq!(facts.target, id);
         }

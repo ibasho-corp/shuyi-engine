@@ -18,7 +18,7 @@ use std::process::{Command, Output, Stdio};
 /// What a `shuyi` server's build reads, and what starting it runs, from
 /// the top of its checkout: a worktree that differs from the server's
 /// build on none of them lists the same tools and serves the same docs.
-pub const INPUTS: [&str; 19] = [
+pub const INPUTS: [&str; 18] = [
     "Cargo.toml",
     "Cargo.lock",
     "crates",
@@ -26,7 +26,6 @@ pub const INPUTS: [&str; 19] = [
     // write the `examples` table.
     "templates/shuyi-default",
     "skills",
-    "targets",
     "site/content/learn",
     "site/snippets",
     "site/tutorial",

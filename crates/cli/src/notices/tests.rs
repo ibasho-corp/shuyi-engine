@@ -106,7 +106,7 @@ fn license_files_are_found_by_name_in_any_case_with_the_license_file() {
 }
 
 #[test]
-fn the_engines_crates_with_no_file_get_the_engines_texts() {
+fn the_engines_crates_get_the_engines_texts() {
     let (root, works) = fixture("engine");
     assert_eq!(
         ENGINE_REPOSITORY,

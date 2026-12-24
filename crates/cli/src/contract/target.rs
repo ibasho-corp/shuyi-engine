@@ -21,8 +21,8 @@
 //!   `app-info` writes is up to date ([`crate::app_info`]; [`app`]). The
 //!   same on every target.
 //!
-//! The engine's profiles are the files of `targets/` at the repository's
-//! root, embedded; a game's own (`shuyi.ron`'s `target_profiles`) add to
+//! The engine's profiles are `shuyi-assets`' own
+//! ([`shuyi_assets::target::BUILTIN`]); a game's own (`shuyi.ron`'s `target_profiles`) add to
 //! them, or replace one by its id.
 
 use std::collections::BTreeMap;
@@ -32,7 +32,7 @@ use std::path::Path;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use shuyi_assets::onebit::{self, Severity};
-use shuyi_assets::target::{Size, TargetProfile, TargetRon};
+use shuyi_assets::target::{BUILTIN, Size, TargetProfile, TargetRon};
 use shuyi_assets::{AssetPath, ContentError, DecodeCx, Format};
 use shuyi_ui::input::fit::{FitProblem, FitRule};
 
@@ -42,10 +42,6 @@ use crate::game::OneBitSkin;
 use crate::project::{Config, FILE, Scale, TargetSetting};
 use shuyi_ui::frame::console;
 pub use shuyi_ui::frame::console::Factor;
-
-/// The engine's target profiles, embedded.
-/// `build.rs` writes their table.
-static TARGETS: &[(&str, &[u8])] = shuyi_embed::files!("targets");
 
 /// What `--target all` asks for: every target in the game's `shuyi.ron`.
 pub const ALL: &str = "all";
@@ -175,12 +171,11 @@ fn decode(shown: &str, bytes: &[u8]) -> Result<TargetProfile, Vec<ContentError>>
 
 /// The engine's profiles, by id.
 pub fn engine_profiles() -> Result<BTreeMap<String, Profile>, Vec<ContentError>> {
-    // The files of `targets/` itself, not of a folder in it.
-    let files = TARGETS
-        .iter()
-        .filter(|(path, _)| !path.contains('/'))
-        .map(|(path, bytes)| (format!("targets/{path}"), bytes.to_vec()));
-    read_all(files)
+    read_all(
+        BUILTIN
+            .iter()
+            .map(|(id, source)| (format!("targets/{id}.ron"), source.as_bytes().to_vec())),
+    )
 }
 
 /// Whether the file shown as `shown` is a profile's: a `.ron` file.

@@ -1,6 +1,6 @@
 # Android
 
-Android phones ([`targets/android.ron`](../../targets/android.ron)), a planned target: its ticket, 3015, is parked.
+Android phones ([`targets/android.ron`](../../crates/assets/targets/android.ron)), a planned target: its ticket, 3015, is parked.
 
 ## Budgets
 

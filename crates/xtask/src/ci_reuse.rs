@@ -816,7 +816,8 @@ fn the_guard_fails_a_page_the_classifier_calls_site() {
     assert!(
         found
             .iter()
-            .any(|f| f.starts_with("crates/cli/build.rs:") && f.contains("site/content/learn")),
+            .any(|f| f.starts_with("crates/cli/build/embedded.rs:")
+                && f.contains("site/content/learn")),
         "{found:?}"
     );
     assert_eq!(

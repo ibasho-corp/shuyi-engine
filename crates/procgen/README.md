@@ -1,8 +1,9 @@
 # shuyi-procgen
 
-Maps made from a seed, for grid games: a roguelike's floors first, and a
-farming or survival game's terrain. Its `noise` module is value and
-gradient noise with octaves, in integers only, so the same seed and
+Makes noise from a seed, for the terrain of grid games. It has no level generators or weighted
+tables yet.
+
+Its `noise` module is value and gradient noise with octaves, in integers only, so the same seed and
 settings give the same samples on every target, the web's wasm32
 included, and in every later version of the engine
 ([ADR-0185](../../docs/adr/0185-shuyi-procgen-roguelikes-and-noise-in-integers.md)).
