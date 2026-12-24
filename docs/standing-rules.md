@@ -28,7 +28,7 @@ What the engine is for, the MVP, 1.0 and the end goal.
 - [`D-2026-11-28.27`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star): Four tiers
 - [`D-2026-11-28.31`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star): Shuyi runs no service and pays for nothing on a user's behalf
 - [`D-2026-11-28.32`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star): No telemetry of any kind, not even opt-in.
-- [`D-2026-12-01.6`](decisions.md#2026-12-01-what-10-is-for): 1.0 is for turn-based and grid games drawn as pixel art, and says so.
+- [`D-2026-12-01.6`](decisions.md#2026-12-01-what-10-is-for): 1.0 is for turn-based and grid games drawn as pixel art, and says so. (narrowed by [`D-2026-12-24.4`](decisions.md#2026-12-24-no-page-names-the-game-until-it-is-out-and-01-runs-in-real-time-too))
 - [`D-2026-12-12.2`](decisions.md#2026-12-12-shuyi-crew-is-required-to-develop-the-engine-and-the-game-and-optional-to-use-the-engine): Using the engine never requires it. (narrowed by [`D-2026-12-20.3`](decisions.md#2026-12-20-shuyi-crew-and-shuyi-studio-are-a-sidecar-install-the-engine-recommends-never-one-it-hands-on))
 - [`D-2026-12-14.5`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): A one-week sprint, 2026-12-15 to 2026-12-21
 - [`D-2026-12-16.2`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): 0.1.0 ships soon, before Shuyi Crew and Shuyi Studio are ready.
@@ -36,6 +36,7 @@ What the engine is for, the MVP, 1.0 and the end goal.
 - [`D-2026-12-20.1`](decisions.md#2026-12-20-shuyi-crew-and-shuyi-studio-are-a-sidecar-install-the-engine-recommends-never-one-it-hands-on): Shuyi Crew and Shuyi Studio are a sidecar install.
 - [`D-2026-12-21.3`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): Real-time work starts once 0.1.0 is out.
 - [`D-2026-12-21.4`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): 3D stays parked.
+- [`D-2026-12-24.4`](decisions.md#2026-12-24-no-page-names-the-game-until-it-is-out-and-01-runs-in-real-time-too): 0.1 is for pixel-art games on a grid, turn-based or in real time.
 
 ## game
 
@@ -64,6 +65,7 @@ The engine and Visions of Shuyi.
 - [`D-2026-12-20.2`](decisions.md#2026-12-20-shuyi-crew-and-shuyi-studio-are-a-sidecar-install-the-engine-recommends-never-one-it-hands-on): Visions of Shuyi pins its own Shuyi Crew.
 - [`D-2026-12-21.2`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): quad-snd goes before 0.1.0.
 - [`D-2026-12-21.6`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): Visions of Shuyi has no Intel Mac build.
+- [`D-2026-12-24.3`](decisions.md#2026-12-24-no-page-names-the-game-until-it-is-out-and-01-runs-in-real-time-too): No page a reader of the engine sees names the game until it is out.
 
 ## parking
 
@@ -400,6 +402,7 @@ The book, the tutorial and the website.
 - [`D-2026-11-25.8`](decisions.md#2026-11-25-the-research-scripts-move-to-a-repository-of-their-own): Only tickets and the research reports link that repository.
 - [`D-2026-11-30.3`](decisions.md#2026-11-30-the-engine-moves-to-ibashos-organization-and-stays-nicks): The website moves to `shuyi.dev`
 - [`D-2026-12-14.12`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): The numbers go on the website
+- [`D-2026-12-24.3`](decisions.md#2026-12-24-no-page-names-the-game-until-it-is-out-and-01-runs-in-real-time-too): No page a reader of the engine sees names the game until it is out.
 
 ## benchmarks
 
@@ -550,7 +553,7 @@ What a release waits for, and how it publishes.
 - [`D-2026-12-01.3`](decisions.md#2026-12-01-what-10-is-for): Cameras, scrolling and zoom wait (narrowed by [`D-2026-12-14.6`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished))
 - [`D-2026-12-01.4`](decisions.md#2026-12-01-what-10-is-for): One number type is in 1.0
 - [`D-2026-12-01.5`](decisions.md#2026-12-01-what-10-is-for): Animation clips and animated tiles are in 1.0
-- [`D-2026-12-01.6`](decisions.md#2026-12-01-what-10-is-for): 1.0 is for turn-based and grid games drawn as pixel art, and says so.
+- [`D-2026-12-01.6`](decisions.md#2026-12-01-what-10-is-for): 1.0 is for turn-based and grid games drawn as pixel art, and says so. (narrowed by [`D-2026-12-24.4`](decisions.md#2026-12-24-no-page-names-the-game-until-it-is-out-and-01-runs-in-real-time-too))
 - [`D-2026-12-01.7`](decisions.md#2026-12-01-what-10-is-for): Tier 2, after 1.0, unchanged
 - [`D-2026-12-01.8`](decisions.md#2026-12-01-what-10-is-for): The tickets
 - [`D-2026-12-14.3`](decisions.md#2026-12-14-the-default-sound-waits-for-the-game-sessions-pick-as-before-and-follow-ups-join-the-release-on-their-own): A follow-up joins the release on its own
@@ -567,6 +570,7 @@ What a release waits for, and how it publishes.
 - [`D-2026-12-23.3`](decisions.md#2026-12-23-four-bugs-of-the-audit-join-010-and-online-play-ships-with-its-servers-bug-named): `shuyi-net` ships in 0.1.0 with that bug named.
 - [`D-2026-12-24.1`](decisions.md#2026-12-24-a-new-games-lock-file-and-the-releases-own-text-join-010): 4055 and 4704 join the first release: both are in 2005's `blocked_by`.
 - [`D-2026-12-24.2`](decisions.md#2026-12-24-the-heap-counters-fix-joins-010): 4592 joins the first release: it is in 2005's `blocked_by`.
+- [`D-2026-12-24.4`](decisions.md#2026-12-24-no-page-names-the-game-until-it-is-out-and-01-runs-in-real-time-too): 0.1 is for pixel-art games on a grid, turn-based or in real time.
 
 ## security
 
