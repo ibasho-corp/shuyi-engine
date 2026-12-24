@@ -189,11 +189,10 @@ fixed.
   which the check doesn't see; its test now pins that.
 - `NoFeature` has no value to write, so the class test's map file has no
   `features`; `a_source_with_a_key_written_twice_doesnt_parse` holds them.
-- About 1,340 counted lines, past the ticket's 1,000: the deserializer the
-  measure asked for is 416 of them. `parts.rs` and `write_back` are about
-  60 lines, finished and tested, so they weren't split off.
 - The tools read `shuyi.ron`, `answers.ron` and a template's
   `template.ron` with `ron` itself, not through these functions: 3883.
+
+Size: 1,505 counted lines, the check and its readers can't land apart: the deserializer the measure asked for and its tests are 600 of them, and `parts.rs` with `write_back`, the split the ticket names, is about 60 lines, finished and tested
 
 Guard: `a_key_written_twice_in_any_map_of_any_ron_kind_is_an_error_at_its_second_line` writes a key twice in every map of every RON kind of `fuzz::registry()`, and fails for a registered RON format it doesn't list
 

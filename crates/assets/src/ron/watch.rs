@@ -414,3 +414,6 @@ impl<'de, A: VariantAccess<'de>> VariantAccess<'de> for Watched<'_, A> {
             .struct_variant(fields, self.watch.over_fields(visitor))
     }
 }
+
+#[cfg(test)]
+mod tests;
