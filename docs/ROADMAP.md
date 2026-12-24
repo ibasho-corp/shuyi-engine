@@ -42,11 +42,10 @@ Nick's Chapter 1 playtest (game ticket 0804):
 ## Phase 2: the MVP, parity with the game
 
 <!-- Left before the release: written on main by the adr-index bot (cargo xtask roadmap) from tickets/; no PR edits it. -->
-*2 tickets are left before the first release (2005).*
+*1 ticket is left before the first release (2005).*
 
 | Ticket | What | Ready |
 | --- | --- | --- |
-| 3857 | A key written twice in a RON map is an error at its second place in every data file, not a value silently lost | ready |
 | 4249 | A game on an engine from crates.io: new names the released version, and modules and add work without a checkout | ready |
 <!-- End of the list. -->
 
@@ -1619,7 +1618,7 @@ already. In each table the tickets the audit valued most come first.
 
 | Ticket | What |
 | ------ | ---- |
-| 3857 | A key written twice in a RON map is an error at its second place in every data file, not a value silently lost |
+| 3857 (done) | A key written twice in a RON map is an error at its second place in every data file, not a value silently lost |
 | 3858 | A `.map` draws its pieces in the rows: one character can stand for a terrain and a feature, and a map answers where its hero, goal and boxes are |
 | 3859 | A CSV table loads in one pass over its text, and reads as a spreadsheet saves it: TRUE and FALSE, and rows left empty |
 | 3860 | A text asset saved with a UTF-8 byte order mark reads like any other, whatever its format |
