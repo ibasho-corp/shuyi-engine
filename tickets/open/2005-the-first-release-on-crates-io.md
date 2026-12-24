@@ -303,13 +303,10 @@ The sign-off also:
 - **After the release, for a reader:** the News post's introduction says
   what 0.1 promises in the words 4248 put there. The post is Nick's
   (`write-post`). The introduction is `site/content/news/intro/v0.1.0.md`,
-  written before the tag, and the site's post takes it. The GitHub
-  Release's text is what the workflow writes: today the first 120,000
-  bytes of the changelog's section, a list of ticket titles, and the
-  monthly News posts (`changes-2026-10` and later) stop being written at
-  the first tag (4704 does both). If the Release the tag made lacks the
-  introduction, edit its text by hand (`gh release edit v0.1.0
-  --notes-file <file>`).
+  written before the tag. **From 4704 (done):** the site's post and the
+  GitHub Release's text both open with it, so 2654's bug is named there. If
+  the Release the tag made lacks it, edit its text by hand (`gh release edit
+  v0.1.0 --notes-file <file>`).
 - **The book after the release (2802, done):** Learn adds each crate's
   docs.rs link beside its `/api/` link (`site/templates/learn.html`, over
   `site/data/api.toml`). The released version may be read from
@@ -435,7 +432,7 @@ The sign-off also:
   attestation were verified, and the draft is deleted. `game-green` was red
   in it, a warning there, as expected: the game's pin hasn't moved. It ran
   before 4724's step in `plan` and 4704's changes.
-- Next: 4704, the eval (step 1) once Nick says yes, the setup clicks, the
+- Next: the eval (step 1) once Nick says yes, the setup clicks, the
   News introduction `site/content/news/intro/v0.1.0.md`, then 4724's merge.
   The game's pin moves to the release commit after it.
 
