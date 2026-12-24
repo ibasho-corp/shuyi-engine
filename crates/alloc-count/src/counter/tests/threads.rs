@@ -1,7 +1,7 @@
 //! Several threads counting at once: each in a lane of its own, with sums
 //! that stay exact and a peak within its bound (ADR-0263).
 
-use super::super::lanes::{Claim, LANES, STEP};
+use super::super::lanes::{Claim, LANES, Level, Part, STEP};
 use super::super::{Tagged, tags, thread};
 use super::*;
 use crate::TagCounts;
@@ -53,6 +53,65 @@ fn free_in(heap: &Heap, Handed(block, size): Handed) {
 fn rows(heap: &Heap) -> Vec<(u16, u64, u32, u64)> {
     let row = |r: TagCounts| (r.tag, r.live_bytes, r.live_blocks, r.allocated_bytes);
     heap.rows().into_iter().map(row).collect()
+}
+
+/// A level counted in one part, as the lane `claim` counts, and what each
+/// change leaves: the bytes its part holds back, the live bytes, the peak.
+fn after(claim: Claim, changes: &[isize]) -> Vec<(usize, usize, usize)> {
+    let (level, part) = (Level::new(), Part::new());
+    let all = || std::iter::once(&part);
+    let change = |&more: &isize| {
+        level.change(claim, &part, more, all);
+        (part.held(), level.live(all()), level.peak(all()))
+    };
+    changes.iter().map(change).collect()
+}
+
+/// A lane keeps under `STEP` bytes to itself, and moves them on at `STEP`:
+/// one thread's own, and the shared one.
+#[test]
+fn a_lane_holds_back_less_than_a_step() {
+    assert_eq!(BOUND, 65_536, "the bound the docs give");
+    let step = STEP.cast_signed();
+    for claim in [Claim::of(0), Claim::shared()] {
+        let changes = [step - 1, 1, 10, -4, step, 1 - step, -10];
+        let got = after(claim, &changes);
+        let mut live = 0;
+        let mut most = 0;
+        for (&more, &(_, now, peak)) in changes.iter().zip(&got) {
+            live += more;
+            most = most.max(live);
+            assert_eq!((now, peak), (live.cast_unsigned(), most.cast_unsigned()));
+        }
+        let held: Vec<usize> = got.iter().map(|&(held, ..)| held).collect();
+        // A block of a step or more moves on alone from the shared lane,
+        // and with what the lane holds from a thread's own.
+        let held_after_big = if claim.is_shared() { 6 } else { 0 };
+        assert_eq!(held[..5], [STEP - 1, 0, 10, 6, held_after_big]);
+        // The bytes held back go below zero by themselves too.
+        assert!(held[5].cast_signed().unsigned_abs() < STEP);
+    }
+}
+
+/// The highest point between two readings counts, also when the bytes are
+/// held back all the while.
+#[test]
+fn a_peak_between_two_readings_is_kept() {
+    for claim in [Claim::of(0), Claim::shared()] {
+        let (level, part) = (Level::new(), Part::new());
+        let all = || std::iter::once(&part);
+        for more in [100, 50, -120, 20] {
+            level.change(claim, &part, more, all);
+        }
+        assert_eq!((level.live(all()), level.peak(all())), (50, 150));
+    }
+}
+
+#[test]
+fn only_the_last_lane_is_shared() {
+    assert!(Claim::shared().is_shared());
+    assert_eq!(Claim::shared(), Claim::of(LANES - 1));
+    assert!(!Claim::of(LANES - 2).is_shared());
 }
 
 /// This thread's lane.

@@ -5,6 +5,8 @@ use super::*;
 use proptest::prelude::*;
 use std::alloc::System;
 
+// The web has one thread.
+#[cfg(not(target_family = "wasm"))]
 mod threads;
 
 const MB: usize = 1 << 20;

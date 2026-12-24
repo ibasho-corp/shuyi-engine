@@ -74,11 +74,12 @@
    allocate nothing in a frame has an exact peak.
 4. **Tags' tables are made when needed.** A lane's counts by tag take 8
    KiB, asked of `System` the first time the lane counts in a counter.
-5. **Our own slot on `windows-gnu`** (`counter/thread.rs`). What a thread
+5. **Our own slot on Windows** (`counter/thread/windows.rs`). What a thread
    keeps (its tag, its calls, its lane) is one `thread_local!`. There, its
    address is also kept in a slot of `TlsAlloc`'s, read with
    `TlsGetValue`, so `std`'s guard runs once a thread and not three times a
-   call.
+   call. `windows-msvc` has native thread-locals, and uses the slot too, so
+   CI's Windows tests run it.
 6. **One thread, one lane.** Without `std`, without atomics, or on the web
    there is one lane and its table is inside the counter: the Playdate's
    counts are as they were.

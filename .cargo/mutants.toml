@@ -23,7 +23,16 @@
 # its features, which a run with each package's default ones doesn't turn on: the
 # workflow leaves them out of that run with `-e` and tests them in a run of their own
 # with the features on (tickets 2043 and 2275).
+#
+# `shuyi-alloc-count`'s `lanes/one.rs` and `thread/bare.rs` are built only for
+# a target with one thread or without `std`, and `thread/windows.rs` only for
+# Windows: mutants run on Linux. The crate's tests run the first on wasm32
+# (CI's `determinism` job) and the last on Windows (`test`); `bare.rs` is one
+# static handed on, built by `no-std`.
 exclude_globs = [
+    "crates/alloc-count/src/counter/lanes/one.rs",
+    "crates/alloc-count/src/counter/thread/bare.rs",
+    "crates/alloc-count/src/counter/thread/windows.rs",
     "crates/app/**",
     "crates/sound-out/src/system.rs",
     "crates/sound-out/src/web.rs",
@@ -39,6 +48,10 @@ exclude_globs = [
 timeout_multiplier = 3.0
 # Mutants no test can catch, each for the reason beside it:
 exclude_re = [
+    # `shuyi-alloc-count`'s tables of counts give their memory back to
+    # `System` when a counter is dropped, which nothing counts: without it
+    # they only leak, and no test sees that.
+    '<impl Drop for Tables>::drop',
     # `shuyi_procgen::noise::lattice` joins `x`'s bits above `y`'s, which
     # never overlap, so `|` and `^` give the same index.
     'replace \| with \^ in lattice',

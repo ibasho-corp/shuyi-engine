@@ -244,6 +244,7 @@ mod tests {
         assert_eq!(current(), start);
     }
 
+    #[cfg(not(target_family = "wasm"))]
     #[test]
     fn each_thread_has_its_own_current_tag() {
         let mine = tag(1, "tags-test-mine");

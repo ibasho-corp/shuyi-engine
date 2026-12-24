@@ -244,7 +244,8 @@ mod tests {
     }
 
     /// One module may use `unsafe`, the counter's: the crate's other files
-    /// never name it.
+    /// never name it. It reads the sources, once is enough.
+    #[cfg(not(target_family = "wasm"))]
     #[test]
     fn only_the_counter_allows_unsafe_code() {
         let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");

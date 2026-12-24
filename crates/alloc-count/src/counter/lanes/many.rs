@@ -13,6 +13,11 @@ pub(in crate::counter) const LANES: usize = 65;
 /// The lane threads share when no other is free.
 pub(super) const SHARED: usize = LANES - 1;
 
+/// Whether other threads may count in `lane` at the same time.
+pub(super) const fn is_shared(lane: usize) -> bool {
+    lane == SHARED
+}
+
 /// Which lanes a thread has.
 static TAKEN: [AtomicBool; SHARED] = [const { AtomicBool::new(false) }; SHARED];
 /// One more than the highest lane a thread ever had, the shared one left

@@ -48,8 +48,8 @@ Each thread now counts in a lane of its own (ADR-0263), so the pool's
 threads no longer write the same words. On 24 threads the counter adds 6 to
 11 ns of CPU to a call where it added about 2,500, and a block's header
 alone, which stays when a thread is uncounted, is 1 to 3 ns of it. So step
-1's measurement will probably end this ticket. A peak is now raised only
-when it is higher: step 3 is done. Steps 4 to 6, if they are done, change
+1's measurement will probably end this ticket. A peak is now touched only
+when a lane moves bytes on: step 3 has nothing left to save. Steps 4 to 6, if they are done, change
 `counter/tagged.rs` as it is now.
 
 ## Nick input
@@ -85,7 +85,7 @@ None.
    build is the most this ticket can gain.
 2. **If it gains under 10% on every core in both games**, write the numbers in the notes and in ADR-0046's consequences, and mark
    the criteria of steps 4 to 6 `(not done: dropped, <the numbers>)`.
-3. Done by 4592.
+3. Nothing left to do since 4592.
 4. `tags::UNCOUNTED: u16 = u16::MAX`, a new public constant. Test for it
    before `slot`, which folds every number over 255 into `OVERFLOW`:
    - `alloc_tagged` writes the tag in the block's header, and changes no

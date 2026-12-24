@@ -67,8 +67,8 @@ impl Claim {
     }
 
     /// Whether other threads may count in it at the same time.
-    const fn is_shared(self) -> bool {
-        LANES > 1 && self.0 == claims::SHARED
+    pub(super) const fn is_shared(self) -> bool {
+        claims::is_shared(self.0)
     }
 
     /// Adds `n`, wrapping, to `word` of this lane, and gives the new count.
@@ -127,6 +127,12 @@ impl Part {
             high: Word::new(),
         }
     }
+
+    /// The bytes it holds.
+    #[cfg(all(test, not(target_family = "wasm")))]
+    pub(super) fn held(&self) -> usize {
+        self.live.get()
+    }
 }
 
 /// Some live bytes and their peak: the whole heap's, or one tag's. They
@@ -179,10 +185,9 @@ impl Level {
                 return;
             }
             let live = signed(claim.add(&part.live, more));
-            if live > signed(part.high.get()) {
-                // Two threads here at once may leave the lower of theirs.
-                part.high.set(live.cast_unsigned());
-            }
+            // Two threads here at once may leave the lower of theirs.
+            let high = signed(part.high.get()).max(live);
+            part.high.set(high.cast_unsigned());
             if live.unsigned_abs() >= STEP {
                 let (live, high) = (part.live.replace(0), part.high.replace(0));
                 self.moved(live, high, part, all());
@@ -190,17 +195,14 @@ impl Level {
             return;
         }
         let live = part.live.get().wrapping_add(more);
-        let high = part.high.get();
-        let rose = signed(live) > signed(high);
+        let high = signed(part.high.get()).max(signed(live)).cast_unsigned();
         if signed(live).unsigned_abs() < STEP {
             part.live.set(live);
-            if rose {
-                part.high.set(live);
-            }
+            part.high.set(high);
         } else {
             part.live.set(0);
             part.high.set(0);
-            self.moved(live, if rose { live } else { high }, part, all());
+            self.moved(live, high, part, all());
         }
     }
 
@@ -223,11 +225,7 @@ impl Level {
 
     /// Raises the peak to `most`, a signed number.
     fn raise(&self, most: usize) {
-        if let Ok(most) = usize::try_from(signed(most))
-            && most > self.peak.get()
-        {
-            self.peak.max(most);
-        }
+        self.peak.max(usize::try_from(signed(most)).unwrap_or(0));
     }
 
     /// The most live at once, `parts` looked at now. Each part's highest

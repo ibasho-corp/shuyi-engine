@@ -4,8 +4,13 @@ use super::Claim;
 use crate::counter::tagged::Table;
 
 pub(in crate::counter) const LANES: usize = 1;
-/// The one lane, which nobody shares ([`Claim::is_shared`]).
+/// The one lane.
 pub(super) const SHARED: usize = 0;
+
+/// Nobody shares it.
+pub(super) const fn is_shared(_lane: usize) -> bool {
+    false
+}
 
 pub(in crate::counter) fn claim() -> Claim {
     Claim::shared()

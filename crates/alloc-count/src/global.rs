@@ -118,7 +118,11 @@ mod tests {
 
     /// Another thread allocates and frees all the while, and this
     /// thread's reading counts only its own calls.
-    #[cfg(all(debug_assertions, not(shuyi_no_heap_count)))]
+    #[cfg(all(
+        debug_assertions,
+        not(shuyi_no_heap_count),
+        not(target_family = "wasm")
+    ))]
     #[test]
     fn a_threads_reading_counts_only_its_own_calls() {
         use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};

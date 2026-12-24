@@ -271,8 +271,8 @@ ticket read. The other was the thread-locals the ticket says share nothing:
 on `windows-gnu`, `std` 1.100 changes one word of the whole process at each
 use of a `thread_local!`, and the counter used three a call. A counter that
 counts nothing and reads its tag cost 760 ns a call on 24 threads there. So
-the counter now keeps its thread's state behind a Windows slot of its own on
-that target.
+the counter now keeps its thread's state behind a slot of its own on
+Windows.
 
 **The benchmark.** Nanoseconds of CPU a call to the allocator takes; "over"
 is what it adds to the system's allocator in the same turn. Each number is
@@ -317,10 +317,11 @@ says the heap isn't counted. The same on CI's Linux. The game's tests pass
 on both.
 
 **4579:** a thread left uncounted would save about 6 ns a call. 4579 says so
-now, and its step 3 is done here.
+now, and its step 3 has nothing left to save.
 
-**One lane** (the web, no `std`): the counter's tests that need no thread
-pass on `wasm32-wasip1`, and it builds for `thumbv7em`.
+**One lane** (the web, no `std`): the counter's tests that need no thread now
+run on `wasm32-wasip1` in CI's `determinism` job, and it builds for
+`thumbv7em`.
 
 Deviations:
 - The profile of step 1 is the benchmark's parts, each measured alone, not a
