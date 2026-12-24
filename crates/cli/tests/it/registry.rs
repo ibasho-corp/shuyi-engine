@@ -128,7 +128,7 @@ fn one_crate_game(game: &Path, line: &str, source: &Path) {
 }
 
 #[test]
-fn a_game_on_a_registrys_engine_lists_its_modules_and_turns_one_on() {
+fn a_game_on_an_engine_from_a_registry_lists_its_modules_and_turns_one_on() {
     let Some(packages) = std::env::var_os(PACKAGES) else {
         eprintln!(
             "skipped: it reads the engine's packages. To run it: `cargo xtask package-files`, \
