@@ -42,14 +42,13 @@ Nick's Chapter 1 playtest (game ticket 0804):
 ## Phase 2: the MVP, parity with the game
 
 <!-- Left before the release: written on main by the adr-index bot (cargo xtask roadmap) from tickets/; no PR edits it. -->
-*4 tickets are left before the first release (2005).*
+*3 tickets are left before the first release (2005).*
 
 | Ticket | What | Ready |
 | --- | --- | --- |
 | 3857 | A key written twice in a RON map is an error at its second place in every data file, not a value silently lost | ready |
 | 4247 | Every published crate builds from its own package, and CI proves it | ready |
 | 4249 | A game on an engine from crates.io: new names the released version, and modules and add work without a checkout | ready |
-| 4514 | `shuyi changes` works for a game on a released engine: the change feed learns a release's tag after the fact, and refuses a build older than its newest entry | ready |
 <!-- End of the list. -->
 
 The engine does everything the game needs today, from this repository,
@@ -1380,7 +1379,7 @@ already. In each table the tickets the audit valued most come first.
 | 4511 | The README's and llms.txt's install lines work in one terminal on a bare machine, and CI runs those lines through to a game that runs |
 | 4512 | MCP `start` keeps the running game until the new one answers, so a compile error or a wrong argument loses no session |
 | 4513 | Research: can a prebuilt program play a folder of Rhai rules and data files, so a script game needs no Rust and no first build |
-| 4514 | `shuyi changes` works for a game on a released engine: the change feed learns a release's tag after the fact, and refuses a build older than its newest entry |
+| 4514 (done) | `shuyi changes` works for a game on a released engine: the change feed learns a release's tag after the fact, and refuses a build older than its newest entry |
 | 4515 | A game's new worktree starts from the main checkout's build: the template's post-checkout hook seeds it |
 | 4516 | A grid game's `check` fails a walled-off goal at once, and its level proof searches on a key without the map |
 | 4517 | `shuyi solve --dead-ends` finds a level's soft lock, and `verify --complete` fails a level the solver proves can't be won |
