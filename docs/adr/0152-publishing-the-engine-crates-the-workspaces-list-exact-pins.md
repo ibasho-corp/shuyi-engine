@@ -16,6 +16,7 @@
 - **Amended by [ADR-0251](0251-the-release-workflow.md):** §1 (the workspace's `publish` is on before 2005), §3 (CI packages the crates with no change to its checkout), §5 (`CHANGELOG.md` is a file of the GitHub Release, not of the repository)
 - **Amended by [ADR-0252](0252-quad-snd-is-removed.md):** §3 (every package keeps its lockfile, `shuyi-app`'s and `shuyi`'s too)
 - **Extended by [ADR-0254](0254-version-policy.md):** §5 (how the `Breaking:` lines choose the next version)
+- **Amended by [ADR-0258](0258-packages-hold-what-their-build-reads.md):** §3 (the package step compiles every package, and `check-publish` holds the metadata, the README and the licenses)
 <!-- /changed-by -->
 
 ## Context

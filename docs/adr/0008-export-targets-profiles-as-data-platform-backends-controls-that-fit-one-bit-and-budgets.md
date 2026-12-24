@@ -29,6 +29,7 @@
 - **Extended by [ADR-0128](0128-asset-memory-bytes-handed-out-a-pack-read-file-by-file-folders-as-groups.md):** §6 (the budgets; `startup_ms` is to the game's first frame; what must not stay in memory on `playdate` and `web`)
 - **Amended by [ADR-0140](0140-a-frame-fills-the-window-drawn-sharp-at-a-fraction.md):** §1 (the `desktop` row's "any, integer scale": a frame may fill the window at a fraction, drawn sharp; for the engine, game ADR-0012's integer-only rule too)
 - **Amended by [ADR-0155](0155-real-time-rooms-a-server-broadcasts-each-steps-inputs.md):** §2 (a headless server backend, `shuyi-server`, which touches sockets and the clock, never the rules)
+- **Amended by [ADR-0258](0258-packages-hold-what-their-build-reads.md):** §1 (the profiles are in `crates/assets/targets/`)
 <!-- /changed-by -->
 
 ## Context
