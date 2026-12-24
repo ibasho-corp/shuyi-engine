@@ -104,10 +104,11 @@
   `--cfg shuyi_no_heap_count` stays for a game with an allocator of its
   own, or for the few nanoseconds left.
 - A peak with several busy threads is no longer exact to the byte.
-- On Apple silicon, whose atomic changes are cheap while nobody else wants
-  the word, a call costs more on one thread than it did: 7.5 ns over the
-  system's allocator against 3.9, by the clock, in one run. On 4 threads it
-  costs a twentieth. CI's budget leaves macOS out, where the benchmark can't
+- Where atomic changes are cheap while nobody else wants the word, a call
+  costs a little more on one thread than it did: 10.2 ns over the system's
+  allocator against 8.9 on some of CI's runners, and 7.5 against 3.9 on
+  Apple silicon, by the clock, in one run. On 4 threads it costs a tenth or
+  less there too. CI's budget leaves macOS out, where the benchmark can't
   read the process's CPU time.
 - A counter that isn't the program's global one is 20 KiB, and each thread
   that allocates adds 8 KiB, which the counter doesn't count.

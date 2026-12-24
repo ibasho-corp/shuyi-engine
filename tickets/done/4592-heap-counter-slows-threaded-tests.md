@@ -335,8 +335,11 @@ Deviations:
 - The budget on several threads is not 1.5 times the counter's own cost on
   one thread. On 4 threads it is 1.1 to 2.0 locally and 1.8 to 2.3 on a
   runner, where the system's allocator alone takes 2 to 4 times the CPU too.
-- On one thread it is no more than before on Windows and Linux. On Apple
-  silicon it is more, as above; the scope names Windows and Linux.
+- On one thread it is no more than before on the machines of the table, and
+  a little more on some of CI's runners, whose atomic changes are cheap: 10.2
+  against 8.9 (Linux) and 10.1 against 9.6 (Windows, msvc), in the pull
+  request's own runs. On 4 threads there it is 16.2 against 215 and 20.4
+  against 181. On Apple silicon it is more too, as above.
 - A peak is no longer exact when another thread allocates or frees between
   two readings: off by at most 64 KiB for each thread that does
   (`a_peak_is_within_its_bound_when_another_thread_frees`).
