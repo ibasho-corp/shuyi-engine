@@ -432,6 +432,13 @@ The sign-off also:
   attestation were verified, and the draft is deleted. `game-green` was red
   in it, a warning there, as expected: the game's pin hasn't moved. It ran
   before 4724's step in `plan` and 4704's changes.
+- 2026-12-24, the second rehearsal: green on 4724's branch at `2833311fa`
+  ([run 51639155133](https://github.com/ibasho-corp/shuyi-engine/actions/runs/51639155133)).
+  `plan`'s guard step and 4704's Release text ran for the first time, and
+  the archive names in the text match the files. The draft is deleted.
+- 2026-12-24, the game: its pin is at `d71b3ed30`, where the
+  `visions-of-shuyi` status is `success`. The release commit is a later one
+  and needs its own.
 - Next: the eval (step 1) once Nick says yes, the setup clicks, the
   News introduction `site/content/news/intro/v0.1.0.md`, then 4724's merge.
   The game's pin moves to the release commit after it.
