@@ -60,9 +60,8 @@ The script downloads the `shuyi` of the engine's latest release for your system,
 refuses it if its SHA-256 sum, a fingerprint of the file, isn't the release's, and
 puts it in your own folder of programs, so it needs no administrator. If that
 folder isn't on your `PATH`, the list of folders your terminal looks in for
-programs, it says the line that adds it. If it finds no `shuyi` for your system, it
-says so, and you [build the tools from source](#build-the-tools-from-source)
-instead.
+programs, it says the line that adds it. If it finds no `shuyi` for your system,
+[build the tools from source](#build-the-tools-from-source).
 
 ## Install Rust
 
@@ -104,15 +103,13 @@ What setup installs:
 
 The tools are the crate `shuyi-cli` on crates.io, Rust's public list of crates. With
 Rust and a C linker installed (above, or by hand with [rustup](https://rustup.rs)),
-Cargo downloads their source and builds them. They need Rust 1.98 or newer, so run
-`rustup update stable` first:
+Cargo builds them. They need Rust 1.98 or newer, so run `rustup update stable` first:
 
 ```bash
 cargo install --locked shuyi-cli
 ```
 
-To build the engine's newest code instead, ahead of its latest release, take it from
-its repository:
+Or build the newest code, from the engine's repository:
 
 ```bash
 cargo install --locked --git https://github.com/ibasho-corp/shuyi-engine shuyi-cli
