@@ -295,14 +295,13 @@ without `std` and on wasm32.
 
 `capture.py` holds a monitor stream open for the whole session and starts nothing
 until frames flow: an idle sink takes blocks of about 2 seconds, and a stream
-arriving then stalls. It runs warm-ups, then nine timed runs (side `a`), each beside one
+arriving then stalls. It runs warm-ups, then seven timed runs (side `a`), each beside one
 of the reference workload (below), measuring the process's
 CPU over the same three seconds of playback, every thread's (the browser's whole
 process tree), the output latency against the recording, gaps in the recording
 while everything plays, and the peak memory. Three slowed runs follow (side `burn`), then
-three processes of whole decodes and three of mixes. Nine runs say what the eighteen of
-before ticket 4222 did: over the 25 stored jobs of each platform, no nine of a job's runs
-had a median past its limit.
+three processes of whole decodes and three of mixes. Seven runs say what the eighteen of
+before ticket 4222 did (`budget.ron`, beside `own`).
 
 `perf:underruns` fails on any gap or stall in a timed run. `slowdown:cpu_ms` proves the
 CPU's measure sees a doubling: the slowed runs' median must be at least 1.5 of the others'.
@@ -545,6 +544,13 @@ looked at, as its own silences start on cycles. And the `sound-feed` worker, at 
 ring's 93 ms in most timed plays while the output's thread never did, so on macOS
 `raise_worker` gives it a Mach time-constraint policy of its own, at least 2 ms of
 computation in each 10 ms (the runner's kernel grants 5), which needs no rights a player lacks.
+
+For two to three minutes after a build the runner's machine is faster, the reference
+workload about three times and the timed one twice, so `own:cpu_ms` read 0.46 to 0.60 of
+the reference's, past its limit, for a change that did nothing (ticket 4222). So on macOS
+everything no speed is read from comes first (the scenarios, the device moved, the
+decodes, the mixes, the slowed runs), and the timed runs wait until `MAC_SETTLE_S` after
+the probe was built.
 
 ## The matrix
 

@@ -426,12 +426,6 @@ jobs:
         run: |
           bash tools/sound-parity/install-loopback.sh target/sound-parity/mac-record
           target/sound-parity/mac-record use "Shuyi Loopback"
-      # Every step that records the loopback keeps what the job spent on lost frames in
-      # its folder's ledger (`mac-patience.json`), and a runner that keeps losing them is
-      # given up, saying `this runner keeps losing frames` (ticket 4228) in a `runner
-      # given up` annotation that `flaky rerun` re-runs on a fresh runner (ticket 4234).
-      - name: A known signal comes back sample for sample
-        run: python3 tools/sound-parity/loopback_test.py target/sound-parity/mac-record target/sound-parity
       # Side by side, as each waits on one core at a time (ticket 4222): the corpus by the
       # light build of xtask (ADR-0236), which judges the recordings here too, from its
       # own path. Its dependencies aren't optimized: they build in half the time.
@@ -445,6 +439,12 @@ jobs:
             "cargo test -p shuyi-app $QUICK --locked in_house" \
             "python3 tools/sound-parity/capture_test.py"
           cp target/release/sound_probe target/sound-parity/probe
+      # Every step that records the loopback keeps what the job spent on lost frames in
+      # its folder's ledger (`mac-patience.json`), and a runner that keeps losing them is
+      # given up, saying `this runner keeps losing frames` (ticket 4228) in a `runner
+      # given up` annotation that `flaky rerun` re-runs on a fresh runner (ticket 4234).
+      - name: A known signal comes back sample for sample
+        run: python3 tools/sound-parity/loopback_test.py target/sound-parity/mac-record target/sound-parity
       - name: Record the backend
         run: |
           python3 tools/sound-parity/capture.py macos --set-device --dir target/sound-parity \

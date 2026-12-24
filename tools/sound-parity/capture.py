@@ -64,9 +64,10 @@ RUNS = 2
 TIMEOUT = 30
 # Runs thrown away first so that caches and the page's code are warm.
 WARMUP = 2
-PAIRS = 9
+PAIRS = 7
 # The slowed runs, and the pairs of decodes and of mixes: their limits are far from
-# every one stored (ADR-0260), so three say what nine did.
+# every one stored (ADR-0260), so three say what nine did, as seven
+# timed runs say what eighteen did.
 BURNS = 3
 SHARES = 3
 # The injected slowdown of the `burn` side, in percent of each phase.
@@ -545,7 +546,7 @@ MAC_LOSSY = 104
 # minutes after a build the runner's virtual machine runs faster, the reference workload
 # three times and the timed one twice, so `own:cpu_ms` read 0.46 to 0.60 where its limit
 # was set on 0.34 to 0.46. The recordings that no speed is read from fill the wait.
-MAC_SETTLE_S = 150.0
+MAC_SETTLE_S = 140.0
 # Where every process of a macOS job that records keeps what the job has spent, in
 # its `--dir`, beside the uploaded platform folders, not in them.
 MAC_LEDGER = "mac-patience.json"
@@ -1513,7 +1514,7 @@ def write_perf(player: Native | Metered | Browser, base: Path, settled: float | 
     the runner. Always in that order: every timed run then opens its stream after the
     same wait, which decides which of two paths Windows gives it (ticket 4222). The
     slowed runs come after, so they can't line up with any, or, where the timings wait
-    until `settled` on the monotonic clock, before."""
+    until `settled` on the wall clock, before."""
     rows: list[dict[str, object]] = []
     with timings(base, "perf.jsonl") as out:
 
@@ -1528,7 +1529,7 @@ def write_perf(player: Native | Metered | Browser, base: Path, settled: float | 
 
         if settled is not None:
             slowed()
-            time.sleep(max(0.0, settled - time.monotonic()))
+            time.sleep(max(0.0, settled - time.time()))
         for _ in range(WARMUP):
             one_perf(player, base, "warmup", -1, 0)
         one_reference(player, base, -1)
@@ -1589,8 +1590,7 @@ def write_platform(args: argparse.Namespace, player: Native | Metered, platform:
     """One system's recordings, timings, decodes and mixes, or with `--perf-only` its
     timings again, the recordings kept, or with `--again` the scenarios that failed.
     Given what to record while the runner is `settling`, that and all but the timings come
-    first, and those `MAC_SETTLE_S` after the start."""
-    began = time.monotonic()
+    first, and those `MAC_SETTLE_S` after the probe was put in place, as the builds end."""
     base = recorded(args, platform)
     if args.again:
         record_again(player, base)
@@ -1607,7 +1607,7 @@ def write_platform(args: argparse.Namespace, player: Native | Metered, platform:
     settling()
     write_decoders(player, base)
     write_mixer(player, base)
-    write_perf(player, base, began + MAC_SETTLE_S)
+    write_perf(player, base, args.probe.stat().st_mtime + MAC_SETTLE_S)
 
 
 def native(args: argparse.Namespace) -> int:

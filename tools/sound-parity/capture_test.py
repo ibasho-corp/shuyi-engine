@@ -1060,6 +1060,18 @@ class Reference(unittest.TestCase):
         self.assertEqual(played.count("burn"), capture.BURNS)
         self.assertEqual({row["side"] for row in rows if row not in timed}, {"burn"})
 
+    def test_where_the_machine_settles_the_slowed_runs_fill_the_wait_and_the_timings_follow(self):
+        """macOS's runner is faster for minutes after a build (ticket 4222)."""
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        did: list[str] = []
+        self.enterContext(mock.patch.object(capture, "one_perf", lambda _player, _base, side, pair, _burn: did.append(side) or {"side": side, "pair": pair, "metrics": {"cpu_ms": 1.0}}))
+        self.enterContext(mock.patch.object(capture, "one_reference", lambda _player, _base, pair: {"side": "reference", "pair": pair, "metrics": {"cpu_ms": 1.0}}))
+        self.enterContext(mock.patch.object(capture.time, "sleep", lambda seconds: did.append(f"slept {seconds:.0f}")))
+        self.enterContext(mock.patch.object(capture.time, "time", lambda: 1000.0))
+        self.enterContext(contextlib.redirect_stderr(io.StringIO()))
+        capture.write_perf(SimpleNamespace(), folder, 1050.0)
+        self.assertEqual(did, ["burn"] * capture.BURNS + ["slept 50"] + ["warmup"] * capture.WARMUP + ["a"] * capture.PAIRS)
+
     def test_a_native_reference_row_holds_the_cpu_the_probe_said(self):
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         said = [

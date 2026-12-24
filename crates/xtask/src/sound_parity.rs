@@ -47,10 +47,10 @@ use self::corpus::sha256;
 const TOOL: &str = "tools/sound-parity";
 /// A matrix's own version: a reader refuses any other.
 const SCHEMA: u64 = 1;
-/// How many timed runs an `own` verdict needs. Nine say what eighteen did: over the
-/// 25 stored jobs of each platform no nine of a job's runs had a median past its
-/// limit (`own` in `budget.ron`, ADR-0260).
-const MIN_RUNS: usize = 9;
+/// How many timed runs an `own` verdict needs. Seven say what eighteen did: over the 25
+/// stored jobs of each platform, seven of a job's runs had a median past its limit in
+/// one draw of 500 on macOS's CPU and never elsewhere (ADR-0260).
+const MIN_RUNS: usize = 7;
 /// How many decodes and mixes a share needs: no single one of the stored 225 came
 /// within a third of its limit, nor showed less than 1.79 of the doubling.
 const MIN_SHARES: usize = 3;

@@ -1108,6 +1108,23 @@ fn a_platform_is_held_to_limits_of_its_own() {
     );
 }
 
+/// Seven runs are a verdict and six are none (ticket 4222), as `capture.py` makes seven.
+#[test]
+fn an_own_verdict_needs_seven_runs() {
+    assert_eq!(judge_own(6, 1.0, 0.1, 2.0, 0.2), "inconclusive");
+    assert_eq!(judge_own(7, 1.0, 0.1, 2.0, 0.2), "passed");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let capture =
+        fs::read_to_string(root.join(TOOL).join("capture.py")).unwrap_or_else(|e| panic!("{e}"));
+    for made in [
+        format!("PAIRS = {MIN_RUNS}"),
+        format!("BURNS = {MIN_BURNS}"),
+        format!("SHARES = {MIN_SHARES}"),
+    ] {
+        assert!(capture.lines().any(|line| line == made), "{made}");
+    }
+}
+
 /// What an `own` cell's detail says of a ratio: its median against the reference's,
 /// and the medians it came from.
 #[test]
