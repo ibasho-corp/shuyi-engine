@@ -167,9 +167,9 @@ Then it asks whether to put the game on GitHub too: answer no and do it later, a
 [On GitHub](@/learn/book/targets-and-export.md#on-github) says. Each question has a
 flag, which [Tools for agents](@/learn/book/tools-for-agents.md#the-mcp-server) lists.
 
-The game depends on the engine's repository at its latest commit, and `shuyi new`
-says so. `--engine-rev <commit>` pins your game to one, so the engine can't change
-under you.
+The game depends on the release of the engine your `shuyi` came with. A `shuyi` built
+from the repository makes games that follow its latest commit instead, and says so:
+`--engine-rev <commit>` pins your game to one, so the engine can't change under you.
 
 {% newcomer(to="programming", topic="a commit") %}
 A **commit** is one saved version of the repository's code.

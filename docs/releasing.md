@@ -19,7 +19,9 @@ The workflow is `.github/workflows/release.yml`
 - A package holds only its crate's folder. What `shuyi-cli` embeds from
   outside it (the template, the skill pack, the docs) is copied into
   `crates/cli/.package/` by `cargo xtask package-files`, before anything
-  packages the crates; git ignores the copies.
+  packages the crates; git ignores the copies. The same command copies the
+  module catalog into `crates/shuyi/.package/`, for `shuyi modules` and
+  `shuyi add` on a game that has no checkout (ADR-0261).
 - The version and `CHANGELOG.md` change at release time only: the
   version is chosen from the `Breaking:` lines since the last tag, and
   `cargo xtask changelog` writes `CHANGELOG.md`. A ticket's PR edits
@@ -49,17 +51,23 @@ The workflow is `.github/workflows/release.yml`
   unsigned (Nick, 2026-11-28). The install scripts
   (`site/static/install.sh` and `install.ps1`) and `cargo binstall
   shuyi-cli` download them; then the workflow runs each script on a
-  fresh runner of each OS. Its `setup (no Rust)` job takes Rust away
+  fresh runner of each OS, and the installed `shuyi` makes a game there. It
+  must be on the engine the build is
+  ([ADR-0261](adr/0261-a-game-on-the-engine-from-crates-io.md)): the
+  version and the commit for a tag, else `main`
+  (`scripts/check-new-game.sh`). Its `setup (no Rust)` job takes Rust away
   from a Linux runner, installs `shuyi` with the script, runs `shuyi
   setup` (which must list Rust and change nothing) and `shuyi setup
   --yes`, then `shuyi doctor`, which must pass (ticket 3582).
   `release.yml` calls it; no push starts it. A pull
-  request that changes the workflow, a script, `crates/cli/Cargo.toml`
-  or `doctor`'s code (`crates/cli/src/contract/doctor/`) runs all of it
-  but the Release.
+  request that changes the workflow, a script, `crates/cli`'s `Cargo.toml`
+  or build script, or `doctor`'s code (`crates/cli/src/contract/doctor/`)
+  runs all of it but the Release, on the form a tag gets.
 - `gh workflow run binaries.yml --ref <branch>` makes a draft
   prerelease of the branch's commit (`v<version>-pre.<commit>`), for
-  trying the archives before a release; delete it once read.
+  trying the archives before a release; delete it once read. With `-f
+  released=true` its `shuyi` is built as a tag's is; `release.yml`'s
+  rehearsal always asks for that.
 - Hello, Grid's packages, also on the Release: one for each entry of
   `cargo shuyi export --plan` that CI builds, through `export.yml`. Their
   debug files stay out.
@@ -93,7 +101,9 @@ A pushed tag `vX.Y.Z` runs `release.yml`. A failure stops it there:
    crates.io token is stored.
 4. `public` checks that the draft still holds the attested files, then
    makes it public. `installs` runs both install scripts and `cargo
-   binstall --dry-run` against it.
+   binstall --dry-run` against it. On Linux it also installs `shuyi-cli`
+   from crates.io, makes a game with it, builds that game from crates.io and
+   runs `check`, `modules` and `add` there.
 
 No file of a release is replaced: a run that finds a release or a draft
 of its name fails. When a run stopped:

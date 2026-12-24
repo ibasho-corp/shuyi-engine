@@ -397,6 +397,14 @@ fn the_command_names_every_answer_by_its_flag() {
         line.ends_with(" --examples --engine-path '../shuyi engine'"),
         "{line}"
     );
+    // The default engine, `main` for this build, is left out.
+    input.engine = Engine::Release {
+        version: "0.1.0".into(),
+        commit: "a".repeat(40),
+    };
+    let (line, _) = command_for(&input, "Moon", "{}");
+    let release = format!(" --examples --engine-release '0.1.0@{}'", "a".repeat(40));
+    assert!(line.ends_with(&release), "{line}");
 }
 
 #[test]

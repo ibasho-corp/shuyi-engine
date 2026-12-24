@@ -76,6 +76,10 @@ The check that the workspace's games reuse its test build
 build exists; elsewhere it prints `skipped` and passes (ticket 3978). To
 run it locally: `SHUYI_WORKSPACE_TESTS=1 cargo nextest run --workspace`.
 
+The test of a game on a registry's engine (`crates/cli/tests/it/registry.rs`)
+runs in CI's `checks` job alone, which has the engine's packages; elsewhere
+it prints `skipped`, with the commands that run it.
+
 `cargo test` also checks the skill pack (`crates/cli/tests/it/skills.rs`).
 To see its problems alone:
 

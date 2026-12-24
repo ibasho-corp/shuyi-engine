@@ -109,6 +109,8 @@ fn filled() -> Fill {
         engine_ref: "main".to_owned(),
         engine_docs: "- the docs".to_owned(),
         private_url: None,
+        made_on: None,
+        storage: None,
     }
 }
 
@@ -647,6 +649,7 @@ fn ron_files_merge_and_a_clash_names_the_field() {
     assert!(
         merged.contains(
             "    created_with: (\n        template: \"fixture\",\n        version: \"1.0.0\",\n        \
+             name: \"Moon Garden\",\n        id: \"com.example.moon-garden\",\n        \
              answers: {\n            \"extra\": [\"none\"],\n"
         ),
         "{merged}"

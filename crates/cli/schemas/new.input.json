@@ -95,7 +95,7 @@
       }
     },
     "Engine": {
-      "description": "Where the new game gets the engine from.",
+      "description": "Where the new game gets the engine from. The default is the engine this\n`shuyi` was built as: its release, or else `main`.",
       "oneOf": [
         {
           "description": "The engine's repository at its `main` branch.",
@@ -147,6 +147,30 @@
           "required": [
             "from",
             "path"
+          ]
+        },
+        {
+          "description": "A release of the engine, from crates.io.",
+          "type": "object",
+          "properties": {
+            "commit": {
+              "description": "Its tag's commit, 40 hex digits, which a workflow's `uses:`\nnames.",
+              "type": "string"
+            },
+            "from": {
+              "type": "string",
+              "const": "release"
+            },
+            "version": {
+              "description": "Its version (`0.1.0`).",
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "from",
+            "version",
+            "commit"
           ]
         }
       ]

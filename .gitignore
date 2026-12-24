@@ -15,6 +15,9 @@ Thumbs.db
 # What shuyi-cli's package holds from outside its folder, copied there by
 # `cargo xtask package-files` before it is packaged (ADR-0258).
 /crates/cli/.package/
+# The module catalog in shuyi's package, copied there by the same command
+# (ADR-0261).
+/crates/shuyi/.package/
 
 # Distribution / packaging output
 /dist/

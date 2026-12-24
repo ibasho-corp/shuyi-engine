@@ -8,7 +8,9 @@
 //!   `[package.metadata.shuyi]`, read with its crate into a
 //!   [`ModuleCrate`];
 //! - [`Catalog`]: the two read from an engine checkout, with its skill
-//!   pack, and [`engine_root`], which finds the checkout a game builds with;
+//!   pack, or from the copy of them the `shuyi` package on crates.io holds
+//!   ([`PACKAGED`]), and [`engine_root`], which finds the one a game builds
+//!   with;
 //! - a game's `Cargo.toml`: the `shuyi` features it has on
 //!   ([`features_on`]), and one more turned on ([`turn_on`]);
 //! - a module's package folder: the first paragraph of its README
@@ -30,6 +32,16 @@ use crate::template::Pick;
 
 /// The concerns, from the engine's root.
 pub const CONCERNS: &str = "docs/modules.ron";
+
+/// Where the `shuyi` crate's package keeps its copy of the catalog, laid out
+/// as a checkout is: its concerns, and each module's manifest, README and
+/// skill (`cargo xtask package-files` makes it, ADR-0261). A checkout's own
+/// copy is never read.
+pub const PACKAGED: &str = ".package";
+
+/// A module's `Cargo.toml` in [`PACKAGED`]: under its own name it would
+/// keep its folder out of the package.
+pub const PACKAGED_MANIFEST: &str = "package.toml";
 
 /// Where a game keeps its agent's skills, from its folder.
 pub const SKILLS: &str = ".claude/skills";
@@ -260,7 +272,12 @@ impl ModuleCrate {
     /// The module whose package folder is `dir`, or `None` for a crate
     /// with no `[package.metadata.shuyi]`.
     pub fn read(dir: &Path) -> Result<Option<Self>, String> {
-        let path = dir.join("Cargo.toml");
+        Self::read_manifest(dir, "Cargo.toml")
+    }
+
+    /// [`ModuleCrate::read`], from the manifest named `manifest` in `dir`.
+    fn read_manifest(dir: &Path, manifest: &str) -> Result<Option<Self>, String> {
+        let path = dir.join(manifest);
         let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         let manifest: Manifest =
             toml_edit::de::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -294,24 +311,28 @@ pub fn module_of(feature: &str) -> String {
     format!("{PREFIX}{feature}")
 }
 
-/// What the tools know of an engine checkout: its concerns, the modules
+/// What the tools know of an engine, from its checkout or from the copy in
+/// its `shuyi` package ([`PACKAGED`]): its concerns, the modules
 /// it builds and its skill pack.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Catalog {
-    /// The checkout's folder (the one holding `crates/`).
+    /// The folder holding `crates/`: the checkout's, or [`PACKAGED`] in the
+    /// `shuyi` package's.
     pub root: PathBuf,
     /// Its `docs/modules.ron`.
     pub concerns: Concerns,
     /// Its modules: every crate under `crates/` with
     /// `[package.metadata.shuyi]`, by name.
     pub modules: Vec<ModuleCrate>,
-    /// Its skill pack, `skills/` (empty in a checkout without one).
+    /// Its skill pack, `skills/` (empty in a checkout without one; the
+    /// modules' skills alone in a package).
     pub skills: Pack,
 }
 
 impl Catalog {
-    /// The catalog of the engine checkout at `root`.
+    /// The catalog of the engine at `root`, a checkout or a package's copy
+    /// ([`engine_root`]).
     pub fn read(root: &Path) -> Result<Self, String> {
         let path = root.join(CONCERNS);
         let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -321,8 +342,10 @@ impl Catalog {
         let mut modules = Vec::new();
         for entry in entries.flatten() {
             let dir = entry.path();
-            if dir.join("Cargo.toml").is_file()
-                && let Some(module) = ModuleCrate::read(&dir)?
+            if let Some(manifest) = ["Cargo.toml", PACKAGED_MANIFEST]
+                .into_iter()
+                .find(|name| dir.join(name).is_file())
+                && let Some(module) = ModuleCrate::read_manifest(&dir, manifest)?
                 && !DEFAULT_CRATES.contains(&module.name.as_str())
             {
                 modules.push(module);
@@ -481,10 +504,11 @@ pub fn turn_on(manifest: &str, feature: &str) -> Result<Option<String>, String> 
     Ok(Some(doc.to_string()))
 }
 
-/// The engine checkout the game at `game` builds with: the folder above
-/// the `shuyi` crate its `Cargo.toml` names by path, or else the one
-/// cargo resolved it to (`cargo metadata`, run through the `CARGO`
-/// variable).
+/// The engine the game at `game` builds with, where [`Catalog::read`] reads
+/// it. It is found from the `shuyi` crate its `Cargo.toml` names by path, or
+/// else the one cargo resolved it to (`cargo metadata`, run through the
+/// `CARGO` variable): the checkout around that crate, or, for a crate alone
+/// in its folder (crates.io's), the copy its package holds ([`PACKAGED`]).
 pub fn engine_root(game: &Path) -> Result<PathBuf, String> {
     let path = game.join("Cargo.toml");
     let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -499,9 +523,16 @@ pub fn engine_root(game: &Path) -> Result<PathBuf, String> {
         Some(dir) => dir,
         None => resolved_shuyi(game)?,
     };
-    shuyi
-        .parent()
-        .and_then(Path::parent)
+    let checkout = shuyi.parent().and_then(Path::parent);
+    let packaged = shuyi.join(PACKAGED);
+    // A checkout's own copy may be stale: the checkout is read whenever
+    // there is one.
+    if packaged.join(CONCERNS).is_file()
+        && !checkout.is_some_and(|root| root.join("crates/shuyi/Cargo.toml").is_file())
+    {
+        return Ok(packaged);
+    }
+    checkout
         .map(Path::to_path_buf)
         .ok_or_else(|| format!("{}: no engine checkout above it", shuyi.display()))
 }

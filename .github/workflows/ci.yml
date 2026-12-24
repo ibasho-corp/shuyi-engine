@@ -360,6 +360,17 @@ jobs:
       - name: The packaged shuyi works
         if: ${{ !cancelled() }}
         run: bash scripts/check-packaged-shuyi.sh "$RUNNER_TEMP/packages"
+      # `new`, `modules` and `add` on a game whose engine comes from a
+      # registry (ADR-0261): a folder of these packages and every outside
+      # crate, fetched here, as the test reaches no network. The variable
+      # makes what is missing a failure.
+      - name: A game on a registry's engine
+        if: ${{ !cancelled() }}
+        env:
+          SHUYI_REGISTRY_TESTS: ${{ runner.temp }}/packages/package
+        run: |
+          cargo fetch --locked
+          cargo test -p shuyi-cli --locked --test it -- --nocapture registry::
 
   # The examples built for the web, as Pages publishes them (pages.yml);
   # natively, `test` builds and plays them.

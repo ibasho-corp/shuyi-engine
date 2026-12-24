@@ -30,6 +30,7 @@ use super::stages::{
 };
 use super::{Answers, Move, Part, TARGETS, Template, asked, folder_of, ron_merge};
 use crate::catalog::{self, Catalog, Concerns};
+use crate::project::CreatedEngine;
 
 /// The flow's list of stages, which `shuyi new` writes from the parts'
 /// stages.
@@ -71,6 +72,12 @@ pub struct Fill {
     /// `{{private_url}}`: the game's private repository (ADR-0111), if it
     /// has one; a file that names it fails without.
     pub private_url: Option<String>,
+    /// The engine the game is made on, which its `created_with` keeps with
+    /// the name and the id; none keeps none.
+    pub made_on: Option<CreatedEngine>,
+    /// The name of the folder its saves are kept in, when it isn't the id,
+    /// for `created_with`.
+    pub storage: Option<String>,
 }
 
 /// What a template makes for a set of answers: the new game's files and
@@ -902,7 +909,7 @@ pub fn compose(
         let bytes = merged(&path, writers)?;
         files.insert(PathBuf::from(path), bytes);
     }
-    keep_created_with(&mut files, template, &answers)?;
+    keep_created_with(&mut files, template, &answers, with)?;
     let examples = answers
         .0
         .get(EXAMPLES)
@@ -1005,33 +1012,36 @@ fn keep_created_with(
     files: &mut BTreeMap<PathBuf, Vec<u8>>,
     template: &Template,
     answers: &Answers,
+    with: &Fill,
 ) -> Result<(), ComposeError> {
     let Some(bytes) = files.get(Path::new(crate::project::FILE)) else {
         return Ok(());
     };
     let text = String::from_utf8_lossy(bytes).into_owned();
-    let merged =
-        ron_merge::merge(&text, &created_with(template, answers)).map_err(|(at, message)| {
-            ComposeError::Merge {
-                path: crate::project::FILE.to_owned(),
-                parts: vec![COMPOSER.to_owned()],
-                at,
-                message,
-            }
-        })?;
+    let merged = ron_merge::merge(&text, &created_with(template, answers, with)).map_err(
+        |(at, message)| ComposeError::Merge {
+            path: crate::project::FILE.to_owned(),
+            parts: vec![COMPOSER.to_owned()],
+            at,
+            message,
+        },
+    )?;
     files.insert(PathBuf::from(crate::project::FILE), merged.into_bytes());
     Ok(())
 }
 
 /// The part of `shuyi.ron` that keeps how `template` made a game for
-/// `answers` (every one, the defaults among them), as RON to merge into
-/// it: `created_with: (template, version, answers)` (ADR-0013 §2).
-pub fn created_with(template: &Template, answers: &Answers) -> String {
+/// `answers` (every one, the defaults among them) filled `with`, as RON to
+/// merge into it: `created_with: (template, version, engine, name, id,
+/// storage, answers)` (ADR-0013 §2, ADR-0261), what makes the same files
+/// again.
+pub fn created_with(template: &Template, answers: &Answers, with: &Fill) -> String {
     let string = |text: &str| ron::to_string(text).unwrap_or_default();
     let mut out = String::from(
-        "(\n    // How `shuyi new` made this game: its template, at its version, and\n    \
-         // every answer, the defaults among them. `shuyi new` printed the\n    \
-         // command that makes it again.\n    created_with: (\n",
+        "(\n    // How `shuyi new` made this game: its template, at its version, the\n    \
+         // engine and the names it was filled with, and every answer, the\n    \
+         // defaults among them. `shuyi new` printed the command that makes it\n    \
+         // again.\n    created_with: (\n",
     );
     // Writing to a `String` can't fail.
     let _ = writeln!(out, "        template: {},", string(&template.id));
@@ -1040,6 +1050,25 @@ pub fn created_with(template: &Template, answers: &Answers) -> String {
         "        version: {},",
         string(&template.version.to_string())
     );
+    if let Some(engine) = &with.made_on {
+        let engine = match engine {
+            CreatedEngine::Release { version, commit } => format!(
+                "release(version: {}, commit: {})",
+                string(version),
+                string(commit)
+            ),
+            CreatedEngine::Rev(rev) => format!("rev({})", string(rev)),
+            CreatedEngine::Main { commit: Some(at) } => format!("main(commit: {})", string(at)),
+            CreatedEngine::Main { commit: None } => "main()".to_owned(),
+            CreatedEngine::Path => "path".to_owned(),
+        };
+        let _ = writeln!(out, "        engine: {engine},");
+    }
+    let _ = writeln!(out, "        name: {},", string(&with.name));
+    let _ = writeln!(out, "        id: {},", string(&with.id));
+    if let Some(storage) = &with.storage {
+        let _ = writeln!(out, "        storage: {},", string(storage));
+    }
     out.push_str("        answers: {\n");
     for (question, picked) in &answers.0 {
         let picked: Vec<String> = picked.iter().map(|a| string(a)).collect();

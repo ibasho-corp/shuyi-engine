@@ -41,7 +41,7 @@ pub const KINDS: [(&str, &str); 5] = [
 /// `new`'s options taking a value, whose value is never one of [`Flags`]'.
 /// The wizard's flags of the catalog's concerns take one too
 /// ([`super::wizard::concern_flag`]).
-pub(crate) const TAKES_A_VALUE: [&str; 10] = [
+pub(crate) const TAKES_A_VALUE: [&str; 11] = [
     "--template",
     "--answers",
     "--set",
@@ -49,6 +49,7 @@ pub(crate) const TAKES_A_VALUE: [&str; 10] = [
     "--id",
     "--storage",
     "--targets",
+    "--engine-release",
     "--engine-rev",
     "--engine-path",
     "--private-url",

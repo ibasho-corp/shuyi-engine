@@ -143,18 +143,26 @@ with nothing asked, also its answer's `command`: `shuyi new <dir>
 the id, each concern's answers by
 its flag (none as `--set <id>=`), `--targets`, `--examples` or
 `--no-examples`, `--set` for the template's other questions, the engine
-(`--engine-rev`, `--engine-path`) and `--private-url`. Each word is
+(`--engine-main`, `--engine-release`, `--engine-rev`, `--engine-path`; none
+for the engine that `shuyi` was built as) and `--private-url`. Each word is
 quoted so PowerShell and a POSIX shell read it the same; a word no quote
 keeps in both is quoted for a POSIX shell, and a limit says so.
 
 The game's `shuyi.ron` keeps how it was made, under `created_with`: the
-template, its version and every answer, the defaults among them. No
-tool reads it.
+template, its version, the engine, the name, the id and the saves' folder
+(when it isn't the id) the files were filled with, and every answer, the
+defaults among them. A game made before the engine and the names were kept
+has none of them, and loads. No tool reads it.
 
 ```ron
 created_with: (
     template: "shuyi-default",
     version: "1.0.0",
+    // Or `rev("…")`, `main(commit: "…")`, `main()` when the `shuyi` that
+    // made it didn't know its commit, or `path`.
+    engine: release(version: "0.1.0", commit: "…"),
+    name: "Moon Garden",
+    id: "com.example.moon-garden",
     answers: {
         "examples": ["yes"],
         "perspective": ["top-down-grid"],
@@ -321,9 +329,9 @@ other `{{`:
 | `{{name}}` | The game's name, as given (`Moon Garden`) |
 | `{{crate_name}}` | Its crate's name (`moon-garden`) |
 | `{{id}}` | Its reverse-DNS id, `--id` (`com.example.<crate name>` without), as `shuyi.ron`'s `app` and `app_info.rs` hold it |
-| `"{{engine.<crate>}}"` | With its quotes: the dependency on that engine crate (`shuyi`, `core`, `assets`, `ui`, `platform`, `app`, `cli`), a TOML inline table: the engine's repository at `main` or a commit, or a checkout |
-| `{{engine_ref}}` | The engine's commit the game builds with, as a workflow's `uses: ibasho-corp/shuyi-engine/…@` names it: the 40-digit `--engine-rev`, else `main` |
-| `{{engine.docs}}` | A Markdown list of the engine's docs for the game's agent, never its own `AGENTS.md` or `tickets/`, which are for working on the engine (3791). At `main`: the site's `llms.txt` and `llms-full.txt`. At a commit: the book's Markdown and the guides at that commit. In a checkout: the same two, as paths |
+| `"{{engine.<crate>}}"` | With its quotes: the dependency on that engine crate (`shuyi`, `core`, `assets`, `ui`, `platform`, `app`, `cli`), a TOML inline table, or a release's version as a string: a release on crates.io, the engine's repository at `main` or a commit, or a checkout |
+| `{{engine_ref}}` | The engine's commit the game builds with, as a workflow's `uses: ibasho-corp/shuyi-engine/…@` names it: a release's tag's, the 40-digit `--engine-rev`, else `main` |
+| `{{engine.docs}}` | A Markdown list of the engine's docs for the game's agent, never its own `AGENTS.md` or `tickets/`, which are for working on the engine (3791). On a release: the site's `v<x.y>/llms-full.txt`, and the book's Markdown and the guides at its tag. At `main`: the site's `llms.txt` and `llms-full.txt`. At a commit: the book's Markdown and the guides at that commit. In a checkout: the same two, as paths |
 | `{{private_url}}` | The game's private repository, `--private-url` (`https://github.com/<owner>/<repo>.git`). Only a game with private files has one: `new` needs the flag when `private-files` is `yes` and refuses it otherwise, and a file that holds the placeholder fails without it |
 | `{{answer.<question>}}` | That question's answers, joined by `,` |
 

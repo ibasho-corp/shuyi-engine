@@ -146,8 +146,8 @@ shuyi new <dir> [flags]
 
 A new game in `dir` from the engine's template
 ([`templates.md`](templates.md)), its parts picked by the answers. It
-keeps the template, its version and every answer in the game's
-`shuyi.ron` under `created_with`.
+keeps the template, its version, the engine, the names and every answer in
+the game's `shuyi.ron` under `created_with`.
 
 Flags:
 
@@ -161,8 +161,12 @@ Flags:
 - `--name`: the game's name.
 - `--id`: the game's reverse-DNS id.
 - `--storage`: the name of the folder its saves are kept in.
-- `--engine-rev <commit>` or `--engine-path <dir>`: the engine the game
-  depends on, at that commit or that checkout (`main` without either).
+- `--engine-main`, `--engine-rev <commit>`, `--engine-path <dir>` or
+  `--engine-release <version>@<its tag's commit>`: the engine the game
+  depends on. Without one it is the engine the `shuyi` that makes the game
+  was built as: a release's `shuyi` names its version on crates.io, any
+  other follows `main`
+  ([ADR-0261](adr/0261-a-game-on-the-engine-from-crates-io.md)).
 - `--private-url https://github.com/<owner>/<repo>.git`: for a game with
   private files (`--set private-files=yes`,
   [ADR-0111](adr/0111-a-games-private-files-a-second-repository-laid-over-its-files-whenever-checked-out.md)).
@@ -298,7 +302,9 @@ Flags: none.
 Answers: each answer, who gives it (`default` or a module's crate), its
 status (`ready`, `building`, `planned` or `parked`) and its tickets; every module the engine builds, with its feature
 of `shuyi` and its metadata (what it answers, serves and sits beside);
-and the modules the game has on, from its `Cargo.toml`.
+and the modules the game has on, from its `Cargo.toml`. `engine` is the
+folder read: the engine's checkout, or, for an engine from crates.io, the
+copy of the catalog in the `shuyi` package cargo resolved for the game.
 
 Refuses: nothing.
 
@@ -2698,7 +2704,7 @@ which `add` copies), CI with the gates (`fmt`, `clippy`, the tests, `check`, `ch
 `check-keys` and `lint`), and the `cargo shuyi` alias. The grid game also
 has `.github/workflows/playtest.yml`, which calls the engine's playtest
 workflow ([The playtest in CI](#the-playtest-in-ci)) at the engine's
-commit it builds with: a 40-digit `--engine-rev`, else `main`. Its
+commit it builds with: a release's, a 40-digit `--engine-rev`, else `main`. Its
 playtest plan is its bot run, with no checks, until it writes a
 `playtest.ron` (the `shuyi-balance-bots` skill).
 Each also has `.github/workflows/release.yml` and `export.yml`
@@ -2735,8 +2741,8 @@ module on: the template's own parts need none. It installs
 `shuyi::enabled_modules` once, in its `BasicGame::modules`, so `add`
 needs no change to the game's code. The grid stage's rules crate depends
 on `shuyi-core` and `shuyi-assets` alone, which keeps it pure. The game
-depends on the engine's repository at `main`, at `--engine-rev
-<commit>`, or on the checkout at `--engine-path <dir>`. CI makes a game
+depends on the release its `shuyi` is, on the engine's repository at `main`
+or at `--engine-rev <commit>`, or on the checkout at `--engine-path <dir>`. CI makes a game
 with each short name on every pull request and runs its gates.
 
 The lines a game's author owns are counted by `cargo xtask

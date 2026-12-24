@@ -10,6 +10,10 @@ repository.workspace = true
 documentation = "https://docs.rs/shuyi"
 keywords = ["game", "engine", "2d", "gamedev", "deterministic"]
 categories = ["game-engines", "game-development"]
+# `.package/` holds the module catalog, copied from outside this folder: a
+# game on crates.io's engine has no checkout to read it from (ADR-0261). Git
+# ignores it, so only an `include` packages it. The tests stay out.
+include = ["/.package/**", "/src/**", "/LICENSE-*"]
 # The crates.io page of the crate a game depends on is the engine's
 # README, whose install section recommends the engine's sidecar install
 # (ADR-0248).

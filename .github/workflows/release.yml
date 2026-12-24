@@ -187,8 +187,11 @@ jobs:
           echo "Packaged and compiled, not uploaded: every engine crate." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: cli-package-files
-          path: crates/cli/.package/
+          name: package-files
+          # Under `crates/`, the folder the two have in common.
+          path: |
+            crates/cli/.package/
+            crates/shuyi/.package/
           include-hidden-files: true
           if-no-files-found: error
 
@@ -204,6 +207,8 @@ jobs:
       tag: ${{ needs.plan.outputs.rehearsal == 'false' && needs.plan.outputs.tag || '' }}
       # It checks the tag out again: a tag moved since fails there.
       sha: ${{ needs.plan.outputs.sha }}
+      # A rehearsal builds the form a tag gets.
+      released: true
 
   hello:
     name: hello (${{ matrix.target }})
@@ -377,12 +382,12 @@ jobs:
         with:
           persist-credentials: false
       - run: bash scripts/install-rust.sh
-      # What `package` compiled shuyi-cli with. `cargo publish` packages the
-      # rest from the same commit.
+      # The copies `package` packaged shuyi-cli and shuyi with. `cargo
+      # publish` packages the rest from the same commit.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: cli-package-files
-          path: crates/cli/.package
+          name: package-files
+          path: crates
       - name: The checkout is the commit's
         run: git diff --exit-code HEAD
       # The last step before the upload, which compiles nothing: no build
@@ -461,6 +466,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       VERSION: ${{ needs.plan.outputs.version }}
+      SHA: ${{ needs.plan.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -499,3 +505,24 @@ jobs:
         run: |
           cargo binstall --dry-run --no-confirm --disable-strategies compile \
             --manifest-path crates/cli/Cargo.toml shuyi-cli
+      # The `shuyi` compiled from crates.io makes a game on this release,
+      # which builds from crates.io alone, away from the checkout.
+      - name: Set up Linux
+        if: runner.os == 'Linux'
+        run: bash scripts/setup-linux.sh
+      - name: A game on crates.io's engine builds, and turns a module on
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          cargo install --locked shuyi-cli --version "$VERSION" --root "$RUNNER_TEMP/from-crates-io"
+          cd "$RUNNER_TEMP"
+          bash "$GITHUB_WORKSPACE/scripts/check-new-game.sh" \
+            "$RUNNER_TEMP/from-crates-io/bin/shuyi" probe "$VERSION" "$SHA"
+          cd probe
+          cargo shuyi check
+          cargo shuyi modules | tee modules.txt
+          grep -q '^shuyi-net (off)' modules.txt
+          cargo shuyi add net
+          test -f .claude/skills/shuyi-net/SKILL.md
+          cargo shuyi modules | tee modules.txt
+          grep -q '^shuyi-net (on)' modules.txt

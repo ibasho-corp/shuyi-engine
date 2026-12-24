@@ -44,7 +44,7 @@ a75efbaa67fe12de rust-toolchain.toml
 80f5f765cdace3d9 scripts/git-hooks/post-checkout
 6c5f640413b994ee scripts/install-rust.sh
 cb07d49f2a162f85 scripts/setup-linux.sh
-3e6ef653d960af9c shuyi.ron
+639f9fe34a8e5199 shuyi.ron
 6230645ae14c5c5c work/README.md
 
 [grid] base, stage-top-down-grid
@@ -100,7 +100,7 @@ a75efbaa67fe12de rust-toolchain.toml
 80f5f765cdace3d9 scripts/git-hooks/post-checkout
 6c5f640413b994ee scripts/install-rust.sh
 cb07d49f2a162f85 scripts/setup-linux.sh
-9b8d50fda130b6aa shuyi.ron
+2e6002de5a940b79 shuyi.ron
 6230645ae14c5c5c work/README.md
 
 [blank+private] base, private-files
@@ -146,5 +146,5 @@ a75efbaa67fe12de rust-toolchain.toml
 80f5f765cdace3d9 scripts/git-hooks/post-checkout
 6c5f640413b994ee scripts/install-rust.sh
 cb07d49f2a162f85 scripts/setup-linux.sh
-0682948a464dbbc9 shuyi.ron
+2daf6ed6e4d162be shuyi.ron
 6230645ae14c5c5c work/README.md

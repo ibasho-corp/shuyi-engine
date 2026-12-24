@@ -2,8 +2,8 @@
 # Runs the `shuyi` that `cargo package --target-dir <folder>` compiled from
 # shuyi-cli's own package, in a temporary folder with no checkout around it:
 # `new`, `docs` and `modules` answer from what the package holds (ticket
-# 4247, ADR-0258). First, that the package holds the files most easily
-# lost.
+# 4247, ADR-0258), and `new` makes a game on the release the package is
+# (ADR-0261). First, that the packages hold the files most easily lost.
 #
 #   bash scripts/check-packaged-shuyi.sh <the folder given to --target-dir>
 set -euo pipefail
@@ -28,6 +28,22 @@ for file in \
   fi
 done
 
+# The front door's copy of the module catalog, which `modules` and `add`
+# read on a crates.io engine.
+front=$(tar -tzf "$(ls "$packages"/shuyi-[0-9]*.crate)")
+for file in docs/modules.ron crates/net/package.toml crates/net/README.md \
+  skills/shuyi-net/SKILL.md; do
+  if ! grep -qE "^shuyi-[^/]*/\.package/$file\$" <<< "$front"; then
+    echo "::error::shuyi's package holds no .package/$file"
+    exit 1
+  fi
+done
+
+version=$(basename "$crate" .crate)
+version=${version#shuyi-cli-}
+commit=$(tar -xzOf "$crate" "shuyi-cli-$version/.cargo_vcs_info.json" \
+  | sed -n 's/.*"sha1": *"\([0-9a-f]*\)".*/\1/p')
+
 shuyi=$(find "$1" -type f \( -name shuyi -o -name shuyi.exe \) -path '*debug*' | head -n 1)
 if [ -z "$shuyi" ]; then
   echo "::error::no shuyi was compiled under $1"
@@ -42,8 +58,8 @@ shuyi="$away/$(basename "$shuyi")"
 cd "$away"
 
 # The template, the skill pack and the catalog, all embedded: this game's
-# engine is a git address, which `new` doesn't read.
-"$shuyi" new probe --template grid --no-input
+# engine is a version, which `new` doesn't read.
+bash "$checkout/scripts/check-new-game.sh" "$shuyi" probe "$version" "$commit"
 for file in Cargo.toml .cargo/config.toml .github/workflows .devcontainer/devcontainer.json \
   scripts/setup-linux.sh .claude/skills/shuyi-input/SKILL.md; do
   if [ ! -e "probe/$file" ]; then

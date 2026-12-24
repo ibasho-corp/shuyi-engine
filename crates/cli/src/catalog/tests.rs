@@ -284,6 +284,46 @@ fn a_shuyi_crate_not_named_by_path_is_where_cargo_resolved_it() {
     fs::remove_dir_all(&empty).unwrap();
 }
 
+/// A `shuyi` crate alone in its folder is read from the copy its package
+/// holds; in a checkout that copy may be stale, and is never read.
+#[test]
+fn the_engine_of_a_game_on_a_package_is_the_copy_in_it() {
+    let dir = folder("packaged");
+    let front = |at: &str| {
+        [
+            (format!("{at}/Cargo.toml"), "[package]\nname = \"shuyi\"\n"),
+            (format!("{at}/.package/docs/modules.ron"), "(concerns: [])"),
+            (
+                format!("{at}/.package/crates/alpha/package.toml"),
+                "[package]\nname = \"shuyi-alpha\"\n\n[package.metadata.shuyi]\n\
+                 answers = []\nserves = []\n",
+            ),
+            (
+                format!("{at}/.package/skills/shuyi-alpha/SKILL.md"),
+                "---\nname: shuyi-alpha\n---\n",
+            ),
+        ]
+    };
+    for at in ["registry/shuyi-0.1.0", "engine/crates/shuyi"] {
+        for (path, text) in &front(at) {
+            write(&dir, &[(path.as_str(), *text)]);
+        }
+    }
+    let on = |at: &str| {
+        let game = format!("[dependencies]\nshuyi = {{ path = \"../{at}\" }}\n");
+        write(&dir, &[("game/Cargo.toml", game.as_str())]);
+        engine_root(&dir.join("game")).unwrap()
+    };
+    let packaged = on("registry/shuyi-0.1.0");
+    assert!(packaged.ends_with(PACKAGED), "{}", packaged.display());
+    let catalog = Catalog::read(&packaged).unwrap();
+    let alpha = catalog.module("alpha").unwrap();
+    let skill = skill_of(&alpha.dir, &alpha.name).unwrap();
+    assert!(skill.join("SKILL.md").is_file());
+    assert!(on("engine/crates/shuyi").ends_with("engine"));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
 #[test]
 fn the_engine_of_a_game_on_a_checkout_is_the_folder_above_the_shuyi_crate() {
     let dir = folder("engine");
