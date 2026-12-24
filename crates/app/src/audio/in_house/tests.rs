@@ -595,26 +595,30 @@ fn a_looped_effect_comes_round_on_the_exact_frame() {
     assert_eq!(left(&mut side, 2), [0, 0]);
 }
 
-/// An Ogg effect comes out as its decode, which is the same on every system: CI's
-/// `decoder:` cells hold it to a decoder apart from ours, on Linux alone.
+/// An Ogg effect comes out as its decode, which on every system is within two steps of
+/// what a decoder apart from ours makes (`decoded_peak` in the gates' budget). A decode
+/// isn't the same to the bit on each: its floats go through the system's own `sin` and
+/// `cos`. CI's `decoder:` cells hold every sample, on Linux alone; here every 97th is,
+/// left and right in turn, from a file that `cargo xtask sound-parity corpus --oracle`
+/// holds to that decoder.
 #[test]
-fn an_ogg_effect_comes_out_as_decoded_and_the_same_on_every_system() {
+fn an_ogg_effect_comes_out_as_decoded_near_another_decoders_on_every_system() {
     let bytes = include_bytes!("../../../../../tools/sound-parity/corpus/fmt_44k_s.ogg");
     let whole = decoded(bytes);
-    let sum = whole.iter().fold(0u64, |sum, sample| {
-        sum.wrapping_mul(31)
-            .wrapping_add(u64::from(sample.cast_unsigned()))
-    });
-    assert_eq!(
-        sum, 3_982_001_227_189_922_896,
-        "its decode changed, or differs here"
-    );
+    let oracle = include_bytes!("../../../../../tools/sound-parity/corpus/fmt_44k_s.ogg.every97");
+    let oracle = oracle.chunks(2).map(|b| i16::from_le_bytes([b[0], b[1]]));
+    assert_eq!(whole.len(), 114_660);
+    assert_eq!(oracle.len(), whole.len().div_ceil(97));
+    for (at, (ours, theirs)) in whole.iter().step_by(97).zip(oracle).enumerate() {
+        let apart = (i32::from(*ours) - i32::from(theirs)).abs();
+        assert!(apart <= 2, "sample {}: {ours}, not {theirs}", at * 97);
+    }
     let (mut backend, mut side) = backend_at(44_100);
     let clip = effect(&mut backend, bytes);
     backend.play(&clip, 1.0, false);
     let mut out = vec![0; whole.len()];
     side.fill(&mut out);
-    assert!(out == whole);
+    assert_eq!(out, whole);
 }
 
 /// A mono effect at half the output's rate: each frame, then halfway to the next, on

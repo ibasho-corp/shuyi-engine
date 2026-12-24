@@ -34,6 +34,9 @@ env:
   RUSTUP_MAX_RETRIES: 10
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -D warnings
+  # What a recorder builds beside its probe, its dependencies unoptimized: it waits for
+  # the build, not for what is built.
+  QUICK: --config profile.dev.package."*".opt-level=0
 
 jobs:
   # What needs no recording (ticket 4222): the gate's own tests, the sound core, the
@@ -138,13 +141,14 @@ jobs:
           sudo apt-get -o Acquire::Retries=20 update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
           sudo apt-get -o Acquire::Retries=20 install -y --no-install-recommends pulseaudio pulseaudio-utils libasound2-plugins libpulse0
       # Side by side, as each waits on one core at a time (ticket 4222): the corpus by the
-      # light build of xtask, which judges the timings again too (ADR-0236).
+      # light build of xtask (ADR-0236), which judges the recordings here too, from its
+      # own path. Its dependencies aren't optimized: they build in half the time.
       - name: The corpus and the probe
         run: |
           mkdir -p target/sound-parity-bin
           start=$SECONDS
           bash tools/sound-parity/side-by-side.sh \
-            "cargo xtask-process sound-parity corpus --out target/sound-parity" \
+            "cargo run -q --bin xtask --no-default-features --target-dir target/process $QUICK -- sound-parity corpus --out target/sound-parity" \
             "cargo build -p shuyi-app --bin sound_probe --features sound-probe --release --locked"
           echo "NATIVE_BUILD=$((SECONDS - start))" >> "$GITHUB_ENV"
           cp target/release/sound_probe target/sound-parity-bin/probe
@@ -164,7 +168,7 @@ jobs:
       # once more, the first kept, and the judge's summary says so (ticket 4222).
       - name: Record a failed scenario again
         run: |
-          cargo xtask-process sound-parity recordings linux-in-house --dir target/sound-parity || {
+          target/process/debug/xtask sound-parity recordings linux-in-house --dir target/sound-parity || {
             python3 tools/sound-parity/capture.py native --dir target/sound-parity \
               --probe target/sound-parity-bin/probe --again
           }
@@ -172,7 +176,7 @@ jobs:
         run: |
           dir=target/sound-parity
           for attempt in 1 2; do
-            out=$(cargo xtask-process sound-parity perf linux-in-house --dir "$dir" 2>&1) && break
+            out=$(target/process/debug/xtask sound-parity perf linux-in-house --dir "$dir" 2>&1) && break
             echo "$out"
             # A failed cell stands: measuring again would put a new verdict in its place.
             echo "$out" | grep -q ': failed:' && break
@@ -217,7 +221,7 @@ jobs:
           bash scripts/install-rust.sh target add wasm32-unknown-unknown
           start=$SECONDS
           bash tools/sound-parity/side-by-side.sh \
-            "cargo xtask-process sound-parity corpus --out target/sound-parity --oracle" \
+            "cargo run -q --bin xtask --no-default-features --target-dir target/process $QUICK -- sound-parity corpus --out target/sound-parity --oracle" \
             "cargo build -p shuyi-app --bin sound_probe --features sound-probe --target wasm32-unknown-unknown --release --locked" \
             "bash tools/web-check/install-browser.sh $RUNNER_TEMP/capture/bin/python"
           echo "WEB_BUILD=$((SECONDS - start))" >> "$GITHUB_ENV"
@@ -234,7 +238,7 @@ jobs:
       # once more, the first kept, and the judge's summary says so (ticket 4222).
       - name: Record a failed scenario again
         run: |
-          cargo xtask-process sound-parity recordings browser-in-house --dir target/sound-parity || {
+          target/process/debug/xtask sound-parity recordings browser-in-house --dir target/sound-parity || {
             "$RUNNER_TEMP/capture/bin/python" tools/sound-parity/capture.py browser --dir target/sound-parity \
               --page target/sound-parity-page --again
           }
@@ -242,7 +246,7 @@ jobs:
         run: |
           dir=target/sound-parity
           for attempt in 1 2; do
-            out=$(cargo xtask-process sound-parity perf browser-in-house --dir "$dir" 2>&1) && break
+            out=$(target/process/debug/xtask sound-parity perf browser-in-house --dir "$dir" 2>&1) && break
             echo "$out"
             # A failed cell stands: measuring again would put a new verdict in its place.
             echo "$out" | grep -q ': failed:' && break
@@ -311,11 +315,12 @@ jobs:
         shell: pwsh
         run: tools/sound-parity/install-endpoint.ps1
       # Side by side, as each waits on one core at a time (ticket 4222): the corpus by the
-      # light build of xtask, which judges the timings again too (ADR-0236).
+      # light build of xtask (ADR-0236), which judges the recordings here too, from its
+      # own path. Its dependencies aren't optimized: they build in half the time.
       - name: The corpus and the probe
         run: |
           bash tools/sound-parity/side-by-side.sh \
-            "cargo xtask-process sound-parity corpus --out target/sound-parity" \
+            "cargo run -q --bin xtask --no-default-features --target-dir target/process $QUICK -- sound-parity corpus --out target/sound-parity" \
             "cargo build -p shuyi-app --bin sound_probe --features sound-probe --release --locked"
           cp target/release/sound_probe.exe target/sound-parity/probe.exe
       - name: Record the backend
@@ -327,7 +332,7 @@ jobs:
       # once more, the first kept, and the judge's summary says so (ticket 4222).
       - name: Record a failed scenario again
         run: |
-          cargo xtask-process sound-parity recordings windows-in-house --dir target/sound-parity || {
+          target/process/debug/xtask sound-parity recordings windows-in-house --dir target/sound-parity || {
             python tools/sound-parity/capture.py windows --dir target/sound-parity \
               --probe target/sound-parity/probe.exe --again
           }
@@ -352,7 +357,7 @@ jobs:
         run: |
           dir=target/sound-parity
           for attempt in 1 2; do
-            out=$(cargo xtask-process sound-parity perf windows-in-house --dir "$dir" 2>&1) && break
+            out=$(target/process/debug/xtask sound-parity perf windows-in-house --dir "$dir" 2>&1) && break
             echo "$out"
             # A failed cell stands: measuring again would put a new verdict in its place.
             echo "$out" | grep -q ': failed:' && break
@@ -405,15 +410,16 @@ jobs:
           bash tools/sound-parity/install-loopback.sh target/sound-parity/mac-record
           target/sound-parity/mac-record use "Shuyi Loopback"
       # Side by side, as each waits on one core at a time (ticket 4222): the corpus by the
-      # light build of xtask, which judges the timings again too (ADR-0236).
+      # light build of xtask (ADR-0236), which judges the recordings here too, from its
+      # own path. Its dependencies aren't optimized: they build in half the time.
       # The backend's own tests, on the null output, run in no other job of a pull request
       # on macOS, which starts one macOS runner at most (ADR-0239).
       - name: The corpus, the probe and the backend with the null output
         run: |
           bash tools/sound-parity/side-by-side.sh \
-            "cargo xtask-process sound-parity corpus --out target/sound-parity" \
+            "cargo run -q --bin xtask --no-default-features --target-dir target/process $QUICK -- sound-parity corpus --out target/sound-parity" \
             "cargo build -p shuyi-app --bin sound_probe --features sound-probe --release --locked" \
-            "cargo test -p shuyi-app --locked in_house" \
+            "cargo test -p shuyi-app $QUICK --locked in_house" \
             "python3 tools/sound-parity/capture_test.py"
           cp target/release/sound_probe target/sound-parity/probe
       # Every step that records the loopback keeps what the job spent on lost frames in
@@ -431,7 +437,7 @@ jobs:
       # once more, the first kept, and the judge's summary says so (ticket 4222).
       - name: Record a failed scenario again
         run: |
-          cargo xtask-process sound-parity recordings macos-in-house --dir target/sound-parity || {
+          target/process/debug/xtask sound-parity recordings macos-in-house --dir target/sound-parity || {
             python3 tools/sound-parity/capture.py macos --dir target/sound-parity \
               --recorder target/sound-parity/mac-record --probe target/sound-parity/probe --again
           }
@@ -439,7 +445,7 @@ jobs:
         run: |
           dir=target/sound-parity
           for attempt in 1 2; do
-            out=$(cargo xtask-process sound-parity perf macos-in-house --dir "$dir" 2>&1) && break
+            out=$(target/process/debug/xtask sound-parity perf macos-in-house --dir "$dir" 2>&1) && break
             echo "$out"
             # A failed cell stands: measuring again would put a new verdict in its place.
             echo "$out" | grep -q ': failed:' && break

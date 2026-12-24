@@ -3,9 +3,10 @@
 On a pull request or a push that can change the sound (the header of
 `.github/workflows/changes.yml` has the rules; a shared file such as `ci.yml`
 or `Cargo.lock` counts only by what changed in it), the `sound-parity` job
-records what the backend really emits, natively and in Chromium, and holds it to expected
-signals and to its speed budget. It needs PulseAudio on Linux and takes minutes,
-so it isn't one of these gates. Its own tests are `cargo test -p xtask
+checks the mixer, the decoders and the backend with no device, records what needs
+one, natively and in Chromium, and holds it to expected signals and to its speed budget
+(ADR-0260). It needs PulseAudio on Linux and takes up to ten minutes, so it isn't one of
+these gates. Its own tests are `cargo test -p xtask
 sound_parity`. Running it by hand, and what its cells mean:
 [`tools/sound-parity/README.md`](../../../../tools/sound-parity/README.md).
 
@@ -15,6 +16,7 @@ adapters on the targets they serve:
 ```bash
 cargo test -p shuyi-sound --all-features --locked
 cargo xtask sound-parity mixer
+cargo test -p shuyi-app --locked in_house
 cargo build -p shuyi-sound --target thumbv7em-none-eabihf --locked
 cargo build -p shuyi-sound --all-features --target wasm32-unknown-unknown --locked
 ```

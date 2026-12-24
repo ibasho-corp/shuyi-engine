@@ -9,6 +9,16 @@ the sound (`sound` in `.github/workflows/changes.yml`, whose header has the rule
 the sound's own files start it, a file most pull requests share only by a line that
 names sound, and `Cargo.lock` only by a package the sound depends on (ticket 3908).
 
+**What is checked where** (ticket 4222,
+[ADR-0260](../../docs/adr/0260-the-sound-gate-records-only-what-needs-a-device.md), whose
+table has every cell). What gives the same answer every time needs no device: the
+decoders and the mixer, bit for bit, and the backend and the player on the null output
+(`cargo test -p shuyi-app in_house`, on Linux, Windows and macOS). A device is recorded
+for what needs one: silence, the onset, the path that changes no sample (`wav_44k`), the
+player's music clock (`crossfade`), latency, underruns, CPU, memory, and a device lost or
+moved. The browser runs none of those tests, so it records every scenario. All of it takes
+under ten minutes.
+
 They were built to take the engine off quad-snd, and recorded it beside the in-house
 sound until ticket 3079 removed it
 ([ADR-0252](../../docs/adr/0252-quad-snd-is-removed.md)):
@@ -20,6 +30,7 @@ hence "parity" in the names, and `-in-house` in the platforms'.
 | `corpus.ron`, `corpus/` | The hashes that pin the test signals, how the Ogg files were made, and those files |
 | `budget.ron` | The fixed tolerances, the performance limits and each platform's evidence contract, with how each number was measured |
 | `capture.py` | Records the real output and the timings |
+| `side-by-side.sh` | Runs a recorder's builds at once, each one's output printed whole |
 | `wasapi.py` | Windows' recorder: WASAPI loopback, through the documented COM interfaces |
 | `install-endpoint.ps1` | CI's real render endpoint on a Windows runner, which has none: Scream, pinned by its hash, in its IVSHMEM mode |
 | `loopback/`, `install-loopback.sh` | Shuyi Loopback, CI's device on a macOS runner whose input is what its output played: an Audio Server plug-in of our own, built and installed in the job ([ADR-0179](../../docs/adr/0179-macos-sound-evidence-a-loopback-device-of-our-own-on-the-runner.md)) |
@@ -41,14 +52,19 @@ sink.
 
 ```bash
 cargo xtask sound-parity corpus --out target/sound-parity --oracle
+cargo xtask sound-parity cells --dir target/sound-parity --revision "$(git rev-parse HEAD)"
+```
+
+`cells` writes `cells.json`, the decoders' and the mixer's cells, which `gate` reads: it
+alone needs the engine, with `decoders` and `mixer`. The others run in the light build too
+(`cargo xtask-process`), as CI's recorders run them.
+
+```bash
+cargo build -p shuyi-app --bin sound_probe --features sound-probe --release --locked
 ```
 
 ```bash
-cargo build -p shuyi-app --example sound_probe --features sound-probe --release --locked
-```
-
-```bash
-python3 tools/sound-parity/capture.py native --dir target/sound-parity --probe target/release/examples/sound_probe --revision "$(git rev-parse HEAD)"
+python3 tools/sound-parity/capture.py native --dir target/sound-parity --probe target/release/sound_probe --revision "$(git rev-parse HEAD)"
 ```
 
 It records the platform `linux-in-house` (ticket 3032), and with `--take-device` has the
@@ -85,20 +101,20 @@ cargo xtask sound-parity gate --dir target/sound-parity --revision "$(git rev-pa
 ```
 
 `shuyi-sound`'s adapters need neither capture: this holds them to the corpus and
-the oracle the first command wrote. The gate runs the same cells.
+the oracle the first command wrote, as `cells` does.
 
 ```bash
 cargo xtask sound-parity decoders --dir target/sound-parity
 ```
 
 The mixer needs neither capture nor oracle: this holds it to expected samples
-worked out from the corpus's numbers. The gate runs the same cells.
+worked out from the corpus's numbers, as `cells` does.
 
 ```bash
 cargo xtask sound-parity mixer
 ```
 
-The browser half builds the same example for `wasm32-unknown-unknown`, puts it
+The browser half builds the same program for `wasm32-unknown-unknown`, puts it
 beside the loader as CI's job does, and runs `capture.py browser --page <its
 folder>`. The gate writes `target/sound-parity/matrix.json` and exits non-zero
 unless every mandatory cell passed. On a machine with one platform's capture
@@ -106,9 +122,10 @@ it fails on the others': only CI, with all of them, can pass.
 
 In CI each platform has a recorder, a job of its own: `sound-parity-linux`,
 `sound-parity-browser`, `sound-parity-windows` and `sound-parity-macos` (below). The four
-start together, and `sound-parity`, which waits for them, makes the corpus with its oracle
-and judges what they recorded (ticket 4261). All five
-live in `.github/workflows/sound-parity.yml`, which `ci.yml` calls, so GitHub names
+start together, beside `sound-parity-core` and `sound-parity-windows-core`, which run what
+needs no recording. `sound-parity` waits for the recorders and for `sound-parity-core`,
+which hands it the judge built, `cells.json` and the oracle, and judges what was recorded
+(tickets 4261 and 4222). All of them live in `.github/workflows/sound-parity.yml`, which `ci.yml` calls, so GitHub names
 them `sound-parity / sound-parity`, `sound-parity / sound-parity-linux` and so on;
 `calibrate.yml` runs them N times on one commit
 (the `run-gates` skill). On a person's machine the Windows half refuses to record unless the default endpoint
@@ -169,6 +186,12 @@ many times), the feeder's (which track stalled, and by how many frames), or, whe
 neither count rose, neither's: the loopback, or what the mix was given. A failed
 scenario's message names the tracks that stalled in that run.
 
+**A scenario recorded twice** (ticket 4222). A recording from a device can fail by
+chance, so each recorder judges its own scenarios (`cargo xtask sound-parity recordings
+<platform>`), and `capture.py --again` records each that failed once more, in both runs.
+The first ones stay in the run's `first` folder, the matrix gets an `again:<scenario>`
+line, and the job's summary warns: a fault that comes and goes shows there.
+
 **Re-running a failed cell.** The gate judges what the four recorders recorded, and
 GitHub's "Re-run failed jobs" re-runs `sound-parity` alone, with the passed recorders
 and their artifacts
@@ -188,7 +211,7 @@ How long a play takes to reach the device's buffer, measured at no volume, so th
 it can be run anywhere with nothing heard. It runs in a folder set up as the probe says.
 
 ```bash
-cargo build -p shuyi-app --example sound_probe --features sound-probe --release
+cargo build -p shuyi-app --bin sound_probe --features sound-probe --release
 ```
 
 `capture.py encode` remakes the Ogg files and `corpus.ron`, by hand on Linux,
@@ -210,7 +233,7 @@ never in CI. A change to the corpus's numbers fails until then.
   `rate`, `voice`, `loop`, `clipping` and `marker`.
 - **Runs are compared with each other** (`repeat:<scenario>`), in levels over
   short windows away from where commands land.
-- **What a backend does wrong is no oracle.** `future_pause`,
+- **What a backend does wrong is no oracle.** In the browser, `future_pause`,
   `future_rate` and `future_region` hold what quad-snd couldn't do, as their
   own expected signals. `future_region`
   plays `intro_loop.ogg` from a cue with no region, so its own `LOOPSTART` and
@@ -272,18 +295,21 @@ without `std` and on wasm32.
 
 `capture.py` holds a monitor stream open for the whole session and starts nothing
 until frames flow: an idle sink takes blocks of about 2 seconds, and a stream
-arriving then stalls. It runs warm-ups, then at least nine interleaved pairs of the
-same workload, measuring file reads apart, then the process's
+arriving then stalls. It runs warm-ups, then nine timed runs (side `a`), each beside one
+of the reference workload (below), measuring the process's
 CPU over the same three seconds of playback, every thread's (the browser's whole
 process tree), the output latency against the recording, gaps in the recording
-while everything plays, and the peak memory, and last whole decodes. The pairs' sides,
-`a` and `b`, are the same backend, and a third side injects a slowdown.
+while everything plays, and the peak memory. Three slowed runs follow (side `burn`), then
+three processes of whole decodes and three of mixes. Nine runs say what the eighteen of
+before ticket 4222 did: over the 25 stored jobs of each platform, no nine of a job's runs
+had a median past its limit.
 
-The verdict on each metric is the median of the paired ratios and their
-interquartile range, each run set against the other side's run of its own `pair`: a
-run with no value of the metric, a timing whose marker went unheard, leaves its pair
-out of both sides (ticket 4227). Over the budget's `max_spread` it is `inconclusive`,
-which fails like anything else not passed; over `max_ratio` it is `failed`.
+`perf:underruns` fails on any gap or stall in a timed run. `slowdown:cpu_ms` proves the
+CPU's measure sees a doubling: the slowed runs' median must be at least 1.5 of the others'.
+The limits on speed are each platform's own (`own`, below). A build compared with itself,
+which this did until ticket 4222, holds nothing: one twice as slow is so on both sides.
+An `own` cell over its `max_spread` is `inconclusive`,
+which fails like anything else not passed; over its limit it is `failed`.
 Each recorder measures its own platform again while it is `inconclusive`, up to twice,
 before it uploads it, keeping every attempt's samples: a noisy machine says nothing either way. One rule holds for
 each file `--perf-only` writes again (`perf.jsonl`, `decoders.jsonl` and
@@ -294,13 +320,9 @@ So the gate judges the last attempt, the artifact holds every attempt before it,
 and a run stopped part way truncates nothing: its rows stay apart in the partial
 file, which the gate never reads. The gate measures nothing itself, so a cell still
 `inconclusive` there stands. A `failed` cell is never measured again, and a slowdown shows in the median
-however often it is. The injected slowdown doubles each phase, and `slowdown:<metric>`
-must read it above `max_ratio` and as at least 1.5: a measure that loses more of a
-doubling than that is too coarse to judge its limit (ticket 2068). The cell says too
+however often it is. The `slowdown:` cell says too
 how long the slowed runs' own work took against the others': under 1, the spin
-changed what the measure itself sees (ticket 4044). In the browser a
-read or a decode ends only at a frame, so the probe times 16 reads of each file and 8
-whole decodes, and a frame is a few percent of each. Raise a limit only with new
+changed what the measure itself sees (ticket 4044). Raise a limit only with new
 calibration runs that justify it, written in `budget.ron`, never to pass.
 
 A play's latency has two parts (ticket 3385,
@@ -338,19 +360,18 @@ name: the names Rust's threads were given (`sound-feed`, `sound-out`), CPAL's
 callback thread (`cpal_wasapi_out`), `main` for the probe's own, `unnamed` for the
 rest summed (the system's), and `unattributed` for the process's cycles
 none of the threads there at the window's end accounts for (those that ended inside
-it, and what ran between the two reads). After the pairs the log prints each side's median of each, with its
+it, and what ran between the two reads). After the runs the log prints the median of each, with its
 share of `cpu_ms`. Elsewhere `threads` says no thread was read, never a zero. The
 gate reads none of it: it says where a cost is, not whether it passes.
 
 `cargo xtask sound-parity budget --base <rev>` holds that on every pull request
 that changes code (CI's `checks` job with the PR's base, `gates --fast` with
-`origin/main`; ticket 3364). It needs the engine: the light xtask, `cargo
-xtask-process`, refuses it (ticket 3963). It reads `budget.ron` and the one where `HEAD` left `<rev>`, and names each
+`origin/main`; ticket 3364). It reads `budget.ron` and the one where `HEAD` left `<rev>`, and names each
 number the gate reads by its path (`own.windows-in-house.cpu_ms.max_ratio`). A
 number loosens when a ceiling goes up (every `max_ratio`, `max_spread`, `max_share`,
 `max_held_frames`, `device_loss_ms` and `device_move_ms`, and the correctness
 tolerances but `marker_correlation`), a floor goes down (`min_slowdown`,
-`marker_correlation`, a `slows: true`, a platform's mandatory cells), or it goes
+`marker_correlation`, a platform's mandatory cells), or it goes
 away (a limit, a `pulse_latency_ms` value). Each that loosens fails unless
 `version` rose and `raises` has an entry of its path, its old value as `from`, its
 new one as `to` (`None` for one gone), at least two `sightings` (two CI run ids, or
@@ -360,22 +381,21 @@ needs no entry, and a base with no `budget.ron` passes. A field added to the
 budget's types has to be given its direction in `sound_parity/budget.rs` before
 it compiles.
 
-Those pairs say how much a backend's speed moves, never how fast it is. Each
-platform also has limits of its own, `own` in the budget (ticket 3942), read
-from the same `perf.jsonl`, sides `a` and `b` pooled: `own:peak_kib` and
+Each platform has limits of its own, `own` in the budget (ticket 3942), read
+from `perf.jsonl`'s timed runs: `own:peak_kib` and
 `own:latency_ms` hold the median to `max` in the metric's own unit, and `own:cpu_ms`
 holds it to `max_ratio` of the **reference workload**'s. A runner's clock moves CPU
 (Windows counts its cycles), so a fixed number would move with the runner model: the
 reference is a fixed integer mix (`crates/app/examples/sound_probe/reference.rs`, the
 probe's `reference` mode) that no sound ticket changes, which `capture.py` runs once in
-each pair between its two sides, as side `reference`, so that a slower runner slows
-both. Each run over its pair's reference run is a ratio, and their median is
+each pair, after the timed run, as side `reference`, so that a slower runner slows both. Each run over its pair's reference run is a ratio, and their median is
 held. An `own` cell's interquartile range over its median past `max_spread` is
-`inconclusive` and measured again, as a pair's is. `xtask`'s tests pin the reference's
+`inconclusive` and measured again. `xtask`'s tests pin the reference's
 result, and the probe fails a run that doesn't make it: **changing the reference means
 calibrating `own` again in the same PR**. Each limit is one rule over a 20-run
 calibration on the pinned runner images: a quarter past the worst median, the spread
-twice the worst.
+twice the worst. `budget.ron` says beside them how often each fails a change that did
+nothing, from the stored runs, and ADR-0260 the rate of the whole gate.
 
 In the browser the memory is the browser's processes' summed resident size, which no
 system keeps a peak of: `capture.py` samples it every 20 ms from `playing` to `played`
@@ -504,10 +524,7 @@ flaky rerun` re-runs it once on a fresh runner, with no entry in `tools/flaky.ro
 (ticket 4234), as ADR-0239 allows a pull request one macOS runner, so not a second job
 in the run. To start a ledger over by hand, delete it.
 (A recorder cycle of 4,096 frames overloaded less, but lost frames it never
-said.) Its timings are wide, and one is too coarse there to hold: a play's file reads
-took 3 to 27 ms, and the injected slowdown read as little as 1.33 on them, under what
-the budget's rule would set. So `budget.ron` holds no file reads on macOS: the same
-code Linux and Windows hold.
+said.)
 A client late for its own cycle has that cycle played from
 the ring the system mixes clients into, a zero-time-stamp period (16,384 frames)
 before: an exact copy of what sounded then, which no corpus sound makes, since none
@@ -532,7 +549,7 @@ computation in each 10 ms (the runner's kernel grants 5), which needs no rights 
 ## The matrix
 
 `matrix.json` has one cell per platform and check, each `passed`, `failed`,
-`inconclusive` or `unsupported`, pinned to the revision, the corpus's and
+`inconclusive`, `unsupported` or `recorded twice`, pinned to the revision, the corpus's and
 scenarios' hashes and the budget's version. A mandatory cell not `passed` fails
 the gate. Evidence that is missing, silent, from another revision or from
 another corpus fails: it is never a skip.

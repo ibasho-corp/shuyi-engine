@@ -46,6 +46,7 @@ import sys
 import tempfile
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -1503,8 +1504,9 @@ def timings(base: Path, name: str) -> Iterator[TextIO]:
 
 def write_perf(player: Native | Metered | Browser, base: Path) -> None:
     """Warm up, then the timed runs, side `a`, each with one of the reference workload
-    beside it (ticket 3942), its side `reference`, so that both share the same moment of
-    the runner: before it and after it in turn, so that drift falls on neither. The
+    after it (ticket 3942), its side `reference`, so that both share the same moment of
+    the runner. Always in that order: every timed run then opens its stream after the
+    same wait, which decides which of two paths Windows gives it (ticket 4222). The
     slowed runs come after, so they can't line up with any."""
     for _ in range(WARMUP):
         one_perf(player, base, "warmup", -1, 0)
@@ -1518,9 +1520,8 @@ def write_perf(player: Native | Metered | Browser, base: Path) -> None:
             out.flush()
 
         for pair in range(PAIRS):
-            runs = [lambda: one_perf(player, base, "a", pair, 0), lambda: one_reference(player, base, pair)]
-            for run in runs if pair % 2 == 0 else reversed(runs):
-                write(run())
+            write(one_perf(player, base, "a", pair, 0))
+            write(one_reference(player, base, pair))
         for pair in range(BURNS):
             write(one_perf(player, base, "burn", pair, BURN))
     # Where each side's cycles go, for the log (ticket 3376).
@@ -2186,18 +2187,34 @@ def browser(args: argparse.Namespace) -> int:
     shutil.copytree(args.dir / "corpus", stage / "corpus")
     shutil.copy(TOOL / "scenarios.ron", stage / "scenarios.ron")
     wasm = next(stage.glob("*.wasm"))
+    base = recorded(args, "browser-in-house")
+
+    def record(number: int) -> None:
+        # A page of its own beside the other's: the order it reads is a file there.
+        run, own = base / f"run-{number}", args.dir / f"page-{number}"
+        shutil.rmtree(own, ignore_errors=True)
+        shutil.copytree(stage, own)
+        with sink() as target:
+            player = Browser(own, target)
+            try:
+                player.open()
+                write_run(player, run, scenario_names("in-house-web"))
+                write_meta(run, args.revision, "in-house-web", {"probe_bytes": wasm.stat().st_size, "build_seconds": args.build_seconds, "chromium": player.version})
+            finally:
+                player.close()
+
+    if not args.perf_only and not args.again:
+        # Both runs at once, each with a sink and a browser of its own (ticket 4222): what
+        # is heard is judged here, never how long it took. The timings come after, alone.
+        with ThreadPoolExecutor(RUNS) as pool:
+            list(pool.map(record, range(RUNS)))
     with sink() as target:
         player = Browser(stage, target)
         try:
             player.open()
-            base = recorded(args, "browser-in-house")
             if args.again:
                 record_again(player, base)
                 return 0
-            for number in range(0 if args.perf_only else RUNS):
-                run = base / f"run-{number}"
-                write_run(player, run, scenario_names("in-house-web"))
-                write_meta(run, args.revision, "in-house-web", {"probe_bytes": wasm.stat().st_size, "build_seconds": args.build_seconds, "chromium": player.version})
             write_perf(player, base)
             write_decoders(player, base)
             write_mixer(player, base)

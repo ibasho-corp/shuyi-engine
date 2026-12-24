@@ -461,7 +461,9 @@ fn write_corpus(root: &Path, options: &CorpusOptions) -> Vec<String> {
         if options.oracle {
             let source = name.replace(".ogg", ".wav");
             let source = sources.iter().find(|(n, _)| *n == source).map(|(_, s)| s);
-            errors.extend(decode_oracle(&dir, &oracle, name, ogg, source, &manifest));
+            errors.extend(decode_oracle(
+                &tool, &dir, &oracle, name, ogg, source, &manifest,
+            ));
         }
     }
     errors
@@ -470,6 +472,7 @@ fn write_corpus(root: &Path, options: &CorpusOptions) -> Vec<String> {
 /// Runs the pinned decoder on `name` and holds what it makes to the manifest:
 /// equal to the hash, and near enough to the lossy file's source.
 fn decode_oracle(
+    tool: &Path,
     dir: &Path,
     oracle: &Path,
     name: &str,
@@ -504,8 +507,16 @@ fn decode_oracle(
             manifest.decoder
         ));
     }
-    let source = source?;
     let decoded = corpus::samples(&bytes);
+    // What the backend's own tests hold each system's decode to, with no `oggdec`.
+    if let Ok(kept) = fs::read(tool.join("corpus").join(format!("{name}.every97")))
+        && !corpus::samples(&kept).iter().eq(decoded.iter().step_by(97))
+    {
+        return Some(format!(
+            "{name}.every97 isn't every 97th sample of its decode"
+        ));
+    }
+    let source = source?;
     let snr = snr_db(&source.samples, &decoded);
     (snr < manifest.lossy_min_snr_db).then(|| {
         format!(

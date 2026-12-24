@@ -970,7 +970,7 @@ class Modes(unittest.TestCase):
         self.assertEqual(latency.call_args.args[0].probe, probe.resolve())
         self.assertNotIn("PULSE_LATENCY_MSEC", latency.call_args.args[0].env, "played as a player's system is")
 
-    def test_a_browser_run_opens_and_closes_one_browser(self):
+    def test_a_browser_run_opens_and_closes_a_browser_a_run_and_one_for_the_timings(self):
         folder = self.folder()
         (folder / "corpus").mkdir()
         page = folder / "built"
@@ -983,7 +983,8 @@ class Modes(unittest.TestCase):
         capture.browser(self.args(folder, page=page))
         house = folder / "browser-in-house"
         self.assertEqual(sorted(path.name for path in house.iterdir()), ["decoders.jsonl", "mixer.jsonl", "perf.jsonl"])
-        self.assertEqual(said, ["open", "close"])
+        self.assertEqual(sorted(said), ["close"] * 3 + ["open"] * 3)
+        self.assertEqual(said[-2:], ["open", "close"], "the timings alone, last")
 
 
 class Refused(unittest.TestCase):
@@ -1032,7 +1033,7 @@ class Reference(unittest.TestCase):
         timed = [row for row in rows if row["side"] != "burn"]
         for pair in range(capture.PAIRS):
             sides = [row["side"] for row in timed if row["pair"] == pair]
-            self.assertEqual(sides, ["a", "reference"] if pair % 2 == 0 else ["reference", "a"], pair)
+            self.assertEqual(sides, ["a", "reference"], pair)
         self.assertEqual(played[: capture.WARMUP + 1], ["warmup"] * capture.WARMUP + ["reference"], "warmed up too")
         self.assertEqual(played.count("burn"), capture.BURNS)
         self.assertEqual({row["side"] for row in rows if row not in timed}, {"burn"})
@@ -1730,9 +1731,8 @@ class KeptAttempts(unittest.TestCase):
         self.assertEqual((self.folder / "perf.jsonl").read_text(encoding="utf-8"), first, "never truncated")
         self.assertFalse((self.folder / "perf-attempt-1.jsonl").exists(), "nothing moved aside for a dead attempt")
         partial = (self.folder / "perf-partial.jsonl").read_text(encoding="utf-8").splitlines()
-        # Three timed runs, each with its reference, and the fourth's reference, which
-        # comes first.
-        self.assertEqual(len(partial), 7, "what the dead attempt measured stays, apart")
+        # Three timed runs, each with its reference.
+        self.assertEqual(len(partial), 6, "what the dead attempt measured stays, apart")
         self.assertEqual({json.loads(line)["metrics"]["cpu_ms"] for line in partial}, {2.0})
 
     def test_a_perf_only_run_loses_no_file_an_earlier_one_wrote(self):
