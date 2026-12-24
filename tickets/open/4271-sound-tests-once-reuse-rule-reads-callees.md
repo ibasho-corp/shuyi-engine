@@ -92,7 +92,10 @@ None.
 - Checking the arguments of the calls to xtask: 3971.
 - What the rule asks of a job's own steps.
 
-**From 4261 (done):** the step to delete is in `sound-parity-linux`.
+**From 4222 (done):** the step to delete is in `sound-parity-core`, *The gates' own tests,
+and the judge*, which builds the judge beside the tests: the judge's build stays. Of the
+five commands, `corpus`, `gate`, `port-ready` and `perf` run as a built program there and
+`recordings` and `cells` are new.
 
 **Estimated size:** about 330 lines (code 130, tests 170, docs 30).
 

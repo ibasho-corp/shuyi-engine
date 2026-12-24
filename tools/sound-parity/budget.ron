@@ -323,7 +323,7 @@
     // A stream holds a worker's ring of 4096 frames and a voice's 128, however long
     // it is: bounded by construction, measured the same over 1 and 10 seconds.
     mixer_memory: (max_held_frames: 4224),
-    // Each platform's limits of its own (ticket 3942), what holds its speed: the median of its timed workload's sides `a` and `b`, memory in
+    // Each platform's limits of its own (ticket 3942), what holds its speed: the median of its nine timed runs, memory in
     // KiB and latency in ms, and CPU as a ratio to the reference workload run in each
     // pair of the same job (the probe's `reference`), as a runner's speed moves both;
     // `max_spread` the interquartile range over the median. The rule: a quarter
@@ -333,6 +333,14 @@
     // `calibrate_own` in xtask's tests. Each CPU row says how far across the 20 jobs the
     // absolute median and the ratio moved, worst to best over the median, which a limit
     // set from the worst median rests on, and their interquartile range over the median.
+    // How often each fails a change that did nothing (ticket 4222, ADR-0260), over the
+    // stored jobs of each platform: the chance that nine runs' median passes the limit, by a
+    // log-normal through the jobs' medians. No job's did. In brackets, how often the
+    // spread does, so that CI measures again. Each needs nine runs (`MIN_RUNS`).
+    // windows: cpu_ms 6e-6 (3.5%), peak_kib 0 (0%), latency_ms 6e-22 (4.5%), path_ms 0 (3.4%).
+    // linux: cpu_ms 7e-4 (0.3%), peak_kib 0 (0%), latency_ms 5e-10 (0%), path_ms 0 (0%).
+    // browser: cpu_ms 0 (0%), peak_kib 0 (0%), latency_ms 0 (0.2%).
+    // macos: cpu_ms 1e-3 (0.2%), peak_kib 0 (0.1%), latency_ms 5e-6 (0%), path_ms 8e-12 (0%).
     own: {
         // CPU 0.277 to 0.533 of the reference's (spread at most 0.155): across the jobs
         // the ratio moved 0.758 and the absolute median 1.402 (51.7 to 194.0 million

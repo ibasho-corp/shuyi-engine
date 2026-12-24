@@ -78,7 +78,9 @@ None.
 - Stopping at the first offset past `marker_correlation`. A recording that
   was resampled can pass one frame beside the best, and `Waveform` checks
   would then compare the wrong frames.
-- The gate's shape, its scenarios and how many recordings it makes: 4222.
+- The gate's shape, its scenarios and how many recordings it makes. (4222, done, left 50
+  recordings where there were 144, and an optimized judge: the gate takes 5 seconds. The
+  recorders judge their own unoptimized, 10 seconds in the browser.)
 - A higher opt-level for xtask: it would slow every build of it. Note the
   step's time with it, if step 1 finds the time elsewhere.
 - Any change to a limit in `budget.ron`.

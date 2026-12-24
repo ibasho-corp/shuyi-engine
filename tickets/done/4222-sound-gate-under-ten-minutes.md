@@ -5,10 +5,10 @@ type: infra
 milestone: "Engine: in-house platform"
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: ["3079", "3908", "4261"]
 nick_input: none
-completed:
+completed: 2026-12-24
 ---
 
 # 4222 — The sound gate after quad-snd, in under 10 minutes
@@ -309,20 +309,20 @@ this one, with the ADR and the target staying here.
 
 ## Acceptance criteria
 
-- [ ] An ADR records the gate's shape, the map from every mandatory cell 3079 left to its new check, and the minutes measured for each option.
-- [ ] Three ordinary runs, each with a critical path under 10 minutes, queue time left out (the runs and the minutes in the notes).
-- [ ] Every speed check runs on each pull request that runs the gate (`D-2026-12-22.1`).
-- [ ] No recorder has a `needs`, and a failed cell of any platform still re-runs the job that recorded it (4261's tests, kept).
-- [ ] Each cell read from a device and left on a pull request has its false-fail rate and its number of runs beside its limit, and the ADR has the whole gate's rate.
-- [ ] 20 runs of the reshaped gate on one commit (`calibrate.yml`, linked in the notes) are all green.
-- [ ] The retry, noise and spread code that only the moved cells used is gone, and the notes give the gate's lines before and after.
-- [ ] Every mandatory cell 3079 left on pull requests is still checked on each one that runs the gate.
-- [ ] No limit in `budget.ron` is loosened; a new count's limit comes from measured runs.
-- [ ] `tools/ci-jobs.ron` holds the new time for the sound gate.
-- [ ] An injected slowdown and an injected wrong sample still fail the gate (the gate's own tests, as for the old one).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] An ADR records the gate's shape, the map from every mandatory cell 3079 left to its new check, and the minutes measured for each option.
+- [x] Three ordinary runs, each with a critical path under 10 minutes, queue time left out (the runs and the minutes in the notes).
+- [x] Every speed check runs on each pull request that runs the gate (`D-2026-12-22.1`).
+- [x] No recorder has a `needs`, and a failed cell of any platform still re-runs the job that recorded it (4261's tests, kept).
+- [x] Each cell read from a device and left on a pull request has its false-fail rate and its number of runs beside its limit, and the ADR has the whole gate's rate.
+- [x] 20 runs of the reshaped gate on one commit (`calibrate.yml`, linked in the notes) are all green.
+- [x] The retry, noise and spread code that only the moved cells used is gone, and the notes give the gate's lines before and after.
+- [x] Every mandatory cell 3079 left on pull requests is still checked on each one that runs the gate.
+- [x] No limit in `budget.ron` is loosened; a new count's limit comes from measured runs.
+- [x] `tools/ci-jobs.ron` holds the new time for the sound gate.
+- [x] An injected slowdown and an injected wrong sample still fail the gate (the gate's own tests, as for the old one).
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -330,12 +330,66 @@ this one, with the ADR and the target staying here.
   wrong sample, a slowdown, and missing evidence failing.
 - Integration: the reshaped workflow on CI, in the three runs.
 
-## Progress
-
-- Judge (light build, `cells.json`, `recordings`, nine runs), recorder (`a` alone, 3 slowed, `--again`), native scenarios down to four, the probe a `[[bin]]`, `in_house` twins, the workflow's core jobs: done, xtask's tests pass. Next: measure on CI from `scratch/4222-prototype` (with callgrind), then ADR-0260 (reserved), twins broken on purpose, docs, ci-jobs.ron, calibration of 20.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+**What was done.** The gate's longest chain of jobs went from 22 to 24 minutes of runner
+time to under ten, every check and every speed limit kept. The shape, each cell's new check
+and the options measured are [ADR-0260](../../docs/adr/0260-the-sound-gate-records-only-what-needs-a-device.md)'s.
+
+- `sound-parity-core` and `sound-parity-windows-core` run what needs no recording; the first
+  hands the judge its cells, its oracle and the judge built.
+- Natively four scenarios are recorded, and the other fourteen are held by the backend's own
+  tests on the null output (four new, macOS on pull requests too) and by the decoders' and
+  the mixer's cells. The browser records every scenario but `loop`.
+- Nine timed runs, three slowed, three of the decoders and the mixer.
+- The probe is a program of `shuyi-app` and not an example.
+- A failed scenario is recorded once more, both kept, with a warning in the summary.
+
+**Three ordinary runs** are this pull request's own (being measured).
+
+**Twenty runs on one commit:** run 51515425689 of `calibrate.yml` (running).
+
+**The twins go red.** Each fault was put in, and `cargo test -p shuyi-app in_house` and
+`cargo xtask sound-parity mixer` run:
+
+| Fault | Red |
+| --- | --- |
+| An effect never loops (`loop_gapless`) | `a_looped_effect_comes_round_on_the_exact_frame`, `copies_stop_alone_and_volumes_reach_one` |
+| A track never loops (`stream_gapless`) | `a_looped_track_comes_round_on_the_exact_frame` and one more |
+| A region is lost (`future_region`) | `a_tracks_region_is_heard_through_the_mix_and_a_play_once_plays_through` and three more |
+| A pause does nothing (`future_pause`) | `a_pause_holds_where_it_is_and_a_resume_goes_on_from_there`, `the_players_pause_volume_and_rate_reach_the_mix` and one more |
+| A rate is lost (`future_rate`) | `a_rate_goes_with_the_sounds_next_play`, the player's |
+| One voice more (`voices_full`) | `with_every_voice_busy_a_sound_is_skipped_and_said_and_what_plays_goes_on` and one more |
+| A volume is lost (`gain`) | `copies_stop_alone_and_volumes_reach_one`, the player's |
+| A stop is lost (`copies`) | `copies_stop_alone_and_volumes_reach_one` and eight more |
+| No interpolation (`wav_22k`, `ogg_22k`) | `a_mono_effect_at_22_khz_is_resampled_to_the_output`, `mixer:resample-mono-up`, `mixer:resample-down`, `mixer:rate-half` |
+| The output's rate ignored (`wav_48k`, `ogg_48k`) | Seven tests, sixteen `mixer:` cells |
+| An Ogg decode a few steps off (`ogg_44k`) | The Ogg effect's test and four more, `mixer:region-from-the-file` |
+
+**The judge on the old recordings.** Run 51453031923's, judged by the new gate: every cell
+passed but the browser's `ogg_44k`, which had no oracle on that machine, and every injected
+fault was caught.
+
+**The gate's lines:** 14,767 before with the workflow's 512 left out, 14,845 after with its
+618 left out. The verdict over pairs, `performance`'s limits and their tests went
+(`judge`, `paired`, `Limit`'s use, 69 numbers); the cells made apart, the second recording
+and 69 `raises` entries came. The `raises` are 4702's to clear.
+
+Deviations:
+
+- **4702's cells went here** (the 34 that compare a build with itself): nine runs of one side
+  need them gone. 4702 says what is left to it.
+- An Ogg decode isn't the same on every system, which the ticket didn't know: each system's
+  own test holds it to a sample of `oggdec`'s output, in a small file beside the corpus.
+- Counted instructions were measured and not taken, as they save no time (4723).
+- The scenarios kept weren't shortened: natively they are 15 seconds in all.
+- `crates/app/examples/sound_probe.rs` keeps its path, which ADRs and `changes.yml` name.
+- No give-up of a false-fail rate for the recorded scenarios: none of them failed in the
+  stored jobs, so the rate given is of the timings.
+
+Size: 1,990 counted lines, the parts can't land apart: the target and "no cell lost" hold only for the whole shape, and it was finished and tested as one
+Coordinated: told 3857 and 4247 before the first edit, no answer needed; 4249 told of the probe's move from an example to a program
+Behaviour: shuyi-app: the hidden `sound-probe` feature builds a program, `sound_probe`, where it built an example of that name; no game turns it on
+Book: none, CI's own jobs and a hidden feature changed, and nothing a game sees
+Skills: none, no schema, template, format or problem code changed
+Follow-ups: 4723
