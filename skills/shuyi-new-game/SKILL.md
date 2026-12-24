@@ -114,8 +114,10 @@ game one part at a time.
    shuyi new moon-garden --template grid --name "Moon Garden" --engine-rev <commit>
    ```
 
-   Without `--engine-rev` the game follows the engine's `main`, and the
-   answer's `limits` say so. `--engine-path <dir>` builds with a checkout
+   Without it the game is on the engine this `shuyi` was built as: its
+   release or a later compatible one, from crates.io, or, built from the repository, the engine's
+   `main`, and then the answer's `limits` say so (`--engine-main` asks for
+   it by name). `--engine-path <dir>` builds with a checkout
    on this machine instead. The answer lists the files made, the parts,
    the stages and the skills. A folder that isn't empty is refused
    (`SH0001`); `--force` writes into it.

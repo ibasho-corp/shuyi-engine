@@ -76,7 +76,10 @@ None.
   file would change. It exits 2 for wrong arguments and for a dirty git tree,
   as `--update` does: git is the undo.
 - A game with no `created_with`, or one from before 4249, is told which
-  options to give. A template id this `shuyi` lacks is refused.
+  options to give. **From 4249 (done):** a new game made with `--engine-rev`
+  at a commit that wasn't its `shuyi`'s own, or on a checkout older than
+  4249, has no `engine`, `name`, `id` or `storage` there either (ADR-0261
+  §3); its `Cargo.toml` names the commit, and its `app` the rest. A template id this `shuyi` lacks is refused.
 - `docs/templates.md` (the "No tool reads it" sentence goes),
   `docs/contract.md`, and a short ADR: what is merged, what never is, and why
   the base is made by the old tools and not stored in the game.

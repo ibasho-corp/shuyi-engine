@@ -192,6 +192,46 @@ pub struct CreatedWith {
     pub version: String,
     /// Every answer, by question, the defaults among them.
     pub answers: crate::template::Answers,
+    /// The engine whose `shuyi new` wrote the files, or the one it was asked
+    /// for; none in a game made before it was kept, as the three below.
+    #[serde(default)]
+    pub engine: Option<CreatedEngine>,
+    /// The name the files were filled with.
+    #[serde(default)]
+    pub name: Option<String>,
+    /// The reverse-DNS id the files were filled with.
+    #[serde(default)]
+    pub id: Option<String>,
+    /// The name of the saves' folder the files were filled with; none for
+    /// the id's.
+    #[serde(default)]
+    pub storage: Option<String>,
+}
+
+/// The engine a game was made on, as `created_with` keeps it.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+// More places may come (ADR-0039).
+#[non_exhaustive]
+pub enum CreatedEngine {
+    /// A release: `release(version: "0.1.0", commit: "…")`.
+    Release {
+        /// Its version.
+        version: String,
+        /// Its tag's commit, 40 hex digits.
+        commit: String,
+    },
+    /// A commit, as it was given: `rev("…")`.
+    Rev(String),
+    /// The `main` branch: `main(commit: "…")`, or `main()` when the `shuyi`
+    /// that made the game didn't know its commit.
+    Main {
+        /// The commit of the `shuyi` that made the game.
+        #[serde(default)]
+        commit: Option<String>,
+    },
+    /// A checkout on the machine that made the game.
+    Path,
 }
 
 /// `rules`, read from one name, a list of them, or either in `Some(…)`

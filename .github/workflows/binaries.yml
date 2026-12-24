@@ -18,7 +18,11 @@ name: Binaries
 #
 # Then each install script runs on a fresh runner of each OS against this
 # run's own files (a draft's files need a token to download), and refuses a
-# corrupted copy; release.yml runs them against the public Release. Last,
+# corrupted copy; release.yml runs them against the public Release. The
+# installed `shuyi` then makes a game, which must be on the engine the build
+# is (ADR-0261): the release's version and commit for a tag, else `main`. A
+# pull request and release.yml's rehearsal have no tag and build the
+# released form anyway, so it is tried on each system before a tag is. Last,
 # `shuyi setup --yes` on a Linux runner with its Rust taken away installs
 # Rust and what the host needs, and `shuyi doctor` passes. No cache: a
 # release builds from nothing.
@@ -38,6 +42,12 @@ on:
           another one by now.
         type: string
         default: ""
+      released:
+        description: >-
+          Build the form a tag gets without one: a `shuyi` whose new games
+          name its version and commit. For a rehearsal.
+        type: boolean
+        default: false
       called:
         description: >-
           Leave it out. A called workflow keeps its caller's event, so this
@@ -45,12 +55,20 @@ on:
         type: boolean
         default: true
   workflow_dispatch:
+    inputs:
+      released:
+        description: Build the form a tag gets, whose new games name its version and commit
+        type: boolean
+        default: false
   pull_request:
     paths:
       - .github/workflows/binaries.yml
       - site/static/install.sh
       - site/static/install.ps1
+      - scripts/check-new-game.sh
       - crates/cli/Cargo.toml
+      - crates/cli/build.rs
+      - crates/cli/build/released.rs
       - crates/cli/src/contract/doctor/**
 
 permissions: {}
@@ -74,6 +92,7 @@ jobs:
       version: ${{ steps.plan.outputs.version }}
       program: ${{ steps.plan.outputs.program }}
       sha: ${{ steps.plan.outputs.sha }}
+      release_commit: ${{ steps.plan.outputs.release_commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -86,6 +105,7 @@ jobs:
         env:
           CALLED_TAG: ${{ inputs.tag }}
           CALLED_SHA: ${{ inputs.sha }}
+          RELEASED: ${{ inputs.tag != '' || inputs.released || github.event_name == 'pull_request' }}
         run: |
           set -euo pipefail
           sha=$(git rev-parse HEAD)
@@ -108,11 +128,16 @@ jobs:
               exit 1
             fi
           fi
+          # The commit the build is told it is the release of; none for a
+          # build of `main`.
+          release_commit=""
+          if [ "$RELEASED" = true ]; then release_commit="$sha"; fi
           {
             echo "tag=$tag"
             echo "version=$version"
             echo "program=$program"
             echo "sha=$sha"
+            echo "release_commit=$release_commit"
           } >> "$GITHUB_OUTPUT"
           echo "Release: $tag" >> "$GITHUB_STEP_SUMMARY"
 
@@ -159,7 +184,11 @@ jobs:
         run: |
           bash scripts/install-rust.sh
           bash scripts/install-rust.sh target add "$TARGET"
+      # crates/cli/build.rs reads it: nothing else tells a tag's build from
+      # `main`'s, which keeps the version.
       - name: Build shuyi
+        env:
+          SHUYI_RELEASE_COMMIT: ${{ needs.plan.outputs.release_commit }}
         run: cargo build -p shuyi-cli --bin shuyi --release --locked --target "$TARGET"
       - name: Package it
         run: |
@@ -252,6 +281,7 @@ jobs:
     env:
       VERSION: ${{ needs.plan.outputs.version }}
       PROGRAM: ${{ needs.plan.outputs.program }}
+      RELEASE_COMMIT: ${{ needs.plan.outputs.release_commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -295,6 +325,22 @@ jobs:
           set -eu
           SHUYI_INSTALL_FROM="$RUNNER_TEMP/release" sh site/static/install.sh --version "$VERSION"
           shuyi --version | grep -xF "shuyi $PROGRAM"
+      - name: The PowerShell script installs this run's shuyi
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:SHUYI_INSTALL_FROM = "$env:RUNNER_TEMP\release"
+          ./site/static/install.ps1 -Version $env:VERSION
+          $said = shuyi --version
+          if ($said -ne "shuyi $env:PROGRAM") { throw "shuyi --version said: $said" }
+      - name: A new game is on the engine this shuyi is
+        shell: bash
+        run: |
+          set -euo pipefail
+          engine=main
+          if [ -n "$RELEASE_COMMIT" ]; then engine="$PROGRAM"; fi
+          cd "$RUNNER_TEMP"
+          bash "$GITHUB_WORKSPACE/scripts/check-new-game.sh" shuyi probe "$engine" "$RELEASE_COMMIT"
       - name: The POSIX script refuses the corrupted copy
         if: runner.os != 'Windows'
         run: |
@@ -337,14 +383,6 @@ jobs:
       - name: The POSIX script refuses a redirect to plain HTTP
         if: runner.os == 'Linux'
         run: bash scripts/install-redirect-test.sh "$GITHUB_WORKSPACE/site/static/install.sh" "$VERSION"
-      - name: The PowerShell script installs this run's shuyi
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $env:SHUYI_INSTALL_FROM = "$env:RUNNER_TEMP\release"
-          ./site/static/install.ps1 -Version $env:VERSION
-          $said = shuyi --version
-          if ($said -ne "shuyi $env:PROGRAM") { throw "shuyi --version said: $said" }
       # A copy that fails (here, a locked staging file) leaves the installed
       # shuyi.exe as it was.
       - name: The PowerShell script keeps the old shuyi.exe when its copy fails

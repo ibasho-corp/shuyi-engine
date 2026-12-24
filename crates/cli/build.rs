@@ -14,12 +14,15 @@ use std::path::{Path, PathBuf};
 mod embedded;
 #[path = "src/contract/docs/example_text.rs"]
 mod example_text;
+#[path = "build/released.rs"]
+mod released;
 
 use embedded::{FILES, Folder, PACKAGE, PACKAGE_FILES, folders};
 
 fn main() {
     println!("cargo::rerun-if-changed=build.rs");
     println!("cargo::rerun-if-changed=build/embedded.rs");
+    println!("cargo::rerun-if-changed=build/released.rs");
     println!("cargo::rerun-if-changed=src/contract/docs/example_text.rs");
     let root = Path::new("../..");
     // The repository around this crate, not whatever folder a package was
@@ -31,6 +34,7 @@ fn main() {
         "this package of shuyi-cli has no `{PACKAGE}/`: `cargo xtask package-files` makes it \
          before `cargo package` (ADR-0258)"
     );
+    say_which_build(root, checkout);
     let out = std::env::var_os("OUT_DIR").map_or_default(PathBuf::from);
     for folder in folders() {
         if !checkout {
@@ -59,6 +63,48 @@ fn main() {
             .and_then(|bytes| fs::write(out.join(name), bytes))
             .unwrap_or_else(|error| panic!("{}: {error}", file.display()));
     }
+}
+
+/// Tells the program which build it is ([`released`]): the version it was
+/// released as and its commit, each empty for none.
+fn say_which_build(root: &Path, checkout: bool) {
+    const VCS: &str = ".cargo_vcs_info.json";
+    const NAMED: &str = "SHUYI_RELEASE_COMMIT";
+    println!("cargo::rerun-if-env-changed={NAMED}");
+    let vcs = (!checkout).then(|| {
+        println!("cargo::rerun-if-changed={VCS}");
+        fs::read_to_string(VCS).unwrap_or_default()
+    });
+    let named = std::env::var(NAMED).ok();
+    let built = released::built(vcs.as_deref(), named.as_deref(), fetched_commit(root))
+        .unwrap_or_else(|error| panic!("{error}"));
+    let version = if built.released {
+        std::env::var("CARGO_PKG_VERSION").unwrap_or_default()
+    } else {
+        String::new()
+    };
+    println!("cargo::rustc-env=SHUYI_BUILT_RELEASE={version}");
+    println!(
+        "cargo::rustc-env=SHUYI_BUILT_COMMIT={}",
+        built.commit.unwrap_or_default()
+    );
+}
+
+/// The commit of the checkout at `root`, if cargo fetched it for a git
+/// dependency or `cargo install --git` (it marks those with `.cargo-ok`):
+/// such a checkout never moves. A person's does, and this script doesn't
+/// run at each commit, so theirs isn't said.
+fn fetched_commit(root: &Path) -> Option<String> {
+    if !root.join(".cargo-ok").is_file() {
+        return None;
+    }
+    let output = std::process::Command::new("git")
+        .args(["rev-parse", "HEAD"])
+        .current_dir(root)
+        .output()
+        .ok()?;
+    let commit = String::from_utf8(output.stdout).ok()?;
+    Some(commit.trim().to_owned())
 }
 
 /// Writes the table of a folder embedded as text: what each file says

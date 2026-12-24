@@ -378,7 +378,7 @@ and the questions only you answer, such as whether to push a release's tag. When
 wrong (a skill naming a command that doesn't exist, a tool failing with no problem code), the agent stops
 after one try, writes what it ran and saw in `engine-notes.md`, and tells you: reporting it to the engine
 is your call. It also links the engine's rules and docs, those of the engine the game
-builds with: for a game on `main`, the site's `llms.txt` and `llms-full.txt`; for a game on a commit
+builds with: for a game on a release, that version's `llms-full.txt`; for a game on `main`, the site's `llms.txt` and `llms-full.txt`; for a game on a commit
 (`--engine-rev`), this book's Markdown at that commit; for a game on a checkout (`--engine-path`), the same
 files in that folder.
 

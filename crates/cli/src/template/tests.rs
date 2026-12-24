@@ -109,6 +109,8 @@ fn filled() -> Fill {
         engine_ref: "main".to_owned(),
         engine_docs: "- the docs".to_owned(),
         private_url: None,
+        made_on: None,
+        storage: None,
     }
 }
 

@@ -22,9 +22,9 @@
 //! | `{{name}}` | the game's name, as given (`Moon Garden`) |
 //! | `{{crate_name}}` | its crate's name (`moon-garden`) |
 //! | `{{id}}` | its reverse-DNS id, `--id` (`com.example.<crate_name>` without) |
-//! | `"{{engine.<crate>}}"` | the dependency on that engine crate (`shuyi`, `core`, `assets`, `ui`, `platform`, `app`, `cli`) in `Cargo.toml`: the engine's repository at `main` or at a commit, or a checkout on this machine |
-//! | `{{engine_ref}}` | the engine's commit as a workflow's `uses: …@` names it: a 40-digit `--engine-rev`, else `main` |
-//! | `{{engine.docs}}` | a Markdown list of the engine's rules and docs for the game's agent: at `main` and on the site, at a commit, or in a checkout on this machine |
+//! | `"{{engine.<crate>}}"` | the dependency on that engine crate (`shuyi`, `core`, `assets`, `ui`, `platform`, `app`, `cli`) in `Cargo.toml`: a release's version on crates.io, the engine's repository at `main` or at a commit, or a checkout on this machine |
+//! | `{{engine_ref}}` | the engine's commit as a workflow's `uses: …@` names it: a release's, a 40-digit `--engine-rev`, else `main` |
+//! | `{{engine.docs}}` | a Markdown list of the engine's rules and docs for the game's agent: a release's, at `main` and on the site, at a commit, or in a checkout on this machine |
 //! | `{{private_url}}` | the game's private repository, `--private-url`: only in the files of the part a `private-files` answer of `yes` picks (ADR-0111) |
 //! | `{{answer.<question>}}` | that question's answers, joined by `,` |
 //!
@@ -47,6 +47,7 @@ use serde::{Deserialize, Serialize};
 use super::codes::{self, Code};
 use super::{Answer, Op};
 use crate::catalog::Catalog;
+use crate::project::CreatedEngine;
 use crate::template::{self, Answers, ComposeError, Fill, Plan, TARGETS, Template};
 
 /// The engine's repository, which a new game depends on by git.
@@ -67,14 +68,21 @@ const PRIVATE_FILES: &str = "private-files";
 /// `crates/`: `shuyi`, the front door, and the default engine's.
 pub const ENGINE_CRATES: [&str; 7] = ["shuyi", "core", "assets", "ui", "platform", "app", "cli"];
 
-/// Where the new game gets the engine from.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+/// The version this `shuyi` was released as, empty for a build of `main`,
+/// and its commit, empty when it isn't known: the build script's two values
+/// (ADR-0261). The version alone can't tell a release from `main`, which
+/// keeps it until the next.
+const BUILT_RELEASE: &str = env!("SHUYI_BUILT_RELEASE");
+const BUILT_COMMIT: &str = env!("SHUYI_BUILT_COMMIT");
+
+/// Where the new game gets the engine from. The default is the engine this
+/// `shuyi` was built as: its release, or else `main`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "from", rename_all = "kebab-case", deny_unknown_fields)]
 // More places may come (ADR-0039).
 #[non_exhaustive]
 pub enum Engine {
     /// The engine's repository at its `main` branch.
-    #[default]
     Main,
     /// The engine's repository at a commit.
     Rev {
@@ -86,6 +94,78 @@ pub enum Engine {
         /// Its folder (the one holding `crates/`).
         path: String,
     },
+    /// A release of the engine, from crates.io.
+    Release {
+        /// Its version (`0.1.0`).
+        version: String,
+        /// Its tag's commit, 40 hex digits, which a workflow's `uses:`
+        /// names.
+        commit: String,
+    },
+}
+
+impl Default for Engine {
+    fn default() -> Self {
+        Self::of_build(BUILT_RELEASE, BUILT_COMMIT)
+    }
+}
+
+impl Engine {
+    /// The engine of a `shuyi` released as `release` (empty for a build of
+    /// `main`) at `commit`.
+    fn of_build(release: &str, commit: &str) -> Self {
+        if release.is_empty() {
+            Self::Main
+        } else {
+            Self::Release {
+                version: release.to_owned(),
+                commit: commit.to_owned(),
+            }
+        }
+    }
+
+    /// The release `--engine-release` names, `<version>@<commit>`.
+    fn parse_release(text: &str) -> Result<Self, String> {
+        let (version, commit) = text.split_once('@').ok_or_else(|| {
+            format!("--engine-release: write it <version>@<its tag's commit>: {text}")
+        })?;
+        Ok(Self::Release {
+            version: version.to_owned(),
+            commit: commit.to_owned(),
+        })
+    }
+
+    /// Whether the tools of the engine read a `created_with` that keeps the
+    /// engine and the names: an older engine refuses the whole `shuyi.ron`
+    /// for a field it doesn't know, and the game's `cargo shuyi` with it. A
+    /// checkout at `root` is read; a commit is known only when it is this
+    /// `shuyi`'s own, `built`.
+    fn reads_made_on(&self, root: Option<&str>, built: &str) -> bool {
+        match self {
+            Self::Main | Self::Release { .. } => true,
+            Self::Rev { rev } => built.starts_with(rev.as_str()),
+            Self::Path { .. } => root.is_some_and(|root| {
+                fs::read_to_string(Path::new(root).join("crates/cli/src/project.rs"))
+                    .is_ok_and(|text| text.contains("enum CreatedEngine"))
+            }),
+        }
+    }
+
+    /// How a new game's `created_with` keeps it, made by a `shuyi` built
+    /// from `commit` (empty when it isn't known).
+    fn made_on(&self, commit: &str) -> CreatedEngine {
+        match self {
+            Self::Main => CreatedEngine::Main {
+                commit: (!commit.is_empty()).then(|| commit.to_owned()),
+            },
+            Self::Rev { rev } => CreatedEngine::Rev(rev.clone()),
+            Self::Path { .. } => CreatedEngine::Path,
+            Self::Release { version, commit } => CreatedEngine::Release {
+                version: version.clone(),
+                commit: commit.clone(),
+            },
+        }
+    }
 }
 
 /// What `new` makes.
@@ -145,7 +225,8 @@ pub struct NewInput {
 
 impl NewInput {
     /// A game in the folder `dir`, named for its folder, from the
-    /// template's defaults, on the engine's `main` ([`Engine::Main`]).
+    /// template's defaults, on this `shuyi`'s own engine
+    /// ([`Engine::default`]).
     pub fn new(dir: impl Into<String>) -> Self {
         Self {
             dir: dir.into(),
@@ -155,7 +236,7 @@ impl NewInput {
             name: None,
             id: None,
             storage: None,
-            engine: Engine::Main,
+            engine: Engine::default(),
             force: false,
             private_url: None,
             questions: false,
@@ -306,11 +387,13 @@ fn check_private(answers: &Answers, private_url: Option<&str>) -> Result<(), Str
 }
 
 /// The dependency on engine crate `krate` (a folder of `crates/`), as a
-/// TOML inline table: Cargo finds a package of a git source by its name.
+/// TOML inline table, or a release's version as a string: Cargo finds a
+/// package of a git source by its name.
 fn dependency(engine: &Engine, root: Option<&str>, krate: &str) -> String {
     match (engine, root) {
         (Engine::Path { .. }, Some(root)) => format!("{{ path = '{root}/crates/{krate}' }}"),
         (Engine::Rev { rev }, _) => format!("{{ git = \"{ENGINE_GIT}\", rev = \"{rev}\" }}"),
+        (Engine::Release { version, .. }, _) => format!("\"{version}\""),
         _ => format!("{{ git = \"{ENGINE_GIT}\", branch = \"main\" }}"),
     }
 }
@@ -334,6 +417,18 @@ fn engine_docs(engine: &Engine, root: Option<&str>) -> String {
              - its guides, which kits and modules go with each kind of game: \
              [`docs/guides`]({ENGINE_GIT}/tree/{rev}/docs/guides)"
         ),
+        // The site keeps the docs of each minor version's newest release.
+        (Engine::Release { version, .. }, _) => {
+            let minor: Vec<&str> = version.splitn(3, '.').take(2).collect();
+            format!(
+                "- its docs, in one file: [`llms-full.txt`]({ENGINE_SITE}/v{}/llms-full.txt)\n\
+                 - its book, in Markdown: [`site/content/learn`]({ENGINE_GIT}/tree/v{version}/site/content/learn), \
+                 whose code is in `site/snippets/` at the same tag\n\
+                 - its guides, which kits and modules go with each kind of game: \
+                 [`docs/guides`]({ENGINE_GIT}/tree/v{version}/docs/guides)",
+                minor.join(".")
+            )
+        }
         _ => format!(
             "- its docs, page by page: [`llms.txt`]({ENGINE_SITE}/llms.txt)\n\
              - its docs, in one file: [`llms-full.txt`]({ENGINE_SITE}/llms-full.txt)"
@@ -341,11 +436,12 @@ fn engine_docs(engine: &Engine, root: Option<&str>) -> String {
     }
 }
 
-/// The commit a workflow's `uses: …@` can name for `engine`: a full
-/// 40-digit rev (GitHub takes no shorter one there).
+/// The commit a workflow's `uses: …@` can name for `engine`: a release's, or
+/// a full 40-digit rev (GitHub takes no shorter one there).
 fn engine_ref(engine: &Engine) -> Option<&str> {
     match engine {
         Engine::Rev { rev } if rev.len() == 40 => Some(rev),
+        Engine::Release { commit, .. } => Some(commit),
         _ => None,
     }
 }
@@ -385,6 +481,10 @@ pub fn fill_for(name: &str, krate: &str, engine: &Engine, root: Option<&str>) ->
         engine_ref: engine_ref(engine).unwrap_or("main").to_owned(),
         engine_docs: engine_docs(engine, root),
         private_url: None,
+        made_on: engine
+            .reads_made_on(root, BUILT_COMMIT)
+            .then(|| engine.made_on(BUILT_COMMIT)),
+        storage: None,
     }
 }
 
@@ -466,6 +566,19 @@ fn plan_with(
             }
             None
         }
+        Engine::Release { version, commit } => {
+            if semver::Version::parse(version).is_err() {
+                return Err(refused(format!(
+                    "--engine-release: not a version: {version}"
+                )));
+            }
+            if commit.len() != 40 || !commit.chars().all(|c| c.is_ascii_hexdigit()) {
+                return Err(refused(format!(
+                    "--engine-release: not a commit of 40 digits: {commit}"
+                )));
+            }
+            None
+        }
         Engine::Path { path } => {
             let root = engine_root(cwd, path).map_err(refused)?;
             limits.push(format!(
@@ -485,6 +598,7 @@ fn plan_with(
         fill.id.clone_from(id);
     }
     let storage = storage_of(input, &fill.id).map_err(refused)?;
+    fill.storage = storage.map(str::to_owned);
     let mut plan = template::compose(template, &answers, &catalog, &fill)
         .map_err(|e| (code_of(&e), e.to_string()))?;
     if let Some(storage) = storage {
@@ -503,6 +617,13 @@ fn plan_with(
                 picked.join(", ")
             }
         ));
+    }
+    if fill.made_on.is_none() {
+        limits.push(
+            "shuyi.ron's created_with leaves out the engine, the name and the id: the tools of \
+             this game's engine may be too old to read them"
+                .to_owned(),
+        );
     }
     if matches!(input.engine, Engine::Rev { .. })
         && engine_ref(&input.engine).is_none()
@@ -684,7 +805,8 @@ pub fn usage(command: &str) -> String {
          \x20          [--perspective IDS] [--bodies IDS] [--online ID] [--world-drawing IDS]\n\
          \x20          [--kind IDS] [--scripting ID] [--state ID] [--targets IDS] [--no-input] [--questions]\n\
          \x20          [--name NAME] [--id ID] [--storage NAME]\n\
-         \x20          [--engine-rev COMMIT | --engine-path DIR] [--private-url URL]\n\
+         \x20          [--engine-main | --engine-rev COMMIT | --engine-path DIR |\n\
+         \x20           --engine-release VERSION@COMMIT] [--private-url URL]\n\
          \x20          [--force] [--json] [--examples | --no-examples]\n\
          \x20          [--github | --no-github] [--owner LOGIN] [--visibility public|private]\n\
          \x20          [--assets-visibility private|public] [--private KINDS | --private none]\n\
@@ -698,8 +820,9 @@ pub fn usage(command: &str) -> String {
          --storage the name of the folder its saves are kept in (the id without).\n\
          --questions lists the questions for the answers given so far and makes nothing;\n\
          at the end, new prints the one command that makes the same game again.\n\
-         The game depends on the engine's repository\n\
-         at main, at --engine-rev's commit, or on the checkout at --engine-path.\n\
+         The game depends on {default}, or on the engine's repository\n\
+         at main (--engine-main) or at --engine-rev's commit, on the checkout at\n\
+         --engine-path, or on the release --engine-release names, with its tag's commit.\n\
          --set private-files=yes keeps its private files in a second repository, which\n\
          --private-url names (https://github.com/<owner>/<repo>.git).\n\n\
          In a terminal, it asks each question nothing answers, as lists to pick from\n\
@@ -712,6 +835,11 @@ pub fn usage(command: &str) -> String {
          {kinds} (all by default). Each flag answers its question. Run elsewhere, with --json\n\
          or with --no-input, it asks nothing and makes no repository unless --github is given\n\
          (not with --json).",
+        default = match Engine::default() {
+            Engine::Release { version, .. } =>
+                format!("the engine's release {version}, this shuyi's"),
+            _ => "the engine's main, as this shuyi is no release's".to_owned(),
+        },
         kinds = questions::KINDS.map(|(kind, _)| kind).join(",")
     )
 }
@@ -748,6 +876,8 @@ pub fn parse_args(args: &[String]) -> Result<NewInput, String> {
                 let (_, answers) = Answers::parse_set(&format!("{concern}={}", value()?))?;
                 set.insert(concern, answers);
             }
+            "--engine-main" => input.engine = Engine::Main,
+            "--engine-release" => input.engine = Engine::parse_release(&value()?)?,
             "--engine-rev" => input.engine = Engine::Rev { rev: value()? },
             "--engine-path" => input.engine = Engine::Path { path: value()? },
             "--private-url" => input.private_url = Some(value()?),

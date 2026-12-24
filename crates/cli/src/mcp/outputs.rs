@@ -96,9 +96,11 @@ pub(crate) fn path_fields(op: Op, session: bool) -> &'static [(&'static str, Pat
             // The project it makes: see `Makes`.
             ("dir", Makes),
             ("engine.from", NotAPath),
+            ("engine.commit", NotAPath),
             // An engine's checkout the game builds with.
             ("engine.path", Reads),
             ("engine.rev", NotAPath),
+            ("engine.version", NotAPath),
             ("id", NotAPath),
             ("name", NotAPath),
             ("private_url", NotAPath),

@@ -647,10 +647,14 @@ pub fn command(
             _ => set(&mut words, None, &question.id, picked),
         }
     }
+    // Always named: another `shuyi`'s default is another engine.
     match &input.engine {
+        Engine::Main => words.push("--engine-main".into()),
+        Engine::Release { version, commit } => {
+            words.extend(["--engine-release".into(), format!("{version}@{commit}")]);
+        }
         Engine::Rev { rev } => words.extend(["--engine-rev".into(), rev.clone()]),
         Engine::Path { path } => words.extend(["--engine-path".into(), path.clone()]),
-        _ => {}
     }
     if let Some(url) = &input.private_url {
         words.extend(["--private-url".into(), url.clone()]);

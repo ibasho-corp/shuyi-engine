@@ -7,7 +7,8 @@
 //! the games of several perspectives (`perspectives`), and the render
 //! card's sorted sprites as `frame-png` paints them (`draw_order`), and
 //! the tool types a game builds, built as a game builds them
-//! (`growing_types`).
+//! (`growing_types`), and a game whose engine comes from a registry
+//! (`registry`).
 
 mod binary;
 mod blender;
@@ -22,6 +23,7 @@ mod mcp;
 mod modules;
 mod perspectives;
 mod preview;
+mod registry;
 mod schemas;
 mod skills;
 mod targets;

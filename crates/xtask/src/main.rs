@@ -434,12 +434,12 @@ fn engine_command(name: &str) -> Option<Command> {
     Some(run)
 }
 
-/// `package-files` (ticket 4247).
+/// `package-files` (tickets 4247 and 4249).
 #[cfg(feature = "engine")]
 fn package_files_command(root: &Path) -> ExitCode {
     match package_files::run(root) {
         Ok(count) => {
-            eprintln!("{count} files in crates/cli/.package/");
+            eprintln!("{count} files in crates/cli/.package/ and crates/shuyi/.package/");
             report("package-files", &[], &[])
         }
         Err(error) => report("package-files", &[error], &[]),

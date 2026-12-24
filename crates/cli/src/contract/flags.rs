@@ -113,6 +113,8 @@ pub(crate) const RENAMED: &[(Op, &str, &str)] = &[
     (Op::New, "--targets", "set"),
     (Op::New, "--examples", "set"),
     (Op::New, "--no-examples", "set"),
+    (Op::New, "--engine-main", "engine"),
+    (Op::New, "--engine-release", "engine"),
     (Op::New, "--engine-rev", "engine"),
     (Op::New, "--engine-path", "engine"),
     // A script's steps.

@@ -447,8 +447,9 @@ cargo xtask check-publish [--order | --index]
 cargo xtask package-files
     Copy what shuyi-cli embeds from outside its folder (the template, the
     skill pack, the docs' corpus) into crates/cli/.package/, which git
-    ignores and shuyi-cli's package holds (ADR-0258). CI and the release
-    run it before they package the crates.
+    ignores and shuyi-cli's package holds (ADR-0258), and the module
+    catalog into crates/shuyi/.package/ (ADR-0261). CI and the release run
+    it before they package the crates.
 
 == check-modules | you
 cargo xtask check-modules

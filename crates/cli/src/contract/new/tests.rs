@@ -2,6 +2,215 @@
 
 use super::*;
 
+#[path = "../../../build/released.rs"]
+mod released;
+
+/// A commit in full.
+const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
+
+/// The release 0.1.0, at [`COMMIT`].
+fn release() -> Engine {
+    Engine::Release {
+        version: "0.1.0".to_owned(),
+        commit: COMMIT.to_owned(),
+    }
+}
+
+#[test]
+fn each_kind_of_build_has_its_default_engine() {
+    let of = |built: released::Built| {
+        let version = if built.released { "0.1.0" } else { "" };
+        Engine::of_build(version, &built.commit.unwrap_or_default())
+    };
+    let vcs = format!(
+        "{{\n  \"git\": {{\n    \"sha1\": \"{COMMIT}\",\n    \"dirty\": true\n  }},\n  \
+         \"path_in_vcs\": \"crates/cli\"\n}}"
+    );
+    // A crates.io package, dirty mark and all; a release's archive; and
+    // anything else, a checkout cargo fetched too.
+    let package = released::built(Some(&vcs), None, None).unwrap();
+    assert_eq!(of(package), release());
+    let archive = released::built(None, Some(COMMIT), None).unwrap();
+    assert_eq!(of(archive), release());
+    for named in [None, Some("")] {
+        let main = released::built(None, named, None).unwrap();
+        assert_eq!((main.released, &main.commit), (false, &None));
+        assert_eq!(of(main), Engine::Main);
+    }
+    let fetched = released::built(None, None, Some(COMMIT.to_owned())).unwrap();
+    assert_eq!(fetched.commit.as_deref(), Some(COMMIT));
+    assert_eq!(of(fetched), Engine::Main);
+    // A package that names no commit, and a name that is none.
+    for bad in ["", "{}", "{\"git\": {\"sha1\": \"abc\"}}"] {
+        assert!(released::built(Some(bad), Some(COMMIT), None).is_err());
+    }
+    assert!(released::built(None, Some("v0.1.0"), None).is_err());
+}
+
+#[test]
+fn a_game_on_a_release_names_its_version_its_docs_and_its_commit() {
+    let template = built_in();
+    let mut input = NewInput::new("g").template("grid");
+    input.engine = release();
+    input.storage = Some("Moon Saves".to_owned());
+    let (plan, limits) = plan(Path::new("."), &template, &input, "Moon", "moon").unwrap();
+    let text = |file: &str| String::from_utf8_lossy(&plan.files[Path::new(file)]).into_owned();
+    let manifest = text("Cargo.toml");
+    for krate in [
+        "shuyi",
+        "shuyi-cli",
+        "shuyi-app",
+        "shuyi-core",
+        "shuyi-assets",
+    ] {
+        let line = format!("\n{krate} = \"0.1.0\"\n");
+        assert!(manifest.contains(&line), "{krate}: {manifest}");
+    }
+    assert!(!manifest.contains("git ="), "{manifest}");
+    let agents = text("AGENTS.md");
+    assert!(
+        agents.contains("(https://shuyi.dev/v0.1/llms-full.txt)")
+            && agents.contains("/tree/v0.1.0/site/content/learn")
+            && agents.contains("/tree/v0.1.0/docs/guides"),
+        "{agents}"
+    );
+    assert!(text(PLAYTEST_WORKFLOW).contains(&format!("/playtest.yml@{COMMIT} ")));
+    assert!(!limits.iter().any(|l| l.contains("main")), "{limits:?}");
+    let config = crate::project::Config::parse(&text("shuyi.ron")).unwrap();
+    let created = config.created_with.unwrap();
+    assert_eq!(
+        created.engine,
+        Some(CreatedEngine::Release {
+            version: "0.1.0".to_owned(),
+            commit: COMMIT.to_owned()
+        })
+    );
+    assert_eq!(created.storage.as_deref(), Some("Moon Saves"));
+}
+
+#[test]
+fn a_release_is_a_version_and_a_whole_commit() {
+    let at = |text: &str| {
+        let mut input = parse_args(&["g".into(), "--engine-release".into(), text.into()])?;
+        input.name = Some("Moon".to_owned());
+        plan(Path::new("."), &built_in(), &input, "Moon", "moon").map_err(|(_, e)| e)
+    };
+    assert!(at(&format!("0.1.0@{COMMIT}")).is_ok());
+    for (bad, says) in [
+        ("0.1.0".to_owned(), "write it <version>@"),
+        (format!("0.1@{COMMIT}"), "not a version: 0.1"),
+        (
+            "0.1.0@abc1234".to_owned(),
+            "not a commit of 40 digits: abc1234",
+        ),
+        (
+            format!("0.1.0@{}", "g".repeat(40)),
+            "not a commit of 40 digits",
+        ),
+    ] {
+        let error = at(&bad).unwrap_err();
+        assert!(error.contains(says), "{error}");
+    }
+    let main = parse_args(&["g".into(), "--engine-main".into()]).unwrap();
+    assert_eq!(main.engine, Engine::Main);
+}
+
+#[test]
+fn created_with_keeps_each_engine_and_one_without_them_still_loads() {
+    let rev = Engine::Rev {
+        rev: "abc1234".to_owned(),
+    };
+    let path = Engine::Path {
+        path: "..".to_owned(),
+    };
+    let main = |commit: Option<&str>| CreatedEngine::Main {
+        commit: commit.map(str::to_owned),
+    };
+    for (engine, commit, kept) in [
+        (Engine::Main, "", main(None)),
+        (Engine::Main, COMMIT, main(Some(COMMIT))),
+        (rev, COMMIT, CreatedEngine::Rev("abc1234".to_owned())),
+        (path, COMMIT, CreatedEngine::Path),
+    ] {
+        let mut fill = fill_for("Moon", "moon", &engine, Some("e"));
+        fill.made_on = Some(engine.made_on(commit));
+        let plan = template::compose(
+            &built_in(),
+            &Answers::default(),
+            &Catalog::embedded().unwrap(),
+            &fill,
+        )
+        .unwrap();
+        let text = String::from_utf8_lossy(&plan.files[Path::new("shuyi.ron")]).into_owned();
+        let created = crate::project::Config::parse(&text)
+            .unwrap()
+            .created_with
+            .unwrap();
+        assert_eq!(created.engine, Some(kept), "{text}");
+        assert_eq!(created.name.as_deref(), Some("Moon"));
+        assert_eq!(created.id.as_deref(), Some("com.example.moon"));
+        assert_eq!(created.storage, None);
+    }
+    let old = "(created_with: (template: \"shuyi-default\", version: \"1.0.0\", answers: {}))";
+    let created = crate::project::Config::parse(old)
+        .unwrap()
+        .created_with
+        .unwrap();
+    assert_eq!(
+        (created.engine, created.name, created.id),
+        (None, None, None)
+    );
+}
+
+/// An engine older than the four fields refuses a `shuyi.ron` that has them,
+/// so a game on one, or on one that can't be told, is made without.
+#[test]
+fn a_game_on_an_engine_that_may_not_read_them_keeps_no_engine_or_names() {
+    let dir = scratch("old-engine");
+    let old = "pub struct CreatedWith { template: String, version: String }";
+    for (file, text) in [("core/Cargo.toml", ""), ("cli/src/project.rs", old)] {
+        let file = dir.join("engine/crates").join(file);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, text).unwrap();
+    }
+    let root = engine_root(&dir, "engine").unwrap();
+    let checkout = engine_root(Path::new(env!("CARGO_MANIFEST_DIR")), "../..").unwrap();
+    let path = Engine::Path {
+        path: "engine".to_owned(),
+    };
+    let rev = |rev: &str| Engine::Rev {
+        rev: rev.to_owned(),
+    };
+    for (engine, root, built, reads) in [
+        (&path, Some(root.as_str()), COMMIT, false),
+        (&path, Some(checkout.as_str()), "", true),
+        (&rev("abc1234"), None, COMMIT, false),
+        (&rev("abc1234"), None, "", false),
+        (&rev(COMMIT), None, COMMIT, true),
+        (&rev(&COMMIT[..7]), None, COMMIT, true),
+        (&Engine::Main, None, "", true),
+        (&release(), None, "", true),
+    ] {
+        assert_eq!(engine.reads_made_on(root, built), reads, "{engine:?}");
+    }
+    // What the older engine's reader knows, and no more.
+    let mut input = NewInput::new("g").template("blank");
+    input.engine = rev("abc1234");
+    input.storage = Some("Moon Saves".to_owned());
+    let (plan, limits) = plan(&dir, &built_in(), &input, "Moon", "moon").unwrap();
+    let text = String::from_utf8_lossy(&plan.files[Path::new("shuyi.ron")]).into_owned();
+    let (_, created) = text.split_once("created_with: (").unwrap();
+    for field in ["engine:", "name:", "id:", "storage:"] {
+        assert!(!created.contains(field), "{field} in {created}");
+    }
+    assert!(created.contains("answers: {"), "{created}");
+    assert!(
+        limits.iter().any(|l| l.contains("created_with")),
+        "{limits:?}"
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
 /// A fresh empty folder under the system temp folder.
 fn scratch(name: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("shuyi-new-{name}-{}", std::process::id()));
@@ -46,6 +255,7 @@ fn every_short_name_fills_every_placeholder_on_every_engine() {
             Engine::Path {
                 path: ".".to_owned(),
             },
+            release(),
         ] {
             let mut input = NewInput::new("g").template(short);
             input.engine = engine.clone();
@@ -64,6 +274,7 @@ fn every_short_name_fills_every_placeholder_on_every_engine() {
             let expected = match &engine {
                 Engine::Main => format!("{{ git = \"{ENGINE_GIT}\", branch = \"main\" }}"),
                 Engine::Rev { rev } => format!("{{ git = \"{ENGINE_GIT}\", rev = \"{rev}\" }}"),
+                Engine::Release { version, .. } => format!("shuyi = \"{version}\""),
                 _ => "/crates/shuyi' }".to_owned(),
             };
             assert!(manifest.contains(&expected), "{manifest}");
@@ -157,6 +368,7 @@ const ENGINE_INTERNAL: [&str; 2] = ["AGENTS.md", "tickets/"];
 fn engine_docs_name_no_file_internal_to_the_engine() {
     for (engine, root) in [
         (Engine::Main, None),
+        (release(), None),
         (
             Engine::Rev {
                 rev: "abc1234".to_owned(),
@@ -188,6 +400,7 @@ fn no_file_a_new_game_gets_sends_its_agent_into_the_engines_own_rules() {
         .replace('\\', "/");
     for engine in [
         Engine::Main,
+        release(),
         Engine::Rev {
             rev: "abc1234".to_owned(),
         },

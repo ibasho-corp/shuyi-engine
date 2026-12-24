@@ -6,10 +6,10 @@ milestone: MVP
 tier: 1
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-23
 ---
 
 # 4249 — A game on an engine from crates.io
@@ -50,6 +50,12 @@ Amended 2026-12-22 (audit): the held `quad-alsa-sys` is gone from the scope (307
 ## Nick input
 
 None.
+
+## Open questions
+
+- Q1 [fact] Does `{{engine.docs}}` link the engine's own `AGENTS.md`? | default: no | settled by doc: `docs/templates.md`, the placeholder table (never, 3791)
+- Q2 [technical] Where does the commit of a build of `main` come from? | default: only from a checkout that can't move | settled by agent: ADR-0261 §1
+- Q3 [technical] Where do the README and the skill of a module that is off come from? | default: the package of `shuyi` | settled by agent: ADR-0261 §4
 
 ## Scope
 
@@ -92,8 +98,9 @@ None.
   the answers, so nothing can make the old files again. A game made by 0.1.0
   without them can't be updated later without being asked.
 - **What else a game names the engine by**, for a released version:
-  - `{{engine.docs}}`: `AGENTS.md` at the tag, and
-    `<site>/v<x.y>/llms-full.txt`, which 4250 puts there.
+  - `{{engine.docs}}`: the book and the guides at the tag, and
+    `<site>/v<x.y>/llms-full.txt`, which 4250 puts there. Never the
+    engine's own `AGENTS.md` (3791).
   - `{{engine_ref}}`, a workflow's `uses: …@`: the tag's commit.
     `check-pins` wants 40 digits, so a tag's name isn't enough.
 - **`modules` and `add` on a registry engine:**
@@ -153,26 +160,26 @@ None.
 
 ## Acceptance criteria
 
-- [ ] On a game whose `shuyi` comes from a registry folder, `shuyi
+- [x] On a game whose `shuyi` comes from a registry folder, `shuyi
       modules` lists every module the checkout's catalog lists, and
       `shuyi add` turns one on that was off, with its skill copied.
-- [ ] With one outside crate taken out of the folder, the same run fails
+- [x] With one outside crate taken out of the folder, the same run fails
       naming that crate, and never reaches the network.
-- [ ] `shuyi new` on a released build writes a version dependency, docs
+- [x] `shuyi new` on a released build writes a version dependency, docs
       links at that version and a 40-digit `uses:` ref. On a build of
       `main` it writes what it writes today.
-- [ ] A rehearsal of `binaries.yml` with the released form forced passes the
+- [x] A rehearsal of `binaries.yml` with the released form forced passes the
       `install` job's `shuyi new` check on each system.
-- [ ] A new game's `shuyi.ron` holds `created_with`'s `engine`, `name`, `id`
+- [x] A new game's `shuyi.ron` holds `created_with`'s `engine`, `name`, `id`
       and storage folder, and one without them still loads.
-- [ ] A game on a path or a commit gives the same answers as before.
-- [ ] An ADR amends ADR-0041 §4, and that ADR's status line links it.
-- [ ] The completion notes have a `Breaking:` line if a public item of
+- [x] A game on a path or a commit gives the same answers as before.
+- [x] An ADR amends ADR-0041 §4, and that ADR's status line links it.
+- [x] The completion notes have a `Breaking:` line if a public item of
       `shuyi-cli` changed.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -185,5 +192,61 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+What was done:
+
+- `crates/cli/build/released.rs` tells the three kinds of build apart, and
+  `Engine`'s default reads its two values alone (ADR-0261 §1 and §2).
+  `Engine::Release` holds a version and its tag's commit. New flags:
+  `--engine-main` and `--engine-release <version>@<commit>`.
+- `created_with` keeps `engine`, `name`, `id` and, when it isn't the id,
+  `storage`.
+- `cargo xtask package-files` also writes the module catalog into
+  `crates/shuyi/.package/` (55 KB, 11 files), and `modules` and `add` read
+  it when no checkout is around the `shuyi` crate cargo resolved.
+- `scripts/check-new-game.sh` holds a new game to its `shuyi`'s engine: for
+  the packaged `shuyi` in CI, for the archive on each system in
+  `binaries.yml`, and for `cargo install`'s in `release.yml`, which then
+  builds that game from crates.io.
+- `binaries.yml` builds the released form for a tag, for its new `released`
+  input (which `release.yml` always sets), and on a pull request. So this
+  ticket's own pull request is the rehearsal with the form forced, with no
+  draft made.
+
+The test's registry folder: 345 outside crates and the engine's 18, 556 MB
+unpacked. Making it took 28 s and the whole test 36 s, on Nick's machine
+with the crates in cargo's cache.
+
+Deviations:
+
+- `{{engine.docs}}` links the book and the guides at the tag, not the
+  engine's `AGENTS.md`: that file is for working on the engine (3791), and a
+  test keeps it out of every new game.
+- The registry test never makes the packages itself, as `package-files`
+  writes into the checkout. It runs where `SHUYI_REGISTRY_TESTS` names their
+  folder, and skips elsewhere, even where the outside crates could be had.
+- `main`'s commit is kept only when cargo fetched the checkout. In a
+  person's checkout the build script doesn't run at each commit, so a
+  commit it wrote could be a wrong one.
+- `created_with` leaves the four fields out for a commit that isn't the
+  `shuyi`'s own, and for a checkout without them: an older reader refuses
+  the whole file. 4575 reads what it can from the game's `Cargo.toml` and
+  `app` there, or asks (written in 4575).
+- ADR-0041's line naming ADR-0261 is the adr-index bot's to write, after the
+  merge (ADR-0205).
+- `release.yml`'s new steps on Linux after the publish run for the first
+  time at the first tag. Nothing before it can have the crates on crates.io.
+
+No break: `Engine`, `CreatedWith` and `Fill` are `#[non_exhaustive]`.
+
+Behaviour: shuyi-cli: a `shuyi` from a release makes games on that release; one built from `main` still makes games on `main`
+Behaviour: shuyi-cli: a new game's `shuyi.ron` has `engine`, `name`, `id` and `storage` in `created_with`, but for a game on an engine that may not read them
+Behaviour: shuyi-cli: the command `new` prints names the engine always, `--engine-main` for `main`
+Behaviour: shuyi-cli: `modules` and `add` read the `shuyi` the game's own dependency resolved to, and refuse a workspace whose members depend on two
+
+Searched in the game's repository for `created_with`, `engine_root`,
+`shuyi_cli::catalog` and `contract::new`: only its pin notes and its copy of
+the `shuyi-new-game` skill name the first. It has no `created_with`.
+
+Size: 1,630 counted lines, over by the review's fixes to code already finished and tested; the one clean split, the module catalog from `new`'s engine, would cut the registry test that runs both
+
+Follow-ups: none

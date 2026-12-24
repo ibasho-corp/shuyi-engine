@@ -76,11 +76,11 @@ What Shuyi has (read on 2026-10-21):
   with no game (`contract::cli::without_project`,
   `crates/cli/src/contract/cli.rs:71`), and `shuyi-cli` doesn't depend
   on `shuyi-app`, so `cargo install shuyi-cli` builds no window library.
-- `shuyi new` makes a game follow the engine's `main` branch by default
-  today (`Engine::Main`, `#[default]` at
-  `crates/cli/src/contract/new.rs:79`, its limit at line 309). 4249
-  makes new games name the released version, so by the time this
-  ticket starts a new game's `Cargo.lock` names a release. A game on a
+- **From 4249 (done):** a `shuyi` from a release makes games that name its
+  version (`shuyi = "0.1.0"`), so a new game's `Cargo.lock` names a
+  release. One built from `main` makes games on `main` (`Engine::default`,
+  ADR-0261). A workflow's `uses: …@<commit>` names the release's commit,
+  and `shuyi.ron`'s `created_with` the engine. A game on a
   git revision or an engine checkout is still handled (below).
 
 Why it matters:
