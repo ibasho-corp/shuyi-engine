@@ -33,15 +33,15 @@
 
   | Machine | Threads | Before | Now |
   | ------- | ------- | ------ | --- |
-  | Windows 11, `windows-gnu`, 24 cores, other builds running | 1 | 54 | 8 |
-  | | 4 | 536 | 12 |
-  | | 24 | 2,613 | 7 |
-  | CI's Linux | 1 | 31 | 8 |
-  | | 4 | 432 | 17 |
-  | CI's Windows, `windows-msvc` | 1 | 8.6 | 7.8 |
-  | | 4 | 222 | 17 |
-  | CI's Windows, `windows-gnu` | 1 | 50 | 6 |
-  | | 4 | 270 | 10 |
+  | Windows 11, `windows-gnu`, 24 cores, other builds running | 1 | 50 | 5 |
+  | | 4 | 510 | 9 |
+  | | 24 | 2,505 | 6 |
+  | CI's Linux | 1 | 30 | 10 |
+  | | 4 | 348 | 23 |
+  | CI's Windows, `windows-msvc` | 1 | 27 | 7 |
+  | | 4 | 181 | 13 |
+  | CI's Windows, `windows-gnu` | 1 | 21 | 9 |
+  | | 4 | 325 | 19 |
 
 - Among the shared counts no part is the cause. On the first machine, with
   thread-locals that share nothing, they cost 300 ns on 4 threads, and
@@ -68,7 +68,7 @@
    | ------ | -------------------- |
    | live bytes and blocks, allocated bytes, calls | exact, also for a block freed on another thread or by a thread that ended; a reading taken while others allocate may miss what they are counting |
    | the peak, in total and by tag | exact while one thread allocates and frees between two readings; otherwise within 64 KiB, either way, for each thread that does |
-   | a thread's own calls | exact, as before |
+   | a thread's own calls | exact, as before; none (`thread_reading` answers `None`) in a destructor that runs after the thread's state is gone |
 
    `App` reads the counter each frame, so a game whose other threads
    allocate and free nothing in a frame has an exact peak. With more, a
@@ -89,17 +89,14 @@
    atomically where the target can, and its table is inside the counter: the
    Playdate's counts, the peak too, are as exact as they were.
 7. **The budget is a check.** `cargo bench -p shuyi-alloc-count --bench
-   threads -- --check` runs in CI's `test` job on Windows and Linux. The
-   yardstick, measured in the same run, is the old design kept in the
-   benchmark: what it added to a call on one thread. There the counter may
-   add no more, but for a quarter of noise, and on 4 threads and one a core
-   at most three times that. The ticket first proposed 1.5 times the
-   counter's own cost on one thread. Nick's machine meets it, and a runner
-   doesn't (2.1 times), where the
-   system's allocator alone takes 1.5 to 2 times the CPU too, as on two
-   threads of one core. One word
-   that threads share adds 20 ns or more on a runner, and is past the
-   budget.
+   threads -- --check` runs in CI's `test` job on Windows and Linux. On one
+   thread the counter may add no more to a call than the old design, kept in
+   the benchmark and measured in the same run, but for a quarter of noise.
+   On 4 threads and one a core it may add at most three times what it adds
+   on one. The ticket first proposed 1.5 times. A runner measures 1.8 to
+   2.3, where the system's allocator alone takes 2 to 4 times the CPU too,
+   as on two threads of one core. One word that threads share adds 20 ns or
+   more on a runner, and is past it.
 
 ## Consequences
 
@@ -107,6 +104,11 @@
   `--cfg shuyi_no_heap_count` stays for a game with an allocator of its
   own, or for the few nanoseconds left.
 - A peak with several busy threads is no longer exact to the byte.
+- On Apple silicon, whose atomic changes are cheap while nobody else wants
+  the word, a call costs more on one thread than it did: 7.5 ns over the
+  system's allocator against 3.9, by the clock, in one run. On 4 threads it
+  costs a twentieth. CI's budget leaves macOS out, where the benchmark can't
+  read the process's CPU time.
 - A counter that isn't the program's global one is 20 KiB, and each thread
   that allocates adds 8 KiB, which the counter doesn't count.
 - `unsafe` grows by three Windows calls and a pointer to a thread-local
@@ -122,7 +124,7 @@
   nothing reads, but the live bytes leave out the blocks made before the
   switch, each reader has to turn it on first, and a test that reads the
   heap makes the whole process pay again. Its cost off, a header and a
-  tag, is 1 to 3 ns a call, against 6 to 8 on one thread for counting
+  tag, is 1 to 3 ns a call, against 7 to 10 on one thread for counting
   always.
 - **Off by default in test programs** (C): a dependency can't see that it
   is built for a game's tests, so each game would have to set it.

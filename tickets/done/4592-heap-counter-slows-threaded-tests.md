@@ -161,8 +161,8 @@ None.
   - on 1 thread it is no more than before.
 
   Settled (ADR-0263 §7): on 1 thread no more than before, but for a quarter
-  of noise; on 4 and one a core at most 3 times what the counter added on 1
-  thread before, measured in the same run.
+  of noise; on 4 and one a core at most 3 times what the counter adds on 1
+  thread in the same run.
 - **The choice** between the directions below, with the numbers, in an ADR
   that amends ADR-0046. They are directions, not decisions, and may be
   combined:
@@ -282,22 +282,28 @@ the middle of 21 turns, and each cell gives three such runs. "Before" is
 (94 to 100% load); the runs of before and after alternate. CI: hosted
 runners, four virtual processors, before and after on one runner.
 
-| Machine | Threads | System alone | Before, over | Now, over |
-| ------- | ------- | ------------ | ------------ | --------- |
-| Local | 1 | 20 to 22 | 65.3, 54.4, 50.9 | 8.0, 8.0, 7.9 |
-| Local | 4 | 21 to 26 | 567, 534, 536 | 12.2, 11.3, 11.7 |
-| Local | 24 (one a core) | 46 to 57 | 2,555, 2,870, 2,613 | 4.6, 7.7, 7.0 |
-| CI Linux | 1 | 12 | 31.0, 31.1, 31.1 | 7.9, 8.0, 7.7 |
-| CI Linux | 4 (one a core) | 19 | 432, 462, 414 | 16.0, 16.5, 16.6 |
-| CI Windows, msvc | 1 | 25 | 8.3, 8.6, 11.5 | 7.7, 8.6, 7.8 |
-| CI Windows, msvc | 4 (one a core) | 47 to 52 | 218, 222, 223 | 15.9, 17.5, 16.8 |
-| CI Windows, gnu | 1 | 16 | 49.2, 50.1, 49.8 | 5.8, 5.9, 6.1 |
-| CI Windows, gnu | 4 (one a core) | 30 | 271, 270, 260 | 9.4, 10.3, 10.2 |
+| Machine | Threads | Before, over | Now, over |
+| ------- | ------- | ------------ | --------- |
+| Local | 1 | 51.3, 46.5, 50.4 | 8.4, 4.3, 4.6 |
+| Local | 4 | 510, 449, 680 | 9.1, 6.2, 9.1 |
+| Local | 24 (one a core) | 2,505, 2,445, 2,899 | 9.4, 5.5, 3.3 |
+| CI Linux | 1 | 29.5, 29.6, 28.6 | 9.9, 9.9, 9.9 |
+| CI Linux | 4 (one a core) | 348, 357, 340 | 22.8, 22.4, 23.2 |
+| CI Windows, msvc | 1 | 27.5, 27.4, 24.3 | 6.8, 6.9, 6.9 |
+| CI Windows, msvc | 4 (one a core) | 182, 181, 168 | 12.1, 13.3, 12.7 |
+| CI Windows, gnu | 1 | 22.3, 21.1, 20.6 | 9.0, 9.1, 9.2 |
+| CI Windows, gnu | 4 (one a core) | 338, 325, 314 | 19.0, 19.3, 21.0 |
 
-The parts of the shared counts, over, on the local machine with cheap
-thread-locals (1, 4 and 24 threads): all of them 24, 300, 1,361; without the
-peaks 19, 206, 1,002; without the tags 9, 198, 1,097; two totals alone 8,
-147, 729; the header alone about 1, 2, 15 (24 threads: noise of 10).
+The parts of the old design, over, locally, the middle of three runs on 1, 4
+and 24 threads: all of it 49.2, 595, 2,844; without the peaks 42.7, 504, 2,355;
+without the tags 34.8, 485, 2,343; two totals alone 31.4, 452, 2,132;
+the header alone 1.2, 1.3, 8.6. Each part here still used the old thread-locals.
+With thread-locals that share nothing, in an earlier form of the benchmark:
+24, 300 and 1,361 for all of it, 8, 147 and 729 for two totals alone.
+
+On macOS (Apple silicon, one run, by the clock, as the benchmark can't read
+the CPU time there): on one thread 3.9 before and 7.5 now, on 4 threads 61.7
+and 3.2.
 
 **Hello, Grid's 129 tests** at opt-level 2, seconds of CPU, three runs
 alternating, local:
@@ -327,9 +333,13 @@ Deviations:
 - The profile of step 1 is the benchmark's parts, each measured alone, not a
   profiler's.
 - The budget on several threads is not 1.5 times the counter's own cost on
-  one thread. Locally that holds (1.5 on 4 threads, 0.9 on 24); a runner
-  measures 2.1, where the system's allocator alone takes 1.5 to 2 times the
-  CPU too.
+  one thread. On 4 threads it is 1.1 to 2.0 locally and 1.8 to 2.3 on a
+  runner, where the system's allocator alone takes 2 to 4 times the CPU too.
+- On one thread it is no more than before on Windows and Linux. On Apple
+  silicon it is more, as above; the scope names Windows and Linux.
+- A peak is no longer exact when another thread allocates or frees between
+  two readings: off by at most 64 KiB for each thread that does
+  (`a_peak_is_within_its_bound_when_another_thread_frees`).
 - B was measured only as the header alone, its least cost.
 - Nick moved the ticket into 0.1.0 (`D-2026-12-24.2`): `milestone: MVP`,
   `tier: 1`, and 2005's `blocked_by`.
@@ -337,7 +347,7 @@ Deviations:
 For Nick: a game gets this by moving its engine version. Tarrowby Idle then
 takes its own `shuyi_no_heap_count` out, if it has one.
 
-Size: 2,170 counted lines, as 516 are the benchmark, 393 the tests of threads at once, and the design can't land without either.
+Size: 2,480 counted lines, as over 540 are the benchmark and 550 the tests of threads at once, and the design can't land without either.
 Guard: the `test` job's *The heap counter's cost is in its budget* on Windows and Linux, and `threads_at_once_count_in_lanes_of_their_own` in `crates/alloc-count`.
 Follow-ups: none
 Behaviour: shuyi-alloc-count, shuyi-app, shuyi-cli: the heap's peak, in total and by tag, is exact while one thread allocates and frees between two readings, and otherwise within 64 KiB for each thread that does; live bytes, blocks, allocated bytes and calls stay exact.

@@ -19,7 +19,7 @@
 // and the process's CPU time has no safe reading.
 #![allow(unsafe_code, clippy::print_stdout)]
 
-use std::alloc::{GlobalAlloc, Layout, System};
+use std::alloc::{GlobalAlloc, Layout, System, handle_alloc_error};
 use std::cell::Cell;
 use std::hint::black_box;
 use std::process::ExitCode;
@@ -129,6 +129,9 @@ unsafe impl<const COUNT: bool, const PEAK: bool, const TAGS: bool> GlobalAlloc
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         // SAFETY: a size above zero.
         let base = unsafe { System.alloc(with_header(layout)) };
+        if base.is_null() {
+            return base;
+        }
         let tag = Self::tag();
         // SAFETY: the header's 8 bytes are in front of the block.
         let block = unsafe {
@@ -165,6 +168,9 @@ unsafe impl<const COUNT: bool, const PEAK: bool, const TAGS: bool> GlobalAlloc
             let outer = with_header(layout);
             (old_tag, System.realloc(block.sub(8), outer, new_size + 8))
         };
+        if base.is_null() {
+            return base;
+        }
         let tag = Self::tag();
         // SAFETY: as `alloc`'s.
         let moved = unsafe {
@@ -196,6 +202,15 @@ fn layout(size: usize) -> Layout {
     Layout::from_size_align(size, 8).unwrap_or(Layout::new::<u64>())
 }
 
+/// `block`, just made for `layout`; the run ends without the memory for it.
+fn made(block: *mut u8, layout: Layout) -> *mut u8 {
+    // Returned where it isn't null, so CodeQL sees it checked.
+    if !block.is_null() {
+        return block;
+    }
+    handle_alloc_error(layout)
+}
+
 /// `rounds` times on one thread: a block allocated, one in four grown, an
 /// older one freed, and one in sixteen left in the `next` thread's mailbox
 /// for it to free, and one taken from its `own`. Gives the calls made.
@@ -212,12 +227,13 @@ fn work(heap: &dyn GlobalAlloc, rounds: usize, own: &Mailbox, next: &Mailbox) ->
             dice ^= dice << 5;
             let random = dice as usize;
             let mut size = 16 + (random & 0xFF);
-            let mut block = heap.alloc(layout(size));
+            let mut block = made(heap.alloc(layout(size)), layout(size));
             block.write(1);
             calls += 1;
             if round % 4 == 0 {
-                block = heap.realloc(block, layout(size), size * 2);
+                let grown = heap.realloc(block, layout(size), size * 2);
                 size *= 2;
+                block = made(grown, layout(size));
                 calls += 1;
             }
             let (old, old_size) = std::mem::replace(&mut held[(random >> 8) % HELD], (block, size));
@@ -226,7 +242,7 @@ fn work(heap: &dyn GlobalAlloc, rounds: usize, own: &Mailbox, next: &Mailbox) ->
                 calls += 1;
             }
             if round % 16 == 0 {
-                let given = heap.alloc(layout(HANDED));
+                let given = made(heap.alloc(layout(HANDED)), layout(HANDED));
                 given.write(2);
                 calls += 1;
                 // One the next thread hasn't taken yet comes back here.
@@ -437,24 +453,30 @@ fn measure(entries: &[Entry], threads: usize, rounds: usize, repeats: usize) -> 
     rows
 }
 
-/// What the counter may add to a call, as a share of what [`SHARED`] adds
-/// on one thread in the same run: no more than it on one thread, but for a
-/// quarter of noise; and on several three times, as two threads of one
-/// core, which a runner has, each take twice the CPU for the same work.
-/// One word that threads share again is past it.
+/// What the counter may add to a call on one thread, as a share of what
+/// [`SHARED`] adds there in the same run: no more, but for a quarter of
+/// noise.
 const ALONE: f64 = 1.25;
+/// What it may add on several threads, as a share of what it adds on one:
+/// two threads of one core, which a runner has, each take twice the CPU for
+/// the same work. One word that threads share again is past it.
 const TOGETHER: f64 = 3.0;
 
 /// The rows of [`COUNTING`] that are over its budget, in words.
 fn over_budget(rows: &[Row]) -> Vec<String> {
-    let of = |name: &'static str| rows.iter().filter(move |row| row.name == name);
-    let Some(before) = of("shared words").find(|row| row.threads == 1) else {
-        return vec!["nothing was measured on 1 thread".to_owned()];
+    let alone = |name: &str| {
+        let mut row = rows.iter().filter(|r| r.threads == 1 && r.name == name);
+        row.next().map_or(0.0, Row::over)
     };
-    of("counting")
+    let (before, own) = (alone("shared words"), alone("counting"));
+    rows.iter()
+        .filter(|row| row.name == "counting")
         .filter_map(|row| {
-            let share = if row.threads == 1 { ALONE } else { TOGETHER };
-            let budget = before.over() * share;
+            let budget = if row.threads == 1 {
+                before * ALONE
+            } else {
+                own * TOGETHER
+            };
             (row.over() > budget).then(|| {
                 format!(
                     "threads: {}. The heap counter adds {:.1} ns of CPU to a call, over its \

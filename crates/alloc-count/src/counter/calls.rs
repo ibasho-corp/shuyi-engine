@@ -33,11 +33,15 @@ pub(super) fn count(calls: &Word) {
 /// in one step: never another thread's. None on a thread being torn down,
 /// once its state is gone; the whole program's counts still have those.
 pub fn take() -> ThreadCalls {
+    taken().unwrap_or_default()
+}
+
+/// As [`take`]; `None` once the thread's state is gone.
+pub(crate) fn taken() -> Option<ThreadCalls> {
     let taken = |calls: &Word| u32::try_from(calls.replace(0)).unwrap_or(u32::MAX);
     thread::with(|thread| {
         ThreadCalls::new()
             .with_allocs(taken(&thread.allocs))
             .with_frees(taken(&thread.frees))
     })
-    .unwrap_or_default()
 }
