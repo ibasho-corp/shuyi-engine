@@ -2067,8 +2067,8 @@ pack (embedded, as `include_bytes!` embeds it) and reading from it.
 - **Hello, Grid** bakes every text file it loads: its English, keymap,
   palette, dialogue, map and font atlas. Its two PNG files stay as they are.
   It loads from its pack 2.5× faster natively and 4× faster on the web.
-- **The game's public assets** are Visions of Shuyi's `assets/` folder
-  (122 files) at its commit of 2026-10-20. The game hasn't adopted the
+- **The game's public assets** are the `assets/` folder of a game made
+  with the engine (122 files), as it was on 2026-10-20. The game hasn't adopted the
   pack, so only the kinds the engine reads without the game's own types
   were baked:
   - the palette and three themes, the names, the lights and the credits;

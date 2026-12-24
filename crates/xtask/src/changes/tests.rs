@@ -676,6 +676,30 @@ fn the_previous_entries_follow_the_new_one_unchanged() {
 }
 
 #[test]
+fn a_game_not_out_yet_is_taken_out_of_new_and_earlier_entries() {
+    let game = ["Visions", "of", "Shuyi"].join(" ");
+    let fixture = Fixture::new("unnamed");
+    fixture.previous("listing.json", &previous_listing());
+    let before = PREVIOUS_FEED.replacen("\"subject\": \"", &format!("\"subject\": \"{game}: "), 1);
+    assert_ne!(before, PREVIOUS_FEED);
+    fixture.previous("changes.json", &before);
+    let log = history().replacen("] ", &format!("] {game} "), 1);
+    assert_ne!(log, history());
+    let written = run(
+        &fixture.root,
+        &fixture.options(),
+        &range_git(&sha('0'), &sha('d'), log),
+    )
+    .unwrap();
+    for (name, text) in &written.files {
+        assert!(!crate::unnamed::names(text), "{name}: {text}");
+    }
+    let feed: serde_json::Value = serde_json::from_str(&written.files[0].1).unwrap();
+    assert_eq!(feed["entries"].as_array().unwrap().len(), 2);
+    assert!(written.files[0].1.contains("the game: "));
+}
+
+#[test]
 fn with_no_previous_files_the_feed_starts() {
     let fixture = Fixture::new("first");
     let log = history().lines().next().unwrap().to_owned();

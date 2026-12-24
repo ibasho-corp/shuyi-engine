@@ -177,7 +177,9 @@ cargo xtask check-links
 cargo xtask check-docs
     Check that the docs map (docs/README.md) links every Markdown file, and
     that no two ADR files share a number, and the ADRs' forward and
-    Governs lines (`adrs`), and that a branch other than main leaves the
+    Governs lines (`adrs`), and that no file a reader of the engine sees
+    names a game that isn't out yet (crates/xtask/src/unnamed.rs), and that
+    a branch other than main leaves the
     ADR index's table and the changed-by blocks as its base has them
     (`adrs --untouched`), and the roadmap's list and marks too
     (`roadmap --untouched`).

@@ -7,8 +7,7 @@
 A board seen from above, cut into square tiles, where the game waits for
 the player: tactics, board games, puzzles, a roguelike's moves. The
 player picks a piece and a tile, the rules answer, and nothing moves
-between turns. It is the direction the engine was carved for, and the
-one it builds first.
+between turns. It is the direction the engine builds first.
 
 ## What starts it
 

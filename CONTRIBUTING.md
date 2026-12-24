@@ -1,9 +1,7 @@
 # Contributing
 
-Thanks for your interest. Shuyi Engine is **early, at
-0.1**: its code was carved out of the game it was built for and
-moved here on 2026-10-19, and its API still changes as the game needs (see
-[`docs/ROADMAP.md`](docs/ROADMAP.md)).
+Thanks for your interest. Shuyi Engine is **early, at 0.1**, and its API
+still changes (see [`docs/ROADMAP.md`](docs/ROADMAP.md)).
 
 **For now:**
 

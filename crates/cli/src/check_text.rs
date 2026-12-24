@@ -755,7 +755,7 @@ fn f(x: Option<u8>) -> u8 {
     #[test]
     fn prose_constants_count_and_ids_do_not() {
         let source = "\
-pub const TITLE: &str = \"Visions of Shuyi\";
+pub const TITLE: &str = \"Harbor of Lanterns\";
 const QUIT: &str = \"Quit\";
 pub(crate) const NOTE: &'static str = \"no saves yet\";
 static NAMES: [&str; 2] = [
@@ -771,7 +771,7 @@ let local = \"Not A Const\";
         assert_eq!(
             found(source),
             [
-                "1: Visions of Shuyi",
+                "1: Harbor of Lanterns",
                 "2: Quit",
                 "3: no saves yet",
                 "5: New Game",

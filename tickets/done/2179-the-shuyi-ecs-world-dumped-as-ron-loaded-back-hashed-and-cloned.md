@@ -219,4 +219,4 @@ Book: none, `shuyi-ecs` has no chapter of the book yet; its README holds the dum
 
 Skills: none, the dump is no asset format, schema or template of the skill pack.
 
-Behaviour: none, the crate is unreleased and no game uses it (`gh search code --repo ibasho-corp/visions-of-shuyi shuyi_ecs`: no hit).
+Behaviour: none, the crate is unreleased and no game uses it (`gh search code --repo <the game's> shuyi_ecs`: no hit).

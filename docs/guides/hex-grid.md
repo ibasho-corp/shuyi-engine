@@ -5,7 +5,7 @@
 - **Tickets:** 2121, 2740
 
 A board of hexagons, where each tile has six neighbours: strategy and
-war games. Parked until after Visions of Shuyi launches. Ticket 2121
+war games. Parked for now. Ticket 2121
 builds the coordinates, distances, neighbours and paths; ticket 2740 the
 drawing, picking, a skin and an example, and writes this guide in full.
 

@@ -3172,7 +3172,7 @@ answer, and he was told so.
 - **1.0 is for turn-based and grid games drawn as pixel art, and says
   so.** `D-2026-12-01.6` (releases, scope) 2843's README and the book say that real time (free movement,
   collision, cameras) and smooth 2D come in later releases. Online
-  real-time play (2604, 2605) is not in 1.0.
+  real-time play (2604, 2605) is not in 1.0. **Narrowed by:** D-2026-12-24.4.
 - **Tier 2, after 1.0, unchanged:** `D-2026-12-01.7` (releases, features) 3237 (effects on today's renderer),
   3236 (smooth 2D's research, which reports to Nick before anything is
   built), 2363 (positional sound), 2146 (a game's rules as a script),
@@ -4569,3 +4569,28 @@ Source: Nick, of ticket 4592, asked for by the game Tarrowby Idle:
 
 **Rule:** `D-2026-12-24.2` (releases) 4592 joins the first release: it is in
 2005's `blocked_by`.
+
+## 2026-12-24: no page names the game until it is out, and 0.1 runs in real time too
+
+Source: Nick, reading a draft of the introduction to 0.1.0:
+
+> "dont mention my game at all bc we wanna keep it low profile til it
+> releases..... so probably update readme and stuff real quick"
+
+And on its sentence "0.1 is for turn-based and grid games drawn as pixel
+art":
+
+> "no..? we have multiple real time game demos already running"
+
+**Rules:**
+
+- **No page a reader of the engine sees names the game until it is out.**
+  `D-2026-12-24.3` (game, docs) That is the README, the website with its
+  changelog and change feed, a Release's text, the guides, the examples, the
+  roadmap and what a published crate carries. `cargo xtask check-docs` and
+  `cargo xtask changelog` fail one that does (4725). The engine's own
+  process and history (tickets, ADRs, this file) keep their words.
+- **0.1 is for pixel-art games on a grid, turn-based or in real time.**
+  `D-2026-12-24.4` (releases, scope) Snake and Trails run in real time.
+  Free movement off the grid, scrolling and cameras, and smooth, non-pixel
+  2D come later, and the pages say so.

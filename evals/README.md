@@ -7,8 +7,8 @@ Nick set the engine's end goal on 2026-10-19
 > makes it, with a web build, a Playdate build and the other targets, in
 > under an hour and in few lines. Every new API is judged against it.
 
-Real time waits for Visions of Shuyi's launch, so until then the eval
-measures turn-based games. This folder holds what it measures with:
+Free movement off the grid comes after 0.1, so until then the eval
+measures games on a grid. This folder holds what it measures with:
 tasks, the words an agent gets and the checks its game must pass, and
 reference solutions, graded the same way. A change to the engine that
 breaks a reference shows. Each reference's lines over its template are

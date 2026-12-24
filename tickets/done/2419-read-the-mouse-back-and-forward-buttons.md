@@ -163,7 +163,7 @@ Deviations:
   only on the web and Windows, so bind another key too), and
   `crates/cli/web/README.md` a section for `mouse.js`, as each plugin has.
 
-Behaviour: shuyi-app: a keymap's `MouseBack` and `MouseForward` now go down and up on the web and on Windows (on Linux and macOS still never); nothing in the game binds them (`gh search code --repo ibasho-corp/visions-of-shuyi 'MouseBack'`, `'MouseForward'`: no hits)
+Behaviour: shuyi-app: a keymap's `MouseBack` and `MouseForward` now go down and up on the web and on Windows (on Linux and macOS still never); nothing in the game binds them (`gh search code --repo <the game's> 'MouseBack'`, `'MouseForward'`: no hits)
 Behaviour: shuyi-cli: `cargo shuyi web` writes `mouse.js` beside the page, and `NOTICES.txt` lists it as the engine's
 No break.
 Book: `site/content/learn/book/actions.md`, *The other buttons, and a shift-click*, says which platforms read the side buttons.
