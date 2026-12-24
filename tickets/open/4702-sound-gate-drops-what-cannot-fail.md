@@ -54,6 +54,16 @@ the same runs pooled. Decoding is held by `decoder-share`.
   budget. The check reads an entry only for a number its own pull request
   loosens (`budget.rs:125-141`), so none is ever read again.
 
+**From 4222 (done):** the cells of this ticket went there, as its time needed them gone
+([ADR-0260](../../docs/adr/0260-the-sound-gate-records-only-what-needs-a-device.md)): the 23
+`perf:<metric>` cells and the 11 `slowdown:` ones, with their limits and `raises` entries,
+nine timed runs of one side, three slowed, and the scenario `loop`. `fault:loop` breaks
+`wav_44k`. **What is left here:** `Boundary` (in `voices_full`, `gain` and `copies`, which
+only the browser records now, and in `device_loss`), `smear`, `Expect::Warned`,
+`markers_played`, the probe's file reads and decodes in its `perf` order, whose numbers
+nothing reads now, the budget's empty `performance` field, and the spent `raises`, those of
+3079 and of 4222. The lines above and below that say otherwise are done.
+
 ## Nick input
 
 None. No check that a change to the engine can fail goes away (`AGENTS.md`

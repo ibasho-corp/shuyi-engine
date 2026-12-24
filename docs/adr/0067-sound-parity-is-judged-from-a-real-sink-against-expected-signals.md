@@ -13,6 +13,7 @@
 - **Extended by [ADR-0142](0142-in-house-sound-on-linux-and-macos-quad-snds-alsa-bindings-are-alsa-syss.md):** (Linux's new backend on the same sink)
 - **Extended by [ADR-0179](0179-macos-sound-evidence-a-loopback-device-of-our-own-on-the-runner.md):** (macOS's evidence, on a loopback device of our own)
 - **Extended by [ADR-0229](0229-in-house-sound-speed-own-limits.md):** (a new backend's speed held without the old one: `own` limits, a same-job reference workload, and the decoders and mixer on its own rows)
+- **Amended by [ADR-0260](0260-the-sound-gate-records-only-what-needs-a-device.md):** (natively a scenario is recorded only where a device is needed; the probe is a program, not an example; timings are seven runs held to limits of their own, not nine pairs)
 <!-- /changed-by -->
 
 ## Context

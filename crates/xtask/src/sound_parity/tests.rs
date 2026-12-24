@@ -38,9 +38,8 @@ fn extremes(values: &[f64]) -> (f64, f64) {
 /// with a folder per job, each holding the job's artifacts as CI uploads them
 /// (`<job>/<platform>/perf.jsonl`). It prints each platform's medians and spreads
 /// across the jobs, the limits the rule gives (a quarter past the worst median, twice
-/// the worst spread), how far the CPU's absolute median and its ratio to the
-/// reference moved across the jobs, and `performance`'s limits of the browser's
-/// `peak_kib` and of every `latency_ms` by their own rule.
+/// the worst spread), and how far the CPU's absolute median and its ratio to the
+/// reference moved across the jobs.
 #[test]
 #[ignore = "run by hand over a calibration's artifacts"]
 fn calibrate_own() {
@@ -61,35 +60,7 @@ fn calibrate_own() {
         "macos-in-house",
     ] {
         own_calibration(&jobs, platform);
-        performance_calibration(&jobs, platform, "latency_ms");
     }
-    performance_calibration(&jobs, "browser-in-house", "peak_kib");
-}
-
-/// [`calibrate_own`]'s report of a platform's `performance` limits of `metric`, by its
-/// rule: 1 and twice the worst distance of a median from 1, at least 1.05; twice the
-/// worst spread, at least 0.05. With the jobs' medians, so a job past a limit is found
-/// by its index.
-fn performance_calibration(jobs: &[PathBuf], platform: &str, metric: &str) {
-    let (mut medians, mut distance, mut widest) = (Vec::new(), 0.0f64, 0.0f64);
-    for job in jobs {
-        let rows = job_rows(job, platform, "perf.jsonl");
-        let (before, after) = paired(&rows, "a", "b", metric);
-        let same = ratios(&before, &after);
-        if same.pairs > 0 {
-            medians.push(format!("{:.3}", same.median));
-            distance = distance.max((same.median - 1.0).abs());
-            widest = widest.max(same.spread);
-        }
-    }
-    eprintln!(
-        "{platform} performance {metric} over {} jobs: medians {}; at most {distance:.3} from \
-         1, spreads at most {widest:.3} -> (max_ratio: {:.2}, max_spread: {:.2})",
-        medians.len(),
-        medians.join(", "),
-        up(1.0 + 2.0 * distance).max(1.05),
-        up(2.0 * widest).max(0.05),
-    );
 }
 
 /// [`calibrate_own`]'s report of one in-house row.
@@ -582,23 +553,6 @@ fn a_port_needs_real_evidence() {
 
 // -- the performance verdict --
 
-const LIMIT: Limit = Limit {
-    max_ratio: 1.2,
-    max_spread: 0.1,
-    slows: true,
-};
-
-#[test]
-fn equal_work_passes_a_slowdown_fails_and_noise_is_inconclusive() {
-    let before = [10.0; 9];
-    let same = ratios(&before, &[10.0; 9]);
-    assert_eq!(same.median, 1.0);
-    assert_eq!(judge(&same, LIMIT), "passed");
-    assert_eq!(judge(&ratios(&before, &[15.0; 9]), LIMIT), "failed");
-    let noisy = [5.0, 15.0, 5.0, 15.0, 5.0, 15.0, 5.0, 15.0, 10.0];
-    assert_eq!(judge(&ratios(&before, &noisy), LIMIT), "inconclusive");
-}
-
 #[test]
 fn a_repeat_ignores_where_a_sound_ends_by_itself() {
     // The same sound starting a little later ends a little later too.
@@ -640,8 +594,8 @@ fn a_loops_repeat_leaves_out_a_gap_at_a_join() {
     let mut scenario = plan
         .scenarios
         .into_iter()
-        .find(|s| s.name == "loop")
-        .unwrap_or_else(|| panic!("no loop"));
+        .find(|s| s.name == "loop_gapless")
+        .unwrap_or_else(|| panic!("no loop_gapless"));
     let passes = signal("loop.wav").repeat(3);
     let whole = recording(10, &passes);
     // As in ticket 2048's evidence: 441 frames of zeros at the second join.
@@ -652,98 +606,38 @@ fn a_loops_repeat_leaves_out_a_gap_at_a_join() {
     let status = |scenario: &Scenario| {
         repeat_cell("windows", scenario, &runs, &tolerance())["status"].clone()
     };
-    assert_eq!(status(&scenario), "passed");
-    scenario
-        .expect
-        .retain(|e| !matches!(e, Expect::Boundary { .. }));
-    assert_eq!(
-        status(&scenario),
-        "failed",
-        "the gap is what the boundaries leave out"
-    );
+    assert_eq!(status(&scenario), "failed", "a gapless loop has none");
+    scenario.expect.push(Expect::Boundary { at: 1000 });
+    assert_eq!(status(&scenario), "passed", "a boundary leaves it out");
 }
 
-/// A measure that reads the injected doubling as less than `MIN_SLOWDOWN` fails its
-/// `slowdown:` cell, even above its limit: one ended at a frame did (ticket 2068).
+/// A CPU measure that reads the injected doubling as less than `MIN_SLOWDOWN` fails
+/// `slowdown:cpu_ms`, and so does one with too few slowed runs or none to weigh.
 #[test]
 fn a_slowdown_must_show_as_most_of_the_doubling() {
-    let mut budget = one_platform_budget();
-    let limit = Limit {
-        max_ratio: 1.25,
-        max_spread: 0.52,
-        slows: true,
-    };
-    let metrics = BTreeMap::from([("file_io_ms".to_owned(), limit)]);
-    budget.performance.insert("web".to_owned(), metrics);
-    let status = |name: &str, burned: f64| {
+    let judged = |name: &str, burned: &[f64]| {
         let dir = empty_folder(name);
-        let mut text = String::new();
-        for pair in 0..9 {
-            for (side, ms) in [("a", 40.0), ("b", 40.0), ("burn", burned)] {
-                let metrics = json!({"underruns": 0.0, "file_io_ms": ms});
-                let row = json!({"side": side, "pair": pair, "metrics": metrics});
-                text.push_str(&row.to_string());
-                text.push('\n');
-            }
-        }
-        fs::write(dir.join("perf.jsonl"), text).unwrap_or_else(|e| panic!("{e}"));
-        let cells = performance_cells("web", &dir, &budget);
-        assert_eq!(status_of(&cells, "perf:file_io_ms"), "passed");
-        status_of(&cells, "slowdown:file_io_ms").to_owned()
+        let row = |side: &str, ms: f64| json!({"side": side, "pair": 0, "metrics": {"underruns": 0.0, "cpu_ms": ms}});
+        let mut rows = vec![row("a", 40.0); 9];
+        rows.extend(burned.iter().map(|ms| row("burn", *ms)));
+        fs::write(dir.join("perf.jsonl"), jsonl(&rows)).unwrap_or_else(|e| panic!("{e}"));
+        let cells = performance_cells("web", &dir);
+        assert_eq!(cells.len(), 2, "the underruns and the slowdown: {cells:?}");
+        cells[1].clone()
     };
-    // Two reads of 26 ms doubled, against pairs of 40: above the limit, yet a third
-    // of the doubling lost.
-    assert_eq!(status("burn-coarse", 52.0), "failed");
-    assert_eq!(status("burn-at-the-floor", 60.0), "passed");
-    assert_eq!(status("burn-doubled", 80.0), "passed");
-}
-
-/// Job 2 of calibration run 49724715213, Ogg decodes on macOS (ticket 4044): the
-/// slowed runs did their own decodes faster, as another thread's work fell in the spin
-/// before them, and the cell says so beside its failure. Its samples to the
-/// millisecond: the run read 1.414.
-#[test]
-fn a_slowdown_cell_says_how_fast_the_slowed_runs_own_work_was() {
-    let a = [
-        343.0, 310.0, 243.0, 362.0, 292.0, 438.0, 377.0, 353.0, 251.0,
-    ];
-    let b = [
-        330.0, 372.0, 250.0, 336.0, 309.0, 281.0, 303.0, 309.0, 297.0,
-    ];
-    let burn = [
-        422.0, 683.0, 616.0, 440.0, 457.0, 444.0, 481.0, 500.0, 439.0,
-    ];
-    let mut budget = one_platform_budget();
-    let limit = Limit {
-        max_ratio: 1.29,
-        max_spread: 0.70,
-        slows: true,
-    };
-    let metrics = BTreeMap::from([("decode_ogg_ms".to_owned(), limit)]);
-    budget.performance.insert("macos".to_owned(), metrics);
-    let dir = empty_folder("burn-own-work");
-    let mut text = String::new();
-    for pair in 0..9 {
-        for (side, ms) in [("a", a[pair]), ("b", b[pair]), ("burn", burn[pair])] {
-            let metrics = json!({"underruns": 0.0, "decode_ogg_ms": ms});
-            let row = json!({"side": side, "pair": pair, "metrics": metrics});
-            text.push_str(&row.to_string());
-            text.push('\n');
-        }
-    }
-    fs::write(dir.join("perf.jsonl"), text).unwrap_or_else(|e| panic!("{e}"));
-    let cells = performance_cells("macos", &dir, &budget);
-    let slowdown = cells
-        .iter()
-        .find(|c| c["check"] == "slowdown:decode_ogg_ms")
-        .unwrap_or_else(|| panic!("no slowdown cell in {cells:?}"));
-    assert_eq!(slowdown["status"], "failed");
-    let detail = slowdown["detail"].as_str().unwrap_or_default();
+    let coarse = judged("burn-coarse", &[52.0; 3]);
+    assert_eq!(coarse["status"], "failed");
+    let detail = coarse["detail"].as_str().unwrap_or_default();
     assert!(
-        detail.contains("median ratio 1.416, spread 0.519")
-            && detail.contains("the slowed runs' own work 0.737 of the others'"),
+        detail.contains("the slowed runs' own work 0.650 of the others'"),
         "{detail}"
     );
+    assert_eq!(
+        judged("burn-floor", &[52.0, 60.0, 90.0])["status"],
+        "passed"
+    );
+    assert_eq!(judged("burn-few", &[80.0; 2])["status"], "failed");
+    assert_eq!(judged("burn-none", &[])["status"], "failed");
 }
 
 /// The gate's `INJECTED` is the doubling `capture.py`'s `BURN` asks the probe for.
@@ -764,31 +658,82 @@ fn the_gates_doubling_is_the_captures_burn() {
 }
 
 #[test]
-fn too_few_pairs_is_inconclusive() {
-    let few = ratios(&[10.0; 8], &[10.0; 8]);
-    assert_eq!(few.pairs, 8);
-    assert_eq!(judge(&few, LIMIT), "inconclusive");
+fn a_gate_without_samples_fails_closed() {
+    let cells = performance_cells("no-such-platform", &empty_folder("no-samples"));
+    assert_eq!(cells[0]["status"], "failed");
 }
 
+/// The cells made with no recording reach the gate, at its own revision alone, and a
+/// stage that made none is missing evidence (ticket 4222).
 #[test]
-fn a_gate_without_budget_or_samples_fails_closed() {
-    let budget = Budget {
-        version: 1,
-        raises: Vec::new(),
-        correctness: tolerance(),
-        performance: BTreeMap::new(),
-        decoders: BTreeMap::new(),
-        mixer: BTreeMap::new(),
-        mixer_memory: ron::from_str("(max_held_frames: 1)").unwrap_or_else(|e| panic!("{e}")),
-        own: BTreeMap::new(),
-        device_loss_ms: BTreeMap::new(),
-        device_move_ms: BTreeMap::new(),
-        pulse_latency_ms: BTreeMap::new(),
-        platforms: BTreeMap::new(),
+fn the_cells_made_apart_are_read_at_their_revision_or_fail() {
+    let dir = empty_folder("cells");
+    let failed = |revision: &str| read_cells(&dir, revision)[0]["status"] == "failed";
+    assert!(failed("abc"), "no file");
+    let made = |cells: &[Value]| {
+        let text = json!({"schema": SCHEMA, "revision": "abc", "cells": cells}).to_string();
+        fs::write(dir.join(CELLS), text).unwrap_or_else(|e| panic!("{e}"));
     };
-    let dir = std::env::temp_dir();
-    let cells = performance_cells("no-such-platform", &dir, &budget);
-    assert_eq!(cells[0]["status"], "failed");
+    let decoder = cell("decoders", "decoder:x", true, "passed", "");
+    made(std::slice::from_ref(&decoder));
+    assert!(failed("abc"), "no cell of the mixer");
+    // A wrong sample the mixer's stage found fails the gate as its own cell.
+    let wrong = verdict(
+        "mixer",
+        "mixer:loop",
+        &["1 apart at sample 3, over 0".to_owned()],
+    );
+    made(&[decoder, wrong]);
+    let cells = read_cells(&dir, "abc");
+    assert_eq!(failures(&matrix(&cells)).len(), 1, "{cells:?}");
+    assert!(failed("another"), "stale");
+}
+
+/// A scenario that fails is listed to be recorded again, alone; recorded again, the
+/// matrix says so and the second recording is judged (ticket 4222).
+#[test]
+fn a_failed_scenario_is_listed_again_and_a_second_recording_shows() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let dir = empty_folder("again");
+    let base = dir.join("linux-in-house");
+    let write = |run: &str, name: &str, samples: &[i16]| {
+        let run = base.join(run);
+        fs::create_dir_all(run.join(FIRST)).unwrap_or_else(|e| panic!("{e}"));
+        let bytes: Vec<u8> = samples.iter().flat_map(|s| s.to_le_bytes()).collect();
+        let log = "{\"event\":\"done\"}\n";
+        let meta =
+            r#"{"revision":"","backend":"in-house","corpus_sha256":"","scenarios_sha256":""}"#;
+        fs::write(run.join("meta.json"), meta).unwrap_or_else(|e| panic!("{e}"));
+        fs::write(run.join(format!("{name}.pcm")), bytes).unwrap_or_else(|e| panic!("{e}"));
+        fs::write(run.join(format!("{name}.jsonl")), log).unwrap_or_else(|e| panic!("{e}"));
+    };
+    let padded = |samples: &[i16]| [&[0; 882][..], samples, &vec![0; 88_200]].concat();
+    let good = padded(&signal("fmt_44k_s.wav"));
+    write("run-0", "wav_44k", &good);
+    write("run-1", "wav_44k", &padded(&vec![0; 1000]));
+    let listed = || {
+        recordings(&root, "linux-in-house", &dir);
+        fs::read_to_string(base.join(AGAIN)).unwrap_or_else(|e| panic!("{e}"))
+    };
+    let scenario = |name: &str| listed().lines().any(|line| line == name);
+    assert!(scenario("wav_44k"), "one run is silent");
+    assert!(scenario("onset"), "never recorded");
+    assert!(!scenario("gain"), "the browser's alone");
+    write("run-1", "wav_44k", &good);
+    assert!(!scenario("wav_44k"));
+    let plan: Plan =
+        read_ron(&root.join(TOOL).join("scenarios.ron")).unwrap_or_else(|e| panic!("{e}"));
+    let wav = plan
+        .scenarios
+        .iter()
+        .find(|s| s.name == "wav_44k")
+        .unwrap_or_else(|| panic!("no wav_44k"));
+    let runs = run_dirs(&base);
+    assert!(again_cell("linux-in-house", wav, &runs).is_none());
+    fs::write(base.join("run-1").join(FIRST).join("wav_44k.pcm"), "")
+        .unwrap_or_else(|e| panic!("{e}"));
+    let again = again_cell("linux-in-house", wav, &runs).unwrap_or_else(|| panic!("no cell"));
+    assert_eq!(again["mandatory"], false, "{again}");
 }
 
 #[test]
@@ -962,7 +907,7 @@ fn decode_rows(pairs: usize, ms: f64) -> Vec<Value> {
         .collect()
 }
 
-fn decoder_limits(text: &str) -> BTreeMap<String, decoders::DecoderLimit> {
+fn decoder_limits(text: &str) -> BTreeMap<String, speeds::DecoderLimit> {
     ron::from_str(text).unwrap_or_else(|e| panic!("{e}"))
 }
 
@@ -970,7 +915,7 @@ fn decoder_limits(text: &str) -> BTreeMap<String, decoders::DecoderLimit> {
 fn decoding_is_held_to_a_share_of_the_sounds_length() {
     let limits = decoder_limits(r#"{"ogg": (max_share: 0.1)}"#);
     let status = |rows: &[Value]| {
-        let cells = decoders::speed_cells("p", rows, &limits);
+        let cells = speeds::decoder_cells("p", rows, &limits);
         assert_eq!(cells.len(), 1, "{cells:?}");
         assert_eq!(cells[0]["mandatory"], json!(true));
         decoder_cell_status(&cells, "decoder-share:ogg").to_owned()
@@ -1013,7 +958,7 @@ fn one_platform_budget() -> Budget {
         version: 1,
         raises: Vec::new(),
         correctness: tolerance(),
-        performance: BTreeMap::from([("new".to_owned(), BTreeMap::new())]),
+        performance: BTreeMap::new(),
         decoders: BTreeMap::from([(
             "new".to_owned(),
             decoder_limits(r#"{"ogg": (max_share: 0.1)}"#),
@@ -1163,6 +1108,23 @@ fn a_platform_is_held_to_limits_of_its_own() {
     );
 }
 
+/// Seven runs are a verdict and six are none (ticket 4222), as `capture.py` makes seven.
+#[test]
+fn an_own_verdict_needs_seven_runs() {
+    assert_eq!(judge_own(6, 1.0, 0.1, 2.0, 0.2), "inconclusive");
+    assert_eq!(judge_own(7, 1.0, 0.1, 2.0, 0.2), "passed");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let capture =
+        fs::read_to_string(root.join(TOOL).join("capture.py")).unwrap_or_else(|e| panic!("{e}"));
+    for made in [
+        format!("PAIRS = {MIN_RUNS}"),
+        format!("BURNS = {MIN_BURNS}"),
+        format!("SHARES = {MIN_SHARES}"),
+    ] {
+        assert!(capture.lines().any(|line| line == made), "{made}");
+    }
+}
+
 /// What an `own` cell's detail says of a ratio: its median against the reference's,
 /// and the medians it came from.
 #[test]
@@ -1295,7 +1257,7 @@ fn a_platforms_speed_is_its_own_limits_its_decoders_and_its_mixer() {
         dir
     };
     let judged = |dir: &Path, budget: &Budget| {
-        let mut cells = performance_cells("new", dir, budget);
+        let mut cells = performance_cells("new", dir);
         cells.extend(speed_cells("new", dir, budget));
         cells.extend(device_loss_cell("new", dir, budget));
         cells
@@ -1342,10 +1304,9 @@ fn a_platforms_speed_is_its_own_limits_its_decoders_and_its_mixer() {
 /// A gap or a stalled stream in either side's runs fails `perf:underruns`.
 #[test]
 fn a_gap_in_a_platforms_own_runs_fails_it() {
-    let budget = one_platform_budget();
     let clear = own_rows("gapless", OwnRuns::default());
     assert_eq!(
-        status_of(&performance_cells("new", &clear, &budget), "perf:underruns"),
+        status_of(&performance_cells("new", &clear), "perf:underruns"),
         "passed"
     );
     for (name, side, metric) in [
@@ -1366,7 +1327,7 @@ fn a_gap_in_a_platforms_own_runs_fails_it() {
             row["metrics"][metric] = json!(1.0);
         }
         fs::write(&path, jsonl(&lines)).unwrap_or_else(|e| panic!("{e}"));
-        let cells = performance_cells("new", &dir, &budget);
+        let cells = performance_cells("new", &dir);
         assert_eq!(status_of(&cells, "perf:underruns"), "failed", "{name}");
     }
 }
@@ -1525,10 +1486,9 @@ fn perf_rows(name: &str, stalled: u32) -> PathBuf {
 /// its detail names the track (ticket 3320).
 #[test]
 fn a_stalled_stream_fails_the_underruns_cell_and_names_its_track() {
-    let budget = one_platform_budget();
-    let perf = performance_cells("new", &perf_rows("kept-up", 0), &budget);
+    let perf = performance_cells("new", &perf_rows("kept-up", 0));
     assert_eq!(status_of(&perf, "perf:underruns"), "passed");
-    let cells = performance_cells("new", &perf_rows("stalled", 700), &budget);
+    let cells = performance_cells("new", &perf_rows("stalled", 700));
     assert_eq!(status_of(&cells, "perf:underruns"), "failed");
     let detail = cells
         .iter()
@@ -1558,33 +1518,6 @@ fn a_failed_scenario_says_which_stream_stalled_in_it() {
     );
     let quiet = parse_log(lines[2]).unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(stalls_note(Path::new("run-0"), &quiet), None);
-}
-
-/// A run with no value of a metric, such as a timing whose marker went unheard
-/// (ticket 4227), leaves its pair out of both sides: every other pair still sets each
-/// run against the other side's run of its own pair, never the next one's.
-#[test]
-fn a_run_without_a_value_leaves_its_pair_out_of_both_sides() {
-    let mut rows = Vec::new();
-    for pair in 0..10u32 {
-        // Each pair a little slower than the last, `b` always 1.1 of `a`.
-        let a = 10.0 + 2.0 * f64::from(pair);
-        let unheard = json!({"underruns": 1.0});
-        let metrics = if pair == 0 {
-            unheard
-        } else {
-            json!({"cpu_ms": a})
-        };
-        rows.push(json!({"side": "a", "pair": pair, "metrics": metrics}));
-        rows.push(json!({"side": "b", "pair": pair, "metrics": {"cpu_ms": a * 1.1}}));
-    }
-    let (before, after) = paired(&rows, "a", "b", "cpu_ms");
-    assert_eq!(before.len(), 9);
-    let same = ratios(&before, &after);
-    assert!(
-        (same.median - 1.1).abs() < 1e-9 && same.spread < 1e-9,
-        "{same:?}"
-    );
 }
 
 #[test]
@@ -1839,7 +1772,6 @@ fn every_platform_needs_its_evidence_and_the_budget_says_so() {
             matches!(budget.platforms.get(platform), Some(Contract::Captured)),
             "{platform}"
         );
-        assert!(budget.performance.contains_key(platform), "{platform}");
     }
     // Nothing recorded under an empty folder, and it fails: never a skip.
     let empty = empty_folder("windows");
@@ -1861,6 +1793,9 @@ const RECORDERS: [&str; 4] = [
     "sound-parity-windows",
     "sound-parity-macos",
 ];
+
+/// The job that makes the cells no recording is judged for, and the judge itself.
+const CORE: &str = "sound-parity-core";
 
 fn the_workflow() -> serde_norway::Value {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -1899,7 +1834,9 @@ fn no_recorder_waits_for_another_job() {
         .flatten()
         .filter_map(|job| job.as_str())
         .collect();
-    assert_eq!(waits, RECORDERS, "the judge waits for each");
+    assert_eq!(waits[0], CORE, "and for the cells made apart");
+    assert_eq!(waits[1..], RECORDERS, "the judge waits for each");
+    assert!(jobs[CORE].get("needs").is_none(), "{CORE} has a `needs`");
 }
 
 /// Where `upload-artifact` roots an artifact of `paths`: the one folder it was given,
@@ -1941,7 +1878,7 @@ fn every_recording_comes_back_to_the_folder_it_was_made_in() {
     };
     let uploads = steps("/upload-artifact@");
     let downloads = steps("/download-artifact@");
-    assert_eq!(downloads.len(), RECORDERS.len(), "{downloads:?}");
+    assert_eq!(downloads.len(), RECORDERS.len() + 1, "{downloads:?}");
     for (name, into) in downloads {
         let (_, paths) = uploads
             .iter()

@@ -1,14 +1,11 @@
 //! The mixer stage's cells (ticket 3030): `shuyi-sound`'s mixer against expected
 //! samples worked out here from the corpus's numbers, by plain arithmetic that
 //! shares no code with it, so the mixer's bugs can't become the answer. What a
-//! rendered stream may hold of the decoded sound, and how much of a sound's length
-//! a mix takes on each platform, are here too.
+//! rendered stream may hold of the decoded sound is here too.
 
-use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use serde::Deserialize;
 use serde_json::Value;
 use shuyi_sound::mix::stream::{LoopedRegion, feed};
 use shuyi_sound::mix::{Config, Full, Mixer, Params, Region, SharedPcm};
@@ -16,7 +13,8 @@ use shuyi_sound::vorbis::VorbisSource;
 use shuyi_sound::{Channels, Error, Limits, Pcm, PcmFormat, SharedSource, Source};
 
 use super::corpus::{self, Signal};
-use super::{cell, median, ratios, verdict};
+use super::speeds::MixerMemory;
+use super::verdict;
 
 /// The cells' platform: a mix to memory happens nowhere in particular.
 const PLATFORM: &str = "mixer";
@@ -29,22 +27,6 @@ const INTRO_LOOP: &[u8] = include_bytes!("../../../../tools/sound-parity/corpus/
 /// One rounding step each way: what arithmetic in floats and in fixed point may
 /// differ by.
 const ROUNDING: i32 = 1;
-
-/// How a platform's mix is held (`budget.ron`).
-#[derive(Debug, Clone, Copy, Deserialize)]
-pub(crate) struct MixerLimit {
-    /// The most of the sound's own length that mixing it may take.
-    pub(super) max_share: f64,
-    /// The injected slowdown must show at least this much.
-    pub(super) min_slowdown: f64,
-}
-
-/// What a stream may hold decoded (`budget.ron`).
-#[derive(Debug, Clone, Copy, Deserialize)]
-pub(crate) struct MixerMemory {
-    /// The most frames decoded and not yet mixed, however long the stream.
-    pub(super) max_held_frames: u64,
-}
 
 fn float(n: usize) -> f64 {
     f64::from(u32::try_from(n).unwrap_or(u32::MAX))
@@ -577,44 +559,6 @@ pub(crate) fn correctness_cells(memory: MixerMemory) -> Vec<Value> {
     cells
 }
 
-/// `<platform>/mixer.jsonl`'s renders against its limit: the share of the sound's
-/// length a mix takes, and the injected slowdown seen.
-pub(crate) fn speed_cells(platform: &str, rows: &[Value], limit: MixerLimit) -> Vec<Value> {
-    let side =
-        |name: &str| -> Vec<f64> { rows.iter().filter_map(|row| row[name].as_f64()).collect() };
-    let (render, burn, audio) = (side("render"), side("burn"), side("audio_ms"));
-    if render.is_empty() {
-        return vec![cell(platform, "mixer-share", true, "failed", "no samples")];
-    }
-    let share = median(&render) / median(&audio).max(1.0);
-    let status = if share <= limit.max_share {
-        "passed"
-    } else {
-        "failed"
-    };
-    let detail = format!(
-        "{share:.4} of the sound's length, {:.2} ms, limit {}",
-        median(&render),
-        limit.max_share
-    );
-    let burned = ratios(&render, &burn);
-    let caught = burned.pairs >= super::MIN_PAIRS && burned.median >= limit.min_slowdown;
-    let burned_detail = format!("with the slowdown: median ratio {:.3}", burned.median);
-    vec![
-        cell(platform, "mixer-share", true, status, &detail),
-        cell(
-            platform,
-            "mixer-slowdown",
-            true,
-            if caught { "passed" } else { "failed" },
-            &burned_detail,
-        ),
-    ]
-}
-
-/// The budget's limits by platform, as `Budget` holds them.
-pub(crate) type MixerLimits = BTreeMap<String, MixerLimit>;
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -642,36 +586,5 @@ mod tests {
             max_held_frames: 10,
         });
         assert_eq!(cells[0]["status"], "failed");
-    }
-
-    fn rows(render: f64, burn: f64, count: usize) -> Vec<Value> {
-        (0..count)
-            .map(|_| serde_json::json!({"render": render, "burn": burn, "audio_ms": 10_000.0}))
-            .collect()
-    }
-
-    fn statuses(cells: &[Value]) -> Vec<&str> {
-        cells
-            .iter()
-            .map(|cell| cell["status"].as_str().unwrap_or(""))
-            .collect()
-    }
-
-    #[test]
-    fn speed_is_judged_by_the_sounds_length_and_the_slowdown_must_show() {
-        let limit = MixerLimit {
-            max_share: 0.1,
-            min_slowdown: 1.5,
-        };
-        let judged = |render, burn, count| speed_cells("p", &rows(render, burn, count), limit);
-        assert_eq!(statuses(&judged(100.0, 200.0, 9)), ["passed", "passed"]);
-        assert_eq!(statuses(&judged(2000.0, 4000.0, 9)), ["failed", "passed"]);
-        assert_eq!(statuses(&judged(100.0, 110.0, 9)), ["passed", "failed"]);
-        assert_eq!(
-            statuses(&judged(100.0, 200.0, 3)),
-            ["passed", "failed"],
-            "too few pairs to say"
-        );
-        assert_eq!(statuses(&judged(100.0, 200.0, 0)), ["failed"]);
     }
 }

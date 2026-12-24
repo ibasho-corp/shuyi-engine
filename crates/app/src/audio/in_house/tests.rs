@@ -39,7 +39,12 @@ fn wav_at(rate: u32, frames: i16) -> Vec<u8> {
 
 /// The backend, its engine made here with no output, and the callback's side.
 fn backend() -> (InHouse, AudioSide) {
-    let (engine, side) = sides(RATE);
+    backend_at(RATE)
+}
+
+/// The same, on an output of `rate`.
+fn backend_at(rate: u32) -> (InHouse, AudioSide) {
+    let (engine, side) = sides(rate);
     (
         InHouse {
             engine: Some(engine),
@@ -575,6 +580,108 @@ fn samples_written_as_a_wav_read_back_the_same() {
             assert_eq!(*pcm, back);
         }
     }
+}
+
+/// What the sound gates recorded natively until ticket 4222, checked with no device
+/// (ADR-0260): a looped effect holds every frame of its joins.
+#[test]
+fn a_looped_effect_comes_round_on_the_exact_frame() {
+    let (mut backend, mut side) = backend();
+    let clip = effect(&mut backend, &wav(3));
+    let playing = backend.play(&clip, 1.0, true);
+    assert_eq!(left(&mut side, 8), [1, 2, 3, 1, 2, 3, 1, 2]);
+    backend.stop_playing(playing);
+    left(&mut side, 480);
+    assert_eq!(left(&mut side, 2), [0, 0]);
+}
+
+/// An Ogg effect comes out as its decode, which on every system is within two steps of
+/// what a decoder apart from ours makes (`decoded_peak` in the gates' budget). A decode
+/// isn't the same to the bit on each: its floats go through the system's own `sin` and
+/// `cos`. CI's `decoder:` cells hold every sample, on Linux alone; here every 97th is,
+/// left and right in turn, from a file that `cargo xtask sound-parity corpus --oracle`
+/// holds to that decoder.
+#[test]
+fn an_ogg_effect_comes_out_as_decoded_near_another_decoders_on_every_system() {
+    let bytes = include_bytes!("../../../../../tools/sound-parity/corpus/fmt_44k_s.ogg");
+    let whole = decoded(bytes);
+    let oracle = include_bytes!("../../../../../tools/sound-parity/corpus/fmt_44k_s.ogg.every97");
+    let oracle = oracle.chunks(2).map(|b| i16::from_le_bytes([b[0], b[1]]));
+    assert_eq!(whole.len(), 114_660);
+    assert_eq!(oracle.len(), whole.len().div_ceil(97));
+    for (at, (ours, theirs)) in whole.iter().step_by(97).zip(oracle).enumerate() {
+        let apart = (i32::from(*ours) - i32::from(theirs)).abs();
+        assert!(apart <= 2, "sample {}: {ours}, not {theirs}", at * 97);
+    }
+    let (mut backend, mut side) = backend_at(44_100);
+    let clip = effect(&mut backend, bytes);
+    backend.play(&clip, 1.0, false);
+    let mut out = vec![0; whole.len()];
+    side.fill(&mut out);
+    assert_eq!(out, whole);
+}
+
+/// A mono effect at half the output's rate: each frame, then halfway to the next, on
+/// both sides.
+#[test]
+fn a_mono_effect_at_22_khz_is_resampled_to_the_output() {
+    let bytes = include_bytes!("../../../../../tools/sound-parity/corpus/fmt_22k_m.ogg");
+    let mono = decoded(bytes);
+    let (mut backend, mut side) = backend_at(44_100);
+    let clip = effect(&mut backend, bytes);
+    backend.play(&clip, 1.0, false);
+    let mut out = vec![0; (mono.len() - 1) * 4];
+    side.fill(&mut out);
+    for (at, (frames, pair)) in out.chunks(4).zip(mono.windows(2)).enumerate() {
+        let (now, next) = (i32::from(pair[0]), i32::from(pair[1]));
+        assert_eq!([frames[0], frames[1]], [pair[0]; 2], "{at}");
+        assert_eq!(frames[2], frames[3], "{at}");
+        let off = now + next - 2 * i32::from(frames[2]);
+        assert!(off.abs() <= 1, "{at}: {frames:?} between {pair:?}");
+    }
+}
+
+/// A sound's pause, resume, volume, stop and rate, asked of the player as a game's
+/// frame asks them, reach the mix.
+#[test]
+fn the_players_pause_volume_and_rate_reach_the_mix() {
+    use shuyi_assets::audio::{AudioManifest, CreditRef, Files, SoundCue};
+    use shuyi_platform::audio::SoundRequest;
+    use shuyi_platform::audio::player::Player;
+    let bytes = wav(2000);
+    let mut manifest = AudioManifest::default();
+    let cue = SoundCue::new(vec!["ramp.wav".to_owned()], 100, CreditRef::Own);
+    manifest.sounds.insert("ramp".to_owned(), cue);
+    let read = |file: &str| (file == "ramp.wav").then(|| std::borrow::Cow::Owned(bytes.clone()));
+    let files = Files::new(
+        &read,
+        &|file: &str| file.to_owned(),
+        &|_: &str| false,
+        "music",
+    );
+    let (mut backend, mut side) = backend();
+    let (music, voice) = ("music".to_owned(), "voice".to_owned());
+    let mut player = block_on(Player::load(&mut backend, manifest, &files, music, voice));
+    let id = shuyi_ui::audio::AudioQueue::<()>::default().start_sound("ramp");
+    let mut heard = Vec::new();
+    for (request, skip) in [
+        (SoundRequest::start(id, "ramp", 1.0), 0),
+        (SoundRequest::PauseSounds, 0),
+        (SoundRequest::ResumeSounds, 0),
+        // Past its short ramp, half of each frame: the 1,000th is 500.
+        (SoundRequest::Volume { id, volume: 0.5 }, 995),
+        (SoundRequest::Stop { id }, 480),
+    ] {
+        player.play(&mut backend, &[request], &[], 0.0);
+        left(&mut side, skip);
+        heard.extend(left(&mut side, 2));
+    }
+    assert_eq!(heard, [1, 2, 0, 0, 3, 4, 500, 501, 0, 0]);
+    player.set_rate(&mut backend, "ramp", RATE_ONE * 2);
+    let again = SoundRequest::sound("ramp", 1.0);
+    player.play(&mut backend, &[again], &[], 0.0);
+    assert_eq!(left(&mut side, 3), [1, 3, 5]);
+    assert!(player.take_warnings().is_empty() && backend.said.is_empty());
 }
 
 /// The parity gates' file with a region: a second at 440 Hz, a second at 880 Hz, and

@@ -952,31 +952,43 @@ cargo xtask tools-reuse <game>
     build it, compiles no unit the test build lacks or would compile
     again. CI runs it on each new game.
 
-== sound-parity corpus | ci | engine
+== sound-parity corpus | ci
 cargo xtask sound-parity corpus --out <dir> [--oracle]
     CI runs this (sound-parity.yml).
     Write the sound gates' test signals into <dir>/corpus, each checked
     against tools/sound-parity/corpus.ron; with --oracle, what `oggdec` makes
     of each Ogg file into <dir>/oracle, checked too.
 
-== sound-parity gate | ci | engine
+== sound-parity gate | ci
 cargo xtask sound-parity gate --dir <dir> --revision <sha>
     CI runs this (sound-parity.yml).
     Hold what tools/sound-parity/capture.py recorded under <dir> to the
     scenarios and budget, write <dir>/matrix.json, and fail unless every
     mandatory cell passed.
 
-== sound-parity port-ready | ci | engine
+== sound-parity port-ready | ci
 cargo xtask sound-parity port-ready <platform> --matrix <file>
     CI runs this (sound-parity.yml).
     Fail unless <platform> has passed capture evidence: what a port's new
     output work needs first.
 
-== sound-parity perf | ci | engine
+== sound-parity perf | ci
 cargo xtask sound-parity perf <platform> --dir <dir>
     CI runs this (sound-parity.yml).
     The timings alone of <platform>'s recording under <dir>, held to
     their budget (tools/sound-parity/README.md).
+
+== sound-parity recordings | ci
+cargo xtask sound-parity recordings <platform> --dir <dir>
+    CI runs this (sound-parity.yml).
+    The scenarios alone of <platform>'s recording under <dir>, held to what
+    must come out; those that failed are listed for `capture.py --again`.
+
+== sound-parity cells | ci | engine
+cargo xtask sound-parity cells --dir <dir> --revision <sha>
+    CI runs this (sound-parity.yml).
+    Write <dir>/cells.json, the decoders' and the mixer's cells, which
+    `gate` reads; fail one that didn't pass.
 
 == sound-parity decoders | ci | engine
 cargo xtask sound-parity decoders --dir <dir>
@@ -989,7 +1001,7 @@ cargo xtask sound-parity mixer
     CI runs this (sound-parity.yml).
     Fail the mixer's cells (tools/sound-parity/README.md).
 
-== sound-parity budget | ci | engine
+== sound-parity budget | ci
 cargo xtask sound-parity budget --base <rev>
     CI's tickets job runs this, and `gates --fast` with origin/main.
     Hold tools/sound-parity/budget.ron to the one where HEAD left <rev>:

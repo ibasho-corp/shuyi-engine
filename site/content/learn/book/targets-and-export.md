@@ -483,7 +483,7 @@ cargo shuyi repos
 The first says what it would make and changes nothing. The second makes it: a
 repository on your account named from the game (Moon Garden's is `moon-garden`),
 public unless you say `--visibility private`, since GitHub's CI is free for a public
-one, and it pushes the game there. A game with private files also gets their
+one, and it pushes the game there, `Cargo.lock` included. A game with private files also gets their
 private repository, with a README and a folder for each kind of file, the game
 pinned to it, and the read-only key and secret its CI reads them with. Anyone you
 give write access to the game's repository can read the private one too, since a

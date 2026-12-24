@@ -14,6 +14,7 @@
 - **Extended by [ADR-0075](0075-in-house-sound-output-cpal-beside-quad-snd-a-worklet-fed-by-messages-and-a-virtual-endpoint-for-windows-evidence.md)**
 - **Extended by [ADR-0142](0142-in-house-sound-on-linux-and-macos-quad-snds-alsa-bindings-are-alsa-syss.md):** (CPAL's output on Linux and macOS)
 - **Extended by [ADR-0252](0252-quad-snd-is-removed.md):** (its last step, the removal)
+- **Amended by [ADR-0260](0260-the-sound-gate-records-only-what-needs-a-device.md):** (its gate's shape: which stages need a real output)
 <!-- /changed-by -->
 
 ## Context

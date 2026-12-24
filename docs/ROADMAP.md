@@ -42,10 +42,11 @@ Nick's Chapter 1 playtest (game ticket 0804):
 ## Phase 2: the MVP, parity with the game
 
 <!-- Left before the release: written on main by the adr-index bot (cargo xtask roadmap) from tickets/; no PR edits it. -->
-*0 tickets are left before the first release (2005).*
+*1 ticket is left before the first release (2005).*
 
 | Ticket | What | Ready |
 | --- | --- | --- |
+| 4704 | A GitHub Release opens with what it is and how to install it, the first one lists no ticket titles, and the monthly News posts keep their addresses | ready |
 <!-- End of the list. -->
 
 The engine does everything the game needs today, from this repository,
@@ -629,7 +630,7 @@ tickets above and the amendments to open tickets its PR lists:
 | Ticket | What |
 | ------ | ---- |
 | 3908 (done) | The sound matrix runs only when sound can change |
-| 4222 | After quad-snd, the sound gate checks the in-house sound alone, and finishes in under 10 minutes, its speed checks still on every pull request that changes sound |
+| 4222 (done) | After quad-snd, the sound gate checks the in-house sound alone, and finishes in under 10 minutes, its speed checks still on every pull request that changes sound |
 | 4258 | The sound gate records a scenario again when the test machine itself played its steps late, instead of calling the sound wrong |
 | 3909 | Coverage runs beside web-render again: the SonarCloud scan is a short job of its own |
 | 3910 | A corrupt `.profraw` or a SonarCloud outage no longer fails coverage |
@@ -1944,7 +1945,7 @@ the engine's words. None changes what Visions of Shuyi gets.
 | 4052 (done) | `check-leaks` searches private language packs and tables, and fails a public file byte-equal to a private one |
 | 4053 | `art-pick` copies a pick from a person's own bought packs into a game's private files |
 | 4054 (done) | `shuyi repos` seeds a private repository that exists with no commit |
-| 4055 | A new game's first push carries its `Cargo.lock`, so its first CI run passes |
+| 4055 (done) | A new game's first push carries its `Cargo.lock`, so its first CI run passes |
 | 4056 | A new game's `engine-changes` workflow takes the engine's `notify-dependents` dispatch |
 | 4057 | A new game gets the supply-chain checks and one `ci-result` check to require |
 | 4129 | Messages format numbers and durations by the language pack |
