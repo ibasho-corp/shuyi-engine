@@ -42,8 +42,8 @@ pub use tagged::Tagged;
 /// each counts for itself, and a reading adds them up (ADR-0263). The live
 /// bytes and the calls are exact; a reading taken while other threads
 /// allocate may miss what they are in the middle of counting. The peak is
-/// exact while one thread allocates between two readings, and otherwise
-/// within 64 KiB for each thread that does. On a target without atomics
+/// exact while one thread allocates and frees between two readings, and
+/// otherwise within 64 KiB for each thread that does. On a target without atomics
 /// (an old ARM console) the counts are plain cells, and the target has one
 /// thread.
 #[derive(Debug)]
@@ -189,12 +189,18 @@ impl<A, T> CountingAlloc<A, T> {
     /// take (or the start), read and reset in one step; at most
     /// `u32::MAX`.
     pub fn take_allocs(&self) -> u32 {
-        let calls = self.total.lanes.sum(|words| &words.allocs);
-        let new = calls.wrapping_sub(self.total.taken.replace(calls));
-        // Below zero when another thread's take came between the two: the
-        // calls are in that one's answer.
-        let new = usize::try_from(new.cast_signed()).unwrap_or(0);
-        u32::try_from(new).unwrap_or(u32::MAX)
+        loop {
+            let taken = self.total.taken.get();
+            let calls = self.total.lanes.sum(|words| &words.allocs);
+            // Below zero when another thread's take saw calls this sum
+            // missed: they are in that one's answer.
+            let new = calls.wrapping_sub(taken).cast_signed().max(0);
+            let calls = taken.wrapping_add(new.cast_unsigned());
+            // Again, if another thread took some meanwhile.
+            if self.total.taken.changed(taken, calls) {
+                return u32::try_from(new).unwrap_or(u32::MAX);
+            }
+        }
     }
 
     /// All three: the live bytes, their peak, and the calls, taken
@@ -286,6 +292,13 @@ impl Word {
     fn replace(&self, n: usize) -> usize {
         self.0.swap(n, core::sync::atomic::Ordering::Relaxed)
     }
+
+    /// Puts `n` in place of `old`, and says so; `false` if the count is no
+    /// longer `old`.
+    fn changed(&self, old: usize, n: usize) -> bool {
+        use core::sync::atomic::Ordering::Relaxed;
+        self.0.compare_exchange(old, n, Relaxed, Relaxed).is_ok()
+    }
 }
 
 #[cfg(not(target_has_atomic = "ptr"))]
@@ -335,6 +348,16 @@ mod single {
         /// The count, and `n` in its place.
         pub(super) fn replace(&self, n: usize) -> usize {
             self.0.replace(n)
+        }
+
+        /// Puts `n` in place of `old`, and says so; `false` if the count is
+        /// no longer `old`.
+        pub(super) fn changed(&self, old: usize, n: usize) -> bool {
+            let same = self.0.get() == old;
+            if same {
+                self.0.set(n);
+            }
+            same
         }
     }
 }

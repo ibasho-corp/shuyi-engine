@@ -10,8 +10,8 @@
 //!   the program asked for, the same on every machine;
 //! - **live bytes**, allocated and not yet freed, and **their peak**, the
 //!   most at once since the start or a [`CountingAlloc::reset_peak`]:
-//!   exact while one thread allocates between two readings, and otherwise
-//!   within 64 KiB for each thread that does;
+//!   exact while one thread allocates and frees between two readings, and
+//!   otherwise within 64 KiB for each thread that does;
 //! - **calls** to `alloc`, `alloc_zeroed` and `realloc`, taken: each read
 //!   ([`CountingAlloc::take_allocs`]) gives the calls since the last.
 //!

@@ -67,11 +67,11 @@
    | Number | With several threads |
    | ------ | -------------------- |
    | live bytes and blocks, allocated bytes, calls | exact, also for a block freed on another thread or by a thread that ended; a reading taken while others allocate may miss what they are counting |
-   | the peak, in total and by tag | exact while one thread allocates between two readings; otherwise within 64 KiB, either way, for each thread that does |
+   | the peak, in total and by tag | exact while one thread allocates and frees between two readings; otherwise within 64 KiB, either way, for each thread that does |
    | a thread's own calls | exact, as before |
 
    `App` reads the counter each frame, so a game whose other threads
-   allocate nothing in a frame has an exact peak.
+   allocate and free nothing in a frame has an exact peak.
 4. **Tags' tables are made when needed.** A lane's counts by tag take 8
    KiB, asked of `System` the first time the lane counts in a counter.
 5. **Our own slot on Windows** (`counter/thread/windows.rs`). What a thread

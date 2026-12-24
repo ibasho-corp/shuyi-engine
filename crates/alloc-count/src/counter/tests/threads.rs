@@ -264,6 +264,37 @@ fn a_thread_that_ends_leaves_its_counts_behind() {
     assert_eq!(rows(&heap), [(7, 0, 0, 150)]);
 }
 
+/// Two threads that take the calls while others make them: each call is in
+/// one answer, never in two.
+#[test]
+fn calls_taken_by_two_threads_are_each_taken_once() {
+    const CALLS: usize = 20_000;
+    let heap = Heap::with_tags(System);
+    let left = std::sync::atomic::AtomicUsize::new(2);
+    let taken: u32 = std::thread::scope(|scope| {
+        for _ in 0..2 {
+            scope.spawn(|| {
+                for _ in 0..CALLS {
+                    free_in(&heap, alloc_in(&heap, 1, 8));
+                }
+                left.fetch_sub(1, std::sync::atomic::Ordering::Release);
+            });
+        }
+        let take = || {
+            let mut sum = 0;
+            while left.load(std::sync::atomic::Ordering::Acquire) > 0 {
+                sum += heap.take_allocs();
+            }
+            sum
+        };
+        let takers = [scope.spawn(take), scope.spawn(take)];
+        takers.into_iter().map(|t| t.join().unwrap()).sum()
+    });
+    let all = taken + heap.take_allocs();
+    assert_eq!(all, u32::try_from(2 * CALLS).unwrap());
+    assert_eq!(heap.take_allocs(), 0);
+}
+
 /// Two threads that never hold much at once: the peak isn't the sum of
 /// all they ever held.
 #[test]
@@ -333,14 +364,21 @@ proptest! {
         std::thread::scope(|scope| {
             let (orders, inboxes): (Vec<Sender<Order>>, Vec<_>) =
                 (0..3).map(|_| channel()).unzip();
-            let (done, answers) = channel();
+            let mut answers = Vec::new();
             for inbox in inboxes {
-                let (heap, done) = (&heap, done.clone());
+                // A channel each: a worker that panics closes its own, and
+                // the test fails rather than waits.
+                let (done, answer) = channel();
+                answers.push(answer);
+                let heap = &heap;
                 scope.spawn(move || worker(heap, &inbox, &done));
             }
-            let ask = |thread: usize, order: Order| {
+            // The threads that allocated or freed.
+            let mut busy = std::collections::BTreeSet::new();
+            let mut ask = |thread: usize, order: Order| {
+                busy.insert(thread);
                 orders[thread].send(order).unwrap();
-                answers.recv().unwrap()
+                answers[thread].recv().unwrap()
             };
             let mut blocks: Vec<(u16, Handed)> = Vec::new();
             let mut most = 0;
@@ -372,14 +410,21 @@ proptest! {
                     let mine = blocks.iter().filter(|(t, _)| *t == tag);
                     let (count, bytes) = mine.fold((0, 0), |(n, sum), (_, b)| (n + 1, sum + b.1));
                     *most = (*most).max(u64::try_from(bytes).unwrap());
-                    if let Some(row) = rows.iter().find(|r| r.tag == tag) {
+                    let row = rows.iter().find(|r| r.tag == tag);
+                    prop_assert!(!reads || count == 0 || row.is_some(), "no row {}", tag);
+                    if let Some(row) = row {
                         prop_assert_eq!((row.live_blocks, row.live_bytes), (count, bytes as u64));
                         prop_assert_eq!(row.peak_bytes, *most);
                     }
                 }
             }
+            let bound = if reads || busy.len() <= 1 {
+                0
+            } else {
+                busy.len() * BOUND
+            };
             let off = heap.peak_bytes().abs_diff(most);
-            prop_assert!(off <= if reads { 0 } else { 3 * BOUND }, "off by {}", off);
+            prop_assert!(off <= bound, "off by {}, over {}", off, bound);
             for (_, block) in blocks {
                 free_in(&heap, block);
             }

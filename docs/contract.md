@@ -1711,8 +1711,8 @@ Most lines are frames:
 - `heap` is the heap at the frame's end, in bytes the program asked for
   (never the allocator's own overhead): `live_bytes` allocated and not
   yet freed, `peak_bytes` the most at once since the program started
-  (exact while one thread allocates in a frame; with more, within 64 KiB
-  for each thread that does, ADR-0263),
+  (exact while one thread allocates and frees in a frame; with more,
+  within 64 KiB for each thread that does, ADR-0263),
   and `allocs` the allocations and reallocations in this frame. It is
   left out where the heap isn't counted.
 

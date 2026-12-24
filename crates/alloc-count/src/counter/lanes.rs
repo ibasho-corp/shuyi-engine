@@ -14,8 +14,8 @@
 //! come to more: rarely for small blocks, at each call for one of `STEP`
 //! bytes or more. A peak is looked for then and at each reading, from the
 //! lane's own highest point since. It is exact while one thread allocates
-//! between two readings, and otherwise within two `STEP`s for each thread
-//! that does.
+//! and frees between two readings, and otherwise within two `STEP`s for each
+//! thread that does.
 //!
 //! There are [`LANES`]: one for each thread at once, and the last for the
 //! threads past those and for a thread being torn down. That one is

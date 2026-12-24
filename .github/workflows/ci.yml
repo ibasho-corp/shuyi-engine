@@ -228,9 +228,10 @@ jobs:
         run: cargo test --workspace --exclude xtask --locked --doc --no-fail-fast
       # A debug build's heap counter, against the system's allocator in the
       # same run (ADR-0263): threads that allocate at once must not wait for
-      # each other. After the tests, so nothing else runs beside it.
+      # each other. After the tests, so nothing else runs beside it. Not on
+      # macOS, where the benchmark can't read the process's CPU time.
       - name: The heap counter's cost is in its budget
-        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' && startsWith(matrix.partition, '1/') }}
+        if: ${{ matrix.os != 'macos-latest' && !cancelled() && steps.tests.outcome != 'skipped' && startsWith(matrix.partition, '1/') }}
         run: cargo bench -p shuyi-alloc-count --bench threads --locked -- --check
       # The engine's own code keeps the input and text rules (ticket 2006,
       # the root `shuyi.ron`): `check-keys` and `check-text` in one answer.

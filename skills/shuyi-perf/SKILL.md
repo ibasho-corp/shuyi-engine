@@ -269,8 +269,8 @@ their heap reading): run it with `--no-instructions`.
 
 There is little speed to gain by it. The counter adds a few nanoseconds
 to each allocation, as many on every core as on one, since each thread
-counts for itself. So a peak is exact while one thread allocates in a
-frame, and with more it is within 64 KiB for each thread that does.
+counts for itself. So a peak is exact while one thread allocates and
+frees in a frame, and with more it is within 64 KiB for each that does.
 
 ## When it fails
 

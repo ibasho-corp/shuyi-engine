@@ -147,6 +147,9 @@ macro_rules! changes {
         seen.extend([word.replace(0), word.replace(0)]);
         word.set(9);
         seen.push(word.get());
+        assert!(!word.changed(8, 1));
+        assert!(word.changed(9, 11));
+        seen.push(word.get());
         seen
     }};
 }
@@ -155,7 +158,7 @@ macro_rules! changes {
 /// words do.
 #[test]
 fn a_single_threaded_word_counts_as_an_atomic_one() {
-    let counted = [5, 12, 10, 10, 30, 30, 0, 9];
+    let counted = [5, 12, 10, 10, 30, 30, 0, 9, 11];
     assert_eq!(changes!(Word::new()), counted);
     assert_eq!(changes!(single::Word::new()), counted);
 }

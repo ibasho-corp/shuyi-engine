@@ -340,6 +340,6 @@ takes its own `shuyi_no_heap_count` out, if it has one.
 Size: 2,170 counted lines, as 516 are the benchmark, 393 the tests of threads at once, and the design can't land without either.
 Guard: the `test` job's *The heap counter's cost is in its budget* on Windows and Linux, and `threads_at_once_count_in_lanes_of_their_own` in `crates/alloc-count`.
 Follow-ups: none
-Behaviour: shuyi-alloc-count, shuyi-app, shuyi-cli: the heap's peak, in total and by tag, is exact while one thread allocates between two readings, and otherwise within 64 KiB for each thread that does; live bytes, blocks, allocated bytes and calls stay exact.
+Behaviour: shuyi-alloc-count, shuyi-app, shuyi-cli: the heap's peak, in total and by tag, is exact while one thread allocates and frees between two readings, and otherwise within 64 KiB for each thread that does; live bytes, blocks, allocated bytes and calls stay exact.
 Behaviour: shuyi-alloc-count, shuyi-app, shuyi-cli: each thread that allocates in a debug build takes 8 KiB for its counts, uncounted.
 Coordinated: told 2005 (`aeb4799ed191dab3c`) before the first edit

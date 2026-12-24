@@ -24,7 +24,10 @@ use std::cell::Cell;
 use std::hint::black_box;
 use std::process::ExitCode;
 use std::sync::Barrier;
-use std::sync::atomic::{AtomicPtr, AtomicUsize, Ordering::Relaxed};
+use std::sync::atomic::{
+    AtomicPtr, AtomicUsize,
+    Ordering::{AcqRel, Relaxed},
+};
 use std::thread::LocalKey;
 use std::time::{Duration, Instant};
 
@@ -184,8 +187,8 @@ const HELD: usize = 64;
 /// The size of a block another thread frees.
 const HANDED: usize = 96;
 
-/// Where a thread leaves blocks for the next one, on cache lines of its
-/// own.
+/// Where a thread finds the blocks the one before it leaves, on cache
+/// lines of its own.
 #[repr(align(128))]
 struct Mailbox(AtomicPtr<u8>);
 
@@ -194,9 +197,9 @@ fn layout(size: usize) -> Layout {
 }
 
 /// `rounds` times on one thread: a block allocated, one in four grown, an
-/// older one freed, and one in sixteen handed to the next thread's
-/// `mailbox` for it to free. Gives the calls made.
-fn work(heap: &dyn GlobalAlloc, rounds: usize, mailbox: &Mailbox) -> usize {
+/// older one freed, and one in sixteen left in the `next` thread's mailbox
+/// for it to free, and one taken from its `own`. Gives the calls made.
+fn work(heap: &dyn GlobalAlloc, rounds: usize, own: &Mailbox, next: &Mailbox) -> usize {
     let mut held = [(std::ptr::null_mut::<u8>(), 0usize); HELD];
     let mut calls = 0;
     let mut dice = 0x9E37_79B9_u32;
@@ -225,11 +228,15 @@ fn work(heap: &dyn GlobalAlloc, rounds: usize, mailbox: &Mailbox) -> usize {
             if round % 16 == 0 {
                 let given = heap.alloc(layout(HANDED));
                 given.write(2);
-                let theirs = mailbox.0.swap(given, Relaxed);
                 calls += 1;
-                if !theirs.is_null() {
-                    heap.dealloc(theirs, layout(HANDED));
-                    calls += 1;
+                // One the next thread hasn't taken yet comes back here.
+                let back = next.0.swap(given, AcqRel);
+                let theirs = own.0.swap(std::ptr::null_mut(), AcqRel);
+                for block in [back, theirs] {
+                    if !block.is_null() {
+                        heap.dealloc(black_box(block), layout(HANDED));
+                        calls += 1;
+                    }
                 }
             }
         }
@@ -260,10 +267,11 @@ fn run(heap: &(dyn GlobalAlloc + Sync), threads: usize, rounds: usize) -> Cost {
     let (cpu, clock, calls) = std::thread::scope(|scope| {
         let workers: Vec<_> = (0..threads)
             .map(|n| {
-                let (start, mailbox) = (&start, &mailboxes[(n + 1) % threads]);
+                let (own, next) = (&mailboxes[n], &mailboxes[(n + 1) % threads]);
+                let start = &start;
                 scope.spawn(move || {
                     start.wait();
-                    work(heap, rounds, mailbox)
+                    work(heap, rounds, own, next)
                 })
             })
             .collect();
