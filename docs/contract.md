@@ -1710,7 +1710,9 @@ Most lines are frames:
   spans it was inside. A frame keeps 64; `spans_dropped` counts the rest.
 - `heap` is the heap at the frame's end, in bytes the program asked for
   (never the allocator's own overhead): `live_bytes` allocated and not
-  yet freed, `peak_bytes` the most at once since the program started,
+  yet freed, `peak_bytes` the most at once since the program started
+  (exact while one thread allocates and frees in a frame; with more,
+  within 64 KiB for each thread that does, ADR-0263),
   and `allocs` the allocations and reallocations in this frame. It is
   left out where the heap isn't counted.
 
@@ -1724,9 +1726,13 @@ the limits say "the heap isn't counted". A game with a
 `.cargo/config.toml`:
 
 ```toml
-[build]
+[target.'cfg(all())']
 rustflags = ["--cfg", "shuyi_no_heap_count"]
 ```
+
+`cfg(all())` is every target: Cargo adds these flags to those a new
+game's file has for Windows, where it would leave out the flags under
+`[build]`. A `RUSTFLAGS` variable replaces them all.
 
 **Times are this machine's**, and from an unoptimized build unless it
 says otherwise: compare two runs on the same machine, never numbers
@@ -1821,7 +1827,7 @@ A **snapshot** is what holds the heap at a frame:
   under it, the most live bytes first (then by class, then by name):
   `live_bytes` and `live_blocks` live now, `allocated_bytes` ever
   allocated under it (a block grown adds its new size), and
-  `peak_bytes` the most live at once.
+  `peak_bytes` the most live at once, as exact as a frame's.
 - `overflowed` counts the names that shared `overflow`.
 
 A **diff** is what grew and shrank between two snapshots:

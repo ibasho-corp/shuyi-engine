@@ -5,6 +5,10 @@ use super::*;
 use proptest::prelude::*;
 use std::alloc::System;
 
+// The web has one thread.
+#[cfg(not(target_family = "wasm"))]
+mod threads;
+
 const MB: usize = 1 << 20;
 
 fn layout(size: usize) -> Layout {
@@ -134,14 +138,17 @@ macro_rules! changes {
     ($word:expr) => {{
         let word = $word;
         let mut seen = vec![word.add(5), word.add(7)];
-        word.sub(2);
+        word.add(2usize.wrapping_neg());
         seen.push(word.get());
         word.max(4);
         seen.push(word.get());
         word.max(30);
         seen.push(word.get());
-        seen.extend([word.take(), word.take()]);
+        seen.extend([word.replace(0), word.replace(0)]);
         word.set(9);
+        seen.push(word.get());
+        assert!(!word.changed(8, 1));
+        assert!(word.changed(9, 11));
         seen.push(word.get());
         seen
     }};
@@ -151,7 +158,7 @@ macro_rules! changes {
 /// words do.
 #[test]
 fn a_single_threaded_word_counts_as_an_atomic_one() {
-    let counted = [5, 12, 10, 10, 30, 30, 0, 9];
+    let counted = [5, 12, 10, 10, 30, 30, 0, 9, 11];
     assert_eq!(changes!(Word::new()), counted);
     assert_eq!(changes!(single::Word::new()), counted);
 }
@@ -541,11 +548,16 @@ mod tagged {
     proptest! {
         #[test]
         fn each_tags_live_bytes_and_blocks_are_the_models(
-            steps in proptest::collection::vec(tagged_step(), 0..64),
+            steps in proptest::collection::vec(tagged_step(), 0..96),
+            // Whether the counts are read after each step: a reading must
+            // change nothing a later one says.
+            reads in any::<bool>(),
         ) {
             let heap = Heap::with_tags(System);
             // The model: each block with the tag slot it counts under.
             let mut blocks: Vec<(usize, Block)> = Vec::new();
+            // The most each tag held at once, and the most in all.
+            let (mut most, mut most_of_all) = ([0u64; RUN_TAGS.len()], 0);
             for (n, (tag, step)) in steps.into_iter().enumerate() {
                 let fill = u8::try_from(n % 251).unwrap();
                 let slot = tags::slot(tag);
@@ -578,11 +590,23 @@ mod tagged {
                     }
                     Step::Realloc(..) | Step::Free(_) => {}
                 }
-                for &tag in &RUN_TAGS {
-                    prop_assert_eq!(live(&heap, tag), model(&blocks, tag), "tag {}", tag);
+                for (most, &tag) in most.iter_mut().zip(&RUN_TAGS) {
+                    *most = (*most).max(model(&blocks, tag).0);
+                    if reads {
+                        prop_assert_eq!(live(&heap, tag), model(&blocks, tag), "tag {}", tag);
+                    }
                 }
                 let total: usize = blocks.iter().map(|(_, b)| b.size).sum();
-                prop_assert_eq!(heap.live_bytes(), total);
+                most_of_all = most_of_all.max(total);
+                if reads {
+                    prop_assert_eq!(heap.live_bytes(), total);
+                    prop_assert_eq!(heap.peak_bytes(), most_of_all);
+                }
+            }
+            prop_assert_eq!(heap.peak_bytes(), most_of_all);
+            for (most, &tag) in most.iter().zip(&RUN_TAGS) {
+                prop_assert_eq!(live(&heap, tag), model(&blocks, tag), "tag {}", tag);
+                prop_assert_eq!(row(&heap, tag).map_or(0, |r| r.peak_bytes), *most);
             }
             for (_, block) in blocks {
                 free_in(&heap, block.at, block.size, block.align);

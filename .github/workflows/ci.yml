@@ -226,6 +226,13 @@ jobs:
       - name: The doctests
         if: ${{ !cancelled() && steps.tests.outcome != 'skipped' && startsWith(matrix.partition, '1/') }}
         run: cargo test --workspace --exclude xtask --locked --doc --no-fail-fast
+      # A debug build's heap counter, against the system's allocator in the
+      # same run (ADR-0263): threads that allocate at once must not wait for
+      # each other. After the tests, so nothing else runs beside it. Not on
+      # macOS, where the benchmark can't read the process's CPU time.
+      - name: The heap counter's cost is in its budget
+        if: ${{ matrix.os != 'macos-latest' && !cancelled() && steps.tests.outcome != 'skipped' && startsWith(matrix.partition, '1/') }}
+        run: cargo bench -p shuyi-alloc-count --bench threads --locked -- --check
       # The engine's own code keeps the input and text rules (ticket 2006,
       # the root `shuyi.ron`): `check-keys` and `check-text` in one answer.
       - name: The engine names no key and writes no screen text as a literal
@@ -1764,7 +1771,7 @@ jobs:
       # The run-gates skill names this version for a local run.
       - run: bash scripts/install-tool.sh wasmtime@49.0.3
       - name: The engine's crates' tests on wasm32
-        run: cargo test --target wasm32-wasip1 --locked --no-fail-fast --lib --tests -p shuyi-core -p shuyi-assets -p shuyi-ui -p shuyi-platform -p shuyi-sound -p shuyi-script -p shuyi-net -p shuyi-procgen -p shuyi-ecs -- --nocapture
+        run: cargo test --target wasm32-wasip1 --locked --no-fail-fast --lib --tests -p shuyi-core -p shuyi-assets -p shuyi-ui -p shuyi-platform -p shuyi-sound -p shuyi-script -p shuyi-net -p shuyi-procgen -p shuyi-ecs -p shuyi-alloc-count -- --nocapture
       - name: Hello, Grid's golden table on wasm32
         run: cargo test --target wasm32-wasip1 --locked --no-fail-fast -p hello-grid --no-default-features --test golden -- --nocapture
       - name: Snake's golden table on wasm32

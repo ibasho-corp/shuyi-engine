@@ -43,6 +43,15 @@ Neither operation reads these counts. Their readers are the sessions
 What is unknown: how often a real game's rules allocate at opt-level 0,
 and how much the system's allocator limits the threads by itself.
 
+**From 4592 (done):** the paragraphs above describe the counter before it.
+Each thread now counts in a lane of its own (ADR-0263), so the pool's
+threads no longer write the same words. On 24 threads the counter adds 6 to
+11 ns of CPU to a call where it added about 2,500, and a block's header
+alone, which stays when a thread is uncounted, is 1 to 3 ns of it. So step
+1's measurement will probably end this ticket. A peak is now touched only
+when a lane moves bytes on: step 3 has nothing left to save. Steps 4 to 6, if they are done, change
+`counter/tagged.rs` as it is now.
+
 ## Nick input
 
 None.
@@ -53,13 +62,9 @@ None.
 - The measurement of step 1, in the completion notes.
 - If the counter costs over 10%: a tag whose blocks are counted nowhere,
   entered by the pool's worker threads.
-- In either case: `Word::max` reads the peak first, and does its atomic
-  `fetch_max` only when the new value is more. The peak seldom rises, and
-  this saves two of the ten writes of an allocation and its free in every
-  debug build.
 
 **Out (do not do):**
-- Counts per thread, summed when read. It would change what a peak means.
+- Counts per thread, summed when read: 4592 did them.
 - The counts of a session, `bench`, `perf` or the window: they stay exact.
 - The per-thread calls (`counter/calls.rs`): they share nothing, and tests
   read them.
@@ -78,11 +83,9 @@ None.
 
    Compare the stage's `seconds`, the middle one of three runs. The second
    build is the most this ticket can gain.
-2. **If it gains under 10% on every core in both games**, do step 3 alone,
-   write the numbers in the notes and in ADR-0046's consequences, and mark
+2. **If it gains under 10% on every core in both games**, write the numbers in the notes and in ADR-0046's consequences, and mark
    the criteria of steps 4 to 6 `(not done: dropped, <the numbers>)`.
-3. `Word::max` (the atomic one, `counter.rs:201`): `if self.get() < n`,
-   then `fetch_max`.
+3. Nothing left to do since 4592.
 4. `tags::UNCOUNTED: u16 = u16::MAX`, a new public constant. Test for it
    before `slot`, which folds every number over 255 into `OVERFLOW`:
    - `alloc_tagged` writes the tag in the block's header, and changes no
@@ -122,8 +125,7 @@ None.
 
 ## Tests required
 
-- Unit: `realloc`'s four cases; `max` with a lower, an equal and a higher
-  value, on both kinds of `Word`.
+- Unit: `realloc`'s four cases.
 - Property: the model test in `counter/tests.rs` with `UNCOUNTED` added to
   `RUN_TAGS` (line 491), its blocks in no row.
 - Unit: the pool's workers run under `UNCOUNTED` with two threads. This is

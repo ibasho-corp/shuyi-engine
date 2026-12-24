@@ -4560,3 +4560,12 @@ News posts' addresses.
 
 **Rule:** `D-2026-12-24.1` (releases) 4055 and 4704 join the first release:
 both are in 2005's `blocked_by`.
+
+## 2026-12-24: the heap counter's fix joins 0.1.0
+
+Source: Nick, of ticket 4592, asked for by the game Tarrowby Idle:
+
+> "We can add 4592's fix to 0.1.0 since our idle game needs it for a cpu fix"
+
+**Rule:** `D-2026-12-24.2` (releases) 4592 joins the first release: it is in
+2005's `blocked_by`.

@@ -166,11 +166,13 @@
 //! allocations (`shuyi_ui::perf::FrameRecord::heap`). Its counts are
 //! also kept by memory tag: the frame's phases (`load`, `update`, `draw`,
 //! `paint`, `perf` and `app`), the game's spans, and each asset kind's
-//! decode (`shuyi_alloc_count::tags`). A release build has no counter. A game with a `#[global_allocator]` of its own (a binary
-//! has one) opts out in its `.cargo/config.toml`:
+//! decode (`shuyi_alloc_count::tags`). Each thread counts for itself, so
+//! a game's tests on many threads don't wait for each other. A release
+//! build has no counter. A game with a `#[global_allocator]` of its own
+//! (a binary has one) opts out in its `.cargo/config.toml`:
 //!
 //! ```toml
-//! [build]
+//! [target.'cfg(all())']
 //! rustflags = ["--cfg", "shuyi_no_heap_count"]
 //! ```
 //!
