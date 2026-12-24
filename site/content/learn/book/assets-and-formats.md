@@ -484,9 +484,9 @@ built](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#the
 A group of assets is a **folder**. A game whose pack is big, as a web game's can be,
 names the folders its first frame reads in its bake, `.first("title/")`, and the bake
 lays them at the front of the pack. On the web the page streams the pack in that order:
-the game starts once the pack's index has arrived, and its load waits until the bundle's
-`arrived("title/")` says yes (`Progress::Wait`, counting what arrived on the card with
-`Progress::Of`). A file you keep beside the others, `en.ron`, can be named on its own. A
+the game starts once the pack's index has arrived, and its load waits for the folder with
+`Arrivals::of(&["title/"])`, which counts what arrived on the card. A file at the root,
+`en.ron`, can be named on its own. A `BasicGame` waits for its whole pack by itself. A
 screen that opens a later part asks `arrived("part2/")` first, and shows its own wait
 until it says yes. On desktop and the Playdate every folder has always arrived.
 

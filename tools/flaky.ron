@@ -31,12 +31,14 @@
 //   local passes*).
 (
     matrices: [
-        // The sound gate (sound-parity.yml) judges every platform's cells, and
-        // Windows' and macOS's from what their own jobs recorded (3089, 3360).
+        // The sound gate (sound-parity.yml) judges every platform's cells from
+        // what that platform's own job recorded (3089, 3360, 4261).
         (
             job: "sound-parity / sound-parity",
             artifact: "sound-parity",
             recorded: [
+                (platforms: "linux", job: "sound-parity / sound-parity-linux"),
+                (platforms: "browser", job: "sound-parity / sound-parity-browser"),
                 (platforms: "windows", job: "sound-parity / sound-parity-windows"),
                 (platforms: "macos", job: "sound-parity / sound-parity-macos"),
             ],

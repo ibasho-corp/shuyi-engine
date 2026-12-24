@@ -6,11 +6,13 @@ that opens when three switches are on, or a card's text. The game
 compiles it once from its bundle, and its rules call it with a read-only
 view and turn what it returns into effects the game already knows. A
 script can't change the game's state, read a clock, draw a random number,
-open a file or reach the network. Its maths is integers only, and every
-run stops at an operation limit and size limits. The same script on the
+open a file, wait, or reach the network. Its maths is integers only, and
+every run stops at an operation limit, which counts what its closures do
+too, and size limits. The same script on the
 same view gives the same values on every platform, so replays, rewinds
 and lockstep stay exact. It serves turn games and fixed-tick games alike
-([ADR-0093](../../docs/adr/0093-scripted-rules-rhai-integer-only-with-no-clock-no-luck-no-files-and-limits-views-in-and-values-out-by-serde.md)).
+([ADR-0093](../../docs/adr/0093-scripted-rules-rhai-integer-only-with-no-clock-no-luck-no-files-and-limits-views-in-and-values-out-by-serde.md),
+[ADR-0257](../../docs/adr/0257-every-script-run-ends.md)).
 
 ## What it is not for
 
@@ -55,7 +57,9 @@ and lockstep stay exact. It serves turn games and fixed-tick games alike
 - **Speed:** about a third of a microsecond for a small rule called with
   a view, natively. Rhai walks a tree, so a script that calls its own
   functions deeply is several times slower than Rust. Keep rules short
-  and call them per turn or per event, not per pixel.
+  and call them per turn or per event, not per pixel. A run stopped at the
+  default limit of 100,000 operations took 2 to 15 ms, and up to half a
+  second for one written to be slow.
 - A `Runtime` isn't `Send`: a thread that runs scripts makes its own.
 
 ## How to start

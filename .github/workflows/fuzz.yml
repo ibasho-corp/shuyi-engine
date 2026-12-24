@@ -152,10 +152,17 @@ jobs:
               ;;
           esac
           echo "$(find "$corpus" -type f | wc -l) inputs in $corpus"
+      # A target's dictionary, `fuzz/<target>.dict`, when it has one: words
+      # libFuzzer rarely spells by chance.
       - name: Fuzz
-        run: >
-          cargo +"$FUZZ_TOOLCHAIN" fuzz run "$TARGET" "fuzz/corpus/$TARGET" --
-          -max_total_time="$SECONDS_TO_RUN" $LIBFUZZER_LIMITS
+        run: |
+          set -euo pipefail
+          dict=()
+          if [ -f "fuzz/$TARGET.dict" ]; then
+            dict=("-dict=$PWD/fuzz/$TARGET.dict")
+          fi
+          cargo +"$FUZZ_TOOLCHAIN" fuzz run "$TARGET" "fuzz/corpus/$TARGET" -- \
+            -max_total_time="$SECONDS_TO_RUN" $LIBFUZZER_LIMITS "${dict[@]}"
       # cargo-fuzz 0.13.2's `cmin` exits 0 when libFuzzer fails (it prints
       # "Failed to minimize corpus" and keeps the corpus as it was): that
       # line fails the step, so a crash while merging is a crash, and the
