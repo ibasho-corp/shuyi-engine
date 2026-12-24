@@ -9,7 +9,9 @@
 //!   size: never the inner allocator's own overhead, so a reading is what
 //!   the program asked for, the same on every machine;
 //! - **live bytes**, allocated and not yet freed, and **their peak**, the
-//!   most at once since the start or a [`CountingAlloc::reset_peak`];
+//!   most at once since the start or a [`CountingAlloc::reset_peak`]:
+//!   exact while one thread allocates between two readings, and otherwise
+//!   within 64 KiB for each thread that does;
 //! - **calls** to `alloc`, `alloc_zeroed` and `realloc`, taken: each read
 //!   ([`CountingAlloc::take_allocs`]) gives the calls since the last.
 //!
@@ -24,10 +26,11 @@
 //! program's run on `global`'s counter, and `App` puts its counts in
 //! each frame's record (`shuyi_ui::perf::FrameRecord::heap`). A game with
 //! a `#[global_allocator]` of its own opts out, since a binary has one:
-//! in its `.cargo/config.toml`,
+//! in its `.cargo/config.toml` (`cfg(all())` is every target: Cargo leaves
+//! out flags under `[build]` where a target has its own),
 //!
 //! ```toml
-//! [build]
+//! [target.'cfg(all())']
 //! rustflags = ["--cfg", "shuyi_no_heap_count"]
 //! ```
 //!
@@ -50,7 +53,10 @@
 //! **The cost:** each block carries its tag in a header in front of it,
 //! of its alignment or 8 bytes if that is more ([`Tagged`]), and each call
 //! counts twice. The `global` counter has tags, in debug builds only; a
-//! [`CountingAlloc::new`] has none, and no header.
+//! [`CountingAlloc::new`] has none, and no header. With `std` each thread
+//! counts in memory of its own (ADR-0263), so a call costs a few
+//! nanoseconds more, however many threads allocate at once: `cargo bench
+//! -p shuyi-alloc-count --bench threads` measures it.
 
 #![cfg_attr(docsrs, feature(doc_cfg))]
 #![cfg_attr(not(feature = "std"), no_std)]
