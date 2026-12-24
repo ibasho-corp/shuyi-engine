@@ -393,7 +393,7 @@ class JobLedger(unittest.TestCase):
         self.assertNotEqual(capture.MAC_LEDGER, "macos-in-house")
         players = []
         args = SimpleNamespace(dir=self.job, recorder=Path("mac-record"), set_device=False, probe=Path("probe"), take_device=False)
-        with mock.patch("capture.write_platform", lambda _args, player, _platform: players.append(player)):
+        with mock.patch("capture.write_platform", lambda _args, player, _platform, _settling: players.append(player)):
             capture.macos(args)
         self.assertEqual({player.patience.ledger for player in players}, {self.job.resolve() / capture.MAC_LEDGER})
 
@@ -536,6 +536,28 @@ class LoopbackRoundTrip(unittest.TestCase):
         with mock.patch("loopback_test.played", lambda *_: play()), contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(loopback_test.main(["loopback_test.py", "mac-record", job]), 0)
         self.assertEqual(len(played), 2)
+
+    def test_a_round_trip_with_a_cycle_played_again_is_recorded_again(self):
+        """Calibration run 51515425689's run 14 (ticket 4222): sound after the signal's end,
+        the system playing its ring again a period late, is the runner's, not the route's."""
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        want = loopback_test.signal()
+        tail = want[-2 * capture.MAC_PERIOD :][: 2 * capture.MAC_CYCLE]
+        gap = array.array("h", [0] * (2 * (capture.MAC_PERIOD - len(tail) // 2)))
+        late = self.QUIET + want + tail + gap + self.QUIET
+        recordings = [late, self.QUIET + want + self.QUIET]
+
+        def recorder(tool: Path, record: Path) -> mock.Mock:
+            record.write_bytes(recordings.pop(0).tobytes())
+            return mock.Mock()
+
+        self.enterContext(mock.patch("loopback_test.DeviceRecorder", recorder))
+        self.enterContext(mock.patch("loopback_test.subprocess.run"))
+        self.enterContext(mock.patch("loopback_test.time.sleep"))
+        with contextlib.redirect_stderr(io.StringIO()) as said, contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(loopback_test.main(["loopback_test.py", "mac-record", str(folder)]), 0)
+        self.assertIn("a period late", said.getvalue())
+        self.assertEqual(recordings, [], "played twice, and the whole one is judged")
 
     def test_it_needs_the_jobs_folder_for_its_ledger(self):
         with contextlib.redirect_stderr(io.StringIO()):
@@ -883,7 +905,7 @@ class Platform(unittest.TestCase):
             def did(*args: object, name: str = name) -> None:
                 done.append((name, *("probe" if isinstance(a, SimpleNamespace) else Path(a).name if isinstance(a, Path) else str(a) for a in args[:2])))
             self.enterContext(mock.patch.object(capture, name, did))
-        args = SimpleNamespace(dir=folder, perf_only=perf_only, probe=probe, revision="abc", build_seconds=1.0)
+        args = SimpleNamespace(dir=folder, perf_only=perf_only, again=False, probe=probe, revision="abc", build_seconds=1.0)
         (folder / "macos-in-house" / "run-0").mkdir(parents=True)
         (folder / "macos-in-house" / "kept.txt").write_text("kept", encoding="utf-8")
         write_platform(args, SimpleNamespace(), "macos-in-house")
@@ -908,6 +930,33 @@ class Platform(unittest.TestCase):
         self.assertTrue(self.kept)
 
 
+class Again(unittest.TestCase):
+    """The scenarios that failed, recorded once more in every run (ticket 4222)."""
+
+    def test_only_those_listed_are_recorded_again_and_the_first_ones_are_kept(self):
+        base = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for run in ("run-0", "run-1"):
+            (base / run).mkdir()
+            for name in ("onset.pcm", "onset.jsonl", "silence.pcm"):
+                (base / run / name).write_text("first", encoding="utf-8")
+        (base / "again.txt").write_text("onset\n", encoding="utf-8")
+
+        def play(order: str, record: Path, perf: dict[str, float] | None = None) -> list[str]:
+            record.write_text("second", encoding="utf-8")
+            if perf is not None:
+                perf["_start"] = 1.0
+            return ['{"event":"done"}']
+
+        with contextlib.redirect_stderr(io.StringIO()) as said:
+            capture.record_again(SimpleNamespace(play=play), base)
+        self.assertIn("::warning::", said.getvalue())
+        for run in ("run-0", "run-1"):
+            self.assertEqual((base / run / "onset.pcm").read_text(encoding="utf-8"), "second")
+            self.assertEqual((base / run / "first" / "onset.pcm").read_text(encoding="utf-8"), "first")
+            self.assertEqual((base / run / "silence.pcm").read_text(encoding="utf-8"), "first")
+            self.assertFalse((base / run / "first" / "silence.pcm").exists())
+
+
 def written_steps(test: unittest.TestCase) -> None:
     """The steps `write_platform` and `browser` take, mocked: each writes the file it
     would, empty, into its folder."""
@@ -928,7 +977,7 @@ class Modes(unittest.TestCase):
         return folder
 
     def args(self, folder: Path, **given: object) -> SimpleNamespace:
-        fields = {"dir": folder, "perf_only": False, "probe": None, "page": None, "revision": "abc", "build_seconds": 1.0, "take_device": False}
+        fields = {"dir": folder, "perf_only": False, "again": False, "probe": None, "page": None, "revision": "abc", "build_seconds": 1.0, "take_device": False}
         return SimpleNamespace(**{**fields, **given})
 
     def test_a_native_run_writes_every_file_the_gate_reads_and_the_pulse_latency(self):
@@ -943,7 +992,7 @@ class Modes(unittest.TestCase):
         self.assertEqual(latency.call_args.args[0].probe, probe.resolve())
         self.assertNotIn("PULSE_LATENCY_MSEC", latency.call_args.args[0].env, "played as a player's system is")
 
-    def test_a_browser_run_opens_and_closes_one_browser(self):
+    def test_a_browser_run_opens_and_closes_a_browser_a_run_and_one_for_the_timings(self):
         folder = self.folder()
         (folder / "corpus").mkdir()
         page = folder / "built"
@@ -956,7 +1005,8 @@ class Modes(unittest.TestCase):
         capture.browser(self.args(folder, page=page))
         house = folder / "browser-in-house"
         self.assertEqual(sorted(path.name for path in house.iterdir()), ["decoders.jsonl", "mixer.jsonl", "perf.jsonl"])
-        self.assertEqual(said, ["open", "close"])
+        self.assertEqual(sorted(said), ["close"] * 3 + ["open"] * 3)
+        self.assertEqual(said[-2:], ["open", "close"], "the timings alone, last")
 
 
 class Refused(unittest.TestCase):
@@ -983,9 +1033,9 @@ class Refused(unittest.TestCase):
 
 class Reference(unittest.TestCase):
     """The reference workload's runs in a platform's timings (ticket 3942): one in
-    each pair, between its two sides, which `own:cpu_ms` is a ratio to."""
+    each pair, beside its timed run, which `own:cpu_ms` is a ratio to."""
 
-    def test_each_pair_holds_a_reference_run_between_its_sides_and_the_slowed_runs_none(self):
+    def test_each_pair_holds_a_timed_run_and_a_reference_and_the_slowed_runs_none(self):
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         played: list[str] = []
 
@@ -1005,9 +1055,22 @@ class Reference(unittest.TestCase):
         timed = [row for row in rows if row["side"] != "burn"]
         for pair in range(capture.PAIRS):
             sides = [row["side"] for row in timed if row["pair"] == pair]
-            self.assertEqual(sides, ["a", "reference", "b"] if pair % 2 == 0 else ["b", "reference", "a"], pair)
+            self.assertEqual(sides, ["a", "reference"], pair)
         self.assertEqual(played[: capture.WARMUP + 1], ["warmup"] * capture.WARMUP + ["reference"], "warmed up too")
+        self.assertEqual(played.count("burn"), capture.BURNS)
         self.assertEqual({row["side"] for row in rows if row not in timed}, {"burn"})
+
+    def test_where_the_machine_settles_the_slowed_runs_fill_the_wait_and_the_timings_follow(self):
+        """macOS's runner is faster for minutes after a build (ticket 4222)."""
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        did: list[str] = []
+        self.enterContext(mock.patch.object(capture, "one_perf", lambda _player, _base, side, pair, _burn: did.append(side) or {"side": side, "pair": pair, "metrics": {"cpu_ms": 1.0}}))
+        self.enterContext(mock.patch.object(capture, "one_reference", lambda _player, _base, pair: {"side": "reference", "pair": pair, "metrics": {"cpu_ms": 1.0}}))
+        self.enterContext(mock.patch.object(capture.time, "sleep", lambda seconds: did.append(f"slept {seconds:.0f}")))
+        self.enterContext(mock.patch.object(capture.time, "time", lambda: 1000.0))
+        self.enterContext(contextlib.redirect_stderr(io.StringIO()))
+        capture.write_perf(SimpleNamespace(), folder, 1050.0)
+        self.assertEqual(did, ["burn"] * capture.BURNS + ["slept 50"] + ["warmup"] * capture.WARMUP + ["a"] * capture.PAIRS)
 
     def test_a_native_reference_row_holds_the_cpu_the_probe_said(self):
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -1091,7 +1154,7 @@ class NewStream(unittest.TestCase):
         self.assertGreater(self.left, 0)
         capture.write_perf(self.player, self.folder)
         timings = self.opened[1:]
-        self.assertEqual(len(timings), capture.WARMUP + 1 + 4 * capture.PAIRS)
+        self.assertEqual(len(timings), capture.WARMUP + 1 + 2 * capture.PAIRS + capture.BURNS)
         self.assertEqual({order for order, _ in timings}, {"perf", "reference"})
         self.assertFalse([order for order, reused in timings if reused])
 
@@ -1667,7 +1730,7 @@ class KeptAttempts(unittest.TestCase):
         self.attempt += 1
         probe = self.folder / "probe"
         probe.write_bytes(b"1")
-        args = SimpleNamespace(dir=self.folder, perf_only=True, probe=probe, revision="abc", build_seconds=1.0)
+        args = SimpleNamespace(dir=self.folder, perf_only=True, again=False, probe=probe, revision="abc", build_seconds=1.0)
         capture.write_platform(args, self.player(), "row")
 
     def test_each_writer_keeps_the_earlier_attempts_beside_the_last(self):
@@ -1702,8 +1765,8 @@ class KeptAttempts(unittest.TestCase):
         self.assertEqual((self.folder / "perf.jsonl").read_text(encoding="utf-8"), first, "never truncated")
         self.assertFalse((self.folder / "perf-attempt-1.jsonl").exists(), "nothing moved aside for a dead attempt")
         partial = (self.folder / "perf-partial.jsonl").read_text(encoding="utf-8").splitlines()
-        # Three timed runs, and the reference run after the first and the third.
-        self.assertEqual(len(partial), 5, "what the dead attempt measured stays, apart")
+        # Three timed runs, each with its reference.
+        self.assertEqual(len(partial), 6, "what the dead attempt measured stays, apart")
         self.assertEqual({json.loads(line)["metrics"]["cpu_ms"] for line in partial}, {2.0})
 
     def test_a_perf_only_run_loses_no_file_an_earlier_one_wrote(self):

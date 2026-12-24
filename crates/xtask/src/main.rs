@@ -166,7 +166,6 @@ mod siblings;
 mod site_data;
 #[cfg(feature = "engine")]
 mod skills;
-#[cfg(feature = "engine")]
 mod sound_parity;
 mod targets;
 #[cfg(feature = "engine")]
@@ -391,6 +390,8 @@ fn light_command(name: &str) -> Option<Command> {
         "changes" => changes,
         "llms" => llms,
         "site-data" => site_data,
+        // `usage.txt` marks its `cells`, `decoders` and `mixer` the engine's.
+        "sound-parity" => sound_parity::command,
         "tutorial-tries" => tutorial_tries,
         "exercises" => exercises,
         "golden" => |root, rest| {
@@ -427,7 +428,6 @@ fn engine_command(name: &str) -> Option<Command> {
         "tutorial-steps" => tutorial_steps,
         "update-locks" => update_locks,
         "seed-target" => seed_target,
-        "sound-parity" => sound_parity::command,
         "tools-reuse" => |_, rest| tools_reuse_command(rest),
         _ => return None,
     };
