@@ -213,6 +213,7 @@ socket2 = { version = "0.6", default-features = false }
 # built with the dev-dependencies, 160 crates for 90, and each recorder waits for it.
 name = "sound_probe"
 path = "examples/sound_probe.rs"
+doc = false
 required-features = ["sound-probe"]
 test = true
 
