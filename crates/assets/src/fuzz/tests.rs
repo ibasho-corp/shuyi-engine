@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
 use super::*;
-use crate::error::ContentError;
+use crate::error::{ContentError, codes};
 use crate::format::builtin_tests as fixture;
 use crate::format::codec_tests;
 use crate::format::{AssetPath, Format};
@@ -486,5 +486,166 @@ fn the_fuzz_feature_turns_on_every_feature_a_standard_format_needs() {
             fuzz.contains(&format!("\"{feature}\"")),
             "{feature}: {fuzz}"
         );
+    }
+}
+
+/// A text of each RON kind of [`registry`], with every map its file may
+/// hold and how many those are: `(kind, format, text, maps)`. A kind whose
+/// file holds none is in [`NO_MAP`]. `NoFeature` has no value, so a map
+/// file's `features` are in `grid_map`'s own tests.
+const WITH_MAPS: &[(&str, &str, &str, usize)] = &[
+    (
+        "font atlas",
+        "font-atlas",
+        "(cell_w: 8, cell_h: 16, columns: 16, glyphs: {'a': 0}, wide: {'あ': 2}, \
+         wide_sets: {\"xx\": {'い': 4}}, bold: {'a': 6}, \
+         ink: Some((capitals: (left: 0, top: 0, right: 7, bottom: 9), columns: {'i': (2, 3)})), \
+         bold_ink: Some((capitals: (left: 0, top: 0, right: 7, bottom: 9), columns: {'i': (2, 3)})))",
+        7,
+    ),
+    (
+        "proportional font",
+        "proportional-font",
+        fixture::TINY_RON,
+        2,
+    ),
+    ("palette", "palette", fixture::PALETTE, 1),
+    ("pattern map", "pattern-map", fixture::PATTERN_MAP, 1),
+    ("lights", "lights", fixture::LIGHTS, 1),
+    ("names table", "names", fixture::NAMES, 1),
+    ("animation set", "animation-set", fixture::ANIMATIONS, 1),
+    (
+        "map",
+        "map",
+        "(name: \"Field\", legend: {'.': \"plain\"}, look: (props: {(0, 0): \"lamp\"}))\n---\n..\n",
+        2,
+    ),
+    (
+        "keymap",
+        "keymap",
+        "(layouts: [(id: \"a\", name: \"b\", keys: {\"Info\": [\"e\"]})], \
+         layout_picker: {\"Info\": [\"e\"]}, pad: {\"Info\": [\"North\"]}, \
+         playdate: {\"Info\": [\"North\"]}, targets: {\"x\": {\"Info\": [\"North\"]}}, \
+         repeat: (delay_ms: 1, interval_ms: 1), stick: (press_percent: 50, release_percent: 35))",
+        6,
+    ),
+    ("terrain tiles", "terrain-tiles", TILES_WITH_PROPS, 5),
+    ("picture set", "picture-set", fixture::PICTURE_SET, 1),
+    ("part set", "parts", PARTS_WITH_COLOURS, 6),
+];
+
+/// Terrain tiles with pictures of another look too.
+const TILES_WITH_PROPS: &str = r#"(
+    image: "tiles/farm.png",
+    tile_px: (16, 16),
+    terrain: { "soil": (0, 0) },
+    props: { "lamp": (at: (3, 1)) },
+    looks: { "winter": (terrain: { "soil": (0, 2) }, props: { "lamp": (at: (3, 1)) }) },
+)"#;
+
+/// A part set whose kind has colours of its own.
+const PARTS_WITH_COLOURS: &str = r##"(
+    size: (8, 8),
+    slots: ["head"],
+    keys: { 200: "skin" },
+    colours: { "skin": (keys: ["skin"], rows: [["#F1C27D"]]) },
+    parts: { "round": (slot: "head", image: "faces.png", at: (0, 0)) },
+    kinds: { "plain": (slots: { "head": ["round"] }, colours: { "skin": [["#8D5524"]] }) },
+)"##;
+
+/// The RON kinds whose file holds no map, by kind and format: lists and
+/// structs alone.
+const NO_MAP: &[(&str, &str)] = &[
+    ("audio manifest", "audio-manifest"),
+    ("atlas", "atlas"),
+    ("cinematic", "cinematic"),
+    ("credits", "credits"),
+    ("language pack", "lang-pack"),
+    ("quest", "quest"),
+    ("sequence", "sequence"),
+    ("sound", "sfx"),
+    ("sound effect", "sfx"),
+    ("table", "ron"),
+    ("target profile", "target-ron"),
+];
+
+/// Every map in brackets under `node`, `node` too, that holds an entry.
+fn maps<'n>(node: &'n crate::ron_text::Node, found: &mut Vec<&'n crate::ron_text::Container>) {
+    if let Some(map) = node.container()
+        && map.delim() == crate::ron_text::Delim::Brace
+        && !map.items().is_empty()
+    {
+        found.push(map);
+    }
+    for item in node.items() {
+        maps(item.value(), found);
+    }
+}
+
+#[test]
+fn a_key_written_twice_in_any_map_of_any_ron_kind_is_an_error_at_its_second_line() {
+    // Every registered format that reads RON is in one of the two lists.
+    let ron = Mutex::new(Vec::new());
+    registry().walk(b"", &DecodeCx::new(), &|id, extensions| {
+        if extensions.iter().any(|e| *e == "map" || e.ends_with("ron")) {
+            ron.lock().unwrap().push(id);
+        }
+        None
+    });
+    let mut ron = ron.into_inner().unwrap();
+    let mut listed: Vec<_> = WITH_MAPS.iter().map(|row| row.1).collect();
+    listed.extend(NO_MAP.iter().map(|row| row.1));
+    ron.sort_unstable();
+    listed.sort_unstable();
+    assert_eq!(ron, listed, "a RON format is in WITH_MAPS or in NO_MAP");
+    let held = ids(registry());
+    for row in WITH_MAPS
+        .iter()
+        .map(|r| (r.0, r.1))
+        .chain(NO_MAP.iter().copied())
+    {
+        assert!(held.contains(&row), "{row:?} is registered");
+    }
+
+    let bundled = DecodeCx::in_bundle(fixtures());
+    for &(kind, format, text, count) in WITH_MAPS {
+        let duplicates = |text: &str| -> Vec<Option<u32>> {
+            let at = |id: &'static str, extensions: &'static [&'static str]| {
+                (id == format)
+                    .then(|| in_fixtures(id, extensions).unwrap_or_else(|| alone(id, extensions)))
+            };
+            let outcomes = registry().walk(text.as_bytes(), &bundled, &at);
+            assert_eq!(outcomes.len(), 1, "{kind}");
+            let errors = outcomes
+                .into_iter()
+                .filter_map(|o| o.result.err())
+                .flatten();
+            errors
+                .inspect(|e| assert_ne!(e.code, Some(codes::PARSE), "{kind}: {e}"))
+                .filter(|e| e.code == Some(codes::DUPLICATE))
+                .map(|e| e.line)
+                .collect()
+        };
+        assert_eq!(duplicates(text), [], "{kind}: its text repeats nothing");
+        // A map file's header alone is RON.
+        let header = text.find("\n---\n").unwrap_or(text.len());
+        let root = crate::ron_text::parse(&text[..header]).unwrap();
+        let mut found = Vec::new();
+        maps(&root, &mut found);
+        assert_eq!(found.len(), count, "{kind}: its maps");
+        for map in found {
+            // The first entry again, last in its map, on a line of its own.
+            let first = &text[map.items()[0].span()];
+            let comma = if map.trailing_comma() { "" } else { "," };
+            let (before, after) = text.split_at(map.close());
+            let twice = format!("{before}{comma}\n{first}\n{after}");
+            let line = before.matches('\n').count() + 2;
+            // A part set also says that two key greys stand for one name.
+            let found = duplicates(&twice);
+            assert!(
+                found.contains(&u32::try_from(line).ok()),
+                "{kind}: {found:?}, not line {line}: {twice}"
+            );
+        }
     }
 }

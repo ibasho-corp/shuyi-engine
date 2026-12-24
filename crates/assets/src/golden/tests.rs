@@ -138,3 +138,13 @@ fn assert_panics_with_the_report() {
     golden.check("new", 1);
     golden.assert();
 }
+
+#[test]
+fn a_row_written_twice_is_reported_with_its_line() {
+    let golden = Golden::new("t.ron", "{\n \"a\": \"1\",\n \"a\": \"2\",\n}");
+    let shown = report(golden).to_string();
+    assert!(
+        shown.contains("t.ron:3:2: the key \"a\" is written twice, here and on line 2"),
+        "{shown}"
+    );
+}

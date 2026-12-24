@@ -164,6 +164,8 @@ A forgotten closing `)`:
   files/garden.ron:10:1: error[SH2001]: Unexpected end of RON
 ```
 
+A key written twice in one map fails too, with `SH2009`.
+
 The check `read_plan` makes by hand, which knows the file and not the line:
 
 ```text

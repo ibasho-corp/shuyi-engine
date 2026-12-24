@@ -492,7 +492,7 @@ fn shape(at: &str, message: &str) -> LoadError {
 /// `text` read as RON of type `T`; a [`LoadError::Shape`] at `at` if it
 /// doesn't read.
 fn read<T: serde::de::DeserializeOwned>(text: &str, at: &str) -> Result<T, LoadError> {
-    shuyi_assets::parse_ron(at, text).map_err(|e| {
+    shuyi_assets::ron::parse_ron_value(at, text).map_err(|e| {
         let line = e.line.map_or(String::new(), |line| format!("{line}:"));
         let column = e
             .column

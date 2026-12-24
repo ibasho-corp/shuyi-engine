@@ -26,6 +26,9 @@
 //! - [`set_entry`] replaces an entry's value, or adds the entry;
 //! - [`remove_entry`] takes an entry out.
 //!
+//! [`repeated_keys`] finds a key a map holds twice, which serde would lose
+//! without a word.
+//!
 //! **What is kept:** outside the edited span, the output equals the input
 //! byte for byte. An edit inserts its piece (and the comma the container
 //! needs before it), or replaces one value's span; nothing else moves.
@@ -137,6 +140,8 @@
 //! );
 //! ```
 
+use alloc::collections::BTreeMap;
+use alloc::collections::btree_map::Entry;
 use core::fmt;
 use core::ops::Range;
 
@@ -995,6 +1000,89 @@ pub fn parse(text: &str) -> Result<Node, ParseError> {
         return parser.fail("more after the value");
     }
     Ok(node)
+}
+
+/// A key a map holds twice ([`repeated_keys`]): what it is and where.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct RepeatedKey {
+    key: String,
+    first: usize,
+    second: usize,
+}
+
+impl RepeatedKey {
+    /// The key as [`key_text`] gives it: `"wall"`, `(1,8)`.
+    #[must_use]
+    pub fn key(&self) -> &str {
+        &self.key
+    }
+
+    /// The byte offset where the map's first entry with the key starts.
+    #[must_use]
+    pub fn first(&self) -> usize {
+        self.first
+    }
+
+    /// The byte offset where the entry that repeats the key starts.
+    #[must_use]
+    pub fn second(&self) -> usize {
+        self.second
+    }
+}
+
+/// Every key written again in the same map `{ }` of `text`, at any depth,
+/// in the text's order: a key written three times gives two, each with the
+/// first's place. Serde keeps the last of them and says nothing.
+///
+/// Keys are compared as they are written, by their [`key_text`]: `(1, 8)`
+/// repeats `(1,8)`, but two spellings of one value (`"a"` and `r"a"`, `1`
+/// and `0x1`) are not seen. A text [`parse`] can't read gives none.
+///
+/// ```
+/// use shuyi_assets::ron_text::repeated_keys;
+///
+/// let found = repeated_keys("{\"wall\": 1, \"floor\": 2, \"wall\": 3}");
+/// assert_eq!(found.len(), 1);
+/// assert_eq!((found[0].key(), found[0].first(), found[0].second()), ("\"wall\"", 1, 24));
+/// ```
+#[must_use]
+pub fn repeated_keys(text: &str) -> Vec<RepeatedKey> {
+    let mut found = Vec::new();
+    if let Ok(root) = parse(text) {
+        repeats_in(text, &root, 0, &mut found);
+    }
+    found
+}
+
+/// Adds the repeated keys of `node` and of what is in it to `found`.
+/// `node` is of `text`, which starts at byte `base` of the whole text.
+/// As deep as the tree, which [`RON_DEPTH`] bounds.
+fn repeats_in(text: &str, node: &Node, base: usize, found: &mut Vec<RepeatedKey>) {
+    let mut seen: BTreeMap<&str, usize> = BTreeMap::new();
+    for item in node.items() {
+        if let (Some(key), Some((start, end))) = (item.map_key.as_deref(), item.key) {
+            match seen.entry(key) {
+                Entry::Vacant(place) => {
+                    place.insert(base + start);
+                }
+                Entry::Occupied(first) => found.push(RepeatedKey {
+                    key: key.to_owned(),
+                    first: *first.get(),
+                    second: base + start,
+                }),
+            }
+            // The tree keeps a key's text alone, so a map in a key is read
+            // again.
+            let written = &text[start..end];
+            if written.contains('{')
+                && let Ok(inner) = Parser::new(written).value()
+            {
+                repeats_in(written, &inner, base + start, found);
+            }
+        }
+        repeats_in(text, &item.value, base, found);
+    }
 }
 
 /// The spaces and tabs that start the line `at` is on.
