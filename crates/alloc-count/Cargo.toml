@@ -59,3 +59,8 @@ global = ["std"]
 # `shuyi-app`'s for its `link`).
 shuyi-alloc-count = { path = ".", features = ["global"] }
 proptest.workspace = true
+
+# What it costs when threads allocate at once, and its budget (ADR-0263).
+[[bench]]
+name = "threads"
+harness = false

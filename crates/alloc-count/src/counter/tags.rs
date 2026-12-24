@@ -32,6 +32,8 @@
 #[cfg(not(feature = "std"))]
 use core::cell::UnsafeCell;
 
+use super::thread;
+
 /// How many tags there are: [`OTHER`], 254 names, and [`OVERFLOW`].
 pub const TAGS: usize = 256;
 
@@ -156,55 +158,26 @@ pub(crate) fn slot(tag: u16) -> usize {
     usize::from(tag.min(OVERFLOW))
 }
 
-#[cfg(feature = "std")]
-std::thread_local! {
-    /// This thread's current tag. A `const` initializer and no destructor:
-    /// reading it never allocates, so the allocator may.
-    static CURRENT: core::cell::Cell<u16> = const { core::cell::Cell::new(OTHER) };
-}
-
-/// The current tag on a target's one thread, without `std`.
-#[cfg(not(feature = "std"))]
-static CURRENT: super::Word = super::Word::new();
-
 /// This thread's current tag: what it allocates now counts under it.
 /// [`OTHER`] until a tag is entered (and on a thread being torn down).
 pub fn current() -> u16 {
-    #[cfg(feature = "std")]
-    {
-        CURRENT.try_with(core::cell::Cell::get).unwrap_or(OTHER)
-    }
-    #[cfg(not(feature = "std"))]
-    {
-        u16::try_from(CURRENT.get()).unwrap_or(OVERFLOW)
-    }
+    thread::with(thread::Thread::tag).unwrap_or(OTHER)
 }
 
 /// Makes `tag` this thread's current tag, and gives back the one before
 /// for [`leave`].
 pub fn enter(tag: u16) -> u16 {
-    #[cfg(feature = "std")]
-    {
-        CURRENT.try_with(|c| c.replace(tag)).unwrap_or(OTHER)
-    }
-    #[cfg(not(feature = "std"))]
-    {
-        let before = current();
-        CURRENT.set(usize::from(tag));
+    thread::with(|thread| {
+        let before = thread.tag();
+        thread.tag.set(usize::from(tag));
         before
-    }
+    })
+    .unwrap_or(OTHER)
 }
 
 /// Puts back `before`, the tag [`enter`] gave.
 pub fn leave(before: u16) {
-    #[cfg(feature = "std")]
-    {
-        let _ = CURRENT.try_with(|c| c.set(before));
-    }
-    #[cfg(not(feature = "std"))]
-    {
-        CURRENT.set(usize::from(before));
-    }
+    enter(before);
 }
 
 #[cfg(test)]
