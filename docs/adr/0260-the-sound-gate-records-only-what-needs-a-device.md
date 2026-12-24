@@ -111,8 +111,9 @@ checks red (ticket 4222's notes).
 
 ### What it costs, and how often it is wrong
 
-Measured on CI with no cache, in seconds of a job (runs 51507195051, 51511452140, 51515425689
-and 51524455229):
+Measured on CI, in seconds of a job (runs 51507195051, 51511452140, 51515425689 and
+51524455229). Most of these jobs restored part of an older cache of `main`'s, and those of
+"before" none. With none at all the new gate took 9.4 minutes (run 51535465324).
 
 | Option | Before | After | Taken |
 | --- | --- | --- | --- |
@@ -123,10 +124,12 @@ and 51524455229):
 | Tests with no recording in jobs of their own | 282 to 318 of a recorder | 0 | Yes |
 | Decoders and mixer counted by callgrind (GPL, a CI tool) | about 12 of the Linux recorder | 62, and a probe's build | No |
 
-The longest leg and the judge then make 7.9 to 9.8 minutes in 15 of the first 17
-calibration runs that ended, 9.2 in the middle one. The other two took 10.1, on a macOS machine that lost many recordings, and 11.4, where the
-browser's timings were measured again. macOS is the longest, for its wait (§7) and the
-recordings its machine loses frames in and makes again (tickets 4045 and 4228).
+The longest leg and the judge then make 9.3 minutes in the middle one of twenty calibration
+runs, and 7.9 to 9.8 in fifteen. Five took longer: 10.1 and 10.5, on macOS machines that lost
+many recordings; 11.4 twice, where the browser's timings were measured again; and 14.6, on an
+Ubuntu mirror that gave its packages at 120 KB a second. macOS is the longest leg, for its
+wait (§7) and the recordings its machine loses frames in and makes again (tickets 4045 and
+4228).
 
 **False reds.** `budget.ron` has each timing's rate beside `own`. Over 49 to 72 jobs a
 platform (macOS's settled ones alone) no job's median passed its limit. By a log-normal

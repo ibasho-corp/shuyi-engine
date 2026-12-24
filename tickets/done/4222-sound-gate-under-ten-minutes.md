@@ -347,9 +347,22 @@ and the options measured are [ADR-0260](../../docs/adr/0260-the-sound-gate-recor
 - A failed scenario is recorded once more, both kept, with a warning in the summary.
 
 **Three ordinary runs** of this pull request, the longest leg and then the judge, queue
-time left out: being measured; the first, 51524464814, took 8.9 minutes (macOS 8.6, the judge 0.4).
+time left out, all three green. The second found no cache in any job, the others an older,
+partial one of `main`'s in most.
 
-**Twenty runs on one commit:** run 51524455229 of `calibrate.yml`, on `04ce4ec4e`: the last ones are running.
+| Run | macOS | Browser | Windows | Linux | The judge's cells | The judge | The chain |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| [51524464814](https://github.com/ibasho-corp/shuyi-engine/actions/runs/51524464814) | 516 s | 472 | 395 | 324 | 278 | 21 | 8.9 min |
+| [51535465324](https://github.com/ibasho-corp/shuyi-engine/actions/runs/51535465324) | 543 s | 435 | 413 | 301 | 348 | 21 | 9.4 min |
+| [51517120916](https://github.com/ibasho-corp/shuyi-engine/actions/runs/51517120916), the first shape: nine timed runs, no wait on macOS | 550 s | 463 | 419 | 325 | 424 | 22 | 9.5 min |
+
+**Twenty runs on one commit:** run
+[51524455229](https://github.com/ibasho-corp/shuyi-engine/actions/runs/51524455229) of
+`calibrate.yml`, on `04ce4ec4e`, all green. The middle one took 9.3 minutes and fifteen were
+under ten; ADR-0260 says what held the other five. Five jobs measured their timings again and
+one recorded a scenario twice (`future_region`, in the browser), which the summary warned of.
+Two calibrations before it were stopped: 51515425689 when its macOS round trip failed on a
+cycle played twice, 51517730287 when macOS's timings proved unsettled (below).
 
 **A false start, found by its numbers.** The first shape timed macOS a minute after its
 builds. A pull request run read its CPU at 0.60 of the reference's, against a limit
