@@ -35,8 +35,8 @@ env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -D warnings
   # What a recorder builds beside its probe, its dependencies unoptimized: it waits for
-  # the build, not for what is built.
-  QUICK: --config profile.dev.package."*".opt-level=0
+  # the build, not for what is built. Quoted for `side-by-side.sh`'s shell.
+  QUICK: "--config 'profile.dev.package.\"*\".opt-level=0'"
 
 jobs:
   # What needs no recording (ticket 4222): the gate's own tests, the sound core, the
