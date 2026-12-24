@@ -541,6 +541,11 @@ MAC_PAUSE_S = 15.0
 # does its 104th lossy recording, twice the most seen (run 11's came 47 minutes in).
 MAC_BURSTS = 1
 MAC_LOSSY = 104
+# How long after the builds a macOS job's timings begin (ticket 4222). For two to three
+# minutes after a build the runner's virtual machine runs faster, the reference workload
+# three times and the timed one twice, so `own:cpu_ms` read 0.46 to 0.60 where its limit
+# was set on 0.34 to 0.46. The recordings that no speed is read from fill the wait.
+MAC_SETTLE_S = 150.0
 # Where every process of a macOS job that records keeps what the job has spent, in
 # its `--dir`, beside the uploaded platform folders, not in them.
 MAC_LEDGER = "mac-patience.json"
@@ -1502,15 +1507,13 @@ def timings(base: Path, name: str) -> Iterator[TextIO]:
     partial.replace(final)
 
 
-def write_perf(player: Native | Metered | Browser, base: Path) -> None:
+def write_perf(player: Native | Metered | Browser, base: Path, settled: float | None = None) -> None:
     """Warm up, then the timed runs, side `a`, each with one of the reference workload
     after it (ticket 3942), its side `reference`, so that both share the same moment of
     the runner. Always in that order: every timed run then opens its stream after the
     same wait, which decides which of two paths Windows gives it (ticket 4222). The
-    slowed runs come after, so they can't line up with any."""
-    for _ in range(WARMUP):
-        one_perf(player, base, "warmup", -1, 0)
-    one_reference(player, base, -1)
+    slowed runs come after, so they can't line up with any, or, where the timings wait
+    until `settled` on the monotonic clock, before."""
     rows: list[dict[str, object]] = []
     with timings(base, "perf.jsonl") as out:
 
@@ -1519,11 +1522,21 @@ def write_perf(player: Native | Metered | Browser, base: Path) -> None:
             out.write(json.dumps(row) + "\n")
             out.flush()
 
+        def slowed() -> None:
+            for pair in range(BURNS):
+                write(one_perf(player, base, "burn", pair, BURN))
+
+        if settled is not None:
+            slowed()
+            time.sleep(max(0.0, settled - time.monotonic()))
+        for _ in range(WARMUP):
+            one_perf(player, base, "warmup", -1, 0)
+        one_reference(player, base, -1)
         for pair in range(PAIRS):
             write(one_perf(player, base, "a", pair, 0))
             write(one_reference(player, base, pair))
-        for pair in range(BURNS):
-            write(one_perf(player, base, "burn", pair, BURN))
+        if settled is None:
+            slowed()
     # Where each side's cycles go, for the log (ticket 3376).
     for line in thread_table([row for row in rows if row["side"] == "a"]):
         print(f"{base.name} threads: {line}", file=sys.stderr, flush=True)
@@ -1572,9 +1585,12 @@ def recorded(args: argparse.Namespace, platform: str) -> Path:
     return base
 
 
-def write_platform(args: argparse.Namespace, player: Native | Metered, platform: str) -> None:
+def write_platform(args: argparse.Namespace, player: Native | Metered, platform: str, settling: Callable[[], None] | None = None) -> None:
     """One system's recordings, timings, decodes and mixes, or with `--perf-only` its
-    timings again, the recordings kept, or with `--again` the scenarios that failed."""
+    timings again, the recordings kept, or with `--again` the scenarios that failed.
+    Given what to record while the runner is `settling`, that and all but the timings come
+    first, and those `MAC_SETTLE_S` after the start."""
+    began = time.monotonic()
     base = recorded(args, platform)
     if args.again:
         record_again(player, base)
@@ -1583,9 +1599,15 @@ def write_platform(args: argparse.Namespace, player: Native | Metered, platform:
         run = base / f"run-{number}"
         write_run(player, run, scenario_names("in-house"))
         write_meta(run, args.revision, "in-house", {"probe_bytes": args.probe.stat().st_size, "build_seconds": args.build_seconds})
-    write_perf(player, base)
+    if settling is None or args.perf_only:
+        write_perf(player, base)
+        write_decoders(player, base)
+        write_mixer(player, base)
+        return
+    settling()
     write_decoders(player, base)
     write_mixer(player, base)
+    write_perf(player, base, began + MAC_SETTLE_S)
 
 
 def native(args: argparse.Namespace) -> int:
@@ -2173,9 +2195,12 @@ def macos(args: argparse.Namespace) -> int:
         subprocess.run([str(tool), "use", MAC_DEVICE], check=True)
     # On the job's ledger in `--dir`, which every step that records shares.
     player = Mac(args.probe.resolve(), args.dir.resolve(), tool)
-    write_platform(args, player, "macos-in-house")
-    if args.take_device:
-        write_mac_device_loss(player, args.dir / "macos-in-house")
+
+    def settling() -> None:
+        if args.take_device:
+            write_mac_device_loss(player, args.dir / "macos-in-house")
+
+    write_platform(args, player, "macos-in-house", settling)
     return 0
 
 

@@ -393,7 +393,7 @@ class JobLedger(unittest.TestCase):
         self.assertNotEqual(capture.MAC_LEDGER, "macos-in-house")
         players = []
         args = SimpleNamespace(dir=self.job, recorder=Path("mac-record"), set_device=False, probe=Path("probe"), take_device=False)
-        with mock.patch("capture.write_platform", lambda _args, player, _platform: players.append(player)):
+        with mock.patch("capture.write_platform", lambda _args, player, _platform, _settling: players.append(player)):
             capture.macos(args)
         self.assertEqual({player.patience.ledger for player in players}, {self.job.resolve() / capture.MAC_LEDGER})
 
