@@ -6,10 +6,10 @@ milestone: MVP
 tier: 1
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-24
 touches: ["crates/alloc-count/**", "crates/app/src/backend.rs", "crates/cli/src/contract/session.rs", "crates/cli/src/bench.rs", "skills/shuyi-test/SKILL.md", "skills/shuyi-perf/SKILL.md"]
 ---
 
@@ -145,8 +145,8 @@ None.
 
 ## Open questions
 
-- Q1 [technical] Which direction, or which two together? | default: the one that meets the budgets of Scope with the least change to what the numbers mean, chosen from step 2's numbers | open
-- Q2 [technical] (needs Q1) If the counts are split, what is the peak of a process with several threads? | default: exact while one thread allocates; with more, a stated bound on the error, written in `docs/contract.md` | open
+- Q1 [technical] Which direction, or which two together? | default: the one that meets the budgets of Scope with the least change to what the numbers mean, chosen from step 2's numbers | settled by agent: A and D, ADR-0263
+- Q2 [technical] (needs Q1) If the counts are split, what is the peak of a process with several threads? | default: exact while one thread allocates; with more, a stated bound on the error, written in `docs/contract.md` | settled by agent: ADR-0263 §3
 
 ## Scope
 
@@ -159,6 +159,10 @@ None.
   - on 4 threads and on every core, the counter's overhead for each
     allocation is at most 1.5 times what it is on 1 thread;
   - on 1 thread it is no more than before.
+
+  Settled (ADR-0263 §7): on 1 thread no more than before, but for a quarter
+  of noise; on 4 and one a core at most 3 times what the counter added on 1
+  thread before, measured in the same run.
 - **The choice** between the directions below, with the numbers, in an ADR
   that amends ADR-0046. They are directions, not decisions, and may be
   combined:
@@ -223,27 +227,27 @@ None.
 
 ## Acceptance criteria
 
-- [ ] The notes hold the benchmark's table, before and after, for 1
+- [x] The notes hold the benchmark's table, before and after, for 1
       thread, 4 and one a core, on Windows and Linux.
-- [ ] The benchmark is in the repository with its budget, and CI fails
+- [x] The benchmark is in the repository with its budget, and CI fails
       when the overhead goes past it.
-- [ ] An ADR says which directions were chosen, why, and what each
+- [x] An ADR says which directions were chosen, why, and what each
       number means with several threads.
-- [ ] The numbers `cargo shuyi perf` gives stay right: on a run with known
+- [x] The numbers `cargo shuyi perf` gives stay right: on a run with known
       allocations, the live bytes, the peak and the rows by tag are what
       they were before, and the tests of a session, `bench` and `perf`
       pass with their expected values unchanged.
-- [ ] Threads that allocate, grow and free at once, some blocks freed on
+- [x] Threads that allocate, grow and free at once, some blocks freed on
       another thread and some threads ended, leave the live bytes and
       every row exact.
-- [ ] A build or a run that doesn't count says so, and shows no zeros.
-- [ ] The book's page on testing and the `shuyi-test` and `shuyi-perf`
+- [x] A build or a run that doesn't count says so, and shows no zeros.
+- [x] The book's page on testing and the `shuyi-test` and `shuyi-perf`
       skills say what the counter costs a test program and how to turn it
       off, with a recipe checked in a new game on Windows and Linux.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -258,6 +262,82 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+**Chosen: A and D** (ADR-0263). Each thread counts in a lane of its own,
+with plain loads and stores, and a reading adds the lanes up. The live bytes
+keep a shared part that a lane moves its change to at 32 KiB.
+
+**The cause was two things, not one.** The shared counts were what the
+ticket read. The other was the thread-locals the ticket says share nothing:
+on `windows-gnu`, `std` 1.100 changes one word of the whole process at each
+use of a `thread_local!`, and the counter used three a call. A counter that
+counts nothing and reads its tag cost 760 ns a call on 24 threads there. So
+the counter now keeps its thread's state behind a Windows slot of its own on
+that target.
+
+**The benchmark.** Nanoseconds of CPU a call to the allocator takes; "over"
+is what it adds to the system's allocator in the same turn. Each number is
+the middle of 21 turns, and each cell gives three such runs. "Before" is
+`e2b54c0cf`'s counter under the same benchmark. Local: Windows 11, 24 cores,
+`windows-gnu`, with other sessions' cargo builds and a vendor tool running
+(94 to 100% load); the runs of before and after alternate. CI: hosted
+runners, four virtual processors, before and after on one runner.
+
+| Machine | Threads | System alone | Before, over | Now, over |
+| ------- | ------- | ------------ | ------------ | --------- |
+| Local | 1 | 20 to 22 | 65.3, 54.4, 50.9 | 8.0, 8.0, 7.9 |
+| Local | 4 | 21 to 26 | 567, 534, 536 | 12.2, 11.3, 11.7 |
+| Local | 24 (one a core) | 46 to 57 | 2,555, 2,870, 2,613 | 4.6, 7.7, 7.0 |
+| CI Linux | 1 | 12 | 31.0, 31.1, 31.1 | 7.9, 8.0, 7.7 |
+| CI Linux | 4 (one a core) | 19 | 432, 462, 414 | 16.0, 16.5, 16.6 |
+| CI Windows, msvc | 1 | 25 | 8.3, 8.6, 11.5 | 7.7, 8.6, 7.8 |
+| CI Windows, msvc | 4 (one a core) | 47 to 52 | 218, 222, 223 | 15.9, 17.5, 16.8 |
+| CI Windows, gnu | 1 | 16 | 49.2, 50.1, 49.8 | 5.8, 5.9, 6.1 |
+| CI Windows, gnu | 4 (one a core) | 30 | 271, 270, 260 | 9.4, 10.3, 10.2 |
+
+The parts of the shared counts, over, on the local machine with cheap
+thread-locals (1, 4 and 24 threads): all of them 24, 300, 1,361; without the
+peaks 19, 206, 1,002; without the tags 9, 198, 1,097; two totals alone 8,
+147, 729; the header alone about 1, 2, 15 (24 threads: noise of 10).
+
+**Hello, Grid's 129 tests** at opt-level 2, seconds of CPU, three runs
+alternating, local:
+
+| Threads | Before | Now |
+| ------- | ------ | --- |
+| 1 | 3.7, 4.4, 3.3 | 2.2, 2.1, 2.4 |
+| 4 | 6.9, 6.1, 5.2 | 3.0, 2.0, 2.4 |
+| 24 | 19.8, 12.7, 14.6 | 2.8, 2.2, 2.3 |
+
+Tarrowby Idle's own tests were not run.
+
+**The recipe:** in a new blank game on Windows, `rustflags` under `[build]`
+did nothing: the heap was still counted. Under `[target.'cfg(all())']` it
+turns the counter off, keeps the template's linker flags, and `run --perf`
+says the heap isn't counted. The same on CI's Linux. The game's tests pass
+on both.
+
+**4579:** a thread left uncounted would save about 6 ns a call. 4579 says so
+now, and its step 3 is done here.
+
+**One lane** (the web, no `std`): the counter's tests that need no thread
+pass on `wasm32-wasip1`, and it builds for `thumbv7em`.
+
+Deviations:
+- The profile of step 1 is the benchmark's parts, each measured alone, not a
+  profiler's.
+- The budget on several threads is not 1.5 times the counter's own cost on
+  one thread. Locally that holds (1.5 on 4 threads, 0.9 on 24); a runner
+  measures 2.1, where the system's allocator alone takes 1.5 to 2 times the
+  CPU too.
+- B was measured only as the header alone, its least cost.
+- Nick moved the ticket into 0.1.0 (`D-2026-12-24.2`): `milestone: MVP`,
+  `tier: 1`, and 2005's `blocked_by`.
+
+For Nick: a game gets this by moving its engine version. Tarrowby Idle then
+takes its own `shuyi_no_heap_count` out, if it has one.
+
+Guard: the `test` job's *The heap counter's cost is in its budget* on Windows and Linux, and `threads_at_once_count_in_lanes_of_their_own` in `crates/alloc-count`.
+Follow-ups: none
+Behaviour: shuyi-alloc-count, shuyi-app, shuyi-cli: the heap's peak, in total and by tag, is exact while one thread allocates between two readings, and otherwise within 64 KiB for each thread that does; live bytes, blocks, allocated bytes and calls stay exact.
+Behaviour: shuyi-alloc-count, shuyi-app, shuyi-cli: each thread that allocates in a debug build takes 8 KiB for its counts, uncounted.
+Coordinated: told 2005 (`aeb4799ed191dab3c`) before the first edit

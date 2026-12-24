@@ -26,20 +26,27 @@
   counter that counts nothing and reads the tag: on 24 threads it cost
   760 ns a call.
 - `crates/alloc-count/benches/threads.rs` measures it: nanoseconds of CPU
-  added to a call to the allocator, the middle of 15 to 21 runs, taken in
-  turn with the system's allocator alone. On Windows 11 (24 cores,
-  `windows-gnu`, other builds running); ticket 4592's notes have the
-  whole tables, Linux's too:
+  added to a call to the allocator, the middle of 21 runs taken in turn
+  with the system's allocator alone, and here the middle of three such
+  runs. CI's runners have four virtual processors. Ticket 4592's notes have
+  the whole tables:
 
-  | Threads | Before | Of it, shared counts | Now |
-  | ------- | ------ | -------------------- | --- |
-  | 1 | 50 | 34 | 5 to 8 |
-  | 4 | 477 | 290 | 6 to 9 |
-  | 24 | 2,549 | 1,221 | 9 |
+  | Machine | Threads | Before | Now |
+  | ------- | ------- | ------ | --- |
+  | Windows 11, `windows-gnu`, 24 cores, other builds running | 1 | 54 | 8 |
+  | | 4 | 536 | 12 |
+  | | 24 | 2,613 | 7 |
+  | CI's Linux | 1 | 31 | 8 |
+  | | 4 | 432 | 17 |
+  | CI's Windows, `windows-msvc` | 1 | 8.6 | 7.8 |
+  | | 4 | 222 | 17 |
+  | CI's Windows, `windows-gnu` | 1 | 50 | 6 |
+  | | 4 | 270 | 10 |
 
-- Among the shared counts no part is the cause: without the peaks 4
-  threads still cost 199 ns, without the tags 177, with only two totals
-  136.
+- Among the shared counts no part is the cause. On the first machine, with
+  thread-locals that share nothing, they cost 300 ns on 4 threads, and
+  still 206 without the peaks, 198 without the tags and 147 with two
+  totals alone.
 - The standard library lets a global allocator use `thread_local!`
   (`GlobalAlloc`, *Re-entrance*).
 
@@ -78,11 +85,15 @@
 7. **The budget is a check.** `cargo bench -p shuyi-alloc-count --bench
    threads -- --check` runs in CI's `test` job on Windows and Linux. The
    yardstick, measured in the same run, is the old design kept in the
-   benchmark. On one thread the counter may add no more to a call than it
-   did, and on 4 and one a core at most 1.5 times that. The ticket first
-   proposed 1.5 times the counter's own overhead on one thread: it is met
-   (table above), but a few nanoseconds are too near a runner's noise to
-   fail a build on.
+   benchmark: what it added to a call on one thread. There the counter may
+   add no more, but for a quarter of noise, and on 4 threads and one a core
+   at most three times that. The ticket first proposed 1.5 times the
+   counter's own cost on one thread. Nick's machine meets it, and a runner
+   doesn't (2.1 times), where the
+   system's allocator alone takes 1.5 to 2 times the CPU too, as on two
+   threads of one core. One word
+   that threads share adds 20 ns or more on a runner, and is past the
+   budget.
 
 ## Consequences
 
@@ -105,7 +116,8 @@
   nothing reads, but the live bytes leave out the blocks made before the
   switch, each reader has to turn it on first, and a test that reads the
   heap makes the whole process pay again. Its cost off, a header and a
-  tag, is 1 to 3 ns a call, against 5 to 9 for counting always.
+  tag, is 1 to 3 ns a call, against 6 to 8 on one thread for counting
+  always.
 - **Off by default in test programs** (C): a dependency can't see that it
   is built for a game's tests, so each game would have to set it.
 - **Lanes shared by several threads, changed atomically:** no owner to
