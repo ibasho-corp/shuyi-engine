@@ -1871,15 +1871,15 @@ fn required_files(workflow: &str) -> Vec<&str> {
     workflow
         .split("[ ! -f ")
         .skip(1)
-        .filter_map(|rest| rest.split_once(" ]").map(|(file, _)| file.trim_matches('"')))
+        .filter_map(|rest| {
+            rest.split_once(" ]")
+                .map(|(file, _)| file.trim_matches('"'))
+        })
         .collect()
 }
 
 /// The files `workflow` requires that a first commit of `committed` lacks.
-fn lacking<'a>(
-    workflow: &'a str,
-    committed: &std::collections::BTreeSet<String>,
-) -> Vec<&'a str> {
+fn lacking<'a>(workflow: &'a str, committed: &std::collections::BTreeSet<String>) -> Vec<&'a str> {
     required_files(workflow)
         .into_iter()
         .filter(|file| !committed.contains(*file))
@@ -1915,7 +1915,9 @@ fn a_new_games_first_commit_holds_what_its_ci_requires() {
         let ignored = std::fs::read_to_string(root.join(".gitignore")).unwrap();
         for file in required_files(&workflow) {
             assert!(
-                !ignored.lines().any(|line| line.trim_start_matches('/') == file),
+                !ignored
+                    .lines()
+                    .any(|line| line.trim_start_matches('/') == file),
                 "{name}: .gitignore drops {file}"
             );
         }

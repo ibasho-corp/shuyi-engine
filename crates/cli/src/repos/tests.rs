@@ -1277,7 +1277,11 @@ fn the_first_commit_holds_the_lock_and_the_plan_says_which_it_makes() {
         "{}",
         report.steps[0].about
     );
-    assert!(fake.committed.contains("Cargo.lock"), "{:?}", fake.committed);
+    assert!(
+        fake.committed.contains("Cargo.lock"),
+        "{:?}",
+        fake.committed
+    );
 
     // A game built before has its lock: none is made.
     let scratch = Scratch::new("lock-there");
@@ -1292,7 +1296,11 @@ fn the_first_commit_holds_the_lock_and_the_plan_says_which_it_makes() {
         report.steps[0].about
     );
     assert!(!fake.changes().iter().any(|l| l.starts_with("cargo ")));
-    assert!(fake.committed.contains("Cargo.lock"), "{:?}", fake.committed);
+    assert!(
+        fake.committed.contains("Cargo.lock"),
+        "{:?}",
+        fake.committed
+    );
 }
 
 #[test]

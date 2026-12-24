@@ -128,6 +128,7 @@ Deviations: none.
 Guard: `a_new_games_first_commit_holds_what_its_ci_requires` (`crates/cli/src/template/tests.rs`) fails when a template's `ci.yml` requires a file the first commit lacks.
 Follow-ups: none
 Behaviour: shuyi-cli: `repos` runs `cargo generate-lockfile` before a game's first commit when it has no `Cargo.lock`, so it now needs cargo and what resolving the game's dependencies needs; its `git` line and `new`'s closing note changed their text.
+Templates: none, only a test of the template was added; neither the format nor the composer changed.
 Skills: none, no schema, template, format or problem code changed, and the pack says nothing of the lock.
 Coordinated: told 2005 (`aeb4799ed191dab3c`), 4222 (`a8a4cac3fe8105b9d`) and 4704 (`a047d23532683bf11`) before the first edit
 Coordinated: 2005 (#1140 adds 4724 to the same `blocked_by` line; this lands first and #1140 keeps all three ids)
