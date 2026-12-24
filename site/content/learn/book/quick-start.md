@@ -103,13 +103,13 @@ What setup installs:
 
 The tools are the crate `shuyi-cli` on crates.io, Rust's public list of crates. With
 Rust and a C linker installed (above, or by hand with [rustup](https://rustup.rs)),
-Cargo builds them. They need Rust 1.98 or newer, so run `rustup update stable` first:
+Cargo builds them. They need Rust 1.98 or newer (`rustup update stable`):
 
 ```bash
 cargo install --locked shuyi-cli
 ```
 
-Or build the newest code, from the engine's repository:
+Or the newest code, from its repository:
 
 ```bash
 cargo install --locked --git https://github.com/ibasho-corp/shuyi-engine shuyi-cli
