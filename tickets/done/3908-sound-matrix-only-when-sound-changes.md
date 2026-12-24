@@ -6,10 +6,10 @@ milestone: "Engine: in-house platform"
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-23
 ---
 
 # 3908 — The sound matrix runs only when sound can change
@@ -67,7 +67,12 @@ None.
 
 ## Scope
 
-**In:**
+**In** (widened while it was worked, as `D-2026-12-22.2` wants every change
+that can affect sound to run the gate): also `sound-parity.yml`, the gate's own
+workflow, which was no `sound` path, `.cargo/config.toml`,
+`crates/app/build.rs` and `crates/assets/src/{sfx,voice}*`, each whole;
+`scripts/ci-changes.sh` and the manifests of `crates/{assets,platform,ui}` by
+the shared files' rule.
 - **One rule for the shared files.** `ci.yml`, `changes.yml`, `lib.rs`,
   `backend.rs`, `crates/app/Cargo.toml`, the root `Cargo.toml` and
   `scripts/setup-linux.sh` set `sound` only when a changed line that is
@@ -116,21 +121,23 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A replay over #1037 to #1109 keeps every PR that changed sound code
-      or its gates, and sets `sound` for at most 16 in all.
-- [ ] #1067's and #1107's changes start `test (macos-latest)` (tests of
+- [x] A replay over #1037 to #1109 keeps every PR that changed sound code
+      or its gates, and sets `sound` for at most 17 in all (16 before
+      `sound-parity.yml` counted, which adds #1049 and #1052; without the
+      retired `footprint.ron`).
+- [x] #1067's and #1107's changes start `test (macos-latest)` (tests of
       the classifier).
-- [ ] A bump of `cpal`, `claxon` or `miniquad` in `Cargo.lock` sets
+- [x] A bump of `cpal`, `claxon` or `miniquad` in `Cargo.lock` sets
       `sound`. An attribute alone above `SoundProbeBackend` sets it.
-- [ ] The notes say, for the PRs of 3945, 2430, 3511, 3980, 3513, 4231
+- [x] The notes say, for the PRs of 3945, 2430, 3511, 3980, 3513, 4231
       and 4236, whether the matrix would still start, and why.
-- [ ] `check-workflows`' rule 6 still holds a PR to one macOS runner.
-- [ ] The header's `macos` paragraph names each script of the `macos`
+- [x] `check-workflows`' rule 6 still holds a PR to one macOS runner.
+- [x] The header's `macos` paragraph names each script of the `macos`
       rule in `scripts/ci-changes.sh`.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -141,6 +148,58 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+A pull request or a push starts the sound gate only by a change that can
+affect sound. `scripts/ci-changes.sh` counts the sound's own files by path and
+reads the shared ones: `ci_lines_change_sound` their changed lines,
+`tools/sound-parity/lock_closure.py` the lock. `changes.yml`'s header has the
+rules, and its `macos` paragraph the three scripts of 4243.
+
+**The replay** (#1037 to #1109, 71 merged pull requests): the old rules set
+`sound` for 32, the new ones for 17. Three more, #1044, #1060 and #1070, would
+start it only by `tools/sound-parity/footprint.ron`, which 3079 deleted: with
+that file the count is 20. All 17 are kept as `crates/xtask/src/ci_changes/replay.txt`
+with those that no longer start it. Of the 17, two (#1043, #1083) changed no
+sound but lines of `ci.yml` that name it, and #1046 bumped the browser the
+gate records.
+
+**The pull requests named:**
+
+- 3945 (#954): no. It changed only the web shell's `README.md`.
+- 2430 (#1087): no. In `backend.rs` it added cursor fields, one beside
+  `sound: Sound`, and no line that names sound.
+- 3511 (#1028): yes. `rust-toolchain.toml` changed, which compiles the sound.
+- 3980: yes. `.cargo/config.toml` changed how the Windows build links; it was
+  no `sound` path before, and the pull request started the gate by `ci.yml`.
+- 3513: not today. Of the gate's files it touched only `footprint.ron`, since
+  deleted, and its lines of `ci.yml` name no sound.
+- 4231 (#1052): yes. It changed how `sound-parity.yml` installs Rust.
+- 4236 (#1072): no. Its lines of `ci.yml` name sound only in the last job's
+  `needs:`, where a job joined and none of sound's did.
+
+**Deviations:**
+
+- The replay's limit is 17, not 16: the ticket's count left out
+  `sound-parity.yml`, which was no `sound` path at all, so a change to the gate
+  itself didn't run it.
+- More files count than the ticket listed (the scope's first paragraph).
+- `ci.yml` counts too when its `sound-parity` job differs in a line that names
+  no sound (`ports:`), and a one-line `needs:` only when a name of sound joins
+  or leaves it. Every new job edits the last job's `needs:`.
+- The three context lines count for any changed line of `lib.rs`, as planned,
+  and in `backend.rs` for an attribute alone.
+- The lock doesn't tell a crate's dev-dependencies from its others, so the
+  walk reaches `shuyi-assets` and what it uses. That errs towards running.
+- The conductor's brief described another item's unfinished run (#1127, 3390's).
+  This branch had no earlier work.
+
+`cargo xtask gates` reads the script's paths alone, so there a shared file
+leaves `sound` false. Nothing local depends on it: CI alone runs the gate.
+
+Book: none, CI's filter is no part of a game's engine.
+Skills: none, no schema, template, format or problem code changed.
+No break.
+
+Coordinated: told 3857, 4247, 4514 and 4808 before the first edit. 4247 changes
+other parts of `crates/xtask/src/gates.rs`; whoever lands second merges.
+
+Follow-ups: none

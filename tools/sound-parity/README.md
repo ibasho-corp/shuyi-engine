@@ -4,8 +4,10 @@ What the engine's sound must hold: what the backend really emits, against signal
 worked out apart from it, and its speed (ticket 2573,
 [ADR-0066](../../docs/adr/0066-sound-uses-library-codecs-and-output-with-an-owned-mixer-and-parity-gates.md),
 [ADR-0067](../../docs/adr/0067-sound-parity-is-judged-from-a-real-sink-against-expected-signals.md)).
-CI's `sound-parity` job runs all of it on a pull request or a push that changes
-a sound path (`sound` in `.github/workflows/changes.yml`).
+CI's `sound-parity` job runs all of it on a pull request or a push that can change
+the sound (`sound` in `.github/workflows/changes.yml`, whose header has the rules):
+the sound's own files start it, a file most pull requests share only by a line that
+names sound, and `Cargo.lock` only by a package the sound depends on (ticket 3908).
 
 They were built to take the engine off quad-snd, and recorded it beside the in-house
 sound until ticket 3079 removed it
@@ -22,6 +24,7 @@ hence "parity" in the names, and `-in-house` in the platforms'.
 | `install-endpoint.ps1` | CI's real render endpoint on a Windows runner, which has none: Scream, pinned by its hash, in its IVSHMEM mode |
 | `loopback/`, `install-loopback.sh` | Shuyi Loopback, CI's device on a macOS runner whose input is what its output played: an Audio Server plug-in of our own, built and installed in the job ([ADR-0179](../../docs/adr/0179-macos-sound-evidence-a-loopback-device-of-our-own-on-the-runner.md)) |
 | `mac-record.m` | macOS's recorder: a device's input, through the documented Core Audio interfaces |
+| `lock_closure.py` | Whether a change to `Cargo.lock` touches a package the sound depends on, for `scripts/ci-changes.sh` |
 | `loopback_test.py` | A known signal through the loopback, compared sample for sample, before macOS records anything |
 | `ring_test.js` | The web sound plugin under node: its ring's indices, nothing lost as the context starts, and the start's lead over a busy page |
 | `capture_test.py` | Which recordings `capture.py` makes again: one the loopback lost frames from, or a scenario the output's device ran late in |

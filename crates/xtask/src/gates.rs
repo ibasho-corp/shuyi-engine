@@ -833,7 +833,9 @@ pub enum Plan {
 /// The value of each of the classifier's outputs for `paths`, from the
 /// `case` arms of its script ([`CLASSIFIER`]), as on a
 /// pull request: an output is `true` when the first arm a path matches in
-/// some `case` block sets it.
+/// some `case` block sets it. The files whose changed lines decide `sound`
+/// (`sound_by`, ticket 3908) leave it `false` here: only the script reads
+/// them, and the sound gate runs in CI alone.
 pub fn classify(script: &str, paths: &[String]) -> Result<BTreeMap<String, bool>, String> {
     let blocks = case_blocks(script);
     if blocks.is_empty() {

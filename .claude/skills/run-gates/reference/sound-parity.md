@@ -1,6 +1,8 @@
 # The sound gates (CI's `sound-parity` job, CI only)
 
-On a pull request or a push that changes a sound path, the `sound-parity` job
+On a pull request or a push that can change the sound (the header of
+`.github/workflows/changes.yml` has the rules; a shared file such as `ci.yml`
+or `Cargo.lock` counts only by what changed in it), the `sound-parity` job
 records what the backend really emits, natively and in Chromium, and holds it to expected
 signals and to its speed budget. It needs PulseAudio on Linux and takes minutes,
 so it isn't one of these gates. Its own tests are `cargo test -p xtask

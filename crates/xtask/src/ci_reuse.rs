@@ -36,12 +36,12 @@ const ME: u64 = 100;
 const BRANCH: &str = "t1-docs";
 const FROM: &str = "o/r";
 
-fn root() -> PathBuf {
+pub(crate) fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
 /// `bash`: Git's on Windows, not WSL's.
-fn bash() -> Command {
+pub(crate) fn bash() -> Command {
     Command::new(crate::gates::program_path("bash"))
 }
 
@@ -71,7 +71,7 @@ fn script_tools() -> bool {
 static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 /// A scratch folder of its own, emptied.
-fn scratch() -> PathBuf {
+pub(crate) fn scratch() -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
         "xtask-ci-reuse-{}-{}",
         std::process::id(),
@@ -82,7 +82,7 @@ fn scratch() -> PathBuf {
     dir
 }
 
-fn git(repo: &Path, args: &[&str]) -> String {
+pub(crate) fn git(repo: &Path, args: &[&str]) -> String {
     let out = Command::new("git")
         .current_dir(repo)
         .args([
