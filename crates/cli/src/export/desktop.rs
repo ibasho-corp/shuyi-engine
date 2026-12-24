@@ -95,12 +95,21 @@ pub enum System {
 
 impl System {
     /// The system this tool runs on, if a desktop one.
-    fn here() -> Option<Self> {
+    pub(super) fn here() -> Option<Self> {
         match std::env::consts::OS {
             "windows" => Some(Self::Windows),
             "linux" => Some(Self::Linux),
             "macos" => Some(Self::MacOs),
             _ => None,
+        }
+    }
+
+    /// Its name.
+    pub(super) fn name(self) -> &'static str {
+        match self {
+            Self::Windows => "Windows",
+            Self::Linux => "Linux",
+            Self::MacOs => "macOS",
         }
     }
 
@@ -330,11 +339,7 @@ impl Exporter for Desktop {
 impl Desktop {
     /// Its system's name.
     fn name(&self) -> &'static str {
-        match self.system {
-            System::Windows => "Windows",
-            System::Linux => "Linux",
-            System::MacOs => "macOS",
-        }
+        self.system.name()
     }
 }
 

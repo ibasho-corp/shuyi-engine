@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-23
 touches: ["crates/app/src/lib.rs", "crates/app/src/pack_file.rs", "crates/cli/src/export/**", "tools/export-check/**"]
 ---
 
@@ -83,10 +83,10 @@ None.
 
 ## Open questions
 
-- Q1 [technical] What may a start without a window do in a shipped program, so that it gives no way to cheat and shows nothing an export otherwise refuses to show (`no_debug_features`, `live_link::refuse`, ADR-0094)? | default: it is in every desktop build, behind no feature and off unless asked; it keeps nothing it played, and its report holds only what the shipped game's log and crash report already hold (the *Limits* in Scope) | open
-- Q2 [technical] (needs Q1) Does it take input? A game that opens a save from its title's Continue never reads it otherwise. | default: yes, a script's `keys`, `pad`, `act` and `wait` steps (`shuyi_platform::script::Step`), which are what a player's hands can do; no `debug` and no `drop` step | open
-- Q3 [technical] An argument or an environment variable? | default: a variable, as `SHUYI_LOG` is: a game with a command line of its own would refuse an argument it doesn't know | open
-- Q4 [technical] Which command runs it on a package? | default: a plain `cargo shuyi try-package <archive or folder>`, not an MCP tool, so the tool list's budget doesn't grow; `export --run` keeps opening the window | open
+- Q1 [technical] What may a start without a window do in a shipped program, so that it gives no way to cheat and shows nothing an export otherwise refuses to show (`no_debug_features`, `live_link::refuse`, ADR-0094)? | default: it is in every desktop build, behind no feature and off unless asked; it keeps nothing it played, and its report holds only what the shipped game's log and crash report already hold (the *Limits* in Scope) | settled by agent: ADR-0259 §1 and §2, the default
+- Q2 [technical] (needs Q1) Does it take input? A game that opens a save from its title's Continue never reads it otherwise. | default: yes, a script's `keys`, `pad`, `act` and `wait` steps (`shuyi_platform::script::Step`), which are what a player's hands can do; no `debug` and no `drop` step | settled by agent: ADR-0259 §3, the default; `crank` is refused too
+- Q3 [technical] An argument or an environment variable? | default: a variable, as `SHUYI_LOG` is: a game with a command line of its own would refuse an argument it doesn't know | settled by agent: ADR-0259 §4, the default
+- Q4 [technical] Which command runs it on a package? | default: a plain `cargo shuyi try-package <archive or folder>`, not an MCP tool, so the tool list's budget doesn't grow; `export --run` keeps opening the window | settled by agent: ADR-0259 §6, the default
 
 ## Scope
 
@@ -185,33 +185,33 @@ the variable.
 
 ## Acceptance criteria
 
-- [ ] The release package of Hello, Grid, and of a new game from the
+- [x] The release package of Hello, Grid, and of a new game from the
   template, starts this way on Windows, Linux and macOS, exits 0 and
   writes a report naming its version, its pack and the screen reached.
-- [ ] No window opens and no sound device is opened. On Linux it passes
+- [x] No window opens and no sound device is opened. On Linux it passes
   with `DISPLAY` and `WAYLAND_DISPLAY` unset.
-- [ ] With the pack deleted, with a pack of another stamp, and with one
+- [x] With the pack deleted, with a pack of another stamp, and with one
   byte changed in a file the game reads at load, it exits 1 and the report
   says which.
-- [ ] A game that panics in its setup exits 101 with the message in the
+- [x] A game that panics in its setup exits 101 with the message in the
   report.
-- [ ] A marker save in the player's folder, and an old folder that would
+- [x] A marker save in the player's folder, and an old folder that would
   be moved, are byte-equal before and after, with no file added. So is the
   folder given as `--saves`.
-- [ ] A given save is read by the game: a test game whose first screen
+- [x] A given save is read by the game: a test game whose first screen
   depends on it reaches another screen with it than without.
-- [ ] More than 3,600 frames, a `debug` step and a `drop` step are refused
+- [x] More than 3,600 frames, a `debug` step and a `drop` step are refused
   with exit code 2.
-- [ ] The report of a test game whose state and files hold marker words
+- [x] The report of a test game whose state and files hold marker words
   holds none of them.
-- [ ] `export --with capture`, `link`, `debug-tools` and `sound-probe` are
+- [x] `export --with capture`, `link`, `debug-tools` and `sound-probe` are
   still refused, with their messages unchanged, and `check.sh` passes
   unchanged.
-- [ ] Without the variable, a shipped game starts as before.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] Without the variable, a shipped game starts as before.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5). (It adds none.)
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -226,6 +226,41 @@ the variable.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+With `SHUYI_START_CHECK=<report file>` set, every desktop build plays its
+game on the headless backend, writes a report and exits, and `cargo shuyi
+try-package <archive or folder>` runs that on a package. ADR-0259 settles
+Q1 to Q4, each by its default, and amends ADR-0094 §2.
+
+What was started, beside the tests:
+
+- Hello, Grid's release package on Windows (by hand), and on Linux with no
+  display and macOS in CI (the draft's run, https://github.com/ibasho-corp/shuyi-engine/actions/runs/51452070510): passed, 60 frames, the
+  screen `title`.
+- A new `grid` game's release package: passed on Windows and macOS in that run,
+  and on Linux with no display in the next (https://github.com/ibasho-corp/shuyi-engine/actions/runs/51457779285). A temporary part of `ci.sh` made it; CI keeps Hello, Grid's alone
+- On Windows, Hello, Grid with its pack deleted: exit 1, naming the pack.
+  With bytes changed in its font and tiles it exits 101, not 1: that game
+  panics by design when its files don't load. The report names the refused
+  files all the same, which it didn't at first; a test holds it now.
+
+Deviation: `crank` steps are refused beside `debug` and `drop`: no desktop
+player has one. A script longer than the frames asked for plays whole, up to
+the 3,600.
+Deviation: a load that waits is given half a minute, then fails, so the
+variable alone never hangs.
+Deviation: `SHUYI_LOG` isn't read in this start: a filter that hides errors
+would pass a game that logs some.
+
+A changed file of the pack that the game doesn't read in those frames isn't
+found; `docs/targets/desktop.md` says so. A panic in a game's `main` before
+`run_app` leaves no report, and `try-package` says that instead.
+
+Size: 2,008 counted lines, not split: the command is what starts the shipped file in CI, the proof of the start itself, and both were finished and tested when the count was known.
+Behaviour: shuyi-app: a desktop build started with `SHUYI_START_CHECK` set opens no window, plays some frames in memory, writes a report and exits; without the variable nothing changes
+Game: nothing to adopt, `gh search code --repo ibasho-corp/visions-of-shuyi` for `run_app`, `log_sink`, `pack_beside_program` and `export --run` finds no rule this touches; a game gets the start with its next pin
+Skills: shuyi-ship says when to run it; no schema, template, format or problem code changed
+Follow-ups: none
+Coordinated: told 3390, 3857, 4247, 4261 and 4514 before the first edit
+Coordinated: 3390 (its `Start::in_steps` for a short-path game landed first; this start plays until the load ends, not for two frames)
+Coordinated: 4247 (it edits one link of `docs/targets/desktop.md`, `ci.yml` and `export/playdate.rs`; whoever lands second merges)
+Coordinated: 4261 (its files, `tools/sound-parity/` and the workflows, are not touched here)

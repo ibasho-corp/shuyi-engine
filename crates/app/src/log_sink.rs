@@ -99,6 +99,76 @@ pub fn install(
     dir: Option<PathBuf>,
     filter: Option<&str>,
 ) -> LogFilter {
+    let stderr = cfg!(debug_assertions) || filter.is_some();
+    install_sink(storage_name, game_version, dir, filter, stderr).0
+}
+
+/// [`install`] for a start without a window ([`start_check`](crate::start_check)):
+/// no file, every line on stderr, the default filter whatever `SHUYI_LOG`
+/// says (one that hides errors would pass a game that logs some), and the
+/// warnings and errors kept from now on ([`take_heard`]). Whether this sink
+/// is the logger: `false` when the game installed its own before.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn install_heard() -> bool {
+    *lock(&HEARD) = Some(Heard::default());
+    install_sink("", "", None, None, true).1
+}
+
+/// The most lines [`Heard`] keeps: a game that logs an error every frame
+/// writes no report of megabytes.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) const HEARD_LINES: usize = 100;
+
+/// The warnings and errors logged since [`install_heard`].
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Heard {
+    /// How many warnings.
+    pub(crate) warnings: u32,
+    /// How many errors.
+    pub(crate) errors: u32,
+    /// The first [`HEARD_LINES`] of both, in order.
+    pub(crate) lines: Vec<String>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+static HEARD: Mutex<Option<Heard>> = Mutex::new(None);
+
+/// Counts and keeps `text`, logged at `level` for `target`, if
+/// [`install_heard`] asked for it and it is a warning or an error.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn hear(level: LogLevel, target: &str, text: &str) {
+    let mut heard = lock(&HEARD);
+    let Some(heard) = heard.as_mut() else {
+        return;
+    };
+    let count = match level {
+        LogLevel::Error => &mut heard.errors,
+        LogLevel::Warn => &mut heard.warnings,
+        _ => return,
+    };
+    *count = count.saturating_add(1);
+    if heard.lines.len() < HEARD_LINES {
+        let word = level_word(level);
+        (heard.lines).push(format!("frame {} {word} {target}: {text}", frame()));
+    }
+}
+
+/// What was heard since [`install_heard`]; nothing is heard after.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn take_heard() -> Heard {
+    lock(&HEARD).take().unwrap_or_default()
+}
+
+/// [`install`], with lines on stderr if `stderr`; and whether this sink is
+/// the logger (one installed before stays).
+fn install_sink(
+    storage_name: &str,
+    game_version: &str,
+    dir: Option<PathBuf>,
+    filter: Option<&str>,
+    stderr: bool,
+) -> (LogFilter, bool) {
     let (in_use, refused) = filter_of(filter);
     let most = if KEEPS_EVERY_LEVEL {
         in_use.most_detailed()
@@ -107,14 +177,14 @@ pub fn install(
     };
     let sink: &'static Sink = Box::leak(Box::new(Sink {
         filter: in_use.clone(),
-        stderr: !cfg!(target_arch = "wasm32") && (cfg!(debug_assertions) || filter.is_some()),
+        stderr: stderr && !cfg!(target_arch = "wasm32"),
         start: crate::pacing::seconds(),
         file: Mutex::new(None),
     }));
     crate::crash::hook_once();
     if log::set_logger(sink).is_err() {
         say_on_stderr("shuyi log: a logger was installed before this one; it stays");
-        return in_use;
+        return (in_use, false);
     }
     log::set_max_level(log_filter(most));
     if let Some(dir) = dir {
@@ -126,7 +196,7 @@ pub fn install(
     if let Some(refused) = refused {
         log::warn!(target: "platform", "{refused}");
     }
-    in_use
+    (in_use, true)
 }
 
 /// The filter `text` says ([`LogFilter::parse`]), the default without
@@ -197,6 +267,8 @@ impl log::Log for Sink {
         if let Some(file) = lock(&self.file).as_mut() {
             file.write_line(seconds, level, &line);
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        hear(level, target, &text);
         let name = level.name();
         crate::crash::note_log(format!("f{frame} {name} {target}: {text}"));
     }

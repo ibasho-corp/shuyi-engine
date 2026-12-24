@@ -29,15 +29,16 @@ game's release runs, ticket 3050) for `windows`, `linux`, `web` and,
 on pushes to `main`, `macos`. Its check script,
 `tools/export-check/ci.sh`, runs `check.sh` (file lists, symbols,
 MinGW DLL imports, the GLIBC floor, `codesign --verify`, the Mac's
-one arm64 slice, 3359), the exposure report twice, and `recipient.sh`. Nothing starts
-the `.exe` or the `.app`.
+one arm64 slice, 3359), the exposure report twice, and `recipient.sh`. Since 4808
+(done) `ci.sh` also starts the shipped `.exe` and `.app` with no window
+(`cargo shuyi try-package`, ADR-0259), which sees no picture. Nothing
+starts either one in its window.
 
 So these failures reach players with every job green:
 
 - a GL context miniquad can't create on Windows (a different context
   and DPI path than Linux's GLX);
-- a `.app` that won't start once unzipped out of its build folder, or
-  a pack it can't find in `Contents/Resources`;
+- a `.app` whose window won't open once unzipped out of its build folder;
 - a colour, alpha, scale or letterbox difference on macOS's GL or
   Windows' WGL that the Linux run never sees.
 

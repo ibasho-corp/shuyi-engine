@@ -204,6 +204,56 @@ message go. A build without debug tools writes warnings and errors alone.
 What a line holds, which lines pass and the caps are in
 [platform-backends.md](../platform-backends.md#logs).
 
+## A start without a window
+
+`cargo shuyi try-package <archive or folder>` starts a package on its own
+system as players get it, with no window and no sound
+([ADR-0259](../adr/0259-a-start-without-a-window.md)). It runs what a player
+starts for a minute at most, prints the report and exits as the program did.
+`--frames <n>`, `--script <file.ron>` and `--saves <folder>` go through.
+
+It works through variables that every desktop build reads, a shipped one
+too, so a release job without the tools can set them itself:
+
+| Variable | What it says |
+| --- | --- |
+| `SHUYI_START_CHECK` | the report's file; without it the game opens its window as always |
+| `SHUYI_START_CHECK_FRAMES` | the frames to play after the load: 60 unless said, 3,600 at most |
+| `SHUYI_START_CHECK_SCRIPT` | a file of the player's input, played from the first of them: `(steps: [act("Confirm"), wait(0.5), keys("Enter"), pad("South")])`, and no other kind of step |
+| `SHUYI_START_CHECK_SAVES` | a folder of saves the game reads: copied into memory first, never written |
+
+The game loads from its real files, the pack beside the program included,
+and plays with its storage in memory. The player's own folder is not looked
+for, and what was played is thrown away. The log goes to standard error, and
+the report is a few lines:
+
+```text
+shuyi start check 1
+result: failed
+why: 1 file(s) of the pack refused
+game: Hello, Grid
+version: 0.1.0
+target: desktop (windows x86_64)
+pack: hello-grid.pack, stamp hello-grid 0.1.0
+frames: 60 of 60
+screen: title
+warnings: 1
+errors: 0
+log: frame 2 WARN assets: …
+not checked: the window, the graphics, the sound device and the controllers
+```
+
+| Exit code | When |
+| --- | --- |
+| 0 | the game loaded and played its frames, and logged no error |
+| 1 | it didn't load, a file of its pack was refused, it logged an error, or it quit before its last frame |
+| 2 | the run couldn't be made: too many frames, a script or a folder that doesn't read |
+| 101 | it panicked; the report has the message |
+
+A file of the pack that the game reads in none of those frames is not checked. A panic before `run_app` leaves an empty report or none. A game's own work
+outside the engine, such as a server its code dials, isn't held back. CI tries Hello, Grid's
+package on each desktop system (`tools/export-check/ci.sh`).
+
 ## A game's features and the files beside its program
 
 `shuyi.ron`'s `export` part names what a build turns on and what its package

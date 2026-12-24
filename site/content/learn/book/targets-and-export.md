@@ -220,8 +220,8 @@ game for the target and writes into `dist/export/<target>/`:
 - `web`: the web build's folder and a zip of it, `index.html` at its root, as itch.io takes it. A
   file in it that the build didn't make is refused by its path.
 
-Each desktop package builds on its own system: Windows on Windows, Linux on Linux, macOS on a Mac
-(CI has all three). Every package carries `NOTICES.txt`. The Windows and macOS ones also carry
+Each desktop package builds on its own system (CI has all three). Every package
+carries `NOTICES.txt`. The Windows and macOS ones also carry
 `HOW-TO-OPEN.txt`: they aren't signed by a developer, so a player opens them once by hand.
 
 Each desktop package also says who the game is, from `shuyi.ron`'s `app` part: its name, id,
@@ -239,7 +239,8 @@ symbols and line tables for reading crash reports, and is never shipped. A relea
 Binaryen's `wasm-opt`, which makes the `.wasm` smaller; without it the export says how to install it,
 unless the `export` part says `wasm_opt: optional`.
 `export-report.json` beside it gives the version, the sizes, the check's warnings and the signing,
-and `--run` runs the package.
+and `--run` runs the package. `cargo shuyi try-package <archive>` starts a desktop one with no window
+and [reports how it went](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/targets/desktop.md#a-start-without-a-window).
 
 A release build of the desktop or the web also ships the game's files as one *pack* beside the
 program, `<package>.pack`: every file of `files/`, its text read and stored in a binary form, so the

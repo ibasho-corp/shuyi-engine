@@ -391,6 +391,11 @@ mod tests {
             "temporary folders of this process",
         ),
         (
+            "export/try_package.rs",
+            1,
+            "its own run's folder under `target/try-package`, on drop",
+        ),
+        (
             "export/web.rs",
             1,
             "the package's folder it had just copied, on a refusal",

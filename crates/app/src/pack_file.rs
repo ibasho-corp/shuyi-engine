@@ -248,6 +248,21 @@ static WATCH: Mutex<Watch> = Mutex::new(Watch {
     logged: BTreeSet::new(),
 });
 
+/// The pack [`pack_beside_program`] opened last: its file's name and its
+/// stamp, or why it couldn't be opened. For the report of a start without a
+/// window.
+#[cfg(not(target_arch = "wasm32"))]
+static BESIDE: Mutex<Option<Result<(String, String), String>>> = Mutex::new(None);
+
+/// What [`BESIDE`] holds: `None` in a build that embeds its files.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn beside() -> Option<Result<(String, String), String>> {
+    BESIDE
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone()
+}
+
 /// The game's packs, locked: a panic while it was held leaves nothing half
 /// done worth refusing.
 fn watch() -> MutexGuard<'static, Watch> {
@@ -261,11 +276,13 @@ fn new_problem_lines() -> Vec<String> {
 
 /// Logs at `warn` each file of the game's pack refused since the last
 /// call (changed since the bake, or past where the page's fetch broke),
-/// once: what `shuyi-app` does after each frame.
-pub(crate) fn log_problems() {
-    for line in new_problem_lines() {
+/// once: what `shuyi-app` does after each frame. How many it logged.
+pub(crate) fn log_problems() -> usize {
+    let lines = new_problem_lines();
+    for line in &lines {
         log::warn!(target: "assets", "{line}");
     }
+    lines.len()
 }
 
 /// The pack of the game whose package is `name`, `<name>.pack`, beside the
@@ -288,7 +305,16 @@ pub(crate) fn log_problems() {
 /// refuses: each says to bake it again.
 pub fn pack_beside_program(name: &str, stamp: &str) -> Result<OpenedPack, PackFileError> {
     let file = pack_file_name(name);
-    open_beside(&file, stamp).map(OpenedPack)
+    let opened = open_beside(&file, stamp);
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let said = match &opened {
+            Ok(_) => Ok((file, stamp.to_owned())),
+            Err(error) => Err(error.to_string()),
+        };
+        *BESIDE.lock().unwrap_or_else(PoisonError::into_inner) = Some(said);
+    }
+    opened.map(OpenedPack)
 }
 
 /// The pack `file` beside the program, read whole and opened by its index

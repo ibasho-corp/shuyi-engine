@@ -63,6 +63,7 @@ pub mod live_link;
 pub mod paths;
 pub mod playdate;
 pub(crate) mod recipient;
+pub(crate) mod try_package;
 mod web;
 
 use std::collections::BTreeMap;
