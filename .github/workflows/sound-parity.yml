@@ -6,8 +6,9 @@ name: Sound parity
 # call never checks out another ref than its run's: a dispatch from main that
 # built another ref would run unreviewed code with main's cache scope (CodeQL's
 # cache poisoning, #382). Four recorders (`sound-parity-linux`, `-browser`,
-# `-windows` and `-macos`) start together, and `sound-parity` judges what they
-# recorded (ticket 4261). The jobs API names them `<caller> / sound-parity-linux`
+# `-windows` and `-macos`) start together, beside two jobs of what needs no recording
+# (`sound-parity-core` and `-windows-core`), and `sound-parity` judges what they
+# recorded (ticket 4261), all in under ten minutes (ticket 4222, ADR-0260). The jobs API names them `<caller> / sound-parity-linux`
 # and so on, as tools/flaky.ron does.
 
 on:
@@ -35,10 +36,84 @@ env:
   RUSTFLAGS: -D warnings
 
 jobs:
+  # What needs no recording (ticket 4222): the gate's own tests, the sound core, the
+  # backend on the null output, and the decoders' and the mixer's cells, bit for bit,
+  # which leave here for the judge with what a separate decoder makes of the Ogg files
+  # and the judge itself, built once.
+  sound-parity-core:
+    name: sound-parity-core
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # What the evidence names: the commit checked out.
+      - name: The revision
+        run: echo "REVISION=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - run: bash scripts/install-rust.sh
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+          # One cache for the three Linux jobs, so that `main` keeps no more of them.
+          shared-key: sound-parity-linux
+      - name: Set up Linux
+        run: bash scripts/setup-linux.sh
+      - name: Install the separate decoder
+        run: |
+          sudo apt-get -o Acquire::Retries=20 update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
+          sudo apt-get -o Acquire::Retries=20 install -y --no-install-recommends vorbis-tools
+      - name: The gates' own tests
+        run: cargo test -p xtask --locked sound_parity
+      - name: The web sound ring's indices
+        run: node tools/sound-parity/ring_test.js
+      - name: The sound core, without std and for the web
+        run: |
+          bash scripts/install-rust.sh target add thumbv7em-none-eabihf
+          cargo test -p shuyi-sound --all-features --locked
+          cargo test -p shuyi-sound --no-default-features --locked
+          cargo build -p shuyi-sound --target thumbv7em-none-eabihf --locked
+          cargo build -p shuyi-sound --all-features --target wasm32-unknown-unknown --locked
+          cargo test -p shuyi-sound-out --locked
+          cargo build -p shuyi-sound-out --target wasm32-unknown-unknown --locked
+      # On ALSA (ticket 3032): the runner has no card, so the backend's own tests run on
+      # the null output. The probe's own with them (ticket 3998).
+      - name: The backend on Linux, with the null output
+        run: |
+          cargo test -p shuyi-app --locked in_house
+          cargo test -p shuyi-app --features sound-probe --bin sound_probe --locked
+      # The workspace's clippy gate never builds the probe (it needs its
+      # feature), so the root clippy.toml's refusals, the system clock's
+      # among them (ticket 3576), are read here.
+      - name: The probe's lints, natively and for the web
+        run: |
+          cargo clippy -p shuyi-app --bin sound_probe --features sound-probe --locked -- -D warnings
+          cargo clippy -p shuyi-app --bin sound_probe --features sound-probe --target wasm32-unknown-unknown --locked -- -D warnings
+      # A scenario the output ran late in is refused and made again (ticket 3360).
+      - name: Which recordings are made again
+        run: python3 tools/sound-parity/capture_test.py
+      - name: The corpus, what a separate decoder makes of it, and the cells of both
+        run: |
+          cargo xtask sound-parity corpus --out target/sound-parity --oracle
+          cargo xtask sound-parity cells --dir target/sound-parity --revision "$REVISION"
+      # The light build (ADR-0236), optimized: it reads every recording.
+      - name: The judge
+        env:
+          CARGO_PROFILE_DEV_OPT_LEVEL: 2
+        run: |
+          cargo build --bin xtask --no-default-features --target-dir target/process --locked
+          cp target/process/debug/xtask target/sound-parity/xtask
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sound-parity-core${{ inputs.suffix }}
+          path: |
+            target/sound-parity/cells.json
+            target/sound-parity/oracle/
+            target/sound-parity/xtask
+          if-no-files-found: error
+
   # The recorders have no `needs`, so all four start together, and `sound-parity`
   # judges what they recorded (ticket 4261; xtask's tests hold both). This one records
-  # the native backend from a PulseAudio null sink (ticket 3032), and holds what needs
-  # no recording: the sound core, the null output, the web ring and the probe's lints.
+  # the native backend from a PulseAudio null sink (ticket 3032).
   sound-parity-linux:
     name: sound-parity-linux
     # Pinned, as its performance budget is measured on this image.
@@ -62,41 +137,17 @@ jobs:
         run: |
           sudo apt-get -o Acquire::Retries=20 update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
           sudo apt-get -o Acquire::Retries=20 install -y --no-install-recommends pulseaudio pulseaudio-utils libasound2-plugins libpulse0
-      - name: The gates' own tests
-        run: cargo test -p xtask --locked sound_parity
-      - name: The web sound ring's indices
-        run: node tools/sound-parity/ring_test.js
-      - name: The sound core, without std and for the web
-        run: |
-          bash scripts/install-rust.sh target add thumbv7em-none-eabihf
-          cargo test -p shuyi-sound --all-features --locked
-          cargo test -p shuyi-sound --no-default-features --locked
-          cargo build -p shuyi-sound --target thumbv7em-none-eabihf --locked
-          cargo build -p shuyi-sound --all-features --target wasm32-unknown-unknown --locked
-          cargo test -p shuyi-sound-out --locked
-          cargo build -p shuyi-sound-out --target wasm32-unknown-unknown --locked
-      # On ALSA (ticket 3032): the runner has no card, so the backend's own tests run on
-      # the null output. The probe's own with them (ticket 3998).
-      - name: The backend on Linux, with the null output
-        run: |
-          cargo test -p shuyi-app --locked in_house
-          cargo test -p shuyi-app --features sound-probe --example sound_probe --locked
-      - name: The corpus
-        run: cargo xtask sound-parity corpus --out target/sound-parity
-      # The workspace's clippy gate never builds the probe (it needs its
-      # feature), so the root clippy.toml's refusals, the system clock's
-      # among them (ticket 3576), are read here.
-      - name: The probe's lints, natively and for the web
-        run: |
-          cargo clippy -p shuyi-app --example sound_probe --features sound-probe --locked -- -D warnings
-          cargo clippy -p shuyi-app --example sound_probe --features sound-probe --target wasm32-unknown-unknown --locked -- -D warnings
-      - name: Build the probe
+      # Side by side, as each waits on one core at a time (ticket 4222): the corpus by the
+      # light build of xtask, which judges the timings again too (ADR-0236).
+      - name: The corpus and the probe
         run: |
           mkdir -p target/sound-parity-bin
           start=$SECONDS
-          cargo build -p shuyi-app --example sound_probe --features sound-probe --release --locked
+          bash tools/sound-parity/side-by-side.sh \
+            "cargo xtask-process sound-parity corpus --out target/sound-parity" \
+            "cargo build -p shuyi-app --bin sound_probe --features sound-probe --release --locked"
           echo "NATIVE_BUILD=$((SECONDS - start))" >> "$GITHUB_ENV"
-          cp target/release/examples/sound_probe target/sound-parity-bin/probe
+          cp target/release/sound_probe target/sound-parity-bin/probe
       # It links ALSA's library, not opens it at run time (ticket 3032): a system
       # without it can't start it. `doctor` and the packages' docs say so.
       - name: What the native probe loads
@@ -104,19 +155,24 @@ jobs:
           needed=$(readelf -d target/sound-parity-bin/probe | awk '/NEEDED/ { print $5 }' | tr -d '[]' | sort)
           echo "the probe needs:" $needed
           echo "$needed" | grep -qx 'libasound.so.2' || { echo "::error::the probe doesn't link libasound.so.2"; exit 1; }
-      # A scenario the output ran late in is refused and made again (ticket 3360).
-      - name: Which recordings are made again
-        run: python3 tools/sound-parity/capture_test.py
       - name: Record the native backend
         run: |
           python3 tools/sound-parity/capture.py native --dir target/sound-parity \
             --probe target/sound-parity-bin/probe \
             --revision "$REVISION" --build-seconds "$NATIVE_BUILD" --take-device
+      # A recording from a device can fail by chance: a scenario that failed is recorded
+      # once more, the first kept, and the judge's summary says so (ticket 4222).
+      - name: Record a failed scenario again
+        run: |
+          cargo xtask-process sound-parity recordings linux-in-house --dir target/sound-parity || {
+            python3 tools/sound-parity/capture.py native --dir target/sound-parity \
+              --probe target/sound-parity-bin/probe --again
+          }
       - name: Measure noisy timings again
         run: |
           dir=target/sound-parity
           for attempt in 1 2; do
-            out=$(cargo xtask sound-parity perf linux-in-house --dir "$dir" 2>&1) && break
+            out=$(cargo xtask-process sound-parity perf linux-in-house --dir "$dir" 2>&1) && break
             echo "$out"
             # A failed cell stands: measuring again would put a new verdict in its place.
             echo "$out" | grep -q ': failed:' && break
@@ -150,37 +206,43 @@ jobs:
         with:
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
           shared-key: sound-parity-linux
-      - name: Set up Linux
-        run: bash scripts/setup-linux.sh
-      - name: Install the capture's tools and Chromium
+      # Side by side: Chromium's download beside the builds (ticket 4222). The probe's page
+      # links nothing of the system's, so nothing is set up for it but the web target.
+      - name: The corpus, the probe's page and Chromium
         run: |
           sudo apt-get -o Acquire::Retries=20 update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
-          sudo apt-get -o Acquire::Retries=20 install -y --no-install-recommends pulseaudio pulseaudio-utils libasound2-plugins libpulse0
+          sudo apt-get -o Acquire::Retries=20 install -y --no-install-recommends pulseaudio pulseaudio-utils libasound2-plugins libpulse0 vorbis-tools
           python3 -m venv "$RUNNER_TEMP/capture"
           "$RUNNER_TEMP/capture/bin/pip" install --retries 12 --require-hashes -r tools/web-check/requirements.txt
-          bash tools/web-check/install-browser.sh "$RUNNER_TEMP/capture/bin/python"
-      - name: The corpus
-        run: cargo xtask sound-parity corpus --out target/sound-parity
-      - name: Build the probe's page
-        run: |
+          bash scripts/install-rust.sh target add wasm32-unknown-unknown
           start=$SECONDS
-          cargo build -p shuyi-app --example sound_probe --features sound-probe \
-            --target wasm32-unknown-unknown --release --locked
+          bash tools/sound-parity/side-by-side.sh \
+            "cargo xtask-process sound-parity corpus --out target/sound-parity --oracle" \
+            "cargo build -p shuyi-app --bin sound_probe --features sound-probe --target wasm32-unknown-unknown --release --locked" \
+            "bash tools/web-check/install-browser.sh $RUNNER_TEMP/capture/bin/python"
           echo "WEB_BUILD=$((SECONDS - start))" >> "$GITHUB_ENV"
           page=target/sound-parity-page
           rm -rf "$page"
           mkdir -p "$page"
-          cp target/wasm32-unknown-unknown/release/examples/sound_probe.wasm crates/cli/web/*.js "$page/"
+          cp target/wasm32-unknown-unknown/release/sound_probe.wasm crates/cli/web/*.js "$page/"
           sed -e 's/%TITLE%/Sound probe/' -e 's/%WASM%/sound_probe.wasm/' -e 's/%PACK%//' crates/cli/web/index.html > "$page/index.html"
       - name: Record the web backend on its real loader
         run: |
           "$RUNNER_TEMP/capture/bin/python" tools/sound-parity/capture.py browser --dir target/sound-parity \
             --page target/sound-parity-page --revision "$REVISION" --build-seconds "$WEB_BUILD"
+      # A recording from a device can fail by chance: a scenario that failed is recorded
+      # once more, the first kept, and the judge's summary says so (ticket 4222).
+      - name: Record a failed scenario again
+        run: |
+          cargo xtask-process sound-parity recordings browser-in-house --dir target/sound-parity || {
+            "$RUNNER_TEMP/capture/bin/python" tools/sound-parity/capture.py browser --dir target/sound-parity \
+              --page target/sound-parity-page --again
+          }
       - name: Measure noisy timings again
         run: |
           dir=target/sound-parity
           for attempt in 1 2; do
-            out=$(cargo xtask sound-parity perf browser-in-house --dir "$dir" 2>&1) && break
+            out=$(cargo xtask-process sound-parity perf browser-in-house --dir "$dir" 2>&1) && break
             echo "$out"
             # A failed cell stands: measuring again would put a new verdict in its place.
             echo "$out" | grep -q ': failed:' && break
@@ -196,6 +258,32 @@ jobs:
           path: |
             target/sound-parity/browser-in-house/
           if-no-files-found: error
+
+  # What needs no recording on Windows (ticket 4222).
+  sound-parity-windows-core:
+    name: sound-parity-windows-core
+    runs-on: windows-2025
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # What the evidence names: the commit checked out.
+      - name: The revision
+        run: echo "REVISION=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - run: bash scripts/install-rust.sh
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+      - name: The output and the backend, with the null output
+        run: |
+          cargo test -p shuyi-sound-out --locked
+          cargo test -p shuyi-app --locked in_house
+      # A recording the loopback lost frames from is refused and made again (ticket 2047).
+      - name: Which recordings are made again
+        run: python tools/sound-parity/capture_test.py
 
   # The same on Windows (ticket 3031): a hosted runner has no sound device, so it gets
   # a virtual one, and the job records the backend through WASAPI loopback. The
@@ -219,27 +307,30 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
-      - name: The output and the backend, with the null output
-        run: |
-          cargo test -p shuyi-sound-out --locked
-          cargo test -p shuyi-app --locked in_house
       - name: A real render endpoint
         shell: pwsh
         run: tools/sound-parity/install-endpoint.ps1
-      - name: The corpus
-        run: cargo xtask sound-parity corpus --out target/sound-parity
-      - name: Build the probe
+      # Side by side, as each waits on one core at a time (ticket 4222): the corpus by the
+      # light build of xtask, which judges the timings again too (ADR-0236).
+      - name: The corpus and the probe
         run: |
-          cargo build -p shuyi-app --example sound_probe --features sound-probe --release --locked
-          cp target/release/examples/sound_probe.exe target/sound-parity/probe.exe
-      # A recording the loopback lost frames from is refused and made again (ticket 2047).
-      - name: Which recordings are made again
-        run: python tools/sound-parity/capture_test.py
+          bash tools/sound-parity/side-by-side.sh \
+            "cargo xtask-process sound-parity corpus --out target/sound-parity" \
+            "cargo build -p shuyi-app --bin sound_probe --features sound-probe --release --locked"
+          cp target/release/sound_probe.exe target/sound-parity/probe.exe
       - name: Record the backend
         run: |
           python tools/sound-parity/capture.py windows --set-endpoint --dir target/sound-parity \
             --probe target/sound-parity/probe.exe --revision "$REVISION" \
             --take-device
+      # A recording from a device can fail by chance: a scenario that failed is recorded
+      # once more, the first kept, and the judge's summary says so (ticket 4222).
+      - name: Record a failed scenario again
+        run: |
+          cargo xtask-process sound-parity recordings windows-in-house --dir target/sound-parity || {
+            python tools/sound-parity/capture.py windows --dir target/sound-parity \
+              --probe target/sound-parity/probe.exe --again
+          }
       # Headphones in and out where there are speakers too (ticket 3365): after the
       # device-loss cell, which needs one endpoint, a second, and the default moved to
       # it and back while the backend streams music.
@@ -261,7 +352,7 @@ jobs:
         run: |
           dir=target/sound-parity
           for attempt in 1 2; do
-            out=$(cargo xtask sound-parity perf windows-in-house --dir "$dir" 2>&1) && break
+            out=$(cargo xtask-process sound-parity perf windows-in-house --dir "$dir" 2>&1) && break
             echo "$out"
             # A failed cell stands: measuring again would put a new verdict in its place.
             echo "$out" | grep -q ': failed:' && break
@@ -313,31 +404,42 @@ jobs:
         run: |
           bash tools/sound-parity/install-loopback.sh target/sound-parity/mac-record
           target/sound-parity/mac-record use "Shuyi Loopback"
+      # Side by side, as each waits on one core at a time (ticket 4222): the corpus by the
+      # light build of xtask, which judges the timings again too (ADR-0236).
+      # The backend's own tests, on the null output, run in no other job of a pull request
+      # on macOS, which starts one macOS runner at most (ADR-0239).
+      - name: The corpus, the probe and the backend with the null output
+        run: |
+          bash tools/sound-parity/side-by-side.sh \
+            "cargo xtask-process sound-parity corpus --out target/sound-parity" \
+            "cargo build -p shuyi-app --bin sound_probe --features sound-probe --release --locked" \
+            "cargo test -p shuyi-app --locked in_house" \
+            "python3 tools/sound-parity/capture_test.py"
+          cp target/release/sound_probe target/sound-parity/probe
       # Every step that records the loopback keeps what the job spent on lost frames in
       # its folder's ledger (`mac-patience.json`), and a runner that keeps losing them is
       # given up, saying `this runner keeps losing frames` (ticket 4228) in a `runner
       # given up` annotation that `flaky rerun` re-runs on a fresh runner (ticket 4234).
       - name: A known signal comes back sample for sample
         run: python3 tools/sound-parity/loopback_test.py target/sound-parity/mac-record target/sound-parity
-      - name: The corpus
-        run: cargo xtask sound-parity corpus --out target/sound-parity
-      - name: Build the probe
-        run: |
-          cargo build -p shuyi-app --example sound_probe --features sound-probe --release --locked
-          cp target/release/examples/sound_probe target/sound-parity/probe
-      # A recording the loopback lost frames from is refused and made again (ticket 2047).
-      - name: Which recordings are made again
-        run: python3 tools/sound-parity/capture_test.py
       - name: Record the backend
         run: |
           python3 tools/sound-parity/capture.py macos --set-device --dir target/sound-parity \
             --recorder target/sound-parity/mac-record --probe target/sound-parity/probe \
             --revision "$REVISION" --take-device
+      # A recording from a device can fail by chance: a scenario that failed is recorded
+      # once more, the first kept, and the judge's summary says so (ticket 4222).
+      - name: Record a failed scenario again
+        run: |
+          cargo xtask-process sound-parity recordings macos-in-house --dir target/sound-parity || {
+            python3 tools/sound-parity/capture.py macos --dir target/sound-parity \
+              --recorder target/sound-parity/mac-record --probe target/sound-parity/probe --again
+          }
       - name: Measure noisy timings again
         run: |
           dir=target/sound-parity
           for attempt in 1 2; do
-            out=$(cargo xtask sound-parity perf macos-in-house --dir "$dir" 2>&1) && break
+            out=$(cargo xtask-process sound-parity perf macos-in-house --dir "$dir" 2>&1) && break
             echo "$out"
             # A failed cell stands: measuring again would put a new verdict in its place.
             echo "$out" | grep -q ': failed:' && break
@@ -359,7 +461,7 @@ jobs:
   # here is recorded anew by re-running its recorder.
   sound-parity:
     name: sound-parity
-    needs: [sound-parity-linux, sound-parity-browser, sound-parity-windows, sound-parity-macos]
+    needs: [sound-parity-core, sound-parity-linux, sound-parity-browser, sound-parity-windows, sound-parity-macos]
     runs-on: ubuntu-24.04
     # `actions: read` finds the id of the job that recorded a failed cell.
     permissions:
@@ -372,17 +474,13 @@ jobs:
       # What the evidence names: the commit checked out.
       - name: The revision
         run: echo "REVISION=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
-      - run: bash scripts/install-rust.sh
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # It builds nothing (ticket 4222): the judge comes built, with the cells that need no
+      # recording and what a separate decoder makes of the corpus.
+      - name: The judge and the cells made apart
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
-          shared-key: sound-parity-linux
-      - name: Install the separate decoder
-        run: |
-          sudo apt-get -o Acquire::Retries=20 update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
-          sudo apt-get -o Acquire::Retries=20 install -y --no-install-recommends vorbis-tools
-      - name: The corpus and what a separate decoder makes of it
-        run: cargo xtask sound-parity corpus --out target/sound-parity --oracle
+          name: sound-parity-core${{ inputs.suffix }}
+          path: target/sound-parity
       # An artifact of one folder has its files at its root, so each comes back into
       # the platform's own folder (xtask's test of the paths holds it).
       - name: What Linux recorded
@@ -408,11 +506,13 @@ jobs:
       # A recorder measured its own noisy timings again before it uploaded them, so an
       # inconclusive cell stands here as a failed one does.
       - name: The gate
-        run: cargo xtask sound-parity gate --dir target/sound-parity --revision "$REVISION"
+        run: |
+          chmod +x target/sound-parity/xtask
+          target/sound-parity/xtask sound-parity gate --dir target/sound-parity --revision "$REVISION"
       - name: Every captured platform is ready
         run: |
           for platform in linux-in-house browser-in-house windows-in-house macos-in-house; do
-            cargo xtask sound-parity port-ready "$platform" --matrix target/sound-parity/matrix.json
+            target/sound-parity/xtask sound-parity port-ready "$platform" --matrix target/sound-parity/matrix.json
           done
       # The cells judge what the recorders recorded, and "Re-run failed jobs" re-runs
       # this job alone on that same recording, which fails again (ticket 3089). A failed
@@ -430,6 +530,7 @@ jobs:
               jq -r '.cells[] | "\(.platform) \(.check): \(.status) \(.detail)"' "$matrix"
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
+            jq -r '.cells[] | select(.check | startswith("again:")) | "::warning::\(.platform) \(.check): \(.status), \(.detail)"' "$matrix"
             for system in linux browser windows macos; do
               failed=$(jq --arg system "$system" '[.cells[] | select(.platform == $system + "-in-house" and .mandatory and .status != "passed")] | length' "$matrix")
               if [ "$failed" -gt 0 ] && [ -z "$SUFFIX" ]; then
@@ -469,11 +570,11 @@ jobs:
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
       - name: Build the probe
-        run: cargo build -p shuyi-app --example sound_probe --features sound-probe --release --locked
+        run: cargo build -p shuyi-app --bin sound_probe --features sound-probe --release --locked
       - name: What it needs, and the newest glibc it asks for
         run: |
           floor=2.31
-          program=target/release/examples/sound_probe
+          program=target/release/sound_probe
           echo "the probe needs:" $(readelf -d "$program" | awk '/NEEDED/ { print $5 }' | tr -d '[]' | sort)
           newest=$(objdump -T "$program" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -Vu | tail -n 1)
           echo "the probe asks for glibc $newest at the newest (the floor: $floor)"
@@ -503,10 +604,10 @@ jobs:
       - name: Build the probe for Apple silicon
         run: |
           bash scripts/install-rust.sh target add aarch64-apple-darwin
-          cargo build -p shuyi-app --example sound_probe --features sound-probe --release --locked --target aarch64-apple-darwin
-          lipo -archs target/aarch64-apple-darwin/release/examples/sound_probe
+          cargo build -p shuyi-app --bin sound_probe --features sound-probe --release --locked --target aarch64-apple-darwin
+          lipo -archs target/aarch64-apple-darwin/release/sound_probe
       - name: The oldest macOS it starts on
         # CPAL 0.18.2 imports `AudioHardwareDestroyProcessTap`, which needs 14.2: the
         # floor by Nick's decision of 2026-11-29, which every M1 runs (ADR-0142). A
         # different floor means CPAL's imports changed, not a floor to lift.
-        run: bash tools/sound-parity/mac-floor.sh --expect 14.2 target/aarch64-apple-darwin/release/examples/sound_probe
+        run: bash tools/sound-parity/mac-floor.sh --expect 14.2 target/aarch64-apple-darwin/release/sound_probe

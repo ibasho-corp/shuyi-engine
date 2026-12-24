@@ -7,6 +7,8 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 repository.workspace = true
+# Each example is listed below: `sound_probe.rs` is a program, not one of them.
+autoexamples = false
 
 # What docs.rs documents: the features the API gate checks, its entry
 # in `API_CRATES` (crates/xtask/src/api.rs), which a test holds this
@@ -75,7 +77,7 @@ link = ["shuyi-platform/link", "dep:image", "dep:getrandom"]
 # browser's console (ticket 2019). Off by default; never in a shipped
 # build.
 capture = ["shuyi-platform/capture", "shuyi-ui/raster", "dep:image"]
-# `sound-probe`: names the sound backend for the example `sound_probe`, the
+# `sound-probe`: names the sound backend for the program `sound_probe`, the
 # parity gates' probe (ticket 2573, ADR-0066). The gates' own: what it
 # names is hidden and not covered by semver (ADR-0252). Off by default;
 # never in a shipped build, and no game turns it on.
@@ -200,11 +202,13 @@ rcgen = { version = "0.14", default-features = false, features = ["crypto", "rin
 # `test_port`, ticket 4237). MIT OR Apache-2.0; in the lock through tokio.
 socket2 = { version = "0.6", default-features = false }
 
-[[example]]
+[[bin]]
 # The sound gates' probe (ticket 2573): the shared player on the sound backend,
 # recorded by tools/sound-parity/capture.py in CI's `sound-parity` job, which runs
-# its tests too (ticket 3998).
+# its tests too (ticket 3998). A program and not an example (ADR-0260): an example is
+# built with the dev-dependencies, 160 crates for 90, and each recorder waits for it.
 name = "sound_probe"
+path = "examples/sound_probe.rs"
 required-features = ["sound-probe"]
 test = true
 

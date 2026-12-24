@@ -5,7 +5,7 @@ type: infra
 milestone: "Engine: in-house platform"
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: ["3079", "3908", "4261"]
 nick_input: none
 completed:
@@ -329,6 +329,10 @@ this one, with the ADR and the target staying here.
 - Unit: the judge on recorded numbers for each moved cell: a pass, a
   wrong sample, a slowdown, and missing evidence failing.
 - Integration: the reshaped workflow on CI, in the three runs.
+
+## Progress
+
+- Judge (light build, `cells.json`, `recordings`, nine runs), recorder (`a` alone, 3 slowed, `--again`), native scenarios down to four, the probe a `[[bin]]`, `in_house` twins, the workflow's core jobs: done, xtask's tests pass. Next: measure on CI from `scratch/4222-prototype` (with callgrind), then ADR-0260 (reserved), twins broken on purpose, docs, ci-jobs.ron, calibration of 20.
 
 ## Completion notes
 

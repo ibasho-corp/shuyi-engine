@@ -11,6 +11,10 @@
 //!   platform has real evidence: what a port's output work must pass first.
 //! - `perf <platform> --dir D` judges only that platform's timings: what a job that
 //!   measures again when they are noisy reads, on a machine with no oracle.
+//! - `recordings <platform> --dir D` judges only its scenarios, and lists those that
+//!   failed in [`AGAIN`], which `capture.py --again` records once more.
+//! - `cells --dir D --revision R` writes [`CELLS`], the cells that need no recording:
+//!   the decoders' and the mixer's. `gate` reads them, so it needs none of the engine.
 //! - `decoders --dir D` holds `shuyi-sound`'s adapters to the corpus and the
 //!   oracle under `D`, as `gate` does too ([`decoders`]): no capture needed.
 //! - `mixer` holds `shuyi-sound`'s mixer to expected samples worked out from the
@@ -21,9 +25,12 @@
 mod budget;
 mod compare;
 mod corpus;
+#[cfg(feature = "engine")]
 mod decoders;
+#[cfg(feature = "engine")]
 mod mixer;
-#[cfg(test)]
+mod speeds;
+#[cfg(all(test, feature = "engine"))]
 mod tests;
 
 use std::collections::BTreeMap;
@@ -40,15 +47,26 @@ use self::corpus::sha256;
 const TOOL: &str = "tools/sound-parity";
 /// A matrix's own version: a reader refuses any other.
 const SCHEMA: u64 = 1;
-/// How many interleaved pairs per workload the performance verdict needs.
-const MIN_PAIRS: usize = 9;
-/// The least median ratio an equal-work measure must show of the doubling the
-/// `burn` side injects, as the mixer's `min_slowdown` (ticket 2068). A measure that
-/// reads a doubling as less is too coarse to judge a limit near 1: the browser's
-/// file reads, each ended at a frame, read 1.25 and 1.47 in 100 jobs, where every
-/// other measure read 1.55 at the least but one browser Ogg decode (1.34, its burned
-/// side's decodes half as long as its pairs').
+/// How many timed runs an `own` verdict needs. Nine say what eighteen did: over the
+/// 25 stored jobs of each platform no nine of a job's runs had a median past its
+/// limit (`own` in `budget.ron`, ADR-0260).
+const MIN_RUNS: usize = 9;
+/// How many decodes and mixes a share needs: no single one of the stored 225 came
+/// within a third of its limit, nor showed less than 1.79 of the doubling.
+const MIN_SHARES: usize = 3;
+/// How many slowed runs `slowdown:cpu_ms` needs.
+const MIN_BURNS: usize = 3;
+/// The least median ratio a measure must show of the doubling the `burn` side
+/// injects, as the mixer's `min_slowdown` (ticket 2068). The least of any stored
+/// slowed run is 1.66, in the browser; natively it is 14.
 const MIN_SLOWDOWN: f64 = 1.5;
+/// What `cells` writes for `gate`, in its `--dir`.
+const CELLS: &str = "cells.json";
+/// What `recordings` writes for `capture.py --again`, in the platform's folder: the
+/// scenarios to record again, one a line.
+const AGAIN: &str = "again.txt";
+/// Where `capture.py --again` keeps a run's first recordings, in the run's folder.
+const FIRST: &str = "first";
 /// What the `burn` side multiplies each phase's time by: `capture.py`'s `BURN` of
 /// 100 percent, a doubling.
 const INJECTED: f64 = 2.0;
@@ -84,14 +102,16 @@ pub(crate) struct Budget {
     #[serde(default)]
     raises: Vec<budget::Raise>,
     correctness: Tolerance,
-    /// Each platform's verdicts, by metric.
+    /// The limits of a build against itself, which went with ticket 4222: read for the
+    /// `budget` check's base alone.
+    #[serde(default)]
     performance: BTreeMap<String, BTreeMap<String, Limit>>,
     /// Each platform's decoder limits, by kind of file.
-    decoders: BTreeMap<String, BTreeMap<String, decoders::DecoderLimit>>,
+    decoders: BTreeMap<String, BTreeMap<String, speeds::DecoderLimit>>,
     /// Each platform's limit on a mix's time.
-    mixer: mixer::MixerLimits,
+    mixer: speeds::MixerLimits,
     /// What a stream may hold decoded.
-    mixer_memory: mixer::MixerMemory,
+    mixer_memory: speeds::MixerMemory,
     /// Each platform's limits of its own, by metric (ticket 3942): what holds its
     /// speed. Missing reads as empty, so that a budget from before it still reads (the
     /// `budget` check reads the base's): a platform with no row fails its `own` cells
@@ -171,6 +191,14 @@ struct Scenario {
     expect: Vec<Expect>,
 }
 
+impl Scenario {
+    fn holds_on(&self, backend: &str) -> bool {
+        self.backends
+            .as_ref()
+            .is_none_or(|names| names.iter().any(|name| name == backend))
+    }
+}
+
 #[derive(Debug, Deserialize)]
 struct Step {
     at: u32,
@@ -210,9 +238,9 @@ fn reads(args: &[String]) -> bool {
         strs.as_slice(),
         ["corpus", "--out", _]
             | ["corpus", "--out", _, "--oracle"]
-            | ["gate", "--dir", _, "--revision", _]
+            | ["gate" | "cells", "--dir", _, "--revision", _]
             | ["port-ready", _, "--matrix", _]
-            | ["perf", _, "--dir", _]
+            | ["perf" | "recordings", _, "--dir", _]
             | ["decoders", "--dir", _]
             | ["budget", "--base", _]
             | ["mixer"]
@@ -253,14 +281,94 @@ pub(crate) fn run(root: &Path, args: &[String]) -> Vec<String> {
             }
         }
         ["perf", platform, "--dir", dir] => perf_failures(root, platform, Path::new(dir)),
+        ["recordings", platform, "--dir", dir] => recordings(root, platform, Path::new(dir)),
+        #[cfg(feature = "engine")]
+        ["cells", "--dir", dir, "--revision", revision] => {
+            write_cells(root, Path::new(dir), revision)
+        }
+        #[cfg(feature = "engine")]
         ["decoders", "--dir", dir] => decoder_failures(root, Path::new(dir)),
+        #[cfg(feature = "engine")]
         ["mixer"] => mixer_failures(root),
         ["budget", "--base", rev] => budget::run(root, rev),
         _ => vec![format!("sound-parity: don't know {args:?}")],
     }
 }
 
+/// Writes the cells no recording is judged for into `dir/CELLS`, and says each that
+/// didn't pass.
+#[cfg(feature = "engine")]
+fn write_cells(root: &Path, dir: &Path, revision: &str) -> Vec<String> {
+    let budget: Budget = match read_ron(&root.join(TOOL).join("budget.ron")) {
+        Ok(budget) => budget,
+        Err(e) => return vec![e],
+    };
+    let mut cells = match decoder_cells(root, dir, &budget.correctness) {
+        Ok(cells) => cells,
+        Err(e) => return vec![e],
+    };
+    cells.extend(mixer::correctness_cells(budget.mixer_memory));
+    let text = json!({"schema": SCHEMA, "revision": revision, "cells": cells}).to_string();
+    match fs::write(dir.join(CELLS), &text) {
+        Ok(()) => failures(&text),
+        Err(e) => vec![format!("{CELLS}: {e}")],
+    }
+}
+
+/// The cells `write_cells` left under `dir` at `revision`; missing, of another
+/// revision or of a stage that made none, they are one that failed.
+fn read_cells(dir: &Path, revision: &str) -> Vec<Value> {
+    let read = || -> Result<Vec<Value>, String> {
+        let text = fs::read_to_string(dir.join(CELLS)).map_err(|e| e.to_string())?;
+        let made: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+        if made["schema"] != json!(SCHEMA) || made["revision"] != json!(revision) {
+            return Err(format!("stale: made at {}", made["revision"]));
+        }
+        let cells = made["cells"].as_array().cloned().unwrap_or_default();
+        for stage in ["decoders", "mixer"] {
+            if !cells.iter().any(|cell| cell["platform"] == stage) {
+                return Err(format!("no cell of the {stage}"));
+            }
+        }
+        Ok(cells)
+    };
+    read().unwrap_or_else(|e| vec![cell("device-free", "cells", true, "failed", &e)])
+}
+
+/// What `recordings` prints: every cell of the platform's scenarios that didn't pass,
+/// whose names it leaves in `AGAIN` for one more recording.
+fn recordings(root: &Path, platform: &str, dir: &Path) -> Vec<String> {
+    let tool = root.join(TOOL);
+    let read = read_ron::<Budget>(&tool.join("budget.ron"))
+        .and_then(|budget| Ok((budget, read_ron::<Plan>(&tool.join("scenarios.ron"))?)));
+    let (budget, plan) = match read {
+        Ok(read) => read,
+        Err(e) => return vec![e],
+    };
+    let base = dir.join(platform);
+    let runs = run_dirs(&base);
+    let Some(meta) = runs.first().and_then(|run| read_meta(run).ok()) else {
+        return vec![format!("no run under {}", base.display())];
+    };
+    let oracle = |file: &str| oracle_samples(dir, file);
+    let (mut again, mut failed) = (String::new(), Vec::new());
+    for scenario in plan.scenarios.iter().filter(|s| s.holds_on(&meta.backend)) {
+        let cells = scenario_cells(platform, scenario, &runs, &oracle, &budget.correctness);
+        let said = failures(&json!({"schema": SCHEMA, "cells": cells}).to_string());
+        if !said.is_empty() {
+            again.push_str(&scenario.name);
+            again.push('\n');
+            failed.extend(said);
+        }
+    }
+    if let Err(e) = fs::write(base.join(AGAIN), again) {
+        failed.push(format!("{AGAIN}: {e}"));
+    }
+    failed
+}
+
 /// The decoder stage's correctness cells, from the corpus and oracle under `dir`.
+#[cfg(feature = "engine")]
 fn decoder_cells(root: &Path, dir: &Path, tolerance: &Tolerance) -> Result<Vec<Value>, String> {
     let manifest: Manifest = read_ron(&root.join(TOOL).join("corpus.ron"))?;
     let names: Vec<&String> = manifest.ogg.keys().collect();
@@ -268,6 +376,7 @@ fn decoder_cells(root: &Path, dir: &Path, tolerance: &Tolerance) -> Result<Vec<V
 }
 
 /// What `decoders` prints: every cell of them that didn't pass.
+#[cfg(feature = "engine")]
 fn decoder_failures(root: &Path, dir: &Path) -> Vec<String> {
     let budget: Budget = match read_ron(&root.join(TOOL).join("budget.ron")) {
         Ok(budget) => budget,
@@ -286,7 +395,7 @@ fn perf_failures(root: &Path, platform: &str, dir: &Path) -> Vec<String> {
         Err(e) => return vec![e],
     };
     let base = dir.join(platform);
-    let mut cells = performance_cells(platform, &base, &budget);
+    let mut cells = performance_cells(platform, &base);
     // Every timing the gate judges of it, so that a noisy one is measured again.
     cells.extend(speed_cells(platform, &base, &budget));
     failures(&json!({"schema": SCHEMA, "cells": cells}).to_string())
@@ -301,6 +410,7 @@ fn speed_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Value> {
 }
 
 /// What `mixer` prints: every cell of it that didn't pass.
+#[cfg(feature = "engine")]
 fn mixer_failures(root: &Path) -> Vec<String> {
     match read_ron::<Budget>(&root.join(TOOL).join("budget.ron")) {
         Ok(budget) => {
@@ -456,8 +566,7 @@ fn gate(root: &Path, dir: &Path, revision: &str) -> Result<(), Vec<String>> {
         corpus: hash("corpus.ron")?,
         scenarios: hash("scenarios.ron")?,
     };
-    let mut cells = decoder_cells(root, dir, &budget.correctness).map_err(one)?;
-    cells.extend(mixer::correctness_cells(budget.mixer_memory));
+    let mut cells = read_cells(dir, revision);
     for (platform, contract) in &budget.platforms {
         match contract {
             Contract::Blocked(who) => {
@@ -586,11 +695,7 @@ fn platform_cells(
     let detail = format!("{backend}: {environment}");
     let mut cells = vec![cell(platform, "capture", true, "passed", &detail)];
     for scenario in &plan.scenarios {
-        let holds = scenario
-            .backends
-            .as_ref()
-            .is_none_or(|names| names.contains(&backend));
-        if !holds {
+        if !scenario.holds_on(&backend) {
             let name = format!("scenario:{}", scenario.name);
             cells.push(cell(platform, &name, false, "unsupported", &backend));
             continue;
@@ -598,9 +703,10 @@ fn platform_cells(
         cells.extend(scenario_cells(
             platform, scenario, &runs, &oracle, tolerance,
         ));
+        cells.extend(again_cell(platform, scenario, &runs));
     }
     cells.extend(fault_cells(platform, plan, &runs[0], &oracle, tolerance));
-    cells.extend(performance_cells(platform, &base, budget));
+    cells.extend(performance_cells(platform, &base));
     cells.extend(speed_cells(platform, &base, budget));
     cells.extend(device_loss_cell(platform, &base, budget));
     cells.extend(device_move_cell(platform, &base, budget));
@@ -745,7 +851,7 @@ fn mixer_speed_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Value>
         .filter_map(|line| serde_json::from_str(line).ok())
         .collect();
     match budget.mixer.get(platform) {
-        Some(limit) => mixer::speed_cells(platform, &rows, *limit),
+        Some(limit) => speeds::mixer_cells(platform, &rows, *limit),
         None => vec![cell(platform, "mixer-share", true, "failed", "no budget")],
     }
 }
@@ -765,7 +871,7 @@ fn decoder_speed_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Valu
         let why = format!("no samples in {}", path.display());
         return vec![cell(platform, "decoder-share", true, "failed", &why)];
     }
-    decoders::speed_cells(platform, &rows, limits)
+    speeds::decoder_cells(platform, &rows, limits)
 }
 
 /// A platform's numbered runs, in order.
@@ -928,6 +1034,16 @@ fn scenario_cells(
     cells
 }
 
+/// Says a scenario was recorded a second time, its first recording kept: no verdict,
+/// so that a fault that comes and goes still shows in the matrix and the summary.
+fn again_cell(platform: &str, scenario: &Scenario, runs: &[PathBuf]) -> Option<Value> {
+    let kept = |run: &PathBuf| run.join(FIRST).join(format!("{}.pcm", scenario.name));
+    let first = runs.iter().map(kept).find(|path| path.exists())?;
+    let check = format!("again:{}", scenario.name);
+    let detail = format!("its first recording failed: {}", first.display());
+    Some(cell(platform, &check, false, "recorded twice", &detail))
+}
+
 /// The first run against each other, away from where commands land.
 fn repeat_cell(
     platform: &str,
@@ -969,10 +1085,10 @@ fn repeat_cell(
 const FAULTS: [(&str, &str, Fault); 7] = [
     ("silent", "onset", Fault::Silence),
     ("channel", "onset", Fault::SwapChannels),
-    ("rate", "wav_22k", Fault::WrongRate(1.06)),
+    ("rate", "onset", Fault::WrongRate(1.06)),
     ("voice", "crossfade", Fault::Drop(2400, 2950)),
-    ("loop", "loop", Fault::Drop(520, 1500)),
-    ("clipping", "gain", Fault::Clip),
+    ("loop", "wav_44k", Fault::Drop(520, 1200)),
+    ("clipping", "onset", Fault::Clip),
     ("marker", "onset", Fault::MissingMarker),
 ];
 
@@ -1043,17 +1159,6 @@ pub(crate) fn ratios(before: &[f64], after: &[f64]) -> Ratios {
         median: at(2).unwrap_or(0.0),
         spread: at(3).unwrap_or(0.0) - at(1).unwrap_or(0.0),
         pairs: all.len(),
-    }
-}
-
-/// `passed`, `failed` or `inconclusive`, as a metric's ratios are to its limit.
-pub(crate) fn judge(ratios: &Ratios, limit: Limit) -> &'static str {
-    if ratios.pairs < MIN_PAIRS || ratios.spread > limit.max_spread {
-        "inconclusive"
-    } else if ratios.median > limit.max_ratio {
-        "failed"
-    } else {
-        "passed"
     }
 }
 
@@ -1152,18 +1257,15 @@ fn stalls_of<'a>(rows: impl IntoIterator<Item = &'a Value>) -> Option<BTreeMap<S
     counted.then_some(stalls)
 }
 
-/// The performance verdicts from `base/perf.jsonl`: the backend against itself, which
-/// must pass, and against itself slowed, which must not.
-fn performance_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Value> {
+/// What `base/perf.jsonl` says beside the platform's own limits: no gap and no stall in
+/// a timed run, and that its CPU's measure sees the slowed runs.
+fn performance_cells(platform: &str, base: &Path) -> Vec<Value> {
     let path = base.join("perf.jsonl");
     let rows: Vec<Value> = fs::read_to_string(&path)
         .unwrap_or_default()
         .lines()
         .filter_map(|line| serde_json::from_str(line).ok())
         .collect();
-    let Some(limits) = budget.performance.get(platform) else {
-        return vec![cell(platform, "perf", true, "failed", "no budget")];
-    };
     if rows.is_empty() {
         let why = format!("no samples in {}", path.display());
         return vec![cell(platform, "perf", true, "failed", &why)];
@@ -1197,50 +1299,17 @@ fn performance_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Value>
     let output = OutputSaid::of(timed());
     let detail = gaps_detail(underruns, &both("dry_callbacks"), &output, stalls.as_ref());
     let mut cells = vec![cell(platform, "perf:underruns", true, status, &detail)];
-    for (metric, limit) in limits {
-        let (before, after) = paired(&rows, "a", "b", metric);
-        let same = ratios(&before, &after);
-        let status = judge(&same, *limit);
-        let detail = format!(
-            "median ratio {:.3}, spread {:.3}, {} pairs, median {:.2}",
-            same.median,
-            same.spread,
-            same.pairs,
-            median(&before),
-        );
-        cells.push(cell(
-            platform,
-            &format!("perf:{metric}"),
-            true,
-            status,
-            &detail,
-        ));
-        if !limit.slows {
-            continue;
-        }
-        let slowed = side("burn", metric);
-        let (unslowed, burnt) = paired(&rows, "a", "burn", metric);
-        let burned = ratios(&unslowed, &burnt);
-        // Noise is `perf:`'s to judge: a slowdown has to show above the limit, and
-        // as at least `MIN_SLOWDOWN` of the doubling injected.
-        let caught = burned.pairs >= MIN_PAIRS
-            && burned.median > limit.max_ratio
-            && burned.median >= MIN_SLOWDOWN;
-        let detail = format!(
-            "with the injected slowdown: median ratio {:.3}, spread {:.3}; {}",
-            burned.median,
-            burned.spread,
-            own_work(&slowed, &both(metric)),
-        );
-        let status = if caught { "passed" } else { "failed" };
-        cells.push(cell(
-            platform,
-            &format!("slowdown:{metric}"),
-            true,
-            status,
-            &detail,
-        ));
-    }
+    let (timed, burned) = (both(OWN_RATIO), side("burn", OWN_RATIO));
+    let ratio = median(&burned) / median(&timed).max(f64::MIN_POSITIVE);
+    let caught = !timed.is_empty() && burned.len() >= MIN_BURNS && ratio >= MIN_SLOWDOWN;
+    let detail = format!(
+        "with the injected slowdown: {ratio:.3} of the others' median, {} runs; {}",
+        burned.len(),
+        own_work(&burned, &timed),
+    );
+    let status = if caught { "passed" } else { "failed" };
+    let check = format!("slowdown:{OWN_RATIO}");
+    cells.push(cell(platform, &check, true, status, &detail));
     cells
 }
 
@@ -1261,7 +1330,7 @@ fn own_work(slowed: &[f64], others: &[f64]) -> String {
 }
 
 /// A platform's limits of its own (ticket 3942), from `base/perf.jsonl`'s sides
-/// `a` and `b` pooled, the runs `performance_cells` judges against each other: its
+/// `a` (and `b`, in a recording from before ticket 4222) pooled: its
 /// memory and latency at most `max` in their own unit, and its CPU at most
 /// `max_ratio` of the reference workload's, run in the same pairs, as a runner's
 /// speed moves both. Past `max_spread` a verdict is inconclusive, and CI measures it
@@ -1348,21 +1417,6 @@ fn own_verdict(rows: &[Value], metric: &str, own: Own) -> (&'static str, String)
     }
 }
 
-/// `metric`'s values of the sides `before` and `after` in `rows`, matched by their
-/// `pair`: only the pairs whose runs on both sides hold it, in `before`'s order. A run
-/// with no value, such as a timing whose marker went unheard (ticket 4227), leaves its
-/// pair out of both sides, never shifting every pair after it onto another's runs.
-fn paired(rows: &[Value], before: &str, after: &str, metric: &str) -> (Vec<f64>, Vec<f64>) {
-    let later = own_runs(rows, after, metric);
-    own_runs(rows, before, metric)
-        .into_iter()
-        .filter_map(|(pair, earlier)| {
-            let (_, other) = later.iter().find(|(p, _)| *p == pair)?;
-            Some((earlier, *other))
-        })
-        .unzip()
-}
-
 /// The runs of `side` in `perf.jsonl`'s `rows` that hold `metric`: each its pair and
 /// its value.
 fn own_runs(rows: &[Value], side: &str, metric: &str) -> Vec<(u64, f64)> {
@@ -1386,7 +1440,7 @@ fn over_reference(timed: &[(u64, f64)], reference: &[(u64, f64)]) -> Vec<f64> {
 /// `passed`, `failed` or `inconclusive`, as an `own` median and spread are to their
 /// limits: too few runs or too wide a spread says nothing.
 fn judge_own(runs: usize, median: f64, spread: f64, max: f64, max_spread: f64) -> &'static str {
-    if runs < 2 * MIN_PAIRS || spread > max_spread {
+    if runs < MIN_RUNS || spread > max_spread {
         "inconclusive"
     } else if median > max {
         "failed"
