@@ -247,8 +247,6 @@ Searched in the game's repository for `created_with`, `engine_root`,
 `shuyi_cli::catalog` and `contract::new`: only its pin notes and its copy of
 the `shuyi-new-game` skill name the first. It has no `created_with`.
 
-It would split cleanly between the module catalog (`catalog.rs`,
-`package_files.rs`, the registry test) and `new`'s engine. It wasn't, as the
-registry test runs both.
+Size: 1,630 counted lines, over by the review's fixes to code already finished and tested; the one clean split, the module catalog from `new`'s engine, would cut the registry test that runs both
 
 Follow-ups: none
