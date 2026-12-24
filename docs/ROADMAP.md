@@ -1464,7 +1464,7 @@ already. In each table the tickets the audit valued most come first.
 | Ticket | What |
 | ------ | ---- |
 | 4260 | A docs-only push to `main`, the index bot's commit first of all, takes the code jobs' results of the run before it |
-| 4261 | The sound gate's Linux and browser recordings start with the others, and a small job judges all four |
+| 4261 (done) | The sound gate's Linux and browser recordings start with the others, and a small job judges all four |
 | 4262 | A worktree inside the main checkout builds with the same linker flags as the main checkout, so the seed's units match |
 | 4263 | Property tests draw the same cases on every pull request, and a weekly job searches new ones |
 | 4264 | A push that only merges `main` into a pull request, with no conflict, reuses its last green CI run instead of starting every job again |

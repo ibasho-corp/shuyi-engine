@@ -150,10 +150,10 @@ and fails its copy without the plugin, as `web-render` does; if not,
 nothing to do (3229's `lose` mode takes the `--browser` this ticket
 adds, and runs in `web-browsers` beside the other modes).
 
-**Either order with 4261:** if 4261 is done, the Firefox recording goes in
-`sound-parity-browser` and its folder in that job's artifact, and
-`retry.py` is gone; if not, the step goes in `sound-parity` as step 9
-says.
+**From 4261 (done):** the Firefox recording goes in
+`sound-parity-browser` and its folder in that job's artifact. With two
+folders the artifact's root is `target/sound-parity`, so the judge's
+download goes there too (xtask's test of the paths holds it).
 
 **Estimated size:** about 1,500 lines (code 800, tests 300, docs 400).
 
@@ -243,9 +243,9 @@ Firefox) into a new ticket that names this one.
 9. **The workflow.** In `sound-parity.yml`, install `chromium firefox`,
    and add a step after "Record the web backend on its real loader"
    that records the same web page (`target/sound-parity-page`) in
-   Firefox. `retry.py`'s `HERE` needs no Firefox: its timings are not
-   judged. The port-ready step checks `browser-firefox` too. (4261's
-   clause in the Scope says where this goes if it landed first.)
+   Firefox, in `sound-parity-browser`. *Measure noisy timings again* needs
+   no Firefox: its timings are not judged. The port-ready step checks
+   `browser-firefox` too.
 10. **The sound's tests.** In `crates/xtask/src/sound_parity/tests.rs`,
     an `Untimed` platform's matrix: its capture and parity cells are
     mandatory and judged, a missing recording fails it, and its timing
