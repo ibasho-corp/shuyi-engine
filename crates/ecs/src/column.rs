@@ -184,7 +184,7 @@ impl<T: Serialize + DeserializeOwned + Clone + 'static> AnyColumn for Column<T> 
     }
 
     fn load(&mut self, (entity, added, changed): Place, text: &str) -> Result<(), String> {
-        let value = shuyi_assets::parse_ron::<T>("", text).map_err(|e| e.message)?;
+        let value = shuyi_assets::ron::parse_ron_value::<T>("", text).map_err(|e| e.message)?;
         let ticks = Ticks {
             added,
             changed: Cell::new(changed),

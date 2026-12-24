@@ -225,8 +225,22 @@ fn a_key_is_found_by_the_value_it_reads_as() {
 }
 
 #[test]
-fn a_key_written_twice_goes_every_time() {
+fn a_source_with_a_key_written_twice_doesnt_parse() {
     let source = "(\n  name: \"T\",\n  legend: { '.': \"plain\" },\n  features: { (0,0): Sign(\"A\"), (0, 0): Sign(\"A\") },\n)\n---\n..\n";
+    let once = source.replace(", (0, 0): Sign(\"A\")", "");
+    let Err(WriteError::Parse(errors)) = text_format().write_back(source, &signs(&once, &[]))
+    else {
+        panic!("a repeated key is a parse error");
+    };
+    assert_eq!(errors.len(), 1);
+    assert_eq!((errors[0].line, errors[0].column), (Some(4), Some(33)));
+    assert_eq!(errors[0].code, Some(crate::error::codes::DUPLICATE));
+}
+
+#[test]
+fn a_key_spelled_two_ways_goes_every_time() {
+    // Keys are compared as written, so the parser reads this one.
+    let source = "(\n  name: \"T\",\n  legend: { '.': \"plain\" },\n  features: { (0,0): Sign(\"A\"), (+0, 0): Sign(\"A\") },\n)\n---\n..\n";
     let out = text_format()
         .write_back(source, &signs(source, &[]))
         .unwrap();

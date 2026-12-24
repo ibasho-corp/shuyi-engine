@@ -6,10 +6,10 @@ milestone: MVP
 tier: 1
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-23
 ---
 
 # 3857 — A key written twice in a RON map is an error
@@ -115,22 +115,22 @@ If the PR passes about 1,000 lines, split `parts.rs` and `write_back` off.
 
 ## Acceptance criteria
 
-- [ ] **Guard:** a table test writes one key twice in every map of every
+- [x] **Guard:** a table test writes one key twice in every map of every
       RON kind of `fuzz::registry()` and expects `SH2009` at the second
       key's line. It fails for a registered RON kind the table lacks.
-- [ ] `{"a": "X", "a": "Y"}` on one line of `names.ron` is refused.
-- [ ] A names file with a repeat and an empty name reports both.
-- [ ] A map inside a struct inside a list is checked; two equal keys in
+- [x] `{"a": "X", "a": "Y"}` on one line of `names.ron` is refused.
+- [x] A names file with a repeat and an empty name reports both.
+- [x] A map inside a struct inside a list is checked; two equal keys in
       two different maps are fine.
-- [ ] `shuyi check` on a short-path game whose `palette.ron` has a colour
+- [x] `shuyi check` on a short-path game whose `palette.ron` has a colour
       twice fails, with its file and line.
-- [ ] A dump of a world loads with no call of `repeated_keys`.
-- [ ] The completion notes have the measured cost, what the sweep found,
+- [x] A dump of a world loads with no call of `repeated_keys`.
+- [x] The completion notes have the measured cost, what the sweep found,
       and the `Breaking:` and `Guard:` lines.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -141,7 +141,77 @@ If the PR passes about 1,000 lines, split `parts.rs` and `write_back` off.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line.)*
+A key written twice in one map of a RON file, at any depth, is now an
+error at its second place, `SH2009`: `the key "wall" is written twice,
+here and on line 4: keep one`.
+
+- `ron_text::repeated_keys(text)` walks the tree and gives each repeat
+  (`RepeatedKey`: its key, its first place and its second).
+- `parse_ron`, `parse_ron_implicit_some` and `parse_ron_seed` refuse the
+  first repeat. `ron::parse_ron_value` reads without the check, and
+  `shuyi-ecs` and the map writer's single keys use it.
+- `names.rs`, `lang.rs` and `parts.rs` report each repeat among their
+  other problems; the line scan of `names.rs` is gone.
+- `MapText::write_back` of a source with a key twice is a
+  `WriteError::Parse`.
+
+**The cost, measured** (Nick's machine, the best of 500 reads in release
+and of 50 in dev, over `parse_ron_value`):
+
+| Text | Build | Plain read | A second walk | The check as shipped |
+| --- | --- | --- | --- | --- |
+| hello-grid's `atlas.ron`, 11.8 kB | release | 83 µs | +196 % | +9 % |
+| 5,000 glyphs, 104 kB | release | 679 µs | +241 % | +8 % |
+| hello-grid's `atlas.ron` | dev | 1.23 ms | +97 % | +20 % |
+| 5,000 glyphs | dev | 10.2 ms | +104 % | +21 % |
+
+The walk is far past the 30 % line, so the ticket's other way ships:
+`ron/watch.rs` wraps `ron`'s deserializer, hashes each map's keys as they
+are read, and only two equal hashes make `repeated_keys` walk the text for
+the place. A property test holds the two to the same answer.
+
+**The sweep:** `repeated_keys` over every `.ron`, `.map` and `.meta` file
+found no repeat: 310 files of this repository (three are fixtures that
+aren't RON) and 177 of the game at `5eed2e8` (2026-12-23). The game's
+private art repository (`assets-private.rev`) wasn't read. One test
+source of our own, in `keymap/tests.rs`, wrote an action twice, and was
+fixed.
+
+**Deviations:**
+
+- `parse_ron_seed`, a section of an import settings file (`.meta`) and
+  the golden tables check their maps too: they are the same class, and
+  read RON apart from the two functions the ticket names.
+- The three readers use a crate-private read that gives the value and its
+  repeats, not `parse_ron_value` and a second walk.
+- The branch of `write_back` that takes out every entry of a key stays. It
+  is still reached by one key in two spellings (`(0,0)` beside `(+0, 0)`),
+  which the check doesn't see; its test now pins that.
+- `NoFeature` has no value to write, so the class test's map file has no
+  `features`; `a_source_with_a_key_written_twice_doesnt_parse` holds them.
+- The tools read `shuyi.ron`, `answers.ron` and a template's
+  `template.ron` with `ron` itself, not through these functions: 3883.
+
+Size: 1,505 counted lines, the check and its readers can't land apart: the deserializer the measure asked for and its tests are 600 of them, and `parts.rs` with `write_back`, the split the ticket names, is about 60 lines, finished and tested
+
+Guard: `a_key_written_twice_in_any_map_of_any_ron_kind_is_an_error_at_its_second_line` writes a key twice in every map of every RON kind of `fuzz::registry()`, and fails for a registered RON format it doesn't list
+
+Breaking: shuyi-assets: ron::parse_ron, ron::parse_ron_implicit_some, ron::parse_ron_seed: a RON file, map header or import settings section with a key written twice in one map no longer loads (SH2009); keep one of the two entries, or read a text a program wrote with ron::parse_ron_value
+
+```migration
+since: 0.1.0
+what: A key written twice in one map of a RON file is an error, where the last one used to win.
+old: a map that repeats a key loads, with its last value
+new: a map that repeats a key fails with SH2009 at the second
+before: |
+  { "wall": "#111111", "wall": "#222222" }
+after: |
+  { "wall": "#222222" }
+```
+
+Behaviour: shuyi-assets: a names table's `is listed more than once` has code `SH2009` and the repeat's line and column, not the first one's line; it is also found for two entries on one line, and comes before the file's other problems.
+Behaviour: shuyi-assets: the English text's `the key is used twice` has the repeat's line and column.
+Game: nothing to adopt, the sweep found no file of the game that repeats a key; its `trpg-content` tests (855) pass on this working copy, over the pin.
+Skills: none, `SH2009` keeps its meaning and its page gains a case; no skill lists the code.
+Follow-ups: 3883
+Coordinated: told 3390, 4247, 4261, 4322 and 4514 before the first edit; 3390 changes another section of `docs/formats.md` and leaves `import_settings.rs` to this ticket

@@ -1101,3 +1101,78 @@ fn an_edits_value_nested_past_rons_limit_is_refused_and_does_not_abort() {
         "{error:?}"
     );
 }
+
+/// Each repeat of `text`: its key and its two places.
+fn repeated(text: &str) -> Vec<(String, usize, usize)> {
+    repeated_keys(text)
+        .into_iter()
+        .map(|r| (r.key().to_owned(), r.first(), r.second()))
+        .collect()
+}
+
+#[test]
+fn a_repeated_key_is_found_whatever_its_kind() {
+    for (first, second, key) in [
+        ("\"a b\"", "\"a b\"", "\"a b\""),
+        ("'{'", "'{'", "'{'"),
+        ("12", "12", "12"),
+        ("(1,8)", "( 1, /* x */ 8 )", "(1,8)"),
+        ("Wall", "Wall", "Wall"),
+        ("Tile(1, 'a')", "Tile(1,'a')", "Tile(1,'a')"),
+        ("r#wall", "wall", "wall"),
+    ] {
+        let text = format!("{{{first}: 1, // {second}: 0\n other: 2, {second} : 3}}");
+        ron_reads(&text);
+        let at = text.rfind(second).unwrap();
+        assert_eq!(repeated(&text), [(key.to_owned(), 1, at)], "{text}");
+    }
+}
+
+#[test]
+fn a_repeated_key_is_found_at_any_depth_and_only_in_its_own_map() {
+    let text = "(a: [(b: {1: {2: 0, 2: 0}, 3: {2: 0}, 1: {}})], c: {1: 0})";
+    ron_reads(text);
+    assert_eq!(
+        repeated(text),
+        [("2".to_owned(), 14, 20), ("1".to_owned(), 10, 38)]
+    );
+    // In a map that is a key.
+    let key = "{ {1: 0, 1: 0}: 0 }";
+    assert_eq!(repeated(key), [("1".to_owned(), 3, 9)]);
+    // Three times is two repeats of the first.
+    let thrice = "{1: 0, 1: 0, 1: 0}";
+    assert_eq!(
+        repeated(thrice),
+        [("1".to_owned(), 1, 7), ("1".to_owned(), 1, 13)]
+    );
+}
+
+#[test]
+fn no_repeat_in_an_empty_map_two_spellings_or_a_text_that_isnt_ron() {
+    for text in [
+        "{}",
+        "{\"a\": 1, r\"a\": 2}",
+        "{1: 1, 0x1: 2}",
+        "{1: 1, 1: 2",
+        "(a: 1, a: 2)",
+        "[1, 1]",
+    ] {
+        assert_eq!(repeated(text), [], "{text}");
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_map_printed_has_no_repeated_key(
+        map in proptest::collection::btree_map(
+            any::<String>(),
+            proptest::collection::btree_map((any::<i8>(), any::<char>()), any::<u8>(), 0..6),
+            0..6,
+        ),
+    ) {
+        let text = ::ron::to_string(&map).unwrap();
+        prop_assert_eq!(repeated_keys(&text), []);
+        let pretty = crate::ron::to_string_pretty(&map, crate::ron::pretty_config()).unwrap();
+        prop_assert_eq!(repeated_keys(&pretty), []);
+    }
+}

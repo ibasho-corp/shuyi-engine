@@ -90,6 +90,18 @@ The code is `shuyi_assets::format` (`crates/assets/src/format.rs`).
   through its `DecodeCx` (a sidecar's picture, a manifest's sounds, a
   pack's English). A check against another kind of asset runs after,
   on the assets loaded (below).
+- **A map holds a key once.** In a RON file, a key written twice in one
+  map `{ }`, at any depth, is an error at its second place (`SH2009`,
+  ticket 3857): serde alone keeps the last and drops the others without a
+  word. `ron::parse_ron`, `parse_ron_implicit_some` and `parse_ron_seed`
+  check it, so every engine kind, a game's `Ron<T>`, a map's header and an
+  import settings section do. Keys are compared as they are written, the
+  white space and comments in them left out: `(1,8)` repeats `(1, 8)`,
+  but `"a"` beside `r"a"`, or `1` beside `0x1`, is not seen. The read
+  hashes each map's keys as it goes (about a tenth of its time) and walks
+  the text for the place only when two are equal. `parse_ron_value` leaves
+  the check out, for a value a program wrote (a component of a world's
+  dump). A JSON table keeps the last of two equal keys, as JSON readers do.
 - **`meta` is reserved.** No format may claim the extension `meta`:
   `register` and `replace` refuse it (`RegisterError::Reserved`). It is
   the extension of import settings files (below), so no walker over a
@@ -1690,6 +1702,12 @@ it out (as `remove` below takes an item). A key matches when its text
 equals `key` with the white space outside strings and characters taken
 out of both: `(1, 8)` matches `(1,8)`. A path with no map, or a map with
 no such entry, is an `EditError`.
+
+`repeated_keys(text)` lists each key written again in its map, at any
+depth, with the byte offsets of its first place and of the repeat: what
+the check of *A map holds a key once* ([*The rules*](#the-rules)) reports.
+`set_entry`, `remove_entry` and `shuyi patch` take the first of two equal
+keys, so removing it is one way to keep one.
 
 ### Edits by JSON Pointer, and their undo
 

@@ -311,12 +311,13 @@ fn a_chord_may_be_on_one_action_of_each_key_group() {
     let log = k.bindings(LEFT_HANDED, KeyGroup::DialogueLog);
     assert_eq!(log.unwrap_or_default().get(&f), Some(&Action::DialogueLog));
     // In one group they still clash.
-    let errs = errors(&source_with(
+    let clash = source_with(
         "Info",
         "            \"Info\": [\"Up\"],
         \"CursorUp\": [\"Up\"],
 ",
-    ));
+    );
+    let errs = errors(&clash.replacen("            \"CursorUp\": [],\n", "", 1));
     assert!(
         errs.iter().any(|e| e.contains("is bound to both")),
         "{errs:?}"

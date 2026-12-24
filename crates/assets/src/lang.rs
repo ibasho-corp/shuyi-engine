@@ -64,7 +64,7 @@ use crate::format::AssetKind;
 use crate::import_settings::is_settings_file;
 use crate::message::plural::Category;
 use crate::names::Names;
-use crate::ron::{parse_ron, parse_ron_implicit_some};
+use crate::ron::{TextPlace, parse_ron, parse_ron_repeats_implicit_some};
 use places::UiValue;
 
 pub use formats::LangPackRon;
@@ -554,8 +554,9 @@ pub fn english_and_places_from_source(
     file: &str,
     source: &str,
 ) -> Result<(BTreeMap<String, String>, Places), Vec<ContentError>> {
-    let Pairs(pairs) =
-        parse_ron_implicit_some::<Pairs<UiValue>>(file, source).map_err(|e| vec![e])?;
+    // `repeats`: where each key written again is, which `Pairs` doesn't say.
+    let (Pairs(pairs), mut repeats) =
+        parse_ron_repeats_implicit_some::<Pairs<UiValue>>(file, source).map_err(|e| vec![e])?;
     let mut errors = Vec::new();
     let mut english = BTreeMap::new();
     let mut places = BTreeMap::new();
@@ -565,7 +566,14 @@ pub fn english_and_places_from_source(
             errors.push(at("a key must be lowercase letters, digits, `_` and `.`"));
         }
         if english.contains_key(&key) {
-            errors.push(at("the key is used twice").with_code(codes::DUPLICATE));
+            let mut twice = at("the key is used twice").with_code(codes::DUPLICATE);
+            let quoted = format!("\"{key}\"");
+            // Not there when the two are spelled apart (`"a"`, `r"a"`).
+            if let Some(i) = repeats.iter().position(|r| r.key() == quoted) {
+                let place = TextPlace::of(source, repeats.remove(i).second());
+                twice = twice.at(place.line, Some(place.column));
+            }
+            errors.push(twice);
         }
         if place.max_cells == Some(0) {
             errors.push(at("max_cells must be at least 1"));
@@ -1183,7 +1191,7 @@ mod tests {
                 format!("en/ui.ron: \"A.b\": {must}"),
                 format!("en/ui.ron: \"\": {must}"),
                 format!("en/ui.ron: \"a b\": {must}"),
-                "en/ui.ron: \"ok_1.x\": the key is used twice".to_owned(),
+                "en/ui.ron:1:53: \"ok_1.x\": the key is used twice".to_owned(),
             ]
         );
         let codes: Vec<_> = english_from_source("en/ui.ron", source)
