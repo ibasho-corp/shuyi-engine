@@ -74,8 +74,9 @@ Done as 2005 planned it, with these deviations:
 - The guard finds a phrase broken over two lines, since two of the pages
   broke theirs so. A game's own "first release" is allowed by its file and
   its words, not by a whole file.
-- The new step of `release.yml` ran nowhere yet: a rehearsal or a tag is its
-  first run. Its command ran here.
+- The new step of `release.yml` ran green in a rehearsal on this branch, at
+  `2833311fa` ([run 51639155133](https://github.com/ibasho-corp/shuyi-engine/actions/runs/51639155133)).
+  Its error on a tag has not run.
 
 Follow-ups: none
 
