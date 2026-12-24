@@ -2,8 +2,8 @@
 id: "4592"
 title: "Investigate the debug heap counter's cost when threads allocate at once, and choose a way that keeps a game's tests fast"
 type: feature
-milestone: After MVP
-tier: 2
+milestone: MVP
+tier: 1
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: in-progress
