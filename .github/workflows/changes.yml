@@ -39,7 +39,19 @@ name: Changes
 # `sound` is narrower (ticket 2573, the `sound-parity` job): a pull request
 # or a push (ticket 2039) that changes the sound backend, the shared player,
 # the audio formats, the web loader, what builds them, or the gates
-# themselves. 'true' on other events, and on a push whose earlier commit can't
+# themselves, sound-parity.yml included. Only a change that can affect sound
+# starts it, and every such change does (`D-2026-12-22.2`), so when in doubt
+# a file counts. The files most pull requests share are read, not counted by
+# their path (ticket 3908):
+#   - this file, `ci.yml`, `scripts/ci-changes.sh`, `scripts/setup-linux.sh`,
+#     the root `Cargo.toml`, those of `crates/{app,assets,platform,ui}`, and
+#     `crates/app/src/{lib,backend}.rs` count when a changed line that is no
+#     comment names sound or a sound library, when a build profile changes,
+#     or when ci.yml's `sound-parity` job does (`ci_lines_change_sound` in
+#     ci-changes.sh says each file's rule);
+#   - `Cargo.lock` counts when a package the sound's crates or the window's
+#     depend on changes (`tools/sound-parity/lock_closure.py`).
+# 'true' on other events, and on a push whose earlier commit can't
 # be fetched (a new branch, a forced push). A push cancelled by the next one
 # isn't compared again: its pull request already ran the job.
 #
@@ -73,7 +85,11 @@ name: Changes
 # (`crates/sound-out/**`), the platform (`crates/platform/**`), the
 # network's sockets (`crates/server/**`, `crates/net/**`), the exporters
 # (`crates/cli/src/export*`), what builds them (the root `Cargo.toml`,
-# `Cargo.lock`, `.cargo/**`, `rust-toolchain.toml`) or `ci.yml`. Always
+# `Cargo.lock`, `.cargo/**`, `rust-toolchain.toml`), `ci.yml`, or a script
+# the leg runs before its tests: `scripts/install-rust.sh`,
+# `scripts/install-tool.sh` and `scripts/sha256.sh`, which the second reads
+# (ticket 4243: a break in one fails that leg alone, so a pull request that
+# skipped it showed the break on `main`). Always
 # 'true' on other events. A pull request starts at most one macOS runner
 # (`tools/ci-jobs.ron`'s `macos_per_pr`, held by `cargo xtask
 # check-workflows`; ci.yml's `test` job says when its leg yields), and a

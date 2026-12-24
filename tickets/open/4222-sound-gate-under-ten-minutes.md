@@ -85,7 +85,7 @@ one no cell failed in more than 2 runs. The gate fails often because it has
 many cells. With 40 device cells that each fail 1 run in 1,000, it fails
 1 − 0.999^40 = 4% of runs.
 
-**After 3908:** start from its narrowed `sound` filter. Nick keeps every check on a pull request because only a change to sound runs the gate (below). This ticket gives the Linux leg no `needs`.
+**From 3908 (done):** start from its narrowed `sound` filter (`scripts/ci-changes.sh`; `changes.yml`'s header has the rules). Nick keeps every check on a pull request because only a change to sound runs the gate (below). This ticket gives the Linux leg no `needs`.
 
 **Either order with 4702:** if 4702 is done, the `perf:<metric>` cells of one build against itself, the `slowdown:` cells of file reads and decodes, the scenario `loop`, `Boundary` and `smear` are gone, and this ticket's map starts from the cells 4702 left (its ADR says what holds each fault now); if not, the map gives those cells no new check and says why: `a` and `b` are the same probe, so a uniform slowdown leaves their ratio at 1.
 
@@ -248,7 +248,7 @@ nothing is accepted. The target (under 10 minutes, 2026-12-17) stands.
 **Out (do not do):**
 - Removing quad-snd, its half of the gate, or the give-up chain: 3079.
 - Running the gate's own tests once (4271 does it).
-- The `sound` filter of `changes.yml`: 3908 narrows it.
+- The `sound` filter of `changes.yml`: 3908 (done) narrowed it.
 - The Intel runner of `sound-macos`: 3359 (done) removed it (decision of
   2026-11-29, `D-2026-11-29.7`).
 - The macOS recorder losing frames when the runner's machine stops.

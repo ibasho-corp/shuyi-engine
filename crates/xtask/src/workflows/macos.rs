@@ -677,8 +677,9 @@ jobs:
             ["test (macos-latest, 1/1)"]
         );
         // The sound gates' macOS job, in place of the test leg.
-        let sound = runners("crates/app/src/lib.rs");
+        let sound = runners("crates/sound-out/src/lib.rs");
         assert_eq!(sound.len(), 1, "{sound:?}");
+        assert_ne!(sound, ["test (macos-latest, 1/1)"]);
         assert_eq!(check(root), Vec::<String>::new());
         assert_eq!(
             most_runners(&ci, &load).unwrap().runners.len(),

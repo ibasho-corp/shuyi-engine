@@ -112,7 +112,7 @@ None.
 - Dropping `test` for these pull requests: the lint step and the four
   tests above would have to move first.
 - The `eval` job's own inputs (3553 does it), the `api` job's crates (4204
-  does it) and the sound filter (3908 does it).
+  does it) and the sound filter (3908 did it).
 - Changing what any job checks.
 
 **Estimated size:** about 350 lines (code 120, tests 180, docs 50).

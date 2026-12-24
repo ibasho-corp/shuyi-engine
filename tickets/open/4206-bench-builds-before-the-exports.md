@@ -52,9 +52,8 @@ row.
 one more chain the critical-path check reads; if not, the first ceiling
 holds the chain through `web-render`, and 3909 lowers it.
 
-**Either order with 3908:** if 3908 is done, the sound jobs' chain is in
-the critical-path ceiling as it then is; if not, the same with today's
-sound jobs.
+**From 3908 (done):** the sound jobs start only on a change that can affect
+sound. Their chain is in the critical-path ceiling as it is.
 
 **Either order with 3553:** if 3553 is done, `mutants.yml` has no weekly
 jobs; if not, the check ignores them, since they never run on a pull
