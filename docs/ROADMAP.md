@@ -631,7 +631,7 @@ tickets above and the amendments to open tickets its PR lists:
 
 | Ticket | What |
 | ------ | ---- |
-| 3908 | The sound matrix runs only when sound can change |
+| 3908 (done) | The sound matrix runs only when sound can change |
 | 4222 | After quad-snd, the sound gate checks the in-house sound alone, and finishes in under 10 minutes, its speed checks still on every pull request that changes sound |
 | 4258 | The sound gate records a scenario again when the test machine itself played its steps late, instead of calling the sound wrong |
 | 3909 | Coverage runs beside web-render again: the SonarCloud scan is a short job of its own |
