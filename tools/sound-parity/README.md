@@ -24,7 +24,6 @@ hence "parity" in the names, and `-in-house` in the platforms'.
 | `mac-record.m` | macOS's recorder: a device's input, through the documented Core Audio interfaces |
 | `loopback_test.py` | A known signal through the loopback, compared sample for sample, before macOS records anything |
 | `ring_test.js` | The web sound plugin under node: its ring's indices, nothing lost as the context starts, and the start's lead over a busy page |
-| `retry.py`, `retry_test.py` | Which inconclusive platforms CI's gate measures again, and its test |
 | `capture_test.py` | Which recordings `capture.py` makes again: one the loopback lost frames from, or a scenario the output's device ran late in |
 | `crates/app/examples/sound_probe.rs` | The probe: the shared player on the real backend |
 | `crates/xtask/src/sound_parity*` | The corpus's numbers, the comparator, the mixer's expected samples and the gate |
@@ -102,12 +101,14 @@ folder>`. The gate writes `target/sound-parity/matrix.json` and exits non-zero
 unless every mandatory cell passed. On a machine with one platform's capture
 it fails on the others': only CI, with all of them, can pass.
 
-The Windows half is CI's `sound-parity-windows` job, and the macOS half its
-`sound-parity-macos` (below), whose recordings go to this one to be judged. All three
+In CI each platform has a recorder, a job of its own: `sound-parity-linux`,
+`sound-parity-browser`, `sound-parity-windows` and `sound-parity-macos` (below). The four
+start together, and `sound-parity`, which waits for them, makes the corpus with its oracle
+and judges what they recorded (ticket 4261). All five
 live in `.github/workflows/sound-parity.yml`, which `ci.yml` calls, so GitHub names
-them `sound-parity / sound-parity`, `sound-parity / sound-parity-windows` and
-`sound-parity / sound-parity-macos`; `calibrate.yml` runs them N times on one commit
-(the `run-gates` skill). On a person's machine it refuses to record unless the default endpoint
+them `sound-parity / sound-parity`, `sound-parity / sound-parity-linux` and so on;
+`calibrate.yml` runs them N times on one commit
+(the `run-gates` skill). On a person's machine the Windows half refuses to record unless the default endpoint
 already runs at 44,100 Hz, and it would play the test signals out loud: nothing makes
 that needed. A recording the loopback lost frames from is never judged, so `capture.py` plays that scenario or timing
 again, up to three times (on macOS, below, longer), and fails the step if each loses
@@ -165,14 +166,14 @@ many times), the feeder's (which track stalled, and by how many frames), or, whe
 neither count rose, neither's: the loopback, or what the mix was given. A failed
 scenario's message names the tracks that stalled in that run.
 
-**Re-running a failed Windows or macOS cell.** The gate judges what
-`sound-parity-windows` and `sound-parity-macos` recorded, and GitHub's "Re-run failed
-jobs" re-runs `sound-parity` alone, with the passed recording job and its artifact
+**Re-running a failed cell.** The gate judges what the four recorders recorded, and
+GitHub's "Re-run failed jobs" re-runs `sound-parity` alone, with the passed recorders
+and their artifacts
 carried over: the same recording fails again on every attempt. To record anew, re-run
 the job that recorded it (its "Re-run job", or `gh run rerun --job <its id>`), which
 runs `sound-parity` after it. A failed cell's log in `sound-parity` says so, with the
-job's id. A Windows or macOS cell that `tools/flaky.ron` lists is re-run this way once
-by itself (ticket 2064).
+job's id. A cell that `tools/flaky.ron` lists is re-run this way once
+by itself (ticket 2064), unless cells of two platforms failed: one call re-runs one job.
 
 To see only the timings of a recording:
 
@@ -280,17 +281,16 @@ interquartile range, each run set against the other side's run of its own `pair`
 run with no value of the metric, a timing whose marker went unheard, leaves its pair
 out of both sides (ticket 4227). Over the budget's `max_spread` it is `inconclusive`,
 which fails like anything else not passed; over `max_ratio` it is `failed`.
-CI's job measures an `inconclusive` platform again, up to twice, keeping every
-attempt's samples: a noisy machine says nothing either way. One rule holds for
+Each recorder measures its own platform again while it is `inconclusive`, up to twice,
+before it uploads it, keeping every attempt's samples: a noisy machine says nothing either way. One rule holds for
 each file `--perf-only` writes again (`perf.jsonl`, `decoders.jsonl` and
 `mixer.jsonl`; `capture.py`'s `TIMINGS`, ticket 4229): its rows go to `<name>-partial.jsonl` line by line, and
 only once that is whole does the earlier file move aside as
 `<name>-attempt-N.jsonl`, N the first number free, and the new one take its name.
 So the gate judges the last attempt, the artifact holds every attempt before it,
 and a run stopped part way truncates nothing: its rows stay apart in the partial
-file, which the gate never reads. The Windows and macOS jobs do this for their platforms before they upload
-them, so the gate never measures those again: an `inconclusive` cell of theirs stands
-there, and their samples stay (`retry.py`). A `failed` cell is never measured again, and a slowdown shows in the median
+file, which the gate never reads. The gate measures nothing itself, so a cell still
+`inconclusive` there stands. A `failed` cell is never measured again, and a slowdown shows in the median
 however often it is. The injected slowdown doubles each phase, and `slowdown:<metric>`
 must read it above `max_ratio` and as at least 1.5: a measure that loses more of a
 doubling than that is too coarse to judge its limit (ticket 2068). The cell says too

@@ -18,7 +18,7 @@ use shuyi::assets::image::ImageTable;
 use shuyi::assets::keymap::KeymapDef;
 use shuyi::assets::palette::PaletteDef;
 use shuyi::core::prelude::TerrainId;
-use shuyi::platform::Progress;
+use shuyi::platform::{Arrivals, Progress};
 use shuyi::prelude::grid::{GridMap, Lighting};
 use shuyi::prelude::text::{FontAtlasDef, Lang, check_key_placeholders};
 use shuyi::prelude::{Bundle, ContentError, Game};
@@ -177,11 +177,10 @@ fn dialogue(bundle: &Bundle, formats: &Formats) -> Result<DialogueTable, Vec<Con
 
 /// The steps of the game's load (`Start::in_steps`): the first `open`s the
 /// files its data is read from (or says why it can't); until each of
-/// [`FIRST`] has arrived (`Bundle::arrived`), a step gives the card how
-/// many have and the next waits for the platform ([`Progress::Wait`]), a
-/// frame each; then a step reads each file ([`DataLoad::step`]). Each of
-/// [`FIRST`] arrived and each file read is a unit of the card's count
-/// ([`Progress::Of`]), and the last step `finish`es the game from the data,
+/// [`FIRST`] has arrived, the steps count and wait ([`Arrivals`]); then a
+/// step reads each file ([`DataLoad::step`]). Each of [`FIRST`] arrived and
+/// each file read is a unit of the card's count ([`Progress::Of`]), and the
+/// last step `finish`es the game from the data,
 /// the files and their formats. A step after that says the load ran past
 /// its end. Should the files stop arriving (the page's fetch broke), each
 /// counts as arrived, and the load reads the missing one and says so.
@@ -197,9 +196,7 @@ pub fn in_steps<B: Borrow<Bundle>>(
     let of = first + DataLoad::FILES;
     // One step a file, counted here, so the load ends whatever a step says.
     let mut unread = 0..DataLoad::FILES;
-    // Whether the last step gave the count of what has arrived, and the
-    // next one waits.
-    let mut counted = false;
+    let mut arrivals = Arrivals::of(FIRST);
     move || {
         if let Some(open) = open.take() {
             return match open() {
@@ -214,17 +211,11 @@ pub fn in_steps<B: Borrow<Bundle>>(
         let Some((bundle, formats)) = &files else {
             return past();
         };
-        let arrived = FIRST
-            .iter()
-            .filter(|first| bundle.borrow().arrived(first))
-            .count();
-        if arrived < FIRST.len() {
-            counted = !counted;
-            if !counted {
-                return Progress::Wait;
-            }
-            let done = u32::try_from(arrived).unwrap_or(first);
-            return Progress::Of { done, of };
+        match arrivals.poll(bundle.borrow()) {
+            // The files still to read are units of the same count.
+            Some(Progress::Of { done, .. }) => return Progress::Of { done, of },
+            Some(wait) => return wait,
+            None => {}
         }
         if unread.next().is_some() {
             let done = first + data.step(bundle.borrow(), formats);

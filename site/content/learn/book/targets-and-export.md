@@ -248,8 +248,10 @@ game's tools (`cargo shuyi bake`), checks that every asset in it reads the same 
 builds the program with the `packed` feature a new game has, which reads the pack in place of the files
 it would embed. In a `.app` the pack is in `Contents/Resources`. On the web the page fetches the pack
 and the game's `.wasm` together, starts the game once the pack's index has arrived, and streams the
-rest to it in the order the bake laid it, so name the folders your first frame reads with
-`Bake::first` and let your load wait for them ([the pack](@/learn/book/assets-and-formats.md#the-pack)). Any web
+rest to it in the order the bake laid it. A game made with `shuyi new` (a `BasicGame`) waits for its
+whole pack, the loading card counting its folders and files as they arrive, so a big pack means a longer
+card. A game with its own load names the folders its first frame reads with `Bake::first` and
+[waits for them](#size-and-speed) ([the pack](@/learn/book/assets-and-formats.md#the-pack)). Any web
 host serves it, even `python -m http.server`. On the default sound, it plays sound from an HTTPS page
 or one on `localhost` or a loopback address (`127.0.0.1`) only: the engine's sound in a browser needs
 what browsers give those pages alone, so a page opened over plain HTTP from another machine runs
@@ -461,7 +463,9 @@ same bar. `of` may grow as the load finds more to read. Hello, Grid counts its s
 A step that needs something the platform hasn't given yet, such as a file the web page is still
 fetching, gives `Progress::Wait`. The engine runs no more steps in that frame, shows the card, and calls
 the same step again in the next frame. Without it a step on the web, where every step runs in one frame,
-would wait forever. A run recorded while its load waited plays back in a test, where nothing waits: the
+would wait forever. For files you don't write that by hand: `Arrivals::of(&["en.ron", "title/"])`, polled
+at the start of a step, gives the count and the wait to return until they have all arrived, then `None`
+(Hello, Grid's load does this too). A run recorded while its load waited plays back in a test, where nothing waits: the
 record counts the frames the load waited in as one.
 
 ## On GitHub

@@ -1034,17 +1034,16 @@ jobs:
   # to expected signals, to itself and to its speed.
   # tools/sound-parity/README.md says what each cell means. No cell may be
   # skipped: missing, stale or silent evidence fails.
-  # sound-parity.yml holds its jobs: the Linux and web recordings with the
-  # judge of every cell, and the Windows (ticket 3031) and macOS (ticket 3360)
-  # recordings before it. calibrate.yml runs the same jobs N times (ticket 2064).
+  # sound-parity.yml holds its jobs: the Linux, web, Windows (ticket 3031) and
+  # macOS (ticket 3360) recordings, side by side, then the judge of every cell
+  # (ticket 4261). calibrate.yml runs the same jobs N times (ticket 2064).
   # The `ports` jobs (the Linux build's floor and macOS's builds) run on
   # pushes only: a pull request starts one macOS runner at most (ticket 4202).
   sound-parity:
     name: sound-parity
     needs: changes
     if: needs.changes.outputs.sound == 'true'
-    # `actions: read` finds the id of the job that recorded a failed Windows or
-    # macOS cell.
+    # `actions: read` finds the id of the job that recorded a failed cell.
     permissions:
       contents: read
       actions: read

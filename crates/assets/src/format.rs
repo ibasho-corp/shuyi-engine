@@ -84,6 +84,22 @@ pub const TEXT_MAX_BYTES: usize = 4 << 20;
 /// What a file asked for and missing is told.
 pub const NOT_FOUND: &str = "file not found in asset bundle";
 
+/// The error of the file at `path`, which a layer of `bundle` has and can't
+/// read now: a pack read file by file whose bytes haven't arrived, or
+/// failed.
+fn unread(bundle: &Bundle, path: &str) -> ContentError {
+    let message = format!("{NOT_FOUND}: a layer has it but can't read it now");
+    ContentError::new(bundle.display_path(path), message).with_code(codes::MISSING_FILE)
+}
+
+/// The bytes of the file at `path`, which `bundle` lists, or the
+/// missing-file error of one it can't read now. A reader that walks the
+/// bundle's files reads each through this, so a late file is never decoded
+/// as an empty one.
+pub(crate) fn read_now(bundle: &Bundle, path: &str) -> Result<Cow<'static, [u8]>, ContentError> {
+    bundle.bytes(path).ok_or_else(|| unread(bundle, path))
+}
+
 /// A file format: reads one [`AssetKind`] from a file's bytes.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is not a file format: it doesn't implement `Format`",
@@ -996,7 +1012,13 @@ impl Formats {
             }
             let shown = bundle.display_path(path);
             errors.extend(import_settings::orphan(bundle, path, &shown));
-            let bytes = bundle.bytes(path).unwrap_or_default();
+            let bytes = match read_now(bundle, path) {
+                Ok(bytes) => bytes,
+                Err(e) => {
+                    errors.push(e);
+                    continue;
+                }
+            };
             match import_settings::sections(&shown, &bytes, max) {
                 Ok(sections) => {
                     for section in &sections {
@@ -1210,10 +1232,7 @@ impl Formats {
         let path = self.find::<K>(bundle, id).map_err(|e| vec![e])?;
         let copies = bundle.versions(&path);
         if copies.is_empty() {
-            let message = format!("{NOT_FOUND}: a layer has it but can't read it now");
-            let error = ContentError::new(bundle.display_path(&path), message)
-                .with_code(codes::MISSING_FILE);
-            return Err(vec![error]);
+            return Err(vec![unread(bundle, &path)]);
         }
         let cx = DecodeCx::in_bundle(bundle).with_limits(self.limits);
         let mut assets = Vec::with_capacity(copies.len());
@@ -1234,7 +1253,7 @@ impl Formats {
 
     /// The file at `path` of `bundle`, decoded as kind `K`.
     fn read<K: AssetKind>(&self, bundle: &Bundle, path: &str) -> Result<K, Vec<ContentError>> {
-        let bytes = bundle.bytes(path).unwrap_or_default();
+        let bytes = read_now(bundle, path).map_err(|e| vec![e])?;
         let cx = DecodeCx::in_bundle(bundle).with_limits(self.limits);
         self.decode(&AssetPath::in_bundle(bundle, path), &bytes, &cx)
     }

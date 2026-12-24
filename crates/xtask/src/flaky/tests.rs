@@ -501,6 +501,36 @@ fn a_windows_cell_reruns_the_job_that_records_windows() {
     assert!(notes[0].contains("other jobs failed too"), "{notes:?}");
 }
 
+/// With the checked-in ledger's own `matrices`, one failed cell of each platform the
+/// sound gate judges re-runs the job that recorded it.
+#[test]
+fn a_sound_cell_reruns_its_own_platforms_recorder() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut sound = read_ledger(&root).unwrap();
+    let gate = "sound-parity / sound-parity";
+    let systems = ["linux", "browser", "windows", "macos"];
+    let recorders: Vec<Job> = (11..)
+        .zip(systems)
+        .map(|(id, system)| job(&format!("{gate}-{system}"), id, false))
+        .collect();
+    for (system, recorder) in systems.iter().zip(&recorders) {
+        let platform = format!("{system}-in-house");
+        sound.entries = ledger(&format!(
+            r#"(
+                cell: Matrix(platform: "{platform}", check: "perf:cpu_ms"),
+                ticket: "4261", seen: "2026-12-22", rate: (failed: 1, runs: 20), runs: ["CI run 7"],
+            )"#
+        ))
+        .entries;
+        let mut judge = job(gate, 1, true);
+        judge.matrix_cells = Some(vec![(platform, "perf:cpu_ms".to_owned())]);
+        let mut jobs = recorders.clone();
+        jobs.push(judge);
+        let (decision, notes) = rerun(&sound, &jobs, 1);
+        assert_eq!(decision, Rerun::Job(recorder.id), "{notes:?}");
+    }
+}
+
 #[test]
 fn a_listed_job_or_test_matches() {
     let ledger = ledger(&[LABEL, TEST].join(","));

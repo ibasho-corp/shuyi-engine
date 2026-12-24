@@ -6,10 +6,10 @@ milestone: MVP
 tier: 1
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-23
 touches: ["crates/platform/src/basic.rs", "crates/platform/src/app.rs", "crates/assets/src/format.rs", "crates/assets/src/image.rs", "examples/hello-grid/src/loading.rs", "examples/hello-grid/src/lib.rs"]
 ---
 
@@ -128,30 +128,30 @@ None.
 
 ## Acceptance criteria
 
-- [ ] **Guard:** a `shuyi-platform` test runs a `BasicGame` through `App`
+- [x] **Guard:** a `shuyi-platform` test runs a `BasicGame` through `App`
       over a baked pack behind a source that arrives in parts (as
       `Streaming` in Hello, Grid's `pack.rs`). With the index alone and
       with half the pack, the card shows with a count and the game isn't
       failed; when the last part arrives, the first screen shows.
-- [ ] The same test with a source that breaks half way ends in the
+- [x] The same test with a source that breaks half way ends in the
       missing file's error, and doesn't wait on.
-- [ ] A test fails if `BasicGame::start` or `preview_start` is a
+- [x] A test fails if `BasicGame::start` or `preview_start` is a
       `Loader::Once` again.
-- [ ] Over an embedded layer the load ends in the frame it ends in today,
+- [x] Over an embedded layer the load ends in the frame it ends in today,
       with no count on the card, and existing session records and goldens
       don't change.
-- [ ] A session recorded while the load waited plays back over embedded
+- [x] A session recorded while the load waited plays back over embedded
       files to the same hashes.
-- [ ] A picture, a text and a `.meta` file whose bytes are `None` give a
+- [x] A picture, a text and a `.meta` file whose bytes are `None` give a
       missing-file error that names the file, and no "not a PNG".
-- [ ] Step 1's page starts the game after the fix. The notes give the
+- [x] Step 1's page starts the game after the fix. The notes give the
       sizes, the link speed and the times before and after.
-- [ ] A `Behaviour:` line says that a short-path game now waits for its
+- [x] A `Behaviour:` line says that a short-path game now waits for its
       whole pack on the web.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -162,4 +162,51 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+A game on the short path waits for its whole streamed pack, its card
+counting the pack's folders and root files, and then loads.
+
+- **`shuyi_platform::Arrivals`** (`crates/platform/src/arrivals.rs`):
+  `Arrivals::of(&[paths])` or `Arrivals::whole(&Bundle)`, and
+  `poll(&Bundle)`, which gives the `Progress::Of` or `Progress::Wait` a
+  load's step returns, or `None` once everything has arrived. A path that
+  has arrived isn't asked for again.
+- **`BasicGame::start` and `preview_start`** load in steps over it, the load
+  one step. Where nothing arrives in time it is the second frame's one
+  step, with no count, as before.
+- **Hello, Grid** waits with it. `FIRST` and the tests are as they were.
+- **A file the bundle has and can't read now** gives `file not found in
+  asset bundle: a layer has it but can't read it now` (code
+  missing-file) from `Formats::load`, `load_under`, `load_each`,
+  `check_import_settings`, `ImageTable::load` and `load_with`.
+
+**The throttled page.** A game of `shuyi new` with ten 600 × 600 pictures
+of noise, `cargo shuyi export web --release`, in headless Edge on Nick's
+machine, from a local server that sends the pack at 25 Mbit/s and the
+rest at full speed. The `.wasm` is 4.2 MB (without `wasm-opt`), the pack
+11,413,781 bytes. Times are from the navigation:
+
+| | Before (`7d18f61fc`) | After |
+| --- | --- | --- |
+| `.wasm` arrived | 74 ms | 92 ms |
+| First picture of the game | 350 ms: the error page, for good ("not a valid PNG file" for each picture) | 281 ms: the card with its bar |
+| Pack arrived | 3,806 ms | 3,782 ms |
+| Title screen | never | 4,473 ms |
+
+**Deviations:**
+- `poll` answers with `Option<Progress<G>>`, not an enum of its own: a step
+  returns it as it is.
+- `Bake::bake` read a file the same way and would have baked an unreadable
+  one as empty: it is refused with the same error (rule 14, the same class).
+- The export ran with `wasm_opt: optional`, before and after.
+
+Guard: `it_waits_for_its_whole_pack_with_a_count_then_shows_its_first_screen` and `its_starts_load_in_steps` (`crates/platform/src/basic/tests/streamed.rs`) hold both starts; `a_file_that_cant_be_read_now_is_missing_by_name_never_decoded_as_empty` (`crates/assets/src/pack/first_tests.rs`) holds every reader that walks a bundle.
+Follow-ups: none
+Behaviour: shuyi-platform: on the web, a game on the short path (`BasicGame`) waits for its whole streamed pack before it loads, its card showing a bar, where it failed for good on a late file.
+Behaviour: shuyi-assets: a file a bundle has but can't read now (not arrived, or a failed read) is a missing-file error that names it, where it was decoded as an empty file ("not a valid PNG file"); a bake of such a bundle is refused.
+Game: nothing to adopt, the game doesn't use `BasicGame` and its own start already waits for its whole pack.
+Coordinated: told 3857, 4261, 4322 and 4514 before the first edit. 3857 and 4322 write other sections of `docs/formats.md`.
+
+No break: nothing public changed its shape. Searched the game's repository
+for `BasicGame` and `arrived`: its start waits with `when_files_arrived`.
+No direction, module or move is
+added, so no guide in `docs/guides/` changes.

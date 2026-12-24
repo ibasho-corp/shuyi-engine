@@ -92,8 +92,7 @@ None.
 - Checking the arguments of the calls to xtask: 3971.
 - What the rule asks of a job's own steps.
 
-**Either order with 4261:** if 4261 is done, the step to delete is in
-`sound-parity-linux`; if not, it is in `sound-parity`.
+**From 4261 (done):** the step to delete is in `sound-parity-linux`.
 
 **Estimated size:** about 330 lines (code 130, tests 170, docs 30).
 

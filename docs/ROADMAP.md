@@ -42,15 +42,13 @@ Nick's Chapter 1 playtest (game ticket 0804):
 ## Phase 2: the MVP, parity with the game
 
 <!-- Left before the release: written on main by the adr-index bot (cargo xtask roadmap) from tickets/; no PR edits it. -->
-*6 tickets are left before the first release (2005).*
+*4 tickets are left before the first release (2005).*
 
 | Ticket | What | Ready |
 | --- | --- | --- |
-| 3390 | A short-path game's web release waits for its streamed pack before it loads, instead of failing for good when the pack is late | ready |
 | 3857 | A key written twice in a RON map is an error at its second place in every data file, not a value silently lost | ready |
 | 4247 | Every published crate builds from its own package, and CI proves it | ready |
 | 4249 | A game on an engine from crates.io: new names the released version, and modules and add work without a checkout | ready |
-| 4322 | Every script run ends: what a closure does counts against the operation limit, and a script can't sleep | ready |
 | 4514 | `shuyi changes` works for a game on a released engine: the change feed learns a release's tag after the fact, and refuses a build older than its newest entry | ready |
 <!-- End of the list. -->
 
@@ -1466,7 +1464,7 @@ already. In each table the tickets the audit valued most come first.
 | Ticket | What |
 | ------ | ---- |
 | 4260 | A docs-only push to `main`, the index bot's commit first of all, takes the code jobs' results of the run before it |
-| 4261 | The sound gate's Linux and browser recordings start with the others, and a small job judges all four |
+| 4261 (done) | The sound gate's Linux and browser recordings start with the others, and a small job judges all four |
 | 4262 | A worktree inside the main checkout builds with the same linker flags as the main checkout, so the seed's units match |
 | 4263 | Property tests draw the same cases on every pull request, and a weekly job searches new ones |
 | 4264 | A push that only merges `main` into a pull request, with no conflict, reuses its last green CI run instead of starting every job again |
@@ -1532,7 +1530,7 @@ already. In each table the tickets the audit valued most come first.
 
 | Ticket | What |
 | ------ | ---- |
-| 4322 | Every script run ends: what a closure does counts against the operation limit, and a script can't sleep |
+| 4322 (done) | Every script run ends: what a closure does counts against the operation limit, and a script can't sleep |
 | 4323 | The level solver takes a bound on the moves left, so a puzzle's far win is found in fewer states and a lost position is dropped |
 | 4324 | A pilot that keeps an action held presses it once, so a playtest never plays input no player could give |
 | 4325 | The turn planner's beam holds each position once, not once for every order of the same commands |
@@ -1654,7 +1652,7 @@ already. In each table the tickets the audit valued most come first.
 
 | Ticket | What |
 | ------ | ---- |
-| 3390 | A short-path game's web release waits for its streamed pack before it loads, instead of failing for good when the pack is late |
+| 3390 (done) | A short-path game's web release waits for its streamed pack before it loads, instead of failing for good when the pack is late |
 | 3391 | After a panic on the web nothing calls into the dead program again: the crash report kept is the game's own, and the music stops |
 | 3392 | The Playdate loads a game's sounds a slice a callback, as it loads the game, and its run report counts them |
 | 3393 | The Playdate export reads sounds with shuyi-sound, so a short Ogg file ends where it says and an 8- or 24-bit WAV exports |
@@ -1671,6 +1669,7 @@ already. In each table the tickets the audit valued most come first.
 | 4805 | A changed icon, name or publisher always reaches the exported Windows program, and an unchanged icon is never called out of date |
 | 4806 | shuyi-cli's export has one way to list a build's crates, one zip reader and one walk for the features it refuses |
 | 4807 | The Playdate's system menu follows the language the player picks |
+| 4808 | An exported desktop game can start without a window: it loads its pack, plays some frames, writes a report and exits |
 
 **Online play:**
 

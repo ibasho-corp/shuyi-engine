@@ -44,7 +44,7 @@ the audit), in minutes:
 
 `sound-parity` then needed both other recorders before it began its own
 recordings: it started at minute 21.6 and ended at 53.9, and everything else
-was done by minute 28. 4261 (the blocker) removes that wait. Nick's word,
+was done by minute 28. 4261 (done) removed that wait. Nick's word,
 2026-12-17: the matrix "still often takes nearly 1h". When quad-snd goes, he
 wants the gate made into a sound gate that costs far less, aiming at
 **under 10 minutes**.
