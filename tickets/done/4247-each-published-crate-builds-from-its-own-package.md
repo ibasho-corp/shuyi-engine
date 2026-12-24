@@ -216,10 +216,10 @@ the choices, `docs/releasing.md` the use.
   modules from a temporary folder (`scripts/check-packaged-shuyi.sh`, a
   step of CI's `checks`). `modules` was asked on a game whose engine is the
   checkout: on one from crates.io it is 4249's.
-- **The time this adds to `checks`:** known once the pull request's first `checks` run
-  ends, and written here then. On Nick's machine, with six other builds
-  running, the step took 16 minutes from nothing and 2.5 with its folder
-  warm.
+- **The time this adds to `checks`:** 3 minutes
+  ([run 51497422407](https://github.com/ibasho-corp/shuyi-engine/actions/runs/51497422407)):
+  the step took 3 min 0 s, against 3 s on `main` before, and the job 7
+  minutes of its 45. Its log compiles all 18 crates.
 - **Not run:** `release.yml`. A rehearsal makes a draft release and public
   attestations, so it is 2005's, as step 4 says. The new parts of its
   `package` job are CI's own commands, but `publish`'s download of the
@@ -237,7 +237,8 @@ Deviations:
 - `publish` packages `shuyi-cli` from the checkout too, so it needs the
   copies: the `package` job hands them over as an artifact.
 - The license files are committed in each crate's folder, and
-  `check-publish` holds them equal to the root's.
+  `check-publish` holds them equal to the root's, so
+  `tools/license-text-allow.txt` allows them.
 - `templates/` stays at the root, with a copy like `skills/`.
 - The `snippets` table leaves out `site/snippets/Cargo.toml`, which no page
   shows: a folder with a `Cargo.toml` is left out of a package.
