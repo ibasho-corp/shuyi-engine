@@ -189,13 +189,13 @@ engine's first public release. Outside pull requests stay closed
 
 The sign-off also:
 - shows Nick the release's two guards (`docs/decisions.md`,
-  2026-11-28, *the first release's guards*): the agent's smoke test
-  (3459; `docs/releasing.md`, *Before a release*, step 3, and its log in
-  `evals/smoke/`) ran at the release commit, and the breaks it found are
-  fixed; the agent eval (2525; *Before a release*, step 4) ran there
-  too, each ready task three times, and the breaks it found are fixed;
-  and the game's green report at that commit (3551, game#1426), without
-  which the tag is refused;
+  2026-11-28, *the first release's guards*) as Nick changed the first for
+  0.1.0 on 2026-12-24: the smoke test is skipped, and a session has followed
+  the website's install steps on Windows instead (`D-2026-12-24.6`); the
+  agent eval isn't run again at the release commit, and its run on `main`
+  stands in (`D-2026-12-24.5`; Scope, the rehearsal); and the game's green
+  report at the release commit (3551, game#1426), without which the tag is
+  refused;
 - asks how often the engine releases: on a fixed rhythm (Bevy ships
   every three to four months) or when the game needs a release. His
   answer goes in `docs/decisions.md` (the `ask-nick` skill), and
@@ -247,8 +247,18 @@ The sign-off also:
     a fault of the harness isn't first met on release day. It has run
     twice so far, once failing. It uses Nick's Claude subscription and is
     started by hand (`D-2026-12-14.14`), so the session asks him first.
-    The three runs a task that the sign-off shows come after it, at the
-    release commit.
+    **Done:** [run
+    51707737266](https://github.com/ibasho-corp/shuyi-engine/actions/runs/51707737266)
+    at `851831563` passed all three tasks. It also stands in for the runs at
+    the release commit (`D-2026-12-24.5`). It still counts there because
+    what 4724's pull request adds after it is texts, a template's text, and
+    an xtask guard with its step in `release.yml`: none changes how the
+    engine runs.
+- **The install steps, on Windows, before the publish**
+  (`D-2026-12-24.6`): a session follows the website's quick start as
+  written. Until the publish, the install script finds no release and the
+  crates.io line gets the placeholder, so only the repository's line
+  installs a working `shuyi`.
 - **The tag and the publish,** once Nick says go. A run that stops part
   way follows [`docs/releasing.md`](../../docs/releasing.md).
   `shuyi-net` and `shuyi-server` publish with the rest, with a known hole
@@ -380,8 +390,8 @@ The sign-off also:
    `cargo xtask game-green`, not by a ruleset. Anything else goes to Nick
    with its click.
 4. Merge 4724's pull request, the last before the release commit.
-5. The smoke test and the eval at the release commit
-   (`docs/releasing.md`, *Before a release*).
+5. Follow the website's install steps on Windows. No smoke test and no
+   second eval for 0.1.0 (`D-2026-12-24.5`, `D-2026-12-24.6`).
 6. Ask Nick for the sign-off, then tag and publish.
 7. Read what came out: crates.io, docs.rs, the GitHub Release, the
    install scripts, the site.
@@ -447,8 +457,11 @@ The sign-off also:
   after the publish.
 - 2026-12-24, the introduction to 0.1.0 is merged (#1145). It names 2654's
   bug, and opens the Release's text.
-- Next: the eval (step 1) once Nick says yes, then 4724's merge on his go.
-  The game's pin moves to the release commit after it. After the publish,
+- 2026-12-24, the eval: green on `main` at `851831563` ([run
+  51707737266](https://github.com/ibasho-corp/shuyi-engine/actions/runs/51707737266)),
+  box-pushing, snake and tic-tac-toe once each, every check passed.
+- Next: 4724's merge on Nick's go, then the install steps on Windows (step
+  5). The game's pin moves to the release commit after the merge. After the publish,
   tick *Require trusted publishing* on each crate.
 
 ## Completion notes

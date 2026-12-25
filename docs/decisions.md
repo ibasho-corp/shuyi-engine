@@ -2449,7 +2449,7 @@ Nick chose:
   outside this repository, makes the tutorial's box pusher (2803) from
   the website's `llms.txt` and the MCP server alone. Snake waits for
   real time. The session writes down each name it guessed wrong, each
-  failed tool call, its minutes and its lines.
+  failed tool call, its minutes and its lines. **Narrowed by:** D-2026-12-24.6.
 - **Each miss becomes a ticket.** `D-2026-11-28.2` (releases) The release waits for the ones the
   session judges are breaks.
 - `D-2026-11-28.3` (releases, money) It runs in a normal session of Nick's usual use: no API key and no
@@ -4035,7 +4035,7 @@ and asked how often it should run, he answered:
   at the release commit before the MVP and before each minor or major
   release (`docs/releasing.md`, *Before a release*), each task three
   times. Its misses are filed as the smoke test's are, and the release
-  waits for the breaks.
+  waits for the breaks. **Narrowed by:** D-2026-12-24.5.
 
 ## 2026-12-15: CodeRabbit stays on its free plan, and reviews only the big changes
 
@@ -4594,3 +4594,34 @@ art":
   `D-2026-12-24.4` (releases, scope) Snake and Trails run in real time.
   Free movement off the grid, scrolling and cameras, and smooth, non-pixel
   2D come later, and the pages say so.
+
+## 2026-12-24: 0.1.0 goes out on the eval already run, without the smoke test
+
+Source: Nick, told which AI tests were left for release day: the release
+smoke test, then the agent eval with each of three games three times, over
+3 hours on Nick's Claude plan:
+
+> "feels like overkill lets just use the runs we just did?"
+
+On keeping the smoke test:
+
+> "what AI runs did we just do? I thought they were already fresh tries"
+
+Asked "Skip the newcomer test, and I check the install steps myself?" (the
+newcomer test is the release smoke test, and "I" is the session):
+
+> "Yes, skip it"
+
+Both rules are for 0.1.0 only. Later releases keep steps 3 and 4 of
+[`releasing.md`](releasing.md), *Before a release*, as written.
+
+**Rules:**
+
+- **The eval isn't run again at 0.1.0's release commit.** `D-2026-12-24.5`
+  (releases, benchmarks, money) [Run
+  51707737266](https://github.com/ibasho-corp/shuyi-engine/actions/runs/51707737266)
+  on `main` at `851831563` stands in for it: box-pushing, snake and
+  tic-tac-toe, one run each, all passed.
+- **0.1.0 skips the release smoke test.** `D-2026-12-24.6` (releases, tools)
+  Instead, a session follows the website's install steps on Windows before
+  the publish.
