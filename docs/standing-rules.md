@@ -359,11 +359,12 @@ The tools for developers and agents: `shuyi`, its MCP server, the editor.
 - [`D-2026-11-25.11`](decisions.md#2026-11-25-shuyi-news-prompts-show-only-what-can-be-answered): The save folder is a question of its own, right after the id
 - [`D-2026-11-25.12`](decisions.md#2026-11-25-shuyi-news-prompts-show-only-what-can-be-answered): A question with nothing to pick is not shown
 - [`D-2026-11-25.13`](decisions.md#2026-11-25-shuyi-news-prompts-show-only-what-can-be-answered): `shuyi new <dir> --questions` is the view that shows them all
-- [`D-2026-11-28.1`](decisions.md#2026-11-28-the-first-releases-guards): Before every release
+- [`D-2026-11-28.1`](decisions.md#2026-11-28-the-first-releases-guards): Before every release (narrowed by [`D-2026-12-24.6`](decisions.md#2026-12-24-010-goes-out-on-the-eval-already-run-without-the-smoke-test))
 - [`D-2026-11-28.33`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star): `shuyi feedback` (3497) writes a local file, and only a person runs it
 - [`D-2026-12-19.5`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): The starter code owes nothing.
 - [`D-2026-12-19.6`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): `shuyi new` asks whether a game shows the made-with card.
 - [`D-2026-12-20.3`](decisions.md#2026-12-20-shuyi-crew-and-shuyi-studio-are-a-sidecar-install-the-engine-recommends-never-one-it-hands-on): The engine recommends them where a developer starts.
+- [`D-2026-12-24.6`](decisions.md#2026-12-24-010-goes-out-on-the-eval-already-run-without-the-smoke-test): 0.1.0 skips the release smoke test.
 
 ## docs
 
@@ -423,8 +424,9 @@ Comparisons with other engines.
 - [`D-2026-12-14.11`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): Claude Code runs the eval, on Nick's subscription
 - [`D-2026-12-14.12`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): The numbers go on the website
 - [`D-2026-12-14.13`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): Codex follows, off the critical path
-- [`D-2026-12-14.14`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): By hand and before each release, never on a schedule
+- [`D-2026-12-14.14`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): By hand and before each release, never on a schedule (narrowed by [`D-2026-12-24.5`](decisions.md#2026-12-24-010-goes-out-on-the-eval-already-run-without-the-smoke-test))
 - [`D-2026-12-21.5`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): One blind round, once.
+- [`D-2026-12-24.5`](decisions.md#2026-12-24-010-goes-out-on-the-eval-already-run-without-the-smoke-test): The eval isn't run again at 0.1.0's release commit.
 
 ## names
 
@@ -536,7 +538,7 @@ What a release waits for, and how it publishes.
 - [`D-2026-11-24.3`](decisions.md#2026-11-24-the-last-five-engine-crate-names-are-held): This answers 3528's question 3 and is 3510's setup.
 - [`D-2026-11-25.14`](decisions.md#2026-11-25-the-publish-list-3510-joins-the-mvp): 3510 is an MVP ticket
 - [`D-2026-11-25.15`](decisions.md#2026-11-25-the-publish-list-3510-joins-the-mvp): This answers 3528's question 6 for 3510 only.
-- [`D-2026-11-28.1`](decisions.md#2026-11-28-the-first-releases-guards): Before every release
+- [`D-2026-11-28.1`](decisions.md#2026-11-28-the-first-releases-guards): Before every release (narrowed by [`D-2026-12-24.6`](decisions.md#2026-12-24-010-goes-out-on-the-eval-already-run-without-the-smoke-test))
 - [`D-2026-11-28.2`](decisions.md#2026-11-28-the-first-releases-guards): Each miss becomes a ticket.
 - [`D-2026-11-28.3`](decisions.md#2026-11-28-the-first-releases-guards): It runs in a normal session of Nick's usual use: no API key and no money beyond that.
 - [`D-2026-11-28.4`](decisions.md#2026-11-28-the-first-releases-guards): The tickets
@@ -558,7 +560,7 @@ What a release waits for, and how it publishes.
 - [`D-2026-12-01.8`](decisions.md#2026-12-01-what-10-is-for): The tickets
 - [`D-2026-12-14.3`](decisions.md#2026-12-14-the-default-sound-waits-for-the-game-sessions-pick-as-before-and-follow-ups-join-the-release-on-their-own): A follow-up joins the release on its own
 - [`D-2026-12-14.6`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): The release goes on in parallel
-- [`D-2026-12-14.14`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): By hand and before each release, never on a schedule
+- [`D-2026-12-14.14`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): By hand and before each release, never on a schedule (narrowed by [`D-2026-12-24.5`](decisions.md#2026-12-24-010-goes-out-on-the-eval-already-run-without-the-smoke-test))
 - [`D-2026-12-16.2`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): 0.1.0 ships soon, before Shuyi Crew and Shuyi Studio are ready.
 - [`D-2026-12-16.4`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): The release drops 15 process blockers and the cookbook.
 - [`D-2026-12-16.5`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): Follow-ups still join on their own, and sessions pick as before.
@@ -571,6 +573,8 @@ What a release waits for, and how it publishes.
 - [`D-2026-12-24.1`](decisions.md#2026-12-24-a-new-games-lock-file-and-the-releases-own-text-join-010): 4055 and 4704 join the first release: both are in 2005's `blocked_by`.
 - [`D-2026-12-24.2`](decisions.md#2026-12-24-the-heap-counters-fix-joins-010): 4592 joins the first release: it is in 2005's `blocked_by`.
 - [`D-2026-12-24.4`](decisions.md#2026-12-24-no-page-names-the-game-until-it-is-out-and-01-runs-in-real-time-too): 0.1 is for pixel-art games on a grid, turn-based or in real time.
+- [`D-2026-12-24.5`](decisions.md#2026-12-24-010-goes-out-on-the-eval-already-run-without-the-smoke-test): The eval isn't run again at 0.1.0's release commit.
+- [`D-2026-12-24.6`](decisions.md#2026-12-24-010-goes-out-on-the-eval-already-run-without-the-smoke-test): 0.1.0 skips the release smoke test.
 
 ## security
 
@@ -736,10 +740,11 @@ What costs money, and who pays.
 - [`D-2026-11-28.41`](decisions.md#2026-11-28-the-north-star-a-studio-for-games-in-one-pane): No token budget questions
 - [`D-2026-12-08.1`](decisions.md#2026-12-08-shuyi-engine-crew-and-studio-are-never-monetized-the-mod-leads-to-an-app-if-billing-allows): Nothing of Shuyi Engine, Shuyi Crew or Shuyi Studio is sold.
 - [`D-2026-12-14.11`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): Claude Code runs the eval, on Nick's subscription
-- [`D-2026-12-14.14`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): By hand and before each release, never on a schedule
+- [`D-2026-12-14.14`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): By hand and before each release, never on a schedule (narrowed by [`D-2026-12-24.5`](decisions.md#2026-12-24-010-goes-out-on-the-eval-already-run-without-the-smoke-test))
 - [`D-2026-12-15.1`](decisions.md#2026-12-15-coderabbit-stays-on-its-free-plan-and-reviews-only-the-big-changes): CodeRabbit stays, on its free plan.
 - [`D-2026-12-15.3`](decisions.md#2026-12-15-coderabbit-stays-on-its-free-plan-and-reviews-only-the-big-changes): No usage-based pricing.
 - [`D-2026-12-19.1`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): The engine is a non-commercial open-source project under the CRA.
 - [`D-2026-12-19.2`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): Visions of Shuyi does the CRA's minimal steps, with no lawyer.
 - [`D-2026-12-19.3`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): No lawyer for any of this.
 - [`D-2026-12-21.5`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): One blind round, once.
+- [`D-2026-12-24.5`](decisions.md#2026-12-24-010-goes-out-on-the-eval-already-run-without-the-smoke-test): The eval isn't run again at 0.1.0's release commit.
