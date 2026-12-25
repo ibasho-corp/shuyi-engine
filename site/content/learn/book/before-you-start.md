@@ -106,10 +106,9 @@ On Windows, paste this into PowerShell:
 {{ install_line(shell="powershell") }}
 
 It downloads `shuyi`, checks that the file is the one the engine released, and
-says what to run next. Before the engine's first release there is nothing to
-download yet: it says so, and the [quick
-start](@/learn/book/quick-start.md#build-the-tools-from-source) says how to build
-the tools from their source instead, which takes a few minutes.
+says what to run next. If it finds no `shuyi` for your system, it says so, and the
+[quick start](@/learn/book/quick-start.md#build-the-tools-from-source) says how to
+build the tools from their source instead, which takes a few minutes.
 
 **Rust.** Then `shuyi` installs Rust, and what else a game needs to build:
 

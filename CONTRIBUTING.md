@@ -1,8 +1,7 @@
 # Contributing
 
-Thanks for your interest. Shuyi Engine is **early and not yet
-released**, and its API still changes (see
-[`docs/ROADMAP.md`](docs/ROADMAP.md)).
+Thanks for your interest. Shuyi Engine is **early, at 0.1**, and its API
+still changes (see [`docs/ROADMAP.md`](docs/ROADMAP.md)).
 
 **For now:**
 

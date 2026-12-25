@@ -5,8 +5,8 @@ type: infra
 milestone: MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
-blocked_by: ["2002", "2919", "1129", "1133", "1134", "2801", "2804", "2010", "2011", "2012", "2013", "2509", "2513", "2808", "2812", "2041", "3085", "2577", "2250", "2251", "2823", "2824", "2825", "2826", "2827", "3069", "2814", "2820", "2828", "2817", "2822", "2777", "2576", "2544", "2391", "2388", "2389", "2082", "2083", "2084", "2085", "2086", "2087", "2088", "2089", "2412", "2906", "2347", "2348", "3218", "2405", "2409", "2133", "2136", "2239", "3041", "3044", "2262", "2090", "2095", "2096", "3503", "3537", "3539", "2098", "3406", "3407", "3504", "3510", "3511", "3512", "3442", "3518", "3520", "2020", "2847", "2842", "2872", "2843", "2893", "3459", "3551", "3467", "3471", "3562", "3582", "3591", "2099", "2161", "3529", "3556", "3901", "3902", "3903", "2139", "2170", "2231", "2359", "3282", "3567", "3568", "3723", "3284", "3813", "3289", "3292", "3905", "3906", "2172", "2173", "2176", "3761", "2877", "3933", "3952", "3955", "4212", "4247", "4248", "4249", "4250", "3747", "3079", "3390", "4322", "4514", "3857", "4055", "4704", "4592"]
+status: in-progress
+blocked_by: ["2002", "2919", "1129", "1133", "1134", "2801", "2804", "2010", "2011", "2012", "2013", "2509", "2513", "2808", "2812", "2041", "3085", "2577", "2250", "2251", "2823", "2824", "2825", "2826", "2827", "3069", "2814", "2820", "2828", "2817", "2822", "2777", "2576", "2544", "2391", "2388", "2389", "2082", "2083", "2084", "2085", "2086", "2087", "2088", "2089", "2412", "2906", "2347", "2348", "3218", "2405", "2409", "2133", "2136", "2239", "3041", "3044", "2262", "2090", "2095", "2096", "3503", "3537", "3539", "2098", "3406", "3407", "3504", "3510", "3511", "3512", "3442", "3518", "3520", "2020", "2847", "2842", "2872", "2843", "2893", "3459", "3551", "3467", "3471", "3562", "3582", "3591", "2099", "2161", "3529", "3556", "3901", "3902", "3903", "2139", "2170", "2231", "2359", "3282", "3567", "3568", "3723", "3284", "3813", "3289", "3292", "3905", "3906", "2172", "2173", "2176", "3761", "2877", "3933", "3952", "3955", "4212", "4247", "4248", "4249", "4250", "3747", "3079", "3390", "4322", "4514", "3857", "4055", "4704", "4592", "4724"]
 nick_input: sign-off
 completed:
 ---
@@ -176,6 +176,10 @@ it, with a guard.
 Nick's answer (`D-2026-12-23.1`). He kept 2654 out (`D-2026-12-23.2`), so
 `shuyi-net` ships with that bug named (`D-2026-12-23.3`).
 
+4724 joined on 2026-12-24 as another split (`D-2026-12-14.3`): the texts
+that freeze at the tag and their guard, in a pull request of their own,
+which can't close this ticket.
+
 ## Nick input
 
 **Sign-off:** before `cargo publish` runs, Nick says go. Publishing can't
@@ -185,13 +189,13 @@ engine's first public release. Outside pull requests stay closed
 
 The sign-off also:
 - shows Nick the release's two guards (`docs/decisions.md`,
-  2026-11-28, *the first release's guards*): the agent's smoke test
-  (3459; `docs/releasing.md`, *Before a release*, step 3, and its log in
-  `evals/smoke/`) ran at the release commit, and the breaks it found are
-  fixed; the agent eval (2525; *Before a release*, step 4) ran there
-  too, each ready task three times, and the breaks it found are fixed;
-  and the game's green report at that commit (3551, game#1426), without
-  which the tag is refused;
+  2026-11-28, *the first release's guards*) as Nick changed the first for
+  0.1.0 on 2026-12-24: the smoke test is skipped, and a session has followed
+  the website's install steps on Windows instead (`D-2026-12-24.6`); the
+  agent eval isn't run again at the release commit, and its run on `main`
+  stands in (`D-2026-12-24.5`; Scope, the rehearsal); and the game's green
+  report at the release commit (3551, game#1426), without which the tag is
+  refused;
 - asks how often the engine releases: on a fixed rhythm (Bevy ships
   every three to four months) or when the game needs a release. His
   answer goes in `docs/decisions.md` (the `ask-nick` skill), and
@@ -210,7 +214,8 @@ The sign-off also:
   Checked with `gh api` on 2026-12-21, none of the first three exists:
   - **The `release` environment,** with Nick as its required reviewer, so
     the publish job waits for their click, and only `v*` tags allowed to
-    use it.
+    use it. *Prevent self-review* stays off: Nick's account pushes the tag,
+    so with it on nobody could approve.
   - **A tag rule** that lets nobody move or delete a `v*` tag. The one
     ruleset today, `protect main`, covers a branch.
   - **Immutable releases,** so a published release's files can't be
@@ -242,21 +247,28 @@ The sign-off also:
     a fault of the harness isn't first met on release day. It has run
     twice so far, once failing. It uses Nick's Claude subscription and is
     started by hand (`D-2026-12-14.14`), so the session asks him first.
-    The three runs a task that the sign-off shows come after it, at the
-    release commit.
+    **Done:** [run
+    51707737266](https://github.com/ibasho-corp/shuyi-engine/actions/runs/51707737266)
+    at `851831563` passed all three tasks. It also stands in for the runs at
+    the release commit (`D-2026-12-24.5`). It still counts there because
+    what 4724's pull request adds after it is texts, a template's text, and
+    an xtask guard with its step in `release.yml`: none changes how the
+    engine runs.
+- **The install steps, on Windows, before the publish**
+  (`D-2026-12-24.6`): a session follows the website's quick start as
+  written. Until the publish, the install script finds no release and the
+  crates.io line gets the placeholder, so only the repository's line
+  installs a working `shuyi`.
 - **The tag and the publish,** once Nick says go. A run that stops part
   way follows [`docs/releasing.md`](../../docs/releasing.md).
   `shuyi-net` and `shuyi-server` publish with the rest, with a known hole
   named (`D-2026-12-23.3`): a client that leaves and joins again, or opens
   links again and again, can make a server send a round's whole history
   each step. 2623 (done) bounded resyncs and not joins.
-  - **Either order with 2654:** if 2654 is done, there is nothing to
-    name; if not, before the tag, say it in five places: the crate docs
-    and the `README.md` of `crates/net` and of `crates/server`, and
-    `skills/shuyi-net/SKILL.md`. Two sentences: what a client can do, and
-    that a server isn't for the open internet before the release that
-    fixes it. The GitHub Release's text says it too, and 2654 takes all of
-    it out again.
+  - **From 4724 (done):** the crate docs and the `README.md` of
+    `crates/net` and `crates/server`, and `skills/shuyi-net/SKILL.md`, name
+    it. **Either order with 2654:** if 2654 is done, it took them out and
+    there is nothing to name; if not, the GitHub Release's text says it too.
   - crates.io lets a crate trust a workflow only once the crate exists.
     They exist since the 0.0.0 placeholders, so the first real version
     goes out through the workflow too, with no publish by hand. Check
@@ -280,41 +292,18 @@ The sign-off also:
 - **From 4248 (done):** the version policy is ADR-0254. Check that the
   repository's Security tab shows `SECURITY.md` as its policy, which
   4248 couldn't see before its merge.
-- **The texts, before the tag.** Three copies are fixed at the tag: the
-  crates.io pages of `shuyi` and `shuyi-cli` (both manifests have `readme
-  = "../../README.md"`, and a version there is never replaced), the Learn
-  pages inside the 0.1.0 program (`crates/cli/build.rs`), and the
-  Release's `llms-full.txt`, which `/v0.1/` serves. So one PR changes
-  them, the last before the release commit (the quick start's crates.io
-  line fails between it and the publish). Its words hold on both sides of
-  the tag ("Early: 0.1", `cargo install --locked shuyi-cli`, no date):
-  - `README.md`'s status block (line 6);
-  - `site/content/learn/book/quick-start.md` (lines 63-65 and 105-112):
-    the install line becomes the crates.io one. Keep the section *Build
-    the tools from source*, which the `release-smoke-test` skill names,
-    or change the skill with it;
-  - `site/content/learn/book/before-you-start.md:109`;
-  - `skills/shuyi-new-game/SKILL.md` (from line 72), copied into every new
-    game;
-  - `templates/shuyi-default/base/Cargo.toml.tmpl` (from line 13), written
-    into every new game;
-  - `docs/repository.md:63`;
-  - in the same PR, though nothing freezes them: `site/content/_index.md`,
-    `site/llms-header.md` and `CONTRIBUTING.md`;
+- **From 4724 (done): the texts and their guard.** What the tag freezes
+  (crates.io's pages of `shuyi` and `shuyi-cli`, Learn and the skills inside
+  the 0.1.0 program, the Release's `llms-full.txt`) says "early, 0.1" and
+  gives `cargo install --locked shuyi-cli`, true on both sides of the tag
+  but for that line, which gets the empty 0.0.0 placeholder until the
+  publish. So 4724's pull request merges last before the release commit, on
+  Nick's go. `release.yml`'s `plan` job runs `cargo xtask check-install
+  --release`: an error on a tag, a warning in a rehearsal.
   - **Either order with 2887:** if 2887 is done, take out the sentence it
     put beside the install line in the README and `site/llms-header.md`
     ("until a release exists, build from source"); if not, nothing to do
     (2887 writes it only while there is no release).
-- **A guard at the tag:** `cargo xtask check-install --release`
-  (`crates/xtask/src/install_lines.rs`; the flag is new) fails when
-  `README.md`, `site/content/learn`, `site/content/_index.md`,
-  `site/llms-header.md`, `skills/` or `templates/` say "not yet
-  released", "isn't on crates.io", "hold the names" or "first release" of
-  the engine, or install `shuyi-cli` with `--git` outside the kept section.
-  "First release" of a game's own is right and stays
-  (`site/content/learn/book/targets-and-export.md:758`,
-  `skills/shuyi-ship/SKILL.md:309`). `release.yml`'s `plan` job runs it:
-  an error on a tag, a warning in a rehearsal, as `game-green` is.
 - **The install scripts, after the publish.** `site/static/install.sh`
   and `install.ps1` print their `--git` line while there is no release,
   and `cargo install --locked shuyi-cli` would reach the empty 0.0.0
@@ -324,13 +313,10 @@ The sign-off also:
 - **After the release, for a reader:** the News post's introduction says
   what 0.1 promises in the words 4248 put there. The post is Nick's
   (`write-post`). The introduction is `site/content/news/intro/v0.1.0.md`,
-  written before the tag, and the site's post takes it. The GitHub
-  Release's text is what the workflow writes: today the first 120,000
-  bytes of the changelog's section, a list of ticket titles, and the
-  monthly News posts (`changes-2026-10` and later) stop being written at
-  the first tag (4704 does both). If the Release the tag made lacks the
-  introduction, edit its text by hand (`gh release edit v0.1.0
-  --notes-file <file>`).
+  written before the tag. **From 4704 (done):** the site's post and the
+  GitHub Release's text both open with it, so 2654's bug is named there. If
+  the Release the tag made lacks it, edit its text by hand (`gh release edit
+  v0.1.0 --notes-file <file>`).
 - **The book after the release (2802, done):** Learn adds each crate's
   docs.rs link beside its `/api/` link (`site/templates/learn.html`, over
   `site/data/api.toml`). The released version may be read from
@@ -403,10 +389,9 @@ The sign-off also:
    rule covers `v*`. `main`'s CI on the release commit is read by 3551's
    `cargo xtask game-green`, not by a ruleset. Anything else goes to Nick
    with its click.
-4. Merge the texts' PR and its guard (Scope, *The texts, before the
-   tag*), the last before the release commit.
-5. The smoke test and the eval at the release commit
-   (`docs/releasing.md`, *Before a release*).
+4. Merge 4724's pull request, the last before the release commit.
+5. Follow the website's install steps on Windows. No smoke test and no
+   second eval for 0.1.0 (`D-2026-12-24.5`, `D-2026-12-24.6`).
 6. Ask Nick for the sign-off, then tag and publish.
 7. Read what came out: crates.io, docs.rs, the GitHub Release, the
    install scripts, the site.
@@ -442,6 +427,42 @@ The sign-off also:
 - `release.yml`'s dry run at the release commit, with `cargo publish
   --dry-run --workspace` over 3510's list.
 - The rest is tested in 4247, 4249 and 4250.
+
+## Progress
+
+- 2026-12-24, preparation only (nothing tagged, published or set): 4724's
+  pull request holds the texts and the guard, and waits for Nick's go. The
+  settings were read with `gh api` (GET): private vulnerability reporting
+  is on, and the Security tab has its policy; the `release` environment, a
+  tag rule for `v*` and immutable releases don't exist yet. The 18 crates
+  of `check-publish --order` are at 0.0.0, owned by `Zafnok` alone.
+- 2026-12-24, the rehearsal: green on `main` at `cc9bea84d`
+  ([run 51531766710](https://github.com/ibasho-corp/shuyi-engine/actions/runs/51531766710)),
+  31 minutes, 11 files in the draft. The Windows archive's checksum and
+  attestation were verified, and the draft is deleted. `game-green` was red
+  in it, a warning there, as expected: the game's pin hasn't moved. It ran
+  before 4724's step in `plan` and 4704's changes.
+- 2026-12-24, the second rehearsal: green on 4724's branch at `2833311fa`
+  ([run 51639155133](https://github.com/ibasho-corp/shuyi-engine/actions/runs/51639155133)).
+  `plan`'s guard step and 4704's Release text ran for the first time, and
+  the archive names in the text match the files. The draft is deleted.
+- 2026-12-24, the game: its pin is at `d71b3ed30`, where the
+  `visions-of-shuyi` status is `success`. The release commit is a later one
+  and needs its own.
+- 2026-12-24, the setup, set and read back: the `release` environment
+  (Nick its reviewer, *Prevent self-review* off, no bypass for admins, `v*`
+  tags alone), the tag ruleset 30453720 on `v*`, and immutable releases.
+  The 18 trusted publishers were read back on crates.io with the right
+  values. *Require trusted publishing for all new versions* stays off until
+  after the publish.
+- 2026-12-24, the introduction to 0.1.0 is merged (#1145). It names 2654's
+  bug, and opens the Release's text.
+- 2026-12-24, the eval: green on `main` at `851831563` ([run
+  51707737266](https://github.com/ibasho-corp/shuyi-engine/actions/runs/51707737266)),
+  box-pushing, snake and tic-tac-toe once each, every check passed.
+- Next: 4724's merge on Nick's go, then the install steps on Windows (step
+  5). The game's pin moves to the release commit after the merge. After the publish,
+  tick *Require trusted publishing* on each crate.
 
 ## Completion notes
 

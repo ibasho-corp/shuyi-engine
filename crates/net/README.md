@@ -40,6 +40,10 @@ chooses. Rollback and a referee are parked (1146, 1147).
 
 ## What it is not for
 
+- **A server open to the internet, yet.** A client that leaves and joins
+  again, or opens links again and again, can make a server send a round's
+  whole history each step. Keep a server off the open internet until the
+  release that fixes this.
 - **Sockets.** The crate is pure: no I/O, no clock, no threads and no
   floats. A server's sockets are `shuyi-server`'s (2616), a native
   client's `shuyi-app`'s behind its `net` feature, which the front door's

@@ -204,6 +204,11 @@ setting itself.
   gives the build-from-source line of the Quick start.
   - **Either order with 2005:** if 2005 is done, leave the sentence out;
     if not, write it (2005 takes it out with the first release).
+  - **From 4724 (done):** `cargo xtask check-install --release`, whose test
+    runs in CI, refuses "first release", "not yet released" and a `--git`
+    install in the README and `site/llms-header.md`. So the sentence links
+    the Quick start's *Build the tools from source*, which has the line,
+    and says neither phrase.
 - **The first example.** The section names Snake as the short way in, and
   Hello, Grid as the long form. Hello, Grid's README opens by saying that
   it is the long form and when a game needs that.

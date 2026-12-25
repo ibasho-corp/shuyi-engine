@@ -4,7 +4,8 @@ name: Release
 # tag `vX.Y.Z` runs, in this order, and stops at the first failure:
 #
 # 1. `plan`: the games' and this repository's greens on the commit
-#    (`cargo xtask game-green`), then the tag against the workspace's
+#    (`cargo xtask game-green`), the texts a tag fixes (`cargo xtask
+#    check-install --release`), then the tag against the workspace's
 #    version. `gates`: what can go red after `main`'s CI was green.
 # 2. Every file of the GitHub Release, built from nothing: the four `shuyi`
 #    archives (binaries.yml), Hello, Grid's packages (export.yml),
@@ -21,8 +22,8 @@ name: Release
 # Started by hand (`gh workflow run release.yml --ref <branch>`), it is a
 # rehearsal on the branch's commit: the same jobs up to the draft, named
 # `v<version>-pre.<commit>`, which stays a draft to be read and deleted, and
-# a commit that isn't green is a warning. `publish` and what follows it run
-# on a pushed tag alone.
+# a commit that isn't green, or a text of an unreleased engine, is a
+# warning. `publish` and what follows it run on a pushed tag alone.
 #
 # No file of a release is ever replaced: a run that finds a release or a
 # draft of its name fails. No job of a tag's run reads the Actions cache.
@@ -83,6 +84,19 @@ jobs:
             exit 1
           fi
           echo "::warning::this commit could not be released: game-green says why above (a rehearsal goes on)"
+      # crates.io's pages, Learn inside `shuyi` and llms-full.txt are fixed at
+      # the tag, so they must say so (ticket 4724).
+      - name: The texts are a released engine's
+        run: |
+          set -euo pipefail
+          if cargo xtask check-install --release; then
+            exit 0
+          fi
+          if [ "$REHEARSAL" != true ]; then
+            echo "::error::a page says the engine isn't released: docs/releasing.md, Before a release"
+            exit 1
+          fi
+          echo "::warning::a page says the engine isn't released: check-install says where above (a rehearsal goes on)"
       - name: Name the release
         id: plan
         env:

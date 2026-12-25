@@ -60,9 +60,8 @@ The script downloads the `shuyi` of the engine's latest release for your system,
 refuses it if its SHA-256 sum, a fingerprint of the file, isn't the release's, and
 puts it in your own folder of programs, so it needs no administrator. If that
 folder isn't on your `PATH`, the list of folders your terminal looks in for
-programs, it says the line that adds it. Until the engine's first release there is
-nothing to download yet: the script says so, and you [build the tools from
-source](#build-the-tools-from-source) instead.
+programs, it says the line that adds it. If it finds no `shuyi` for your system,
+[build the tools from source](#build-the-tools-from-source).
 
 ## Install Rust
 
@@ -102,16 +101,21 @@ What setup installs:
 
 ### Build the tools from source
 
-The engine isn't on crates.io, Rust's public list of crates, yet. With Rust and a C
-linker installed (above, or by hand with [rustup](https://rustup.rs)), build its
-tools from its repository. They need Rust 1.98 or newer, so run `rustup update
-stable` first:
+The tools are the crate `shuyi-cli` on crates.io, Rust's public list of crates. With
+Rust and a C linker installed (above, or by hand with [rustup](https://rustup.rs)),
+Cargo builds them. They need Rust 1.98 or newer (`rustup update stable`):
+
+```bash
+cargo install --locked shuyi-cli
+```
+
+Or the newest code, from its repository:
 
 ```bash
 cargo install --locked --git https://github.com/ibasho-corp/shuyi-engine shuyi-cli
 ```
 
-This takes some minutes. If it stops with ``linker `cc` not found``, or similar,
+Either takes some minutes. If it stops with ``linker `cc` not found``, or similar,
 the linker is missing: `shuyi doctor` says how to
 install it once built. Before that, on Windows, the linker follows Rust's
 toolchain: Visual Studio's C++ build tools with the MSVC one (rustup's

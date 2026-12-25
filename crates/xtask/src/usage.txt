@@ -215,11 +215,15 @@ cargo xtask adrs-for <path>...
     say no ADR governs the path.
 
 == check-install | you
-cargo xtask check-install
+cargo xtask check-install [--release]
     Check that the book's quick start, llms.txt's header, the README and
     the shuyi-new-game skill give the same install lines, which the
     install scripts' headers name, and binaries.yml's triggers (never a
-    push) and permissions.
+    push) and permissions. --release checks instead what a tag fixes (the
+    README, Learn, the home page, llms.txt's header, skills/ and
+    templates/): none says that the engine isn't released, or installs
+    shuyi-cli with --git outside the quick start's section on it.
+    release.yml runs it.
 
 == check-readme | you
 cargo xtask check-readme
