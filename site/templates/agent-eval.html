@@ -18,7 +18,7 @@
   {{ page.content | safe }}
   {%- set summary = load_data(path="data/eval-summary.json", required=false) %}
   {%- if not summary or summary | length == 0 %}
-  <p class="eval-none" id="eval-none">No runs yet: the eval's first runs come with the first release.</p>
+  <p class="eval-none" id="eval-none">No runs to show yet.</p>
   {%- else %}
   {%- set weeks = summary | map(attribute="week") | unique | sort | reverse %}
   {%- for week in weeks %}

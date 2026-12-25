@@ -2,7 +2,8 @@
 {#- News's feeds, all of News and one per tag (ticket 2805): Zola's own
     Atom feed, with each post's author from data/authors.toml (a post with
     none, a release post, is the engine's) and its description as the
-    summary. #}
+    summary. A post too long for a feed (a month's list of tickets) has its
+    summary alone. #}
 <feed xmlns="http://www.w3.org/2005/Atom" xml:lang="{{ lang }}">
     <title>{{ config.title }}
     {%- if term %} · {{ term.name }}
@@ -41,7 +42,9 @@
         {%- if page.description %}
         <summary>{{ page.description }}</summary>
         {%- endif %}
+        {%- if not page.description or page.content | length < 100000 %}
         <content type="html" xml:base="{{ page.permalink | escape_xml | safe }}">{{ page.content }}</content>
+        {%- endif %}
     </entry>
     {%- endfor %}
 </feed>

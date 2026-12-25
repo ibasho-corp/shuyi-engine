@@ -77,7 +77,9 @@ None.
 **Out (do not do):**
 - **Choosing the version** from the `Breaking:` lines: 4803's
   `next-version` prints it, and 2028 checks it at the tag. This command
-  takes the number it is given.
+  takes the number it is given. **Either order with 4726:** if 4726 is done,
+  the step in `docs/releasing.md` names its rule for that number; if not,
+  4726 adds it there.
 - `CHANGELOG.md`, the tag and the publish.
 - `cargo xtask golden --bless`: it builds and tests the whole workspace.
 - Raising the version now.

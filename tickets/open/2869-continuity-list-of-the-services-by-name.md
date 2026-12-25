@@ -65,9 +65,9 @@ says whether even the few words of what each service is for are too much
   clause); 3986's line for its new secret.
   Each now says "a line in `docs/continuity.md` (2869) naming the
   service", with no holder, secret, settings page or recovery.
-- **Either order with 2005:** if 2005 is done, the crates.io line says
-  what the release uses it for; if not, write the line as it stands
-  (2005 checks it on the day).
+- **From 2005 (done):** the crates.io line says what the release uses it
+  for: `release.yml` publishes the 18 crates there as their trusted
+  publisher, with no token.
 - **From 2525 (done):** the agent eval's line names Claude Code and what it
   is for. Its token's name and how it is made stay in `evals/README.md`.
 - The docs map (`docs/README.md`): a row for the file (the `document`

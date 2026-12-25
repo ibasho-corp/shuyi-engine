@@ -1,14 +1,14 @@
 ---
 id: "2005"
-title: "The first release: the engine's crates on crates.io, a version, a changelog, and the game on versions instead of a git revision"
+title: "The first release: 0.1.0 of the engine's 18 crates on crates.io, with the `shuyi` archives, a changelog and the docs at that version"
 type: infra
 milestone: MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: ["2002", "2919", "1129", "1133", "1134", "2801", "2804", "2010", "2011", "2012", "2013", "2509", "2513", "2808", "2812", "2041", "3085", "2577", "2250", "2251", "2823", "2824", "2825", "2826", "2827", "3069", "2814", "2820", "2828", "2817", "2822", "2777", "2576", "2544", "2391", "2388", "2389", "2082", "2083", "2084", "2085", "2086", "2087", "2088", "2089", "2412", "2906", "2347", "2348", "3218", "2405", "2409", "2133", "2136", "2239", "3041", "3044", "2262", "2090", "2095", "2096", "3503", "3537", "3539", "2098", "3406", "3407", "3504", "3510", "3511", "3512", "3442", "3518", "3520", "2020", "2847", "2842", "2872", "2843", "2893", "3459", "3551", "3467", "3471", "3562", "3582", "3591", "2099", "2161", "3529", "3556", "3901", "3902", "3903", "2139", "2170", "2231", "2359", "3282", "3567", "3568", "3723", "3284", "3813", "3289", "3292", "3905", "3906", "2172", "2173", "2176", "3761", "2877", "3933", "3952", "3955", "4212", "4247", "4248", "4249", "4250", "3747", "3079", "3390", "4322", "4514", "3857", "4055", "4704", "4592", "4724"]
 nick_input: sign-off
-completed:
+completed: 2026-12-25
 ---
 
 # 2005 — The first release on crates.io
@@ -400,27 +400,27 @@ The sign-off also:
 
 ## Acceptance criteria
 
-- [ ] `shuyi` and every `shuyi-*` crate this release publishes are on
+- [x] `shuyi` and every `shuyi-*` crate this release publishes are on
       crates.io at the first version, with their README, licenses and
       docs: 3510's publish list on the day.
-- [ ] 2654 is done, or `shuyi-net` and `shuyi-server` name its hole in
+- [x] 2654 is done, or `shuyi-net` and `shuyi-server` name its hole in
       their docs, their READMEs, the skill and the Release's text.
-- [ ] A tag publishes a release through CI.
-- [ ] The rehearsal is linked: a green dry run of `release.yml`, and an
+- [x] A tag publishes a release through CI.
+- [x] The rehearsal is linked: a green dry run of `release.yml`, and an
       eval run with each ready task once.
-- [ ] No page still says that the engine isn't released, or that `shuyi`
+- [x] No page still says that the engine isn't released, or that `shuyi`
       must be built from the repository.
-- [ ] The crates.io pages of `shuyi` and `shuyi-cli`, `shuyi docs` in
+- [x] The crates.io pages of `shuyi` and `shuyi-cli`, `shuyi docs` in
       0.1.0 and `/v0.1/llms-full.txt` say none of it, and `cargo xtask
       check-install --release` passes on the release commit, with a unit
       test that fails it on each phrase.
-- [ ] The game's follow-up ticket exists.
-- [ ] Private vulnerability reporting and immutable releases are on, a
+- [x] The game's follow-up ticket exists.
+- [x] Private vulnerability reporting and immutable releases are on, a
       tag rule covers `v*`, and `cargo xtask game-green` passes on the release commit (the game's
       report and this repository's CI, 3551).
-- [ ] After the release, `/v<x.y>/llms-full.txt` is live and
+- [x] After the release, `/v<x.y>/llms-full.txt` is live and
       `/llms.txt` links it.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -428,43 +428,88 @@ The sign-off also:
   --dry-run --workspace` over 3510's list.
 - The rest is tested in 4247, 4249 and 4250.
 
-## Progress
-
-- 2026-12-24, preparation only (nothing tagged, published or set): 4724's
-  pull request holds the texts and the guard, and waits for Nick's go. The
-  settings were read with `gh api` (GET): private vulnerability reporting
-  is on, and the Security tab has its policy; the `release` environment, a
-  tag rule for `v*` and immutable releases don't exist yet. The 18 crates
-  of `check-publish --order` are at 0.0.0, owned by `Zafnok` alone.
-- 2026-12-24, the rehearsal: green on `main` at `cc9bea84d`
-  ([run 51531766710](https://github.com/ibasho-corp/shuyi-engine/actions/runs/51531766710)),
-  31 minutes, 11 files in the draft. The Windows archive's checksum and
-  attestation were verified, and the draft is deleted. `game-green` was red
-  in it, a warning there, as expected: the game's pin hasn't moved. It ran
-  before 4724's step in `plan` and 4704's changes.
-- 2026-12-24, the second rehearsal: green on 4724's branch at `2833311fa`
-  ([run 51639155133](https://github.com/ibasho-corp/shuyi-engine/actions/runs/51639155133)).
-  `plan`'s guard step and 4704's Release text ran for the first time, and
-  the archive names in the text match the files. The draft is deleted.
-- 2026-12-24, the game: its pin is at `d71b3ed30`, where the
-  `visions-of-shuyi` status is `success`. The release commit is a later one
-  and needs its own.
-- 2026-12-24, the setup, set and read back: the `release` environment
-  (Nick its reviewer, *Prevent self-review* off, no bypass for admins, `v*`
-  tags alone), the tag ruleset 30453720 on `v*`, and immutable releases.
-  The 18 trusted publishers were read back on crates.io with the right
-  values. *Require trusted publishing for all new versions* stays off until
-  after the publish.
-- 2026-12-24, the introduction to 0.1.0 is merged (#1145). It names 2654's
-  bug, and opens the Release's text.
-- 2026-12-24, the eval: green on `main` at `851831563` ([run
-  51707737266](https://github.com/ibasho-corp/shuyi-engine/actions/runs/51707737266)),
-  box-pushing, snake and tic-tac-toe once each, every check passed.
-- Next: 4724's merge on Nick's go, then the install steps on Windows (step
-  5). The game's pin moves to the release commit after the merge. After the publish,
-  tick *Require trusted publishing* on each crate.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+0.1.0 was published on 2026-12-25 at 07:15 UTC, on Nick's go ("Yes, push
+it", `D-2026-12-25.1`).
+
+**The release.**
+
+- The tag `v0.1.0` is on `b8ca28e8ce03cc6c914e6eef8ba9c6b5592cf760`. This
+  repository's CI was green there ([run
+  51722290271](https://github.com/ibasho-corp/shuyi-engine/actions/runs/51722290271)),
+  so was the game's status, and `cargo xtask game-green` passed.
+- [Run 51741070429](https://github.com/ibasho-corp/shuyi-engine/actions/runs/51741070429)
+  published it, green in every job, `installs` on Linux, macOS and Windows
+  included. Its `plan` job ran `check-install --release` on the tag.
+- All 18 crates of `check-publish --order` read 0.1.0 on crates.io, with
+  their README and `MIT OR Apache-2.0`, published by the trusted publisher.
+- The rehearsals: [run
+  51531766710](https://github.com/ibasho-corp/shuyi-engine/actions/runs/51531766710)
+  on `main` and [run
+  51639155133](https://github.com/ibasho-corp/shuyi-engine/actions/runs/51639155133)
+  on 4724's branch. The eval that stands in for the release commit's: [run
+  51707737266](https://github.com/ibasho-corp/shuyi-engine/actions/runs/51707737266),
+  each ready task once, all passed (`D-2026-12-24.5`).
+- The settings: the `release` environment with its reviewer, the tag ruleset
+  *protect release tags*, immutable releases and private vulnerability
+  reporting are on. The 18 trusted publishers are set.
+
+**The install on Windows** (`D-2026-12-24.6`). Tried before the publish with
+the rehearsal's archives, and after it with `irm
+https://shuyi.dev/install.ps1 | iex` into an empty profile folder. `shuyi`
+0.1.0 installed, `shuyi new` made a game on `shuyi = "0.1.0"` from
+crates.io, and its build, 11 tests, `check`, `run --frames 30` and web build
+passed. Not covered: `shuyi setup --yes` on a Windows PC with nothing
+installed. CI's no-Rust job does that on Linux.
+
+**docs.rs,** read on 2026-12-25: the 0.1.0 build passed for all 18 crates,
+and each crate's page opens. `shuyi_platform::harness::Harness` shows
+"Available on crate features `harness` only."
+
+**The site,** rebuilt after the publish ([run
+51746727476](https://github.com/ibasho-corp/shuyi-engine/actions/runs/51746727476)):
+`/v0.1/llms-full.txt` is live and `/llms.txt` links it.
+
+**After the publish, in this pull request:**
+
+- The install scripts name `cargo install --locked shuyi-cli`. The `--git`
+  line is left where GitHub names no latest release. After a release that
+  means GitHub or the network failed, so the message says that instead of
+  "no release yet". That branch of both scripts was tried with faked
+  downloads.
+- Learn links each crate's docs.rs page beside its `/api/` one.
+- `SECURITY.md`, the agent eval's page, the tutorial's ten `Cargo.toml`, the
+  root's `Cargo.toml`, `docs/modules.md` and the smoke test's skill no longer
+  speak of a time before the release.
+- `check-install --release` now reads `SECURITY.md`, `site/templates/` and
+  `site/tutorial/` too, so the next tag refuses such words there.
+
+- The 0.1.0 post was at its address and on no list: `changelog --site` wrote
+  the posts into a folder with no `_index.md`, so Zola left them out of News
+  and its feed. It writes one now, and the addresses stay. The monthly posts
+  of before 0.1.0 show too. The feed carries a post of over 100,000
+  characters by its summary, as three months of tickets made it 3.4 MB.
+  `site/check-build.sh posts` fails a build whose News or feed lacks a
+  generated post, on each pull request and before the site is published.
+
+**The version rule.** Nick's answer (`D-2026-12-25.3`) differs from ADR-0254
+§2, which lets a new feature go out in a patch. 4726 changes the ADR, the
+runbook and what picks the version.
+
+**For Nick:** one click is left on crates.io, *Require trusted publishing for
+all new versions*, in each crate's settings. On 2026-12-25 crates.io showed
+it off for all 18. The optional limit on who may open pull requests isn't
+set: the repository still lets anyone.
+
+3913 has no work left, as its own text says of the day this ticket is done.
+
+Follow-ups: 4726, game#1766
+
+Game: game#1766 (ibasho-corp/visions-of-shuyi#1106 adds it) moves the game to the released versions; its pin is already the release's commit
+
+Book: Learn's list of crates links docs.rs; no chapter changes
+
+Skills: none, the skill pack was made ready before the tag (4724)
+
+Coordinated: no peers (`cargo xtask tickets peers`: none to tell)

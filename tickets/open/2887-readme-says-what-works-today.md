@@ -65,9 +65,6 @@ else it gets wrong today:
   check-docs` holds the docs map's row to the workspace
   (`docs::crate_docs`, 3533), but nothing holds this table, so three
   crates landed in two weeks without a row.
-- **The first command fails.** The install script exits 1 with "no
-  release yet", since there is no release. Only the book's Quick start
-  says to build from source until then.
 - **The first example** is Hello, Grid: 3,606 lines of code against
   Snake's 780 (`cargo xtask template-lines`). Its README never says that
   it is the long form.
@@ -81,10 +78,10 @@ else it gets wrong today:
 
 **The page's length.** 2843 (done) made it a short front door, and the
 docs map still says "under 150 lines" (`docs/README.md:29`), which nothing
-checks. It is 163 lines today. This ticket adds about 23, counted from its
+checks. It is 163 lines today. This ticket adds about 22, counted from its
 scope: the block 8, the crate rows 4, the code's section 5, the name's
-lines 4, and one each for the release and the first example. So the cap
-is 185 lines, written in one place and checked, and long lists go to
+lines 4, and one for the first example. So the cap
+is 184 lines, written in one place and checked, and long lists go to
 `docs/repository.md`.
 
 Amended 2026-12-22 (audit): the page gets one cap that its additions can meet, the list of checks goes to `docs/repository.md`, and the facts on parked work follow Nick's decisions of 2026-12-21.
@@ -156,7 +153,7 @@ setting itself.
   README.md's *The crates*". `usage.txt`'s `check-docs` entry and the docs
   map's README row say so.
 - **The length.** `cargo xtask check-readme` fails a README of more than
-  185 lines, by a constant in `crates/xtask/src/readme.rs`, and the docs
+  184 lines, by a constant in `crates/xtask/src/readme.rs`, and the docs
   map's README row names that check instead of a number. To make room, the
   bullets of *What it is for* that repeat the page's opening (no window,
   made for agents) shrink.
@@ -199,16 +196,8 @@ setting itself.
     terms: shown unchanged to say a game or a tool is made with or for the
     engine, never altered, never another product's logo, never a sign of
     endorsement; if not, nothing more (2874 adds them here).
-- **Until there is a release,** one sentence beside the install line, in
-  the README and `site/llms-header.md`, says that there is none yet and
-  gives the build-from-source line of the Quick start.
-  - **Either order with 2005:** if 2005 is done, leave the sentence out;
-    if not, write it (2005 takes it out with the first release).
-  - **From 4724 (done):** `cargo xtask check-install --release`, whose test
-    runs in CI, refuses "first release", "not yet released" and a `--git`
-    install in the README and `site/llms-header.md`. So the sentence links
-    the Quick start's *Build the tools from source*, which has the line,
-    and says neither phrase.
+- **From 2005 (done):** 0.1.0 is out and the install line works, so the
+  page needs no sentence on building from source.
 - **The first example.** The section names Snake as the short way in, and
   Hello, Grid as the long form. Hello, Grid's README opens by saying that
   it is the long form and when a game needs that.
@@ -261,7 +250,7 @@ setting itself.
 4. Wire it into `cargo xtask roadmap` and `--check`, then the workflow.
 5. Write `readme_crates` and its tests first, and see it name the four
    missing crates. Then edit `README.md` once: the prose, the markers, the
-   rows, the section, the name's lines, the install sentence and the first
+   rows, the section, the name's lines and the first
    example. Run `cargo xtask roadmap` to fill the block. Then
    `docs/repository.md`'s section, and the cap in `check-readme`.
 6. Edit the home page and add the cards, then run `cargo xtask
@@ -296,11 +285,9 @@ setting itself.
       coverage.
 - [ ] *The name* says that an outside `shuyi-*` module says it is
       unofficial, and that the name isn't registered.
-- [ ] While there is no release, the README and `llms.txt` give the
-      build-from-source line beside the install line.
 - [ ] *The first example* names Snake as the short way in, and Hello,
       Grid's README opens by saying it is the long form.
-- [ ] `check-readme` fails a README of 186 lines and passes one of 185,
+- [ ] `check-readme` fails a README of 185 lines and passes one of 184,
       and the docs map gives no other number.
 - [ ] The completion notes have a `Guard:` line naming `cargo xtask
       roadmap --check`, the bot's run and `check-docs`' crate table, and
@@ -325,7 +312,7 @@ setting itself.
   passes; a crate with no row, a wrong folder, a row for no crate and a
   README without the heading each fail once; `xtask` needs no row. On this
   repository it returns nothing.
-- Unit: `check-readme`'s cap, at 185 lines and one more.
+- Unit: `check-readme`'s cap, at 184 lines and one more.
 - Integration: a test that reads the repository's `README.md` and finds
   each marker line exactly once, in order.
 

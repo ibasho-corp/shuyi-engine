@@ -85,7 +85,7 @@ What Shuyi has (read on 2026-10-21):
 
 Why it matters:
 
-- Visions of Shuyi moves to released versions with 2005. From then on
+- Visions of Shuyi moves to released versions with game#1766. From then on
   its pin bump crosses breaks that other tickets made, not only the one
   its own session just wrote. A list of the changes since its version,
   with the lines of its code that still use the old names, makes that
@@ -140,8 +140,8 @@ to do beside the shorter `changes` answer and the template update.
 
 ## Nick input
 
-None. How often the engine releases, and which versions get fixes, are
-asked in 2005's sign-off.
+None. The engine releases when there is a reason, with no fixed rhythm, and
+fixes go to the latest release only (`D-2026-12-25.1`, `D-2026-12-25.2`).
 
 ## Scope
 

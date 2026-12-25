@@ -4625,3 +4625,29 @@ Both rules are for 0.1.0 only. Later releases keep steps 3 and 4 of
 - **0.1.0 skips the release smoke test.** `D-2026-12-24.6` (releases, tools)
   Instead, a session follows the website's install steps on Windows before
   the publish.
+
+## 2026-12-25: 0.1.0 is out, and what a later release's number says
+
+Source: Nick, at the sign-off of the first release (2005). Told that fixes
+go to the latest release only, and asked "Push the v0.1.0 tag now?":
+
+> "Yes, push it"
+
+On how often the engine releases, and what each release's number means:
+
+> "we're doing semver... pre-1.0, a minor bump is breaking or new feature,
+> and patch is a collection of bugfixes"
+
+> "so it will be when we have a reason"
+
+ADR-0254 §2 lets a new feature go out in a patch. 4726 changes it, the
+release's runbook and the tools to this rule.
+
+**Rules:**
+
+- **0.1.0 is published, on his go.** `D-2026-12-25.1` (releases) Fixes go
+  to the latest release only.
+- **The engine releases when there is a reason.** `D-2026-12-25.2`
+  (releases) There is no fixed rhythm.
+- **Before 1.0, a breaking change or a new feature makes a minor release.**
+  `D-2026-12-25.3` (releases) A patch holds bug fixes alone.

@@ -121,7 +121,7 @@ None.
     | Baseline | Release | Type |
     | --- | --- | --- |
     | 0.2.0 | 0.3.0 | `major` |
-    | 0.2.0 | 0.2.1 | `minor` (a 0.y patch may add items) |
+    | 0.2.0 | 0.2.1 | `patch` (a 0.y patch holds fixes alone, `D-2026-12-25.3`) |
     | 1.4.2 | 2.0.0 | `major` |
     | 1.4.2 | 1.5.0 | `minor` |
     | 1.4.2 | 1.4.3 | `patch` |
@@ -209,7 +209,7 @@ None.
     you mean.
   - `bump-rust`, step 3: `release.yml`'s `cargo-semver-checks` line
     moves with `SEMVER_CHECKS` too (a test keeps them equal).
-  - Where 2005 wrote the release steps: before tagging, run `cargo
+  - `docs/releasing.md`, *Before a release*: before tagging, run `cargo
     xtask release-api --version <X.Y.Z>`; if the tag's run refuses the
     release, nothing was published.
   - `crates/xtask/Cargo.toml`'s `description` names the release check.
@@ -222,8 +222,11 @@ None.
   check (2005).
 - Any change to the PR check: `cargo xtask api`, the `api` job and
   `--release-type minor` stay as ADR-0038 says.
-- Choosing the next version from the `Breaking:` lines: the version
-  policy does that. This check only refuses a version too small for
+- Choosing the next version from the `Breaking:` lines and the new
+  features: the version policy does that.
+  **Either order with 4726:** if 4726 is done, its ADR has the rule this
+  ticket's table follows, and its check at the tag stays beside this one;
+  if not, the table stands on `D-2026-12-25.3` (4726 amends ADR-0254). This check only refuses a version too small for
   what the tool finds.
 - Breaks the tool can't see (file formats, golden values, problem
   codes): their `Breaking:` lines carry them, by the version policy.

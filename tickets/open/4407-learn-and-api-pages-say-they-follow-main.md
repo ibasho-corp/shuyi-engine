@@ -69,8 +69,8 @@ None.
 - The Markdown twins and `llms-full.txt`. `llms.txt` says it once for
   agents, and a line on each page would cost them tokens and would put
   "follows `main`" in the frozen copy.
-- A docs.rs link for each crate on the Learn index: 2005 adds it, and may
-  read the same data file.
+- A docs.rs link for each crate on the Learn index. **From 2005 (done):**
+  it is there, to the crate's latest release, so it needs no version.
 - A frozen copy of the site for each version, and marks of what changed on
   a page: 2829.
 - The playground, the examples and the News.

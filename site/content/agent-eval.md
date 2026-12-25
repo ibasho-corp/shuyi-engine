@@ -9,7 +9,7 @@ eval, a small game to make from a prompt, with the engine's tools and
 docs, and grades the game it makes through the engine's own checks. Each
 task runs three times at a release, as the same prompt passes one week
 and fails the next: the pass rate is what counts, and a week with one
-graded run is marked *indicative*.
+graded run is marked *indicative*. Before 0.1.0 each task ran once.
 
 The numbers are each week's medians over its graded runs. The minutes
 run from the agent's start to its exit; the cargo minutes are the part
