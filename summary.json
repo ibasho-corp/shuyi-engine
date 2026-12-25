@@ -5,6 +5,58 @@
       "2.1.347 (Claude Code)"
     ],
     "engines": [
+      "851831563441da4e510283c0f0e2924879aed235"
+    ],
+    "graded": 1,
+    "indicative": true,
+    "lost": 0,
+    "median_cargo_minutes": 5.318333333333333,
+    "median_cost_usd": 5.993655599999999,
+    "median_lines_added": 2240.0,
+    "median_minutes": 18.53166666666667,
+    "median_tokens": 15174052.0,
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "pass_rate": 1.0,
+    "passes": 1,
+    "runs": 1,
+    "task": "box-pushing",
+    "week": "2026-W52",
+    "withheld": 0
+  },
+  {
+    "agent": "claude-code",
+    "agent_versions": [
+      "2.1.347 (Claude Code)"
+    ],
+    "engines": [
+      "851831563441da4e510283c0f0e2924879aed235"
+    ],
+    "graded": 1,
+    "indicative": true,
+    "lost": 0,
+    "median_cargo_minutes": 4.79,
+    "median_cost_usd": 6.345311399999998,
+    "median_lines_added": 2647.0,
+    "median_minutes": 19.113333333333333,
+    "median_tokens": 15746051.0,
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "pass_rate": 1.0,
+    "passes": 1,
+    "runs": 1,
+    "task": "snake",
+    "week": "2026-W52",
+    "withheld": 0
+  },
+  {
+    "agent": "claude-code",
+    "agent_versions": [
+      "2.1.347 (Claude Code)"
+    ],
+    "engines": [
       "4122957eab5b2049aae8b69d44f8904fc66db12a"
     ],
     "graded": 1,
@@ -23,6 +75,32 @@
     "runs": 2,
     "task": "tic-tac-toe",
     "week": "2026-W51",
+    "withheld": 0
+  },
+  {
+    "agent": "claude-code",
+    "agent_versions": [
+      "2.1.347 (Claude Code)"
+    ],
+    "engines": [
+      "851831563441da4e510283c0f0e2924879aed235"
+    ],
+    "graded": 1,
+    "indicative": true,
+    "lost": 0,
+    "median_cargo_minutes": 3.558333333333333,
+    "median_cost_usd": 3.0694678000000004,
+    "median_lines_added": 842.0,
+    "median_minutes": 12.883333333333333,
+    "median_tokens": 5975213.0,
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "pass_rate": 1.0,
+    "passes": 1,
+    "runs": 1,
+    "task": "tic-tac-toe",
+    "week": "2026-W52",
     "withheld": 0
   }
 ]

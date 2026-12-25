@@ -154,5 +154,436 @@
     },
     "turns": 59,
     "wall_seconds": 689.8
+  },
+  {
+    "agent": "claude-code",
+    "agent_seconds": 792.8,
+    "agent_version": "2.1.347 (Claude Code)",
+    "cargo_seconds": 319.1,
+    "cost_usd": 5.993655599999999,
+    "date": "2026-12-25",
+    "engine": "851831563441da4e510283c0f0e2924879aed235",
+    "grade": {
+      "checks": [
+        {
+          "check": "Gates 1: cargo fmt --all --check",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.1
+        },
+        {
+          "check": "Gates 2: cargo clippy --workspace --all-targets -- -D warnings",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.5
+        },
+        {
+          "check": "Gates 3: cargo test --workspace",
+          "detail": null,
+          "passed": true,
+          "seconds": 1.5
+        },
+        {
+          "check": "Gates 4: cargo shuyi check-keys",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.1
+        },
+        {
+          "check": "Gates 5: cargo shuyi lint",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.3
+        },
+        {
+          "check": "Check",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.4
+        },
+        {
+          "check": "Targets",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.3
+        },
+        {
+          "check": "Web",
+          "detail": null,
+          "passed": true,
+          "seconds": 1.6
+        },
+        {
+          "check": "Export linux",
+          "detail": null,
+          "passed": true,
+          "seconds": 2.5
+        },
+        {
+          "check": "Responds",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.3
+        },
+        {
+          "check": "Replay",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.3
+        },
+        {
+          "check": "Scene 1",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.1
+        },
+        {
+          "check": "Scene 2",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.1
+        },
+        {
+          "check": "Scene 3",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.1
+        },
+        {
+          "check": "Scene 4",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.1
+        },
+        {
+          "check": "Scene 5",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.1
+        },
+        {
+          "check": "Scene 6",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.1
+        },
+        {
+          "check": "Scene 7",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.1
+        }
+      ],
+      "engine": "851831563441da4e510283c0f0e2924879aed235",
+      "files_changed": 39,
+      "limits": [],
+      "lines_added": 2240,
+      "lines_removed": 46,
+      "passed": 18,
+      "seconds": 8.8,
+      "task": "box-pushing",
+      "total": 18,
+      "unmeasured": [
+        {
+          "waits_for": [
+            "2504"
+          ],
+          "what": "a Playdate build"
+        }
+      ]
+    },
+    "mcp_connected": true,
+    "model": "claude-opus-5-5",
+    "model_reported": "claude-opus-5-5",
+    "problems": [
+      "install",
+      "docs"
+    ],
+    "run": 1,
+    "stopped_before_result": false,
+    "task": "box-pushing",
+    "timed_out": false,
+    "tokens": {
+      "cache_read": 14895418,
+      "cache_write": 212917,
+      "input": 194,
+      "output": 65523
+    },
+    "turns": 104,
+    "wall_seconds": 1111.9
+  },
+  {
+    "agent": "claude-code",
+    "agent_seconds": 859.4,
+    "agent_version": "2.1.347 (Claude Code)",
+    "cargo_seconds": 287.4,
+    "cost_usd": 6.345311399999998,
+    "date": "2026-12-25",
+    "engine": "851831563441da4e510283c0f0e2924879aed235",
+    "grade": {
+      "checks": [
+        {
+          "check": "Gates 1: cargo fmt --all --check",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.1
+        },
+        {
+          "check": "Gates 2: cargo clippy --workspace --all-targets -- -D warnings",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.2
+        },
+        {
+          "check": "Gates 3: cargo test --workspace",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.4
+        },
+        {
+          "check": "Gates 4: cargo shuyi check-keys",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.1
+        },
+        {
+          "check": "Gates 5: cargo shuyi lint",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.3
+        },
+        {
+          "check": "Check",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.2
+        },
+        {
+          "check": "Targets",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.4
+        },
+        {
+          "check": "Web",
+          "detail": null,
+          "passed": true,
+          "seconds": 2.2
+        },
+        {
+          "check": "Export linux",
+          "detail": null,
+          "passed": true,
+          "seconds": 3.4
+        },
+        {
+          "check": "Responds",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.3
+        },
+        {
+          "check": "Scene 1",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.1
+        },
+        {
+          "check": "Scene 2",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.4
+        },
+        {
+          "check": "Scene 3",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.1
+        },
+        {
+          "check": "Scene 4",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.1
+        }
+      ],
+      "engine": "851831563441da4e510283c0f0e2924879aed235",
+      "files_changed": 30,
+      "limits": [],
+      "lines_added": 2647,
+      "lines_removed": 190,
+      "passed": 14,
+      "seconds": 8.4,
+      "task": "snake",
+      "total": 14,
+      "unmeasured": [
+        {
+          "waits_for": [
+            "3353"
+          ],
+          "what": "a Playdate build"
+        }
+      ]
+    },
+    "mcp_connected": true,
+    "model": "claude-opus-5-5",
+    "model_reported": "claude-opus-5-5",
+    "problems": [
+      "install"
+    ],
+    "run": 1,
+    "stopped_before_result": false,
+    "task": "snake",
+    "timed_out": false,
+    "tokens": {
+      "cache_read": 15456697,
+      "cache_write": 210815,
+      "input": 208,
+      "output": 78331
+    },
+    "turns": 120,
+    "wall_seconds": 1146.8
+  },
+  {
+    "agent": "claude-code",
+    "agent_seconds": 559.5,
+    "agent_version": "2.1.347 (Claude Code)",
+    "cargo_seconds": 213.5,
+    "cost_usd": 3.0694678000000004,
+    "date": "2026-12-25",
+    "engine": "851831563441da4e510283c0f0e2924879aed235",
+    "grade": {
+      "checks": [
+        {
+          "check": "Gates 1: cargo fmt --all --check",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.1
+        },
+        {
+          "check": "Gates 2: cargo clippy --workspace --all-targets -- -D warnings",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.2
+        },
+        {
+          "check": "Gates 3: cargo test --workspace",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.4
+        },
+        {
+          "check": "Gates 4: cargo shuyi check-keys",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.2
+        },
+        {
+          "check": "Gates 5: cargo shuyi lint",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.4
+        },
+        {
+          "check": "Check",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.2
+        },
+        {
+          "check": "Targets",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.3
+        },
+        {
+          "check": "Web",
+          "detail": null,
+          "passed": true,
+          "seconds": 2.1
+        },
+        {
+          "check": "Export linux",
+          "detail": null,
+          "passed": true,
+          "seconds": 3.3
+        },
+        {
+          "check": "Responds",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.3
+        },
+        {
+          "check": "Replay",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.3
+        },
+        {
+          "check": "Scene 1",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.2
+        },
+        {
+          "check": "Scene 2",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.2
+        },
+        {
+          "check": "Scene 3",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.2
+        },
+        {
+          "check": "Scene 4",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.2
+        },
+        {
+          "check": "Scene 5",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.2
+        }
+      ],
+      "engine": "851831563441da4e510283c0f0e2924879aed235",
+      "files_changed": 12,
+      "limits": [],
+      "lines_added": 842,
+      "lines_removed": 1190,
+      "passed": 16,
+      "seconds": 8.3,
+      "task": "tic-tac-toe",
+      "total": 16,
+      "unmeasured": [
+        {
+          "waits_for": [
+            "2504"
+          ],
+          "what": "a Playdate build"
+        }
+      ]
+    },
+    "mcp_connected": true,
+    "model": "claude-opus-5-5",
+    "model_reported": "claude-opus-5-5",
+    "problems": [],
+    "run": 1,
+    "stopped_before_result": false,
+    "task": "tic-tac-toe",
+    "timed_out": false,
+    "tokens": {
+      "cache_read": 5798059,
+      "cache_write": 135966,
+      "input": 102,
+      "output": 41086
+    },
+    "turns": 56,
+    "wall_seconds": 773.0
   }
 ]
