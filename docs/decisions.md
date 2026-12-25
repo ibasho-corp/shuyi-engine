@@ -4625,3 +4625,16 @@ Both rules are for 0.1.0 only. Later releases keep steps 3 and 4 of
 - **0.1.0 skips the release smoke test.** `D-2026-12-24.6` (releases, tools)
   Instead, a session follows the website's install steps on Windows before
   the publish.
+
+## 2026-12-24: two faults a game met go in 0.1.1
+
+Source: Nick, in a session of a game on the engine that had moved its pin.
+Asked of the two faults it met "Do you want me to file those two as engine
+tickets before 0.1.0?":
+
+> "0.1.1"
+
+**Rule:** `D-2026-12-24.7` (releases) 4593 (`check` and `verify` fail on
+every data file the engine refuses) and 3052 (the web page shows how far
+the program has come) are for 0.1.1, the first release after 0.1.0. They
+wait for 2005 and are not in its `blocked_by`.
