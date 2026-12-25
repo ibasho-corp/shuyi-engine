@@ -2,7 +2,8 @@
 
 {#- Learn: a line for agents, its text, which ends on the API docs'
     heading, then a link to each crate of `data/api.toml` in /api/, where
-    `pages.yml` puts what `cargo doc` builds. -#}
+    `pages.yml` puts what `cargo doc` builds, and one to its page on
+    docs.rs, named by the package: `-` for rustdoc's `_`. -#}
 {% block content %}
 <article class="prose">
   <h1>{{ section.title }}</h1>
@@ -11,7 +12,7 @@
   {%- set api = load_data(path="data/api.toml") %}
   <ul class="contents">
     {%- for crate in api.crate %}
-    <li><a href="{{ get_url(path='api/' ~ crate.name ~ '/index.html', trailing_slash=false) }}"><code>{{ crate.name }}</code></a>: {{ crate.text }}</li>
+    <li><a href="{{ get_url(path='api/' ~ crate.name ~ '/index.html', trailing_slash=false) }}"><code>{{ crate.name }}</code></a> (<a href="https://docs.rs/{{ crate.name | replace(from='_', to='-') }}">docs.rs</a>): {{ crate.text }}</li>
     {%- endfor %}
   </ul>
 </article>

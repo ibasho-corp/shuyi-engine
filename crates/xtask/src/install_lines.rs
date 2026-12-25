@@ -110,13 +110,16 @@ pub fn shortcode(text: &str) -> Vec<String> {
 
 /// What a tag freezes or sends readers to, from the root: files, and
 /// folders (ending in `/`) whose every tracked file is read. The install
-/// scripts are left out: they keep their `--git` line for the time without a
-/// release, and the site serves them, so they change after a tag.
-pub const RELEASED: [&str; 6] = [
+/// scripts are left out: they keep a `--git` line for when GitHub names no
+/// latest release.
+pub const RELEASED: [&str; 9] = [
     "README.md",
+    "SECURITY.md",
     "site/content/learn/",
     "site/content/_index.md",
     "site/llms-header.md",
+    "site/templates/",
+    "site/tutorial/",
     "skills/",
     "templates/",
 ];

@@ -197,10 +197,12 @@ move the feature and the optional dependency with `crash.rs` into
 `shuyi-cli` so a game names one crate; if not, nothing to do here (3553
 puts them in `shuyi-contract` and forwards them from `shuyi-cli`).
 
-**Either order with 2005:** if 2005 is done, give `shuyi-contract` its
-crates.io metadata and a place in the release workflow's publish order
-before `shuyi-cli`; if not, nothing to do here (2005 publishes
-`shuyi-contract` with the others, before `shuyi-cli`).
+**From 2005 (done):** the crates are on crates.io since 0.1.0. Give
+`shuyi-contract` its crates.io metadata and a place in the publish order
+before `shuyi-cli`. A crate can trust `release.yml` only once it exists, so
+before the next release its name needs an empty 0.0.0 placeholder and the
+trusted publisher's setting. Both are Nick's clicks: write them in this
+ticket's notes and ask him (`docs/releasing.md`).
 
 **From 4010 (done):** `contract::dispatch`
 (`crates/cli/src/contract/dispatch.rs`) is the one router of contract

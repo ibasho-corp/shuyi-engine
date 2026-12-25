@@ -3,7 +3,7 @@
 ## Supported versions
 
 Only the latest 0.x release gets security fixes. Older releases get none:
-move to the latest one. Until the first release, that means `main`.
+move to the latest one.
 
 ## Reporting a vulnerability
 

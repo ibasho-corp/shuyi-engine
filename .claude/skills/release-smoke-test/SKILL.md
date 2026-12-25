@@ -79,7 +79,7 @@ before it. So the CLI comes from `<commit>`, one of two ways:
   session: stop if `Get-Command shuyi -All` (`which -a shuyi`) lists
   another one first. Then `& $shuyi setup --yes` and `& $shuyi doctor`.
   Delete the draft prerelease after the run.
-- **Otherwise** (before the first release, or without the archives):
+- **Otherwise** (without the archives):
   Quick start's *Build the tools from source*, at `<commit>`, into a
   folder of the run so the machine's own `shuyi` is untouched:
 
@@ -97,8 +97,8 @@ Every later step runs that program as `$shuyi`, never a bare `shuyi`.
 
 Then make the game the task's prompt says the folder holds, and the
 base to count its lines over, with the task's `template` and `name`
-(`evals/tasks/box-pushing.ron`). Pin both to `<commit>`, which isn't on
-crates.io yet:
+(`evals/tasks/box-pushing.ron`). Pin both to `<commit>`: the release
+under test isn't on crates.io:
 
 ```powershell
 foreach ($dir in 'box-pusher', 'base') {

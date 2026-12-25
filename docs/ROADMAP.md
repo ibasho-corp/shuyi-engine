@@ -1524,6 +1524,7 @@ already. In each table the tickets the audit valued most come first.
 | 4720 | A weekly job fails when frames or a game's rebuild have grown past a margin since the last release |
 | 4721 | An engine crate's checked features are written once, in its manifest: a new feature is two edits in one file |
 | 4722 | A sound recording that ended early fails its timing, and one nobody reads repeats nothing |
+| 4726 | Before 1.0 a release with a new feature is a minor one, and a patch holds bug fixes alone: the policy, the runbook and the tools say so |
 
 **Rules, simulation, bots, replays, saves and scripts:**
 
