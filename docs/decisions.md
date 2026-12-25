@@ -4640,6 +4640,11 @@ On how often the engine releases, and what each release's number means:
 
 > "so it will be when we have a reason"
 
+And, on who picks that moment:
+
+> "I didn't say we pull the trigger as soon as we add a feature to make a
+> release. It's really down to me to pick a good time to make a release."
+
 ADR-0254 §2 lets a new feature go out in a patch. 4726 changes it, the
 release's runbook and the tools to this rule.
 
@@ -4647,7 +4652,9 @@ release's runbook and the tools to this rule.
 
 - **0.1.0 is published, on his go.** `D-2026-12-25.1` (releases) Fixes go
   to the latest release only.
-- **The engine releases when there is a reason.** `D-2026-12-25.2`
-  (releases) There is no fixed rhythm.
+- **Nick picks when the engine releases.** `D-2026-12-25.2` (releases)
+  There is no fixed rhythm, and nothing that lands on `main`, a new
+  feature included, starts a release or makes one due.
 - **Before 1.0, a breaking change or a new feature makes a minor release.**
-  `D-2026-12-25.3` (releases) A patch holds bug fixes alone.
+  `D-2026-12-25.3` (releases) A patch holds bug fixes alone. The rule picks
+  the number once Nick has decided to release, never the moment.

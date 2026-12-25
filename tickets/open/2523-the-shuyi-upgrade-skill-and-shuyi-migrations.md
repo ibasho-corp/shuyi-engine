@@ -140,7 +140,7 @@ to do beside the shorter `changes` answer and the template update.
 
 ## Nick input
 
-None. The engine releases when there is a reason, with no fixed rhythm, and
+None. Nick picks when the engine releases, with no fixed rhythm, and
 fixes go to the latest release only (`D-2026-12-25.1`, `D-2026-12-25.2`).
 
 ## Scope

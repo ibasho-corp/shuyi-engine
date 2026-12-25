@@ -19,8 +19,9 @@ completed:
 Nick, 2026-12-25 ([`docs/decisions.md`](../../docs/decisions.md),
 `D-2026-12-25.3`): "we're doing semver... pre-1.0, a minor bump is breaking
 or new feature, and patch is a collection of bugfixes". And
-`D-2026-12-25.2`: a release goes out when there is a reason, with no fixed
-rhythm.
+`D-2026-12-25.2`: Nick picks when a release goes out. A new feature on
+`main` starts none and makes none due; this rule only gives the number of
+the release he asks for.
 
 [ADR-0254](../../docs/adr/0254-version-policy.md) says otherwise. Its §2
 gives a patch when nothing breaks, "new features included", and its
@@ -61,8 +62,8 @@ None. He decided it (`D-2026-12-25.3`).
   It says what follows: a game on `"0.2"` gets fixes alone on `cargo
   update`; ADR-0254 §4's old names live one minor release, so a minor that
   only adds counts as one, and the ADR settles whether that is long enough;
-  and the agent eval, which runs before each minor (`D-2026-12-14.14`), runs
-  more often.
+  and the agent eval runs before each minor (`D-2026-12-14.14`), so before
+  more of the releases Nick asks for.
 - **The rule in one function,** in `crates/xtask/src/changelog.rs` or beside
   it: from the tickets since a tag to `patch` or `minor`, with the tickets
   that made it so. No other code works it out again.
