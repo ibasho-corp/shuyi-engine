@@ -41,13 +41,6 @@ Nick's Chapter 1 playtest (game ticket 0804):
 
 ## Phase 2: the MVP, parity with the game
 
-<!-- Left before the release: written on main by the adr-index bot (cargo xtask roadmap) from tickets/; no PR edits it. -->
-*0 tickets are left before the first release (2005).*
-
-| Ticket | What | Ready |
-| --- | --- | --- |
-<!-- End of the list. -->
-
 The engine does everything the game needs today, from this repository,
 and agents can drive it. On 2026-10-20 Nick added protections for the
 code to the MVP, before the first release (the second comparison, in
@@ -261,7 +254,7 @@ These tickets, in order:
 | 3906 (done) | The bot on `main` writes the roadmap's done marks and its list *Left before the release*, and a PR only warns about them |
 | 3580 | A red `main` opens an issue, and the next session fixes `main` before its own ticket |
 | 3960 | `cargo xtask api` fails a removed listing line no ticket names, and a `Breaking:` line names each item it covers |
-| 2005 | The first release on crates.io, and the game on versions |
+| 2005 (done) | The first release on crates.io, and the game on versions |
 
 ## Phase 3: after the MVP
 
