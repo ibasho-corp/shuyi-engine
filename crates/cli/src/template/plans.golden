@@ -39,7 +39,7 @@ cbfc5a9a20bdd5cb crates/game/tests/it/main.rs
 5949141eaffdbf27 decisions/README.md
 2c9f60d4bc882b74 files-src/ter-u16n.bdf
 969b74db696cd1ab play.ron
-a75efbaa67fe12de rust-toolchain.toml
+84afb8d7be94b531 rust-toolchain.toml
 2ed9545729103b37 rustfmt.toml
 80f5f765cdace3d9 scripts/git-hooks/post-checkout
 6c5f640413b994ee scripts/install-rust.sh
@@ -95,7 +95,7 @@ e71f6b9b1b8aac5f crates/rules/tests/layers.rs
 5949141eaffdbf27 decisions/README.md
 2c9f60d4bc882b74 files-src/ter-u16n.bdf
 e6f00e342678c8ee play.ron
-a75efbaa67fe12de rust-toolchain.toml
+84afb8d7be94b531 rust-toolchain.toml
 2ed9545729103b37 rustfmt.toml
 80f5f765cdace3d9 scripts/git-hooks/post-checkout
 6c5f640413b994ee scripts/install-rust.sh
@@ -141,7 +141,7 @@ cbfc5a9a20bdd5cb crates/game/tests/it/main.rs
 2c9f60d4bc882b74 files-src/ter-u16n.bdf
 969b74db696cd1ab play.ron
 cbf29ce484222325 private.rev
-a75efbaa67fe12de rust-toolchain.toml
+84afb8d7be94b531 rust-toolchain.toml
 2ed9545729103b37 rustfmt.toml
 80f5f765cdace3d9 scripts/git-hooks/post-checkout
 6c5f640413b994ee scripts/install-rust.sh

@@ -2,6 +2,6 @@
 # channels and `rust-version` equal to it, and the root `rust-version` at or
 # below it (ADR-0238); the `bump-rust` skill moves it.
 [toolchain]
-channel = "1.100.0"
+channel = "1.100.1"
 components = ["rustfmt", "clippy"]
 targets = ["wasm32-unknown-unknown"]
