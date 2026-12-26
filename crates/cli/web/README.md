@@ -503,7 +503,7 @@ Checked on 2026-12-26.
 - **A frame on another site:**
 
   ```html
-  <iframe src="https://example.com/game/index.html"
+  <iframe src="YOUR-GAMES-ADDRESS/index.html"
           allow="autoplay; fullscreen; gamepad"></iframe>
   ```
 
