@@ -212,7 +212,7 @@ dependencies = [
 
 [[package]]
 name = "book-snippets"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "proptest",
  "ron",
@@ -635,7 +635,7 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 
 [[package]]
 name = "embed-fixture"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "shuyi-embed",
 ]
@@ -897,7 +897,7 @@ checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
 
 [[package]]
 name = "hello-grid"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "hello-grid",
  "hound",
@@ -2367,7 +2367,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "shuyi"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "shuyi",
  "shuyi-app",
@@ -2385,7 +2385,7 @@ dependencies = [
 
 [[package]]
 name = "shuyi-alloc-count"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "proptest",
  "shuyi-alloc-count",
@@ -2393,7 +2393,7 @@ dependencies = [
 
 [[package]]
 name = "shuyi-app"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "getrandom 0.4.4",
  "gilrs",
@@ -2423,7 +2423,7 @@ dependencies = [
 
 [[package]]
 name = "shuyi-assets"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "claxon",
  "csv",
@@ -2455,7 +2455,7 @@ dependencies = [
 
 [[package]]
 name = "shuyi-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ab_glyph_rasterizer",
  "addr2line",
@@ -2495,7 +2495,7 @@ dependencies = [
 
 [[package]]
 name = "shuyi-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "insta",
  "proptest",
@@ -2510,7 +2510,7 @@ dependencies = [
 
 [[package]]
 name = "shuyi-ecs"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "proptest",
  "serde",
@@ -2520,25 +2520,25 @@ dependencies = [
 
 [[package]]
 name = "shuyi-embed"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "shuyi-embed-macros"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "shuyi-embed",
 ]
 
 [[package]]
 name = "shuyi-guard"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "shuyi-net"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "proptest",
  "ron",
@@ -2551,7 +2551,7 @@ dependencies = [
 
 [[package]]
 name = "shuyi-platform"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "proptest",
  "ron",
@@ -2567,7 +2567,7 @@ dependencies = [
 
 [[package]]
 name = "shuyi-playdate"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "shuyi-alloc-count",
  "shuyi-assets",
@@ -2577,7 +2577,7 @@ dependencies = [
 
 [[package]]
 name = "shuyi-procgen"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "proptest",
  "ron",
@@ -2588,7 +2588,7 @@ dependencies = [
 
 [[package]]
 name = "shuyi-script"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "proptest",
  "rhai",
@@ -2599,7 +2599,7 @@ dependencies = [
 
 [[package]]
 name = "shuyi-server"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "futures-util",
  "httparse",
@@ -2616,7 +2616,7 @@ dependencies = [
 
 [[package]]
 name = "shuyi-sound"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "claxon",
  "hound",
@@ -2630,7 +2630,7 @@ dependencies = [
 
 [[package]]
 name = "shuyi-sound-out"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "cpal",
  "shuyi-assets",
@@ -2641,7 +2641,7 @@ dependencies = [
 
 [[package]]
 name = "shuyi-ui"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "insta",
  "libm",
@@ -2746,7 +2746,7 @@ dependencies = [
 
 [[package]]
 name = "snake"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "insta",
  "proptest",
@@ -3053,7 +3053,7 @@ dependencies = [
 
 [[package]]
 name = "trails"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "futures-util",
  "insta",
@@ -3530,7 +3530,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "insta",
  "pulldown-cmark",

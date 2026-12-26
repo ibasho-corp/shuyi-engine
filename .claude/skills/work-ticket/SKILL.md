@@ -424,7 +424,8 @@ overlap shows while both can still change course, not at the merge
   ADR-0254 §§4–7 says what breaks and how long an old name stays. A PR
   never raises the version or edits
   `CHANGELOG.md`, before or after a release: the version is raised at
-  release time from the `Breaking:` lines since the last tag (2028), and
+  release time from the `Breaking:` lines since the last tag (2028), by
+  `cargo xtask set-version` (`docs/releasing.md`), and
   `cargo xtask changelog` writes `CHANGELOG.md` (2804, ADR-0152 §5).
   The game's pin update is a game PR. A public type you add, or add to,
   follows ADR-0039 (2013), and its constructors take no two neighbouring

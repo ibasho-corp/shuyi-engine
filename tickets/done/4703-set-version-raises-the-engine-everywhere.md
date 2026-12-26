@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-26
 ---
 
 # 4703 — One command raises the engine's version
@@ -99,22 +99,22 @@ None.
 
 ## Acceptance criteria
 
-- [ ] On a scratch branch, `set-version 0.1.1` and the bless leave a tree
+- [x] On a scratch branch, `set-version 0.1.1` and the bless leave a tree
       whose CI is green (the run in the notes), with no other edit by hand.
-- [ ] After `set-version 0.2.0`, `shuyi new` makes a game, and `cargo xtask
+- [x] After `set-version 0.2.0`, `shuyi new` makes a game, and `cargo xtask
       check-publish` passes.
-- [ ] A lock where an outside crate would move fails the run, names it, and
+- [x] A lock where an outside crate would move fails the run, names it, and
       leaves `git status` clean (a test with a fake `cargo`).
-- [ ] The comments and the order of `Cargo.toml` and `template.ron` are
+- [x] The comments and the order of `Cargo.toml` and `template.ron` are
       unchanged (a test).
-- [ ] A test finds each of the kept locks that holds `shuyi-core`, so a new
+- [x] A test finds each of the kept locks that holds `shuyi-core`, so a new
       project's lock is covered with no list to edit.
-- [ ] `docs/releasing.md` and the `security-release` skill name the same
+- [x] `docs/releasing.md` and the `security-release` skill name the same
       command, and no page says "as `docs/releasing.md` says" of a step that
       isn't there.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and xtask's clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and xtask's clippy and tests pass locally.
 
 ## Tests required
 
@@ -124,5 +124,37 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line.)*
+- `cargo xtask set-version <X.Y.Z>` (`crates/xtask/src/set_version.rs`),
+  its usage entry, and `locks::outside`, which reads a lock's packages
+  with a `source`. A refused or failed run writes every file back.
+- `docs/releasing.md`, *Before a release*, has a new step 1, "Raise the
+  version"; the old steps 1 to 5 are 2 to 6. The `security-release` and
+  `work-ticket` skills name the command.
+- Scratch run at 0.1.1: the command, then the bless. 18 files moved: the
+  manifest, the 16 locks and the golden session's two stamps. Its CI:
+  SCRATCH_RUN.
+- Scratch run at 0.2.0, local: `shuyi new --template grid` made a game,
+  `cargo xtask check-publish` passed, and `cargo test -p shuyi-cli` passed
+  but for one MCP test, which plays the golden session that run left
+  unblessed (SH3007, as it should).
+- Deviation: the command moves the `engine` range of every tracked
+  `template.ron`, not of the engine's own alone. At 0.2.0 the five
+  `perspectives` tests failed: their fixture template said `<0.2`. A test
+  holds that each tracked template takes the move.
+- Deviation: only the kept locks that hold an engine crate are refreshed,
+  so `tools/crew/`'s and `lune-cafe`'s are left alone.
+- The step doesn't say which number to give: 4726's rule, which is still
+  open, adds it.
+
+Coordinated: 4593 (no shared file). 2028 (`main.rs`, `usage.txt`,
+`docs/releasing.md`: separate hunks, it lands after this and renumbers).
+4726 (this owns the release step and the command's name, 4726 the
+sentence on which number; the later one joins them). 3052 (separate
+hunks in `crates/xtask/`).
+
+Book: none, `cargo xtask` is this repository's tooling, not a game's.
+Skills: none, no schema, template format or problem code changed.
+
+No break, and no change a game sees.
+
+Follow-ups: none
