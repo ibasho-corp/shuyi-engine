@@ -191,11 +191,11 @@ None.
   row in `SHELL_NOTICES` (`crates/cli/src/web.rs`), the table of
   `SHELL`'s files, as the engine's own beside `gamepad.js` (its test
   fails until it does).
-- **Either order with 3052** (the web shell's progress and errors): if
-  it is done, `SHELL` holds its `shell.js` and the page ends with
-  `if (shuyiShell.start(…)) shuyi_fetch_pack("%PACK%", function () { load("%WASM%"); });`,
-  and `motion.js` loads between the bundle and that line. If not,
-  nothing to do (3052 keeps `motion.js` when it changes the page).
+- **From 3052 (done)** (the web shell's progress and errors): `SHELL`
+  holds its `shell.js` and the page ends with
+  `if (shuyiShell.start(…)) shuyi_fetch_pack("%PACK%", function () { load("%WASM%?v=%BUILD%"); });`.
+  `motion.js` loads between the bundle and that line, with the
+  `?v=%BUILD%` query on its address.
 - **Docs:** 3053's `### facts(&self) -> PlatformFacts` section in
   `docs/platform-backends.md` says what `reduced_motion` is, that a
   backend reads it once at start, and that it answers `false` where it

@@ -15,10 +15,13 @@ itself, so a game needs no copy of its own.
   another resize; and whenever the window has focus, the canvas, which
   the bundle reads the keys on, takes it (ticket 3505). It loads the
   bundle, then the game's `.wasm`. `shuyi web` writes the game's title
-  (`web.title`) for `%TITLE%`, its binary (`web.bin`) for `%WASM%`, and
-  for `%PACK%` the pack a packed build reads (`<package>.pack`, a release
-  export's), or nothing for a build that embeds its files. It starts the
-  game through `shuyi_fetch_pack`, which streams that pack and starts the
+  (`web.title`) for `%TITLE%`, its binary (`web.bin`) for `%WASM%`, the
+  binary's size in bytes, after `wasm-opt`, for `%WASM_BYTES%`, for
+  `%PACK%` the pack a packed build reads (`<package>.pack`, a release
+  export's), or nothing for a build that embeds its files, and the build's
+  name for `%BUILD%` (*The page names its build*). It starts the
+  game, if `shuyiShell.start` says so (*Loading and errors*), through
+  `shuyi_fetch_pack`, which streams that pack and starts the
   game once its index has arrived; a `<link rel="preload">` fetches the
   `.wasm` beside it from the start.
   Before the bundle it declares a global `var register_plugin;`: the
@@ -28,6 +31,9 @@ itself, so a game needs no copy of its own.
   press, click or touch until it runs: browsers keep audio off until the
   player's gesture, and the bundle's own unlock gives up after the first
   key.
+- `shell.js`: the engine's own. What the page shows while the game
+  downloads and starts, and what it says when it can't (*Loading and
+  errors*). It loads first.
 - `mq_js_bundle.js`: macroquad's JS loader, vendored (see below). The web
   build runs on it, not on `wasm-bindgen` (game ADR-0034): a crate that
   needs `wasm-bindgen` doesn't work in the web build without a JS plugin
@@ -296,7 +302,8 @@ version of the crate and update this note. It comes in Dependabot's
 - **Before the game starts:** `index.html` preloads `%WASM%` in its head
   (`<link rel="preload" as="fetch" crossorigin>`, the fetch miniquad's
   `load` makes, so `load` takes it over), and ends with
-  `shuyi_fetch_pack("%PACK%", function () { load("%WASM%"); })`. With no
+  `shuyi_fetch_pack("%PACK%", function () { load("%WASM%?v=%BUILD%"); })`,
+  once `shuyiShell.start` allows it. With no
   name the game starts at once; otherwise once the pack's header and index
   have arrived (the header's bytes 20 to 24 are the index's length), or
   the fetch has ended or failed, whatever came of it
@@ -430,6 +437,84 @@ version of the crate and update this note. It comes in Dependabot's
   so what plays keeps its place on the player's clock. From the gesture the mix waits
   for the device to start, so a sound played on that click is heard whole.
 
+## Loading and errors
+
+A panel over the canvas, in the loading card's default colours, shows the
+game's title, a bar and "4.2 of 18.0 MB" (1 MB is 1 048 576 bytes) while
+the `.wasm` downloads, then "Starting". It goes when the game runs, and the
+loading card takes over. Its markup is in `index.html`, so it is drawn
+before any script; `shell.js` has the words and the logic.
+
+- **For scripts,** `<html data-shuyi="…">` is `loading`, `starting`,
+  `running` or `error`; with `error`, `data-shuyi-error` holds the code.
+  The first error wins, and later ones only reach the console.
+- **Errors** replace the bar with text the player can select: what
+  happened, what to do, and the detail. `download`, `start` and `crash`
+  also get a "Reload" button. No text names a key.
+
+| Code | When | What the player reads first |
+| ---- | ---- | --------------------------- |
+| `file` | opened from disk | This page runs only from a web server, not as a file. |
+| `wasm` | no WebAssembly | This browser can't run WebAssembly. |
+| `webgl` | no WebGL 1, or no `OES_vertex_array_object` or `WEBGL_depth_texture` | This browser can't draw with WebGL here. |
+| `download` | a status that isn't `ok`, or the network failed | The game's file didn't download. |
+| `start` | the program failed to compile, link or start | The game didn't start. |
+| `crash` | a `WebAssembly.RuntimeError` (a Rust panic aborts with one) | The game stopped because of an error. |
+
+The first three are checked before the loader runs, so the bundle's own
+`alert` is never reached. The bundle gives no progress and only logs its
+errors, and it stays upstream's, so `shell.js` works around it from
+outside (the move to `wasm-bindgen`, ticket 3330, carries `shell.js`
+over):
+
+- `window.fetch` is wrapped: only the fetch of the `.wasm` gets a new
+  response that counts the bytes as `compileStreaming` reads them.
+- That response is typed `application/wasm`, which `compileStreaming`
+  demands, so a host that sends another type still works.
+- The count is against `%WASM_BYTES%`, not `Content-Length`, which is
+  smaller when the host compresses. A copy of `index.html` that leaves the
+  placeholder in counts nothing, and the line says "Loading".
+- `WebAssembly.instantiate` and `instantiateStreaming` are wrapped, to
+  tell when the game runs; `console.error` is wrapped, as the loader logs
+  its failures there.
+
+### The page names its build
+
+Every file of a build has a fixed name, so a browser's cache could pair an
+old script or `.wasm` with a new pack. The page puts `?v=` and the build's
+name (12 hex digits of the digest of the `.wasm`, the pack and the shell's
+files) on each script's address, the `.wasm`'s and the pack's. The files'
+names on disk stay. How long hosts cache them wasn't measured.
+
+## Putting a web build online
+
+Checked on 2026-12-26.
+
+- **Any static web server, and GitHub Pages:** serve the folder as it is.
+  The type the host sends `.wasm` with doesn't matter.
+- **itch.io:** upload the zip `shuyi export web` writes,
+  `dist/export/web/<program>-<version>-web.zip`, with `index.html` at its
+  root, and mark it to be played in the browser. Set the embed's size on
+  the project's page. itch can add a fullscreen button, which fullscreens
+  its own frame. Its page on [HTML5
+  games](https://itch.io/docs/creators/html5) says file names are
+  case-sensitive and at most 240 characters with their path, and limits a
+  zip to 1 000 files, 500 MB unpacked and 200 MB a file.
+- **A frame on another site:**
+
+  ```html
+  <iframe src="https://example.com/game/index.html"
+          allow="autoplay; fullscreen; gamepad"></iframe>
+  ```
+
+  `autoplay` lets sound start without a second click where the browser
+  allows it, `fullscreen` lets the game's Fullscreen setting work, and
+  `gamepad` lets it see controllers. Keys reach the game once the frame
+  has the focus, usually after a click into it.
+- Fullscreen comes from the game's Fullscreen setting and its shortcut,
+  not from the page. Leaving it with the browser's own control leaves the
+  setting as it was (ticket 3062).
+
 ## Building and running
 
 ```
@@ -490,7 +575,7 @@ more, `/favicon.ico` aside). In order:
    page is served from).
 3. `check.py boot` on every example `pages.yml` publishes (each one whose
    `shuyi.ron` has a `web` part), built with `cargo shuyi web --release`:
-   five seconds of frames, then it fails on a console error, a page error,
+   the page must reach `data-shuyi="running"`, then five seconds of frames, then it fails on a console error, a page error,
    a failed request, a canvas of one colour, or a right click or a back or
    forward button over the canvas that the browser acts on: `index.html`
    cancels them, as the game binds those buttons (ticket 2415,

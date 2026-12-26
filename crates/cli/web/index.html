@@ -8,7 +8,7 @@
 <!-- The game's .wasm, fetched from the start, beside its pack (3318): the
      game's `load` below takes this fetch over once the pack's index has
      arrived. `crossorigin` makes it the fetch `load` makes. -->
-<link rel="preload" href="%WASM%" as="fetch" crossorigin>
+<link rel="preload" href="%WASM%?v=%BUILD%" as="fetch" crossorigin>
 <style>
   html, body {
     margin: 0;
@@ -23,10 +23,69 @@
     width: 100vw;
     height: 100vh;
   }
+  /* The start's panel, over the canvas until the game runs (shell.js), in
+     the loading card's default colours. A click goes through it to the
+     canvas, but for an error, whose text can be selected. */
+  #shuyi-panel {
+    position: fixed;
+    inset: 0;
+    box-sizing: border-box;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: safe center;
+    padding: 1em;
+    background: black;
+    color: white;
+    font-family: sans-serif;
+    text-align: center;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+  }
+  #shuyi-panel h1 {
+    font-size: 1.5em;
+    font-weight: normal;
+  }
+  #shuyi-bar {
+    width: min(20em, 100%);
+    height: 0.75em;
+    border: 1px solid white;
+  }
+  #shuyi-bar div {
+    width: 0;
+    height: 100%;
+    background: white;
+  }
+  #shuyi-error {
+    max-width: 30em;
+  }
+  #shuyi-reload {
+    font: inherit;
+    padding: 0.25em 1em;
+  }
+  html[data-shuyi="running"] #shuyi-panel,
+  html[data-shuyi="error"] #shuyi-bar,
+  html[data-shuyi="error"] #shuyi-line {
+    display: none;
+  }
+  html[data-shuyi="error"] #shuyi-panel {
+    pointer-events: auto;
+    user-select: text;
+  }
 </style>
 </head>
 <body>
 <canvas id="glcanvas" tabindex="1"></canvas>
+<div id="shuyi-panel">
+  <h1>%TITLE%</h1>
+  <div id="shuyi-bar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div></div></div>
+  <p id="shuyi-line">Loading</p>
+  <div id="shuyi-error" aria-live="assertive"></div>
+  <button id="shuyi-reload" type="button" hidden>Reload</button>
+</div>
+<!-- What the panel says, and the checks before the game loads (3052). -->
+<script src="shell.js?v=%BUILD%"></script>
 <script>
   // The bundle is strict-mode JS and its last plugin (`quad_net`, unused)
   // assigns to an undeclared global `register_plugin`, which throws an
@@ -75,33 +134,33 @@
     });
   })();
 </script>
-<script src="mq_js_bundle.js"></script>
+<script src="mq_js_bundle.js?v=%BUILD%"></script>
 <!-- The JS objects some of our plugins hand strings and bytes across with. -->
-<script src="sapp_jsutils.js"></script>
+<script src="sapp_jsutils.js?v=%BUILD%"></script>
 <!-- Saves (3033): our own plugin over the browser's localStorage. -->
-<script src="storage.js"></script>
+<script src="storage.js?v=%BUILD%"></script>
 <!-- Controllers (0219): our own plugin over the browser's Gamepad API. -->
-<script src="gamepad.js"></script>
+<script src="gamepad.js?v=%BUILD%"></script>
 <!-- The mouse's back and forward buttons (2419): our own plugin over the
      canvas's mouse events, which miniquad's bundle reads as one button. -->
-<script src="mouse.js"></script>
+<script src="mouse.js?v=%BUILD%"></script>
 <!-- The system's languages (2349): our own plugin over navigator.languages. -->
-<script src="languages.js"></script>
+<script src="languages.js?v=%BUILD%"></script>
 <!-- Sound output (3031): our own plugin over Web Audio. -->
-<script src="sound.js"></script>
+<script src="sound.js?v=%BUILD%"></script>
 <!-- Files the player keeps (3309): a download, and the browser's file picker
      for a file the game asks for; our own plugin, after sapp_jsutils.js. -->
-<script src="player-files.js"></script>
+<script src="player-files.js?v=%BUILD%"></script>
 <!-- Files from the page (3069): its sessionStorage's files laid over the
      game's, and its problems sent back; our own plugin, after sapp_jsutils.js. -->
-<script src="page-files.js"></script>
+<script src="page-files.js?v=%BUILD%"></script>
 <!-- The pack beside the page (3300, 3318): a release export's files, baked,
      streamed in the order the bake laid them, the game started once their
      index has arrived; our own plugin, after sapp_jsutils.js. -->
-<script src="pack-file.js"></script>
+<script src="pack-file.js?v=%BUILD%"></script>
 <!-- WebSockets (2522): our own plugin over the browser's WebSocket, which a
      debug build's live link dials out on when the page's hash asks. -->
-<script src="net.js"></script>
+<script src="net.js?v=%BUILD%"></script>
 <script>
   // Note: `mq_js_bundle.js` already declares a top-level `canvas` (and runs
   // in strict mode), so re-declaring it here — even as a plain `var` — would
@@ -122,6 +181,8 @@
     if (document.activeElement !== glcanvas) glcanvas.focus();
   });
   const shuyi_take_focus = () => {
+    // An error's Reload button keeps the focus.
+    if (document.documentElement.getAttribute("data-shuyi") === "error") return;
     window.focus();
     glcanvas.focus();
     if (document.hasFocus()) shuyi_had_focus = true;
@@ -147,6 +208,8 @@
       "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
       " ", "Tab", "PageUp", "PageDown", "Home", "End",
     ];
+    // The panel's button and text keep their keys.
+    if (event.target instanceof Element && event.target.closest("#shuyi-panel")) return;
     if (keys.includes(event.key)) {
       event.preventDefault();
     }
@@ -155,7 +218,8 @@
   // the pack's index has arrived, its .wasm fetched meanwhile (the preload
   // above); a build that embeds its files names none, and the game starts
   // at once.
-  shuyi_fetch_pack("%PACK%", function () { load("%WASM%"); });
+  // `shuyiShell.start` says whether the game may load, and shows why if not.
+  if (shuyiShell.start("%WASM%?v=%BUILD%", "%WASM_BYTES%")) shuyi_fetch_pack("%PACK%", function () { load("%WASM%?v=%BUILD%"); });
 </script>
 </body>
 </html>

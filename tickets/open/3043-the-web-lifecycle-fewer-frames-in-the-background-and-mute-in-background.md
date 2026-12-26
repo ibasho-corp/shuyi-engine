@@ -182,9 +182,10 @@ None.
 - **From 3039 (done):** `lifecycle.js` goes in `SHELL_NOTICES`
   (`crates/cli/src/web.rs`), the table of the shell's files, as the
   engine's own, beside `gamepad.js` (its test fails until it does).
-- **Either order with 3052:** both change `index.html` and `SHELL`.
-  Whichever lands second keeps the other's part; the `load(...)` call
-  stays in the page, so both tickets' tests hold.
+- **From 3052 (done):** `SHELL` holds `shell.js`; `lifecycle.js` loads
+  between the bundle and `load(...)`, with the `?v=%BUILD%` query on its
+  address. `shell.js` wraps `console.error`, and shows its `crash` panel
+  for a `WebAssembly.RuntimeError` given to it.
 - **From 3067 (done):** `run` reads the frame's time once,
   `pacing::seconds()` (the `start` it hands the pacer), and the
   synchronous frame for a lifecycle code hands `App::frame` that same

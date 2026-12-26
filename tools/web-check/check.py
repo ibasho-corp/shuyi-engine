@@ -6,11 +6,18 @@ says how to run it by hand. It serves a folder on 127.0.0.1, opens its
 `index.html`, and records every console message, page error and failed
 request (a status of 400 or more counts, `/favicon.ico` aside).
 
-    check.py boot <dir> [--seconds N]   N seconds of frames; fails on a
+    check.py boot <dir> [--seconds N]   waits for `data-shuyi="running"`,
+                                        then N seconds of frames; fails on
+                                        `data-shuyi="error"`, a
                                         console error, a page error, a failed
                                         request, a canvas of one colour, or a
                                         right click or a side button over the
                                         canvas the browser acts on (2415)
+    check.py errors <dir>               the start's states and errors
+                                        (ticket 3052) on copies of the build:
+                                        each code, a host's wrong type for
+                                        `.wasm`, an unfilled size, the bar of
+                                        a slow download and no `alert`
     check.py capture <dir>              a capture build (`shuyi-app`'s
                                         `capture` feature): waits for
                                         `shuyi-capture: done`; fails on a
@@ -33,7 +40,7 @@ request (a status of 400 or more counts, `/favicon.ico` aside).
                                         page error, a failed request, or no
                                         `js-test: done`
 
-`boot` and `js-tests` take `--coverage <file>`: the shell's plugins' line
+`boot`, `errors` and `js-tests` take `--coverage <file>`: the shell's plugins' line
 coverage, as V8 measures it, merged into that lcov file (`js-tests` writes
 `target/web-check/js-coverage.lcov` unless given). A script counts when
 its name and its text are those of a file of `crates/cli/web/`, which the
@@ -50,14 +57,19 @@ import argparse
 import base64
 import functools
 import http.server
+import re
+import shutil
 import sys
+import tempfile
 import threading
 import time
 import urllib.parse
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
 from playwright.sync_api import Browser, BrowserContext, CDPSession, ConsoleMessage, Page, Request, Response, sync_playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 import js_coverage
 
@@ -93,6 +105,41 @@ DEFAULT_SIZE = "784x784"
 # renderer, here and on every machine, so the pixels are the same everywhere.
 # Chromium has wanted the second flag for software WebGL since version 137.
 CHROMIUM_ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
+
+# The page's state has stopped changing (`shell.js`).
+SETTLED = """() => ["running", "error"].includes(document.documentElement.dataset.shuyi)"""
+
+# What the panel shows: the state, the error's code, the line and the
+# error's text, and whether the Reload button shows.
+PANEL = """() => ({
+    state: document.documentElement.dataset.shuyi || "",
+    code: document.documentElement.dataset.shuyiError || "",
+    line: (document.getElementById("shuyi-line") || {}).textContent || "",
+    text: (document.getElementById("shuyi-error") || {}).textContent || "",
+    reload: !!document.getElementById("shuyi-reload") && !document.getElementById("shuyi-reload").hidden,
+})"""
+
+# Whether the line counts the download.
+COUNTS = """() => / of [0-9.]+ MB$/.test(document.getElementById("shuyi-line").textContent)"""
+
+# Each error's first words on the page, and whether it has a Reload button.
+ERRORS = {
+    "file": ("This page runs only from a web server", False),
+    "wasm": ("This browser can't run WebAssembly", False),
+    "webgl": ("This browser can't draw with WebGL", False),
+    "download": ("The game's file didn't download", True),
+    "start": ("The game didn't start", True),
+    "crash": ("The game stopped because of an error", True),
+}
+
+# The crash a panic in a running game makes.
+CRASH = """() => window.dispatchEvent(new ErrorEvent("error", {
+    error: new WebAssembly.RuntimeError("check: unreachable"),
+}))"""
+
+# A slow host's speed, in bytes a second, and the size of each write.
+SLOW_RATE = 1024 * 1024
+SLOW_CHUNK = 64 * 1024
 
 # The pages `fixtures` opens, each with the text its failure must name.
 FIXTURES = {
@@ -393,11 +440,30 @@ def check(
         server.server_close()
 
 
+def settle(page: Page, seconds: float) -> dict[str, object]:
+    """Waits up to `seconds` for the page to run or fail: what it then shows."""
+    try:
+        page.wait_for_function(SETTLED, timeout=seconds * 1000)
+    except PlaywrightTimeoutError:
+        pass
+    return page.evaluate(PANEL)
+
+
+def not_running(shown: dict[str, object]) -> list[str]:
+    """Why a page that should run doesn't, if it doesn't."""
+    if shown["state"] == "running":
+        return []
+    if shown["state"] == "error":
+        return [f"the page shows the error {shown['code']}: {shown['text']}"]
+    return [f"the page never ran: data-shuyi is {shown['state']!r}"]
+
+
 def run(page: Page, mode: str, record: Record, seconds: float) -> list[str]:
     """Lets the page run as `mode` says, and gives why it fails, if it does."""
     if mode == "boot":
+        failures = not_running(settle(page, seconds))
         page.wait_for_timeout(seconds * 1000)
-        return other_buttons(page)
+        return failures + other_buttons(page)
     deadline = time.monotonic() + CAPTURE_TIMEOUT
     while not record.has(DONE):
         if time.monotonic() > deadline:
@@ -429,6 +495,144 @@ def save(page: Page, record: Record, out: Path) -> bytes | None:
     png = canvas.screenshot()
     (out / "page.png").write_bytes(png)
     return png
+
+
+class OctetHandler(Handler):
+    """`Handler`, with `.wasm` as a type `compileStreaming` refuses."""
+
+    extensions_map = {**Handler.extensions_map, ".wasm": "application/octet-stream"}
+
+
+class SlowHandler(Handler):
+    """`Handler`, sending the `.wasm` at `SLOW_RATE`."""
+
+    def copyfile(self, source, outputfile) -> None:
+        if not self.path.split("?")[0].endswith(".wasm"):
+            super().copyfile(source, outputfile)
+            return
+        try:
+            while chunk := source.read(SLOW_CHUNK):
+                outputfile.write(chunk)
+                time.sleep(len(chunk) / SLOW_RATE)
+        except ConnectionError:
+            pass
+
+
+def shows(shown: dict[str, object], code: str) -> list[str]:
+    """Why the page doesn't show the error `code` as it should, if it doesn't."""
+    words, reload = ERRORS[code]
+    if (shown["state"], shown["code"]) != ("error", code):
+        return [f"{code}: the page is {shown['state']!r} with the code {shown['code']!r}"]
+    failures = []
+    if words not in str(shown["text"]):
+        failures.append(f"{code}: the panel doesn't say {words!r}: {shown['text']!r}")
+    if shown["reload"] != reload:
+        failures.append(f"{code}: whether a Reload button shows is {shown['reload']}")
+    return failures
+
+
+@dataclass
+class Case:
+    """A page `errors` opens: its folder, its server and how it is checked."""
+
+    name: str
+    folder: Path
+    check: Callable[[Page], list[str]]
+    handler: type[Handler] = Handler
+    init: str = ""
+    from_disk: bool = False
+
+
+def open_case(browser: Browser, case: Case, out: Path, coverage: Path | None) -> list[str]:
+    """Why `case`'s page isn't as it should be, if it isn't, a dialog of its included."""
+    failures: list[str] = []
+
+    def on_dialog(dialog) -> None:
+        failures.append(f"{case.name}: a dialog: {dialog.message}")
+        dialog.dismiss()
+
+    server = serve(case.folder, case.handler)
+    context = browser.new_context(viewport={"width": 640, "height": 480})
+    try:
+        page = context.new_page()
+        page.on("dialog", on_dialog)
+        if case.init:
+            page.add_init_script(case.init)
+        cdp = start_coverage(context, page) if coverage else None
+        host, port = server.server_address[:2]
+        origin = f"http://{host}:{port}"
+        url = (case.folder / "index.html").resolve().as_uri() if case.from_disk else f"{origin}/index.html"
+        page.goto(url, wait_until="commit")
+        failures += case.check(page)
+        (out / f"{case.name}.png").write_bytes(page.screenshot())
+        if cdp is not None and coverage is not None and not case.from_disk:
+            js_coverage.merge_into(coverage, take_coverage(cdp, case.folder, origin))
+    finally:
+        context.close()
+        server.shutdown()
+        server.server_close()
+    print(f"{case.name}: {'FAILED' if failures else 'as it should be'}")
+    return failures
+
+
+def errors(browser: Browser, without_webgl: Browser, folder: Path, seconds: float, out: Path, coverage: Path | None) -> list[str]:
+    """Why the start's states and errors on copies of `folder`'s page aren't right, if they aren't."""
+    wasm = next(folder.glob("*.wasm")).name
+    out.mkdir(parents=True, exist_ok=True)
+
+    def shows_code(code: str) -> Callable[[Page], list[str]]:
+        return lambda page: shows(settle(page, seconds), code)
+
+    def crash(page: Page) -> list[str]:
+        ran = not_running(settle(page, seconds))
+        page.evaluate(CRASH)
+        return ran + shows(page.evaluate(PANEL), "crash")
+
+    def runs(page: Page) -> list[str]:
+        return not_running(settle(page, seconds))
+
+    def unsized(page: Page) -> list[str]:
+        shown = settle(page, seconds)
+        counted = [f"unsized: the line counts: {shown['line']!r}"] if " MB" in str(shown["line"]) else []
+        return not_running(shown) + counted
+
+    def slow(page: Page) -> list[str]:
+        try:
+            page.wait_for_function(COUNTS, timeout=seconds * 1000)
+        except PlaywrightTimeoutError:
+            return [f"slow: the line never counted: {page.evaluate(PANEL)}"]
+        (out / "slow-loading.png").write_bytes(page.screenshot())
+        return not_running(settle(page, seconds + (folder / wasm).stat().st_size / SLOW_RATE))
+
+    with tempfile.TemporaryDirectory() as temporary:
+        def copy_of(name: str) -> Path:
+            copy = Path(temporary) / name
+            shutil.copytree(folder, copy)
+            return copy
+
+        missing = copy_of("download")
+        (missing / wasm).unlink()
+        broken = copy_of("start")
+        (broken / wasm).write_bytes(b"not a wasm program")
+        unfilled = copy_of("unsized")
+        text = (unfilled / "index.html").read_text(encoding="utf-8")
+        text, filled = re.subn(r'"[0-9]+"\)\) shuyi_fetch_pack', '"%WASM_BYTES%")) shuyi_fetch_pack', text)
+        (unfilled / "index.html").write_text(text, encoding="utf-8")
+
+        failures = [] if filled == 1 else ["unsized: the page's last call has no size to take out"]
+        for case in [
+            Case("download", missing, shows_code("download")),
+            Case("start", broken, shows_code("start")),
+            Case("file", folder, shows_code("file"), from_disk=True),
+            Case("wasm", folder, shows_code("wasm"), init="delete window.WebAssembly;"),
+            Case("crash", folder, crash),
+            Case("octet-stream", folder, runs, handler=OctetHandler),
+            Case("unsized", unfilled, unsized),
+            Case("slow", folder, slow, handler=SlowHandler),
+        ]:
+            failures += open_case(browser, case, out, coverage)
+        failures += open_case(without_webgl, Case("webgl", folder, shows_code("webgl")), out, coverage)
+    return failures
 
 
 def framed(browser: Browser, folder: Path, seconds: float) -> list[str]:
@@ -549,7 +753,7 @@ def fixtures(browser: Browser, out: Path) -> bool:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("mode", choices=["boot", "capture", "fixtures", "frame", "js-tests"])
+    parser.add_argument("mode", choices=["boot", "capture", "errors", "fixtures", "frame", "js-tests"])
     parser.add_argument("dir", nargs="?", type=Path, help="the folder of the page (index.html)")
     parser.add_argument("--seconds", type=float, default=5, help="how long boot runs (5 unless given)")
     parser.add_argument("--size", type=size, default=size(DEFAULT_SIZE), help=f"the page's size, WxH ({DEFAULT_SIZE} unless given)")
@@ -559,9 +763,9 @@ def main() -> int:
     # The capture lines have `×` in them, whatever the terminal's code page.
     sys.stdout.reconfigure(encoding="utf-8")
     if (args.dir is None) != (args.mode == "fixtures"):
-        parser.error("boot, capture, frame and js-tests take a folder; fixtures takes none")
-    if args.coverage is not None and args.mode not in ("boot", "js-tests"):
-        parser.error("only boot and js-tests take --coverage")
+        parser.error("boot, capture, errors, frame and js-tests take a folder; fixtures takes none")
+    if args.coverage is not None and args.mode not in ("boot", "errors", "js-tests"):
+        parser.error("only boot, errors and js-tests take --coverage")
     out = args.out or Path("target/web-check") / args.mode
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(args=CHROMIUM_ARGS)
@@ -569,6 +773,13 @@ def main() -> int:
         try:
             if args.mode == "fixtures":
                 return 0 if fixtures(browser, out) else 1
+            if args.mode == "errors":
+                without_webgl = playwright.chromium.launch(args=["--disable-webgl"])
+                try:
+                    failures = errors(browser, without_webgl, args.dir, args.seconds * 4, out, args.coverage)
+                finally:
+                    without_webgl.close()
+                return 0 if report(f"errors {args.dir}", failures, out) else 1
             if args.mode == "frame":
                 failures = framed(browser, args.dir, min(args.seconds, 2))
                 return 0 if report(f"frame {args.dir}", failures, out) else 1

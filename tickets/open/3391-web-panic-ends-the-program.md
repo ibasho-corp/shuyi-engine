@@ -53,11 +53,10 @@ nothing of the cause.
 and nothing about what the page calls after it. No earlier fix of this was
 found in `tickets/done`.
 
-- **Either order with 3052:** if 3052 is done, its `shell.js` already
-  wraps `WebAssembly.instantiate` and `instantiateStreaming`: put this
+- **From 3052 (done):** `shell.js` already wraps
+  `WebAssembly.instantiate` and `instantiateStreaming`: put this
   ticket's wrapped exports there, and show its `crash` panel at the same
-  moment; if not, this ticket adds the wrapper in a file of its own, and
-  3052 moves it into `shell.js`.
+  moment.
 
 ## Nick input
 
