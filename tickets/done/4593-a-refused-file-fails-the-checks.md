@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: ["2005"]
 nick_input: none
-completed:
+completed: 2026-12-26
 touches: ["crates/assets/src/ron.rs", "crates/assets/src/format.rs", "crates/cli/src/contract/check.rs", "crates/cli/src/contract/verify.rs", "docs/contract.md"]
 ---
 
@@ -159,23 +159,23 @@ None.
 
 ## Acceptance criteria
 
-- [ ] **Guard:** a test game reads a table of its own with `parse_ron` as
+- [x] **Guard:** a test game reads a table of its own with `parse_ron` as
   its first screen draws, drops the error, and has a key twice in it.
   `check` and `verify` both fail and name the file, the key and the line.
-- [ ] The same game with a wrong type in the table in place of the
+- [x] The same game with a wrong type in the table in place of the
   repeat: `verify` fails with the file and the line.
-- [ ] The same with a table read by `Formats::load`, and with one read
+- [x] The same with a table read by `Formats::load`, and with one read
   inside `own` whose error `own` drops: there `check` fails too.
-- [ ] A game that reads a file as one shape and, when that fails, as
+- [x] A game that reads a file as one shape and, when that fails, as
   another, passes both; so does one that asks for a file that isn't there.
-- [ ] A broken `palette.ron` is listed once, as today.
-- [ ] Every example and a new game of each template pass both.
-- [ ] The completion notes have the two `Behaviour:` lines and no
+- [x] A broken `palette.ron` is listed once, as today.
+- [x] Every example and a new game of each template pass both.
+- [x] The completion notes have the two `Behaviour:` lines and no
   `Breaking:` line.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -184,22 +184,6 @@ None.
   it or on another thread.
 - Integration: the criteria above, on a toy game in
   `crates/cli/src/basic/tests.rs`.
-
-## Progress
-
-- Steps 1-3 and 5 written (the recorder, `check`, `verify`, the ship bar,
-  docs), with their tests; `shuyi-cli`'s unit tests pass (1797), and
-  `shuyi-assets`' `refused` tests.
-- Step 4 done: `check` and `verify` pass on every example and on a new
-  blank and a new grid game. Nothing to mend.
-- The completion notes below are drafted, for the finished ticket.
-- `cargo clippy` of both crates passes.
-- Next: the whole `cargo test` (doctests too) of `shuyi-assets` and
-  `shuyi-cli`, `cargo xtask gates --fast`, `docs-rules`,
-  `check-book`, `check-context`, `ticket-lint` and rustdoc with
-  `-D warnings`; then tick the criteria, archive the ticket, land, open
-  the PR and watch CI. The ticket is named only by `docs/decisions.md`,
-  `ROADMAP.md` and `standing-rules.md`, which need no change.
 
 ## Completion notes
 
@@ -236,6 +220,8 @@ branch. Nothing had to be mended.
 
 Guard: `a_table_a_screen_reads_with_a_key_twice_fails_check_and_verify` and `a_wrong_type_in_a_table_a_screen_reads_fails_verify` (`crates/cli/src/basic/tests/refused.rs`) play a game that drops the error; `each_reader_tells_its_error_as_it_gives_it` and `the_registry_tells_too_and_a_missing_file_is_no_refusal` (`crates/assets/src/refused/tests.rs`) hold each reader to the recorder
 Behaviour: shuyi-cli: `check` may fail where it passed: on a file the engine refused while the game loaded though the game dropped the error, and on a key written twice in any `.ron` file of the game, read or not. Since such a file stopped loading (3857), each error names a file to mend, with its line and key.
-Behaviour: shuyi-cli: `verify` may fail where it passed: a scenario, or a part of `--complete` that plays, during which the engine refused a data file of the game fails with the file, line, code and message, whatever its expectations say. Since a key written twice stopped loading (3857), it names each such file to mend.
+Behaviour: shuyi-cli: `verify` may fail where it passed: a scenario, or a part of `--complete` that plays, during which the engine refused a data file of the game fails with the file, line, code and message, whatever its expectations say. Since a key written twice stopped loading (3857), it names each such file to mend. The `title` and `menus` parts now say `a fresh game failed: …` where they said `the game didn't start: …`.
+Book: the chapter *Assets and formats* says what `check` and `verify` find in a table of the game's own
+Skills: `shuyi-test` says that a refused file fails a scenario, and that a table only a screen reads needs one
 Follow-ups: none
 Coordinated: told 4703 (`a40922b5ec0274ea9`) before the first edit; no shared file
