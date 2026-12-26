@@ -1073,6 +1073,40 @@ mod tests {
         }
     }
 
+    /// CI's probe pages are filled by `sed`, not by [`build`]'s writer: every
+    /// place of `index.html`, at every use of it (a line can hold two).
+    #[test]
+    fn the_workflows_fill_every_place_of_the_pages_they_make() {
+        let workflows = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows");
+        let mut pages = 0;
+        for entry in fs::read_dir(workflows).unwrap() {
+            let path = entry.unwrap().path();
+            let text = fs::read_to_string(&path).unwrap();
+            for line in text.lines() {
+                let line = line.trim();
+                if !line.starts_with("sed ") || !line.contains("crates/cli/web/index.html") {
+                    continue;
+                }
+                pages += 1;
+                for place in ["%TITLE%", "%WASM%", "%WASM_BYTES%", "%PACK%", "%BUILD%"] {
+                    let start = format!("s/{place}/");
+                    let everywhere = line
+                        .split('\'')
+                        .any(|part| part.starts_with(&start) && part.ends_with("/g"));
+                    assert!(
+                        everywhere,
+                        "{}: {place} is not filled everywhere: {line}",
+                        path.display()
+                    );
+                }
+            }
+        }
+        assert!(
+            pages >= 2,
+            "the render card's and the sound probe's pages: {pages}"
+        );
+    }
+
     #[test]
     fn the_readmes_table_lists_the_codes_shell_js_fails_with() {
         let js = shell("shell.js");

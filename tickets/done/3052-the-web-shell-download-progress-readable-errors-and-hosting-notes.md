@@ -587,4 +587,6 @@ Skills: none, no schema, template, format or problem code changed
 Coordinated: told 2028, 4593, 4703 and 4726 before the first edit; 4593 shares no file with this (it writes nothing in `assets-and-formats.md` that this touches), 4726 asked for no `Breaking:` line (there is none)
 Coordinated: 2028 (both edit `tools/unestimated-tickets.txt`: each removes only its own id's line, either order merges)
 
+Guard: `the_workflows_fill_every_place_of_the_pages_they_make` (`crates/cli/src/web.rs`) fails on a CI page whose `sed` leaves a place of `index.html` unfilled at any use
+
 Follow-ups: 4810
