@@ -1,0 +1,5 @@
+[package]
+name = "game"
+
+[dependencies]
+shuyi = "0.1"

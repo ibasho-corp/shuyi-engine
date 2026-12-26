@@ -1,0 +1,140 @@
+name: Traction
+
+# The engine's traction as one dated row a week (ticket 2860,
+# docs/traction.md): `cargo xtask traction` reads totals GitHub and crates.io
+# already keep, and appends the row to traction.csv on the `traction-data`
+# branch, which holds only data and is never merged. Nothing the engine, its
+# tools or the website runs sends anything (decision D-2026-11-28.32).
+#
+# Traffic is kept by GitHub for 14 days, and only an admin's token reads it:
+# the secret TRACTION_TOKEN (docs/traction.md, *Setup*). Without it the row is
+# written with those fields empty. A PR that changes the collector runs it
+# with no secret and pushes nothing, as GitHub dispatches only a workflow on
+# the default branch.
+
+on:
+  schedule:
+    # Mondays, off the hour: GitHub's schedules run late on the hour.
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/traction.yml
+      - crates/xtask/src/traction.rs
+
+permissions: {}
+
+concurrency:
+  group: traction-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: false
+
+env:
+  # Downloads outlast a runner's network blip of a few minutes: cargo's
+  # 40 retries wait at least 380 seconds, rustup retries a component's
+  # download (ticket 4226, `cargo xtask check-workflows`).
+  CARGO_NET_RETRY: 40
+  RUSTUP_MAX_RETRIES: 10
+
+jobs:
+  # On main's schedule or a dispatch: appends the week's row.
+  record:
+    name: record
+    if: >-
+      github.event_name != 'pull_request' &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # the checkout, and the push to traction-data
+      issues: read # the issues others opened
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/install-rust.sh
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+      # Built before the step that holds the secret: no build script sees it.
+      - name: Build xtask
+        run: cargo build -q -p xtask --no-default-features --locked
+      # The first run makes the branch, an orphan.
+      - name: Fetch traction-data
+        run: |
+          set -euo pipefail
+          data="$RUNNER_TEMP/data"
+          url="https://github.com/$GITHUB_REPOSITORY.git"
+          git init -q "$data"
+          cd "$data"
+          git remote add origin "$url"
+          # `ls-remote` tells a missing branch from a failed fetch.
+          found=$(git ls-remote --heads origin traction-data)
+          if [ -n "$found" ]; then
+            git fetch -q --depth=1 origin traction-data
+            git checkout -q -b traction-data FETCH_HEAD
+          else
+            git checkout -q --orphan traction-data
+          fi
+      - name: Collect the row
+        id: collect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRACTION_TOKEN: ${{ secrets.TRACTION_TOKEN }}
+        run: >-
+          target/debug/xtask traction
+          --csv "$RUNNER_TEMP/data/traction.csv"
+          --row "$RUNNER_TEMP/traction-row.csv"
+      # Also when a number failed: the row holds the rest, and traffic is gone
+      # after 14 days.
+      - name: Push the row to traction-data
+        if: ${{ !cancelled() && steps.collect.outcome != 'skipped' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/data"
+          if [ -z "$(git status --porcelain traction.csv)" ]; then
+            echo "No row was written."
+            exit 0
+          fi
+          git add traction.csv
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Traction: run $GITHUB_RUN_ID"
+          git push -q "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" HEAD:refs/heads/traction-data
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.collect.outcome != 'skipped' }}
+        with:
+          name: traction-row
+          path: ${{ runner.temp }}/traction-row.csv
+          if-no-files-found: ignore
+
+  # A PR that changes the collector runs it with no secret, twice into one
+  # file, and pushes nothing.
+  dry-run:
+    name: dry run
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/install-rust.sh
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+      - name: Build xtask
+        run: cargo build -q -p xtask --no-default-features --locked
+      - name: Collect two rows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for _ in 1 2; do
+            target/debug/xtask traction --csv "$RUNNER_TEMP/traction.csv"
+          done
+          cat "$RUNNER_TEMP/traction.csv"
+          test "$(wc -l < "$RUNNER_TEMP/traction.csv")" -eq 3

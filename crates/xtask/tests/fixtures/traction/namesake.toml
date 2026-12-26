@@ -1,0 +1,6 @@
+[package]
+name = "shuyi"
+
+[dependencies]
+serde = "1"
+shuyi = { path = "../shuyi" }

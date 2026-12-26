@@ -1,0 +1,8 @@
+{"total_count":6,"incomplete_results":false,"items":[
+ {"repository":{"full_name":"ibasho-corp/shuyi-engine","private":false},"url":"https://api.github.com/repos/ibasho-corp/shuyi-engine/contents/Cargo.toml"},
+ {"repository":{"full_name":"Zafnok/toy","private":false},"url":"https://api.github.com/repos/Zafnok/toy/contents/Cargo.toml"},
+ {"repository":{"full_name":"someone/secret","private":true},"url":"https://api.github.com/repos/someone/secret/contents/Cargo.toml"},
+ {"repository":{"full_name":"someone/game","private":false},"url":"https://api.github.com/repos/someone/game/contents/Cargo.toml"},
+ {"repository":{"full_name":"someone/game","private":false},"url":"https://api.github.com/repos/someone/game/contents/rules/Cargo.toml"},
+ {"repository":{"full_name":"stranger/shuyi","private":false},"url":"https://api.github.com/repos/stranger/shuyi/contents/Cargo.toml"}
+]}
