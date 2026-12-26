@@ -2,7 +2,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use super::*;
-use crate::api::{Ran, SEMVER_CHECKS};
+use crate::api::{ApiCrate, Ran, SEMVER_CHECKS};
 
 fn v(text: &str) -> Version {
     Version::parse(text).unwrap()
@@ -43,6 +43,22 @@ fn answer(ok: bool, stdout: &str, stderr: &str) -> Ran {
 
 fn entry(vers: &str, yanked: bool) -> String {
     format!(r#"{{"vers":"{vers}","yanked":{yanked}}}"#)
+}
+
+/// `krate`'s features as a manifest declares them: the catalog's.
+fn features(krate: &ApiCrate) -> serde_json::Value {
+    let api::Features::Only(names) = krate.features;
+    names
+        .iter()
+        .map(|name| ((*name).to_string(), serde_json::json!([])))
+        .collect::<serde_json::Map<_, _>>()
+        .into()
+}
+
+/// `name`'s index line at 0.1.0, with the features of the catalog.
+fn published(name: &str) -> String {
+    let krate = API_CRATES.iter().find(|krate| krate.name == name).unwrap();
+    serde_json::json!({"vers": "0.1.0", "yanked": false, "features": features(krate)}).to_string()
 }
 
 /// What `curl` prints for a 200 of `body`.
@@ -99,7 +115,7 @@ impl Runner for Fake {
                 .index
                 .get(name)
                 .cloned()
-                .unwrap_or_else(|| found(&entry("0.1.0", false))));
+                .unwrap_or_else(|| found(&published(name))));
         }
         Ok(match args {
             ["semver-checks", "--version"] => {
@@ -108,7 +124,9 @@ impl Runner for Fake {
             ["metadata", ..] => {
                 let packages: Vec<serde_json::Value> = API_CRATES
                     .iter()
-                    .map(|krate| serde_json::json!({"name": krate.name, "features": {}}))
+                    .map(|krate| {
+                        serde_json::json!({"name": krate.name, "features": features(krate)})
+                    })
                     .collect();
                 let metadata = serde_json::json!({ "packages": packages });
                 answer(true, &metadata.to_string(), "")
@@ -252,6 +270,46 @@ fn every_crate_passes_and_the_unchecked_one_is_never_given_to_the_tool() {
             .contains("| `shuyi-embed-macros` | - | - | not checked: a proc-macro")
     );
     assert!(outcome.summary.ends_with("**Passed.**"));
+}
+
+#[test]
+fn each_crate_is_checked_in_the_catalogs_configuration_on_both_sides() {
+    let fake = Fake::default();
+    let _ = run_at("configurations", "0.1.1", &fake);
+    let command = |krate: &str| {
+        let start = format!("cargo semver-checks check-release -p {krate} ");
+        fake.checked()
+            .into_iter()
+            .find(|command| command.starts_with(&start))
+            .unwrap()
+    };
+    // The allocator's `global` module is behind its feature.
+    let allocator = command("shuyi-alloc-count");
+    assert!(
+        allocator.ends_with("--only-explicit-features --features global"),
+        "{allocator}"
+    );
+    // `shuyi-playdate` has no feature to turn on, and none by default.
+    let playdate = command("shuyi-playdate");
+    assert!(
+        playdate.ends_with("--color never --only-explicit-features"),
+        "{playdate}"
+    );
+}
+
+#[test]
+fn a_feature_the_published_version_lacks_is_left_off_both_sides() {
+    let fake = Fake::default().index("shuyi-alloc-count", found(&entry("0.1.0", false)));
+    let _ = run_at("new-feature", "0.1.1", &fake);
+    let checked = fake.checked();
+    let allocator = checked
+        .iter()
+        .find(|command| command.contains("-p shuyi-alloc-count "))
+        .unwrap();
+    assert!(
+        allocator.ends_with("--only-explicit-features"),
+        "{allocator}"
+    );
 }
 
 #[test]

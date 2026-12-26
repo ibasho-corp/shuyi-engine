@@ -74,6 +74,9 @@ the release's version, by default the workspace's, and `release.yml`'s
 - Breaks the tool can't see (formats, golden values, codes) still rest on
   their `Breaking:` lines (ADR-0254 §§5–7).
 - The check needs crates.io: an outage stops a release.
+- The verdict is that of the job's moment. `publish` compiles nothing
+  beside its token (ADR-0258) and doesn't ask again, so it holds because
+  releases go out one at a time, each after the latest (ADR-0254 §9).
 
 ## Alternatives considered
 

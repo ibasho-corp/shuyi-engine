@@ -235,6 +235,11 @@ new version and the rest are not.
    - Release the next patch version of **every** engine crate from the
      fixed commit, all at one version. A crate that went out at the
      stopped version goes out again at the new one.
+   - The release check compares a crate that went out with its stopped
+     version, so it refuses a next patch that removes or changes what
+     that version added. Keep it as it was in the fix, or release the next
+     minor instead. Decide before the tag, and don't yank first to get
+     past the check.
    - Once the new version is live, yank the stopped version of each
      crate that went out (`cargo yank --version <stopped> <crate>`),
      so no new game resolves a half set.
