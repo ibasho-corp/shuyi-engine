@@ -2,8 +2,9 @@
 //! raised everywhere it is written, for a release's pull request.
 //!
 //! It sets the workspace's version and each exact engine pin in the root
-//! `Cargo.toml`, moves the template's `engine` range at a new minor or
-//! major, has cargo refresh each kept lock that holds an engine crate,
+//! `Cargo.toml`, moves each tracked template's `engine` range at a new
+//! minor or major (the engine's own, and the tests' fixtures, which
+//! `shuyi new` refuses as well once the engine leaves their range), has cargo refresh each kept lock that holds an engine crate,
 //! then keeps the tutorial steps' source locks. A package from a registry
 //! or git that was added, removed or moved in any lock fails the run, and
 //! every file is written back as it was.
@@ -20,8 +21,8 @@ use crate::update_locks::{self, After, Locks};
 
 /// The root manifest, `/`-separated from the root.
 const MANIFEST: &str = "Cargo.toml";
-/// The engine's own template.
-const TEMPLATE: &str = "templates/shuyi-default/template.ron";
+/// A template's manifest, tracked at any depth.
+const TEMPLATES: &str = "*template.ron";
 /// What is left to do once the command passed.
 pub const LEFT: &str = "left to do: SHUYI_BLESS=1 cargo test -p hello-grid --test golden\n\
      (its diff may change only the two stamps of examples/hello-grid/tests/sessions/stage.session.ron: `engine` and `game`)";
@@ -124,7 +125,7 @@ fn replace(value: &mut Value, text: String) {
 
 /// The template `text` with its `engine` range at `new`'s minor, every
 /// other byte as it was.
-pub fn set_range(text: &str, new: Version) -> Result<String, String> {
+pub fn set_range(path: &str, text: &str, new: Version) -> Result<String, String> {
     let mut found = 0;
     let mut out = String::with_capacity(text.len());
     for line in text.split_inclusive('\n') {
@@ -132,7 +133,7 @@ pub fn set_range(text: &str, new: Version) -> Result<String, String> {
             Some((indent, rest)) if indent.trim().is_empty() => {
                 let (_, after) = rest
                     .split_once('"')
-                    .ok_or_else(|| format!("{TEMPLATE}: `engine` has no closing quote"))?;
+                    .ok_or_else(|| format!("{path}: `engine` has no closing quote"))?;
                 found += 1;
                 out.push_str(indent);
                 out.push_str("engine: \"");
@@ -146,7 +147,7 @@ pub fn set_range(text: &str, new: Version) -> Result<String, String> {
     if found == 1 {
         Ok(out)
     } else {
-        Err(format!("{TEMPLATE}: {found} `engine:` lines, not one"))
+        Err(format!("{path}: {found} `engine:` lines, not one"))
     }
 }
 
@@ -187,17 +188,19 @@ pub fn run_with(
         |path: &str| fs::read_to_string(root.join(path)).map_err(|e| vec![format!("{path}: {e}")]);
     let manifest = read(MANIFEST)?;
     let (raised, old, pinned) = set_manifest(&manifest, new).map_err(|e| vec![e])?;
-    let mut writes = vec![(MANIFEST, raised)];
+    let mut writes = vec![(MANIFEST.to_owned(), raised)];
     if (new.major, new.minor) != (old.major, old.minor) {
-        let template = set_range(&read(TEMPLATE)?, new).map_err(|e| vec![e])?;
-        writes.push((TEMPLATE, template));
+        for path in templates(root).map_err(|e| vec![e])? {
+            let template = set_range(&path, &read(&path)?, new).map_err(|e| vec![e])?;
+            writes.push((path, template));
+        }
     }
 
     // Every file the run may write, as it is now.
     let mut saved = Vec::new();
     for path in writes
         .iter()
-        .map(|(path, _)| *path)
+        .map(|(path, _)| path.as_str())
         .chain(locks.all.iter().map(String::as_str))
     {
         let bytes = fs::read(root.join(path)).map_err(|e| vec![format!("{path}: {e}")])?;
@@ -235,11 +238,26 @@ pub fn run_with(
     Err(errors)
 }
 
+/// Every tracked template, `/`-separated from the root.
+fn templates(root: &Path) -> Result<Vec<String>, String> {
+    let listed = locks::git_at(root, &["ls-files", "-z", "--", TEMPLATES])?;
+    let found: Vec<String> = listed
+        .split('\0')
+        .filter(|path| !path.is_empty())
+        .map(str::to_owned)
+        .collect();
+    if found.is_empty() {
+        Err("no tracked template.ron".to_owned())
+    } else {
+        Ok(found)
+    }
+}
+
 /// Writes `writes`, then refreshes each kept lock that holds one of the
 /// `pinned` crates.
 fn apply(
     root: &Path,
-    writes: &[(&str, String)],
+    writes: &[(String, String)],
     kept: &[String],
     pinned: &BTreeSet<String>,
     refresh: Refresh<'_>,

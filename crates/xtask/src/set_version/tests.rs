@@ -20,6 +20,8 @@ libm = "0.2"
 serde = { version = "1", default-features = false }
 "#;
 
+const TEMPLATE: &str = "templates/shuyi-default/template.ron";
+
 const TEMPLATE_TEXT: &str = r#"// The template.
 Template(
     id: "shuyi-default",
@@ -161,14 +163,14 @@ fn a_version_not_above_the_workspaces_is_refused() {
 #[test]
 fn the_templates_range_alone_changes() {
     assert_eq!(
-        set_range(TEMPLATE_TEXT, v("0.2.0")).unwrap(),
+        set_range(TEMPLATE, TEMPLATE_TEXT, v("0.2.0")).unwrap(),
         TEMPLATE_TEXT.replace(">=0.1, <0.2", ">=0.2, <0.3")
     );
     assert_eq!(
-        set_range(TEMPLATE_TEXT, v("1.0.0")).unwrap(),
+        set_range(TEMPLATE, TEMPLATE_TEXT, v("1.0.0")).unwrap(),
         TEMPLATE_TEXT.replace(">=0.1, <0.2", ">=1.0, <1.1")
     );
-    assert!(set_range("Template()\n", v("0.2.0")).is_err());
+    assert!(set_range(TEMPLATE, "Template()\n", v("0.2.0")).is_err());
 }
 
 #[test]
@@ -261,15 +263,13 @@ fn this_checkouts_manifest_and_template_take_a_raise() {
         .replace(&format!("version = \"={old}\""), "version = \"=999.0.0\"");
     assert_eq!(raised.replace('\r', ""), expected.replace('\r', ""));
     assert!(pinned.contains("shuyi-core"));
-    let template = read(&root, TEMPLATE);
-    let moved = set_range(&template, v("999.0.0")).unwrap();
-    assert_eq!(moved.lines().count(), template.lines().count());
-    assert_eq!(
-        moved
-            .lines()
-            .zip(template.lines())
-            .filter(|(a, b)| a != b)
-            .count(),
-        1
-    );
+    let found = templates(&root).unwrap();
+    assert!(found.iter().any(|path| path == TEMPLATE), "{found:?}");
+    for path in found {
+        let template = read(&root, &path);
+        let moved = set_range(&path, &template, v("999.0.0")).unwrap();
+        assert_eq!(moved.lines().count(), template.lines().count(), "{path}");
+        let changed = moved.lines().zip(template.lines()).filter(|(a, b)| a != b);
+        assert_eq!(changed.count(), 1, "{path}");
+    }
 }

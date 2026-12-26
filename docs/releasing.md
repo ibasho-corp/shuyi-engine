@@ -153,7 +153,7 @@ its tests pinned to it, and this repository's own CI passed on it.
    ```
 
    The first sets the workspace's version, the engine's exact pins, the
-   template's `engine` range at a new minor or major, and every kept lock
+   templates' `engine` range at a new minor or major, and every kept lock
    that holds an engine crate. It fails, and changes nothing, when a
    package from outside the repository would move. The second re-stamps
    the golden session
