@@ -780,7 +780,7 @@ dependencies = [
 
 [[package]]
 name = "shuyi-assets"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "libm",
  "lz4_flex",
@@ -795,7 +795,7 @@ dependencies = [
 
 [[package]]
 name = "shuyi-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
 ]
@@ -814,11 +814,11 @@ dependencies = [
 
 [[package]]
 name = "shuyi-embed"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "shuyi-embed-macros"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "shuyi-embed",
 ]

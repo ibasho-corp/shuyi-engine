@@ -763,7 +763,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "shuyi-assets"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "claxon",
  "csv",
@@ -791,18 +791,18 @@ dependencies = [
 
 [[package]]
 name = "shuyi-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "shuyi-embed"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "shuyi-embed-macros"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "shuyi-embed",
 ]
@@ -819,7 +819,7 @@ dependencies = [
 
 [[package]]
 name = "shuyi-net"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "shuyi-core",
@@ -827,7 +827,7 @@ dependencies = [
 
 [[package]]
 name = "shuyi-script"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rhai",
  "serde",

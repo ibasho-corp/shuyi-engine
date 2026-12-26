@@ -1441,7 +1441,7 @@ checksum = "dc6fe69c597f9c37bfeeeeeb33da3530379845f10be461a66d16d03eca2ded77"
 
 [[package]]
 name = "shuyi"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "shuyi-app",
  "shuyi-assets",
@@ -1454,11 +1454,11 @@ dependencies = [
 
 [[package]]
 name = "shuyi-alloc-count"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "shuyi-app"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "getrandom",
  "gilrs",
@@ -1481,7 +1481,7 @@ dependencies = [
 
 [[package]]
 name = "shuyi-assets"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "libm",
  "lz4_flex",
@@ -1497,7 +1497,7 @@ dependencies = [
 
 [[package]]
 name = "shuyi-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ab_glyph_rasterizer",
  "addr2line",
@@ -1529,7 +1529,7 @@ dependencies = [
 
 [[package]]
 name = "shuyi-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "schemars",
  "serde",
@@ -1537,7 +1537,7 @@ dependencies = [
 
 [[package]]
 name = "shuyi-ecs"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "shuyi-assets",
@@ -1546,18 +1546,18 @@ dependencies = [
 
 [[package]]
 name = "shuyi-embed"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "shuyi-embed-macros"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "shuyi-embed",
 ]
 
 [[package]]
 name = "shuyi-platform"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ron",
  "schemars",
@@ -1571,7 +1571,7 @@ dependencies = [
 
 [[package]]
 name = "shuyi-procgen"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "shuyi-core",
@@ -1579,7 +1579,7 @@ dependencies = [
 
 [[package]]
 name = "shuyi-sound"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "claxon",
  "hound",
@@ -1590,7 +1590,7 @@ dependencies = [
 
 [[package]]
 name = "shuyi-sound-out"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "cpal",
  "shuyi-sound",
@@ -1600,7 +1600,7 @@ dependencies = [
 
 [[package]]
 name = "shuyi-ui"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "libm",
  "ron",
