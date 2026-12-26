@@ -121,7 +121,7 @@ None.
     | Baseline | Release | Type |
     | --- | --- | --- |
     | 0.2.0 | 0.3.0 | `major` |
-    | 0.2.0 | 0.2.1 | `patch` (a 0.y patch holds fixes alone, `D-2026-12-25.3`) |
+    | 0.2.0 | 0.2.1 | `patch` (a 0.y patch holds fixes alone, as a general rule; a minor ask only warns, below) |
     | 1.4.2 | 2.0.0 | `major` |
     | 1.4.2 | 1.5.0 | `minor` |
     | 1.4.2 | 1.4.3 | `patch` |
@@ -150,6 +150,12 @@ None.
       release needs the largest of them. The message says nothing was
       published, and to raise the workspace version (4248's version
       policy) and tag again.
+    - the one exception, for a 0.y patch: a finding that asks for a minor
+      and breaks nothing is a warning naming the crate, lint and item, and
+      the command passes. Nick, 2026-12-26: a release's number follows
+      "general rules", and 0.1.1 is right "as long as it doesn't break
+      backward compatibility" (`docs/decisions.md`, recorded by 4726's
+      pull request). A major ask still fails. Test both.
   - **No verdict is never a pass.** A semver run that fails without
     naming a break (a build error, a download error), or an index
     fetch that fails, fails the command, as ADR-0038 §2 says of the PR

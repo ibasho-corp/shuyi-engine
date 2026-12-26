@@ -531,6 +531,15 @@ cargo xtask api [--base <rev>] [--pr-branch <branch>] [--pr-title <title>] [--su
     leaves it, and each break is a finding of shuyi-cli (ADR-0150). With --verdict, write `none`, `added` or `breaking`
     to <file>, for the PR's `api:` label.
 
+== release-api | you | engine
+cargo xtask release-api [--version <X.Y.Z>] [--summary <file>]
+    release.yml runs this before it publishes; run it before tagging.
+    Check each engine crate's public API against its newest version on
+    crates.io below <X.Y.Z> (by default the workspace's), with
+    cargo-semver-checks, and fail on a version too small for its breaks,
+    naming the smallest that passes (ADR-0265). A 0.y patch that only adds
+    is a warning. Needs the network.
+
 == contract | you
 cargo xtask contract [--base <rev>]
     List what in the contract's schemas breaks a client against <rev>'s
