@@ -107,9 +107,9 @@ None.
 - Reordering `check --target` or `recipient::refuse`, which already run
   before the bake.
 
-**Either order with 4076:** if 4076 is done, move its early try of
-`wasm-opt` into the web exporter's `ready`, so its failure is listed with
-the others; if not, nothing to do (4076 puts it there).
+**From 4076 (done):** the web exporter's `prepare` tries `wasm-opt` first
+(`needs_wasm_opt`, `crates/cli/src/export/web.rs`). Move that into its
+`ready`, so its failure is listed with the others.
 
 **Either order with 4086:** if 4086 is done, `ready` also asks
 `contract::paths::emptiable` of each folder the export will replace, so

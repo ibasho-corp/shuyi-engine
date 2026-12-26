@@ -1045,8 +1045,13 @@ on, and so bakes, only when its features name it. `--release` remaps the
 build's paths; on `windows` and `linux` it keeps `<package>.debug` beside
 the package, its symbols and line tables, and ships a copy stripped of
 both (`objcopy --strip-all`); on `macos` and `web` the program is built
-stripped. A release `web` export runs `wasm-opt`, unless
-`export.wasm_opt` is `optional` and it isn't there. A desktop target
+stripped. A release `web` export runs `wasm-opt`, and tries it on an
+empty module before it bakes and compiles the game; with
+`export.wasm_opt: optional`, one that is missing or fails is a warning,
+and the binary ships as it was built. On Windows, a `wasm-opt.exe` that
+would load another compiler's `libstdc++-6.dll` from `PATH` is run with
+the folder of the GCC toolchain it fits (MSYS2's `mingw64`, else one on
+`PATH`) first on its own `PATH`, and the export says so. A desktop target
 builds on its own system.
 
 Answers: `export-report.json` beside the package holds the answer's
@@ -1098,7 +1103,9 @@ Refuses:
   build machine's paths, and a pack whose index or any file it unpacks to
   holds one.
 - `SH1003`: a missing Rust target or tool, with how to install it;
-  without `wasm-opt`, with how to install it.
+  without `wasm-opt`, with how to install it; with one that fails on the
+  empty module, the command, how it ended in words, the last lines it
+  printed and what to do. One that fails on the game's binary is `SH3011`.
 - `SH3010`: `--run` on a target with no run step, as a target with no
   exporter does
   ([`targets-and-export`](../site/content/learn/book/targets-and-export.md)).
@@ -1271,7 +1278,10 @@ package manager's command go on when one apt source fails its
 that never fail it: `gh`, which only `shuyi repos` needs, `ssh-keygen`,
 which it and `export --recipient` need, `blender`, which only `blender
 run` needs (found as `blender run` finds it, without `shuyi.ron`, with
-its version), and, in a git checkout, the disk
+its version), `wasm-opt`, which only a release web export needs (run on
+an empty module as the export runs it: missing, broken with why, or its
+version and the folder it needs first on its `PATH`), and, in a git
+checkout, the disk
 its worktrees take: `git-hooks`, whether `core.hooksPath` names the
 checkout's `scripts/git-hooks` when it has one (its help gives the
 `git config` line only where the rule of `crates/cli/src/git_hooks.rs`

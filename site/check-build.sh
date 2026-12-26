@@ -15,6 +15,10 @@
 #                                       at BASE, loads nothing from another
 #                                       host (pages.yml, after the examples
 #                                       are copied in)
+#   site/check-build.sh posts DIR BASE  checks a built site in DIR lists each
+#                                       post of news/generated/ on News and
+#                                       in its feed (ci.yml and pages.yml,
+#                                       after `cargo xtask changelog --site`)
 set -euo pipefail
 
 site_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -52,6 +56,20 @@ check_hosts() {
 
 if [ "${1:-}" = hosts ]; then
   check_hosts "$2" "$3"
+  exit "$failed"
+fi
+
+if [ "${1:-}" = posts ]; then
+  posts=0
+  for post in "$2"/news/generated/*/index.html; do
+    [ -f "$post" ] || continue
+    posts=$((posts + 1))
+    address="${3}news/generated/$(basename "$(dirname "$post")")/"
+    grep -qF "<id>$address</id>" "$2/news/atom.xml" || fail "news/atom.xml has no entry for $address"
+    find "$2/news/index.html" "$2/news/page" -name index.html -print0 2>/dev/null |
+      xargs -0 -r cat | grep -F "<a href=\"$address\">" >/dev/null || fail "News doesn't list $address"
+  done
+  [ "$posts" -gt 0 ] || fail "$2 has no post in news/generated/: run cargo xtask changelog --site site/content before the build"
   exit "$failed"
 fi
 

@@ -59,6 +59,11 @@ release*).
   that tag's tree lacks, how many `Breaking:` lines they hold (each with its
   ticket), and the version ADR-0254 §2 gives. It reads git and
   `tickets/done/` only.
+  **Either order with 4726:** Nick's rule is that a new feature makes a
+  minor release too (`D-2026-12-25.3`). If 4726 is done, call its function;
+  if not, `next-version` counts the features itself and 4726 moves that into
+  one place. Either way a pending feature takes the release branch below, as
+  a pending break does.
 - **An ADR** (`write-adr`) amending ADR-0244 §2 and §3 and ADR-0254 §9:
   - **no break pending:** as today, from `main`;
   - **a break pending:** a branch `release/<x.y>` at the last release's tag.
@@ -118,8 +123,9 @@ release.
 
 ## Acceptance criteria
 
-- [ ] `next-version` gives 0.2.4 for a fixture with no pending `Breaking:`
-      line after v0.2.3, and 0.3.0 with one, naming its ticket (tests).
+- [ ] `next-version` gives 0.2.4 for a fixture with bug fixes alone after
+      v0.2.3, and 0.3.0 with a pending `Breaking:` line or a new feature,
+      naming its ticket (tests).
 - [ ] With a v0.2.4 on a side branch, it counts from v0.2.4, and a ticket
       both branches hold isn't pending (a test).
 - [ ] The changelog of a history with a side tag has that release's section,

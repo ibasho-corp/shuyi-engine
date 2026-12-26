@@ -2533,6 +2533,17 @@ jobs:
       # input how-to page for the words a reader would type.
       - name: Check the site's search
         run: node site/tests/search.mjs "$RUNNER_TEMP/site"
+      # The posts `cargo xtask changelog` writes are on News and in its feed,
+      # as pages.yml checks of the site it publishes (ticket 2005). Last: it
+      # writes them into site/content, which the steps above build without.
+      - name: Check News lists the generated posts
+        env:
+          BASE_URL: https://shuyi.dev/
+        run: |
+          cargo xtask changelog --site site/content
+          out="$RUNNER_TEMP/site-posts"
+          (cd site && zola build --base-url "$BASE_URL" --output-dir "$out" --force)
+          bash site/check-build.sh posts "$out" "$BASE_URL"
 
   # Fuzz, Mutants and CodeQL on a pull request (and CodeQL on a push), with
   # this run's classifier (ticket 3593, ADR-0188): each ran a `changes` job

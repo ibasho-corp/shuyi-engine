@@ -84,6 +84,7 @@ pub mod template;
 pub mod text_font;
 #[cfg(feature = "toy")]
 pub mod toy;
+mod wasm_opt;
 pub mod watch;
 pub mod web;
 pub mod worktrees;

@@ -485,7 +485,9 @@ against 30 s and 24 s for macroquad's.
 **`wasm-opt -Oz`** (Binaryen 133) cut the raw `.wasm` by about 14% but
 left the Brotli size where it was, and made the WebGL 2 build's slightly
 larger. On this GNU toolchain it crashed unless `BINARYEN_CORES=1`, so
-the web build doesn't run it (ADR-0136 §13).
+the web build doesn't run it (ADR-0136 §13). (2026-12-25, ticket 4076: the
+crash was Git's older `libstdc++-6.dll`, first on that shell's `PATH`; with
+the toolchain's own it works on every core.)
 
 **wasm-bindgen warned on a stripped `.wasm`:** with no `target_features`
 section it can't tell which wasm features are on. An unstripped build

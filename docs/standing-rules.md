@@ -575,6 +575,10 @@ What a release waits for, and how it publishes.
 - [`D-2026-12-24.4`](decisions.md#2026-12-24-no-page-names-the-game-until-it-is-out-and-01-runs-in-real-time-too): 0.1 is for pixel-art games on a grid, turn-based or in real time.
 - [`D-2026-12-24.5`](decisions.md#2026-12-24-010-goes-out-on-the-eval-already-run-without-the-smoke-test): The eval isn't run again at 0.1.0's release commit.
 - [`D-2026-12-24.6`](decisions.md#2026-12-24-010-goes-out-on-the-eval-already-run-without-the-smoke-test): 0.1.0 skips the release smoke test.
+- [`D-2026-12-24.7`](decisions.md#2026-12-24-two-faults-a-game-met-go-in-011): 4593 (`check` and `verify` fail on every data file the engine refuses) and 3052 (the web page shows how far the program has come) are for 0.1.1, the first…
+- [`D-2026-12-25.1`](decisions.md#2026-12-25-010-is-out-and-what-a-later-releases-number-says): 0.1.0 is published, on his go.
+- [`D-2026-12-25.2`](decisions.md#2026-12-25-010-is-out-and-what-a-later-releases-number-says): Nick picks when the engine releases.
+- [`D-2026-12-25.3`](decisions.md#2026-12-25-010-is-out-and-what-a-later-releases-number-says): Before 1.0, a breaking change or a new feature makes a minor release.
 
 ## security
 

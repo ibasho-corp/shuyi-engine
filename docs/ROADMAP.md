@@ -41,13 +41,6 @@ Nick's Chapter 1 playtest (game ticket 0804):
 
 ## Phase 2: the MVP, parity with the game
 
-<!-- Left before the release: written on main by the adr-index bot (cargo xtask roadmap) from tickets/; no PR edits it. -->
-*0 tickets are left before the first release (2005).*
-
-| Ticket | What | Ready |
-| --- | --- | --- |
-<!-- End of the list. -->
-
 The engine does everything the game needs today, from this repository,
 and agents can drive it. On 2026-10-20 Nick added protections for the
 code to the MVP, before the first release (the second comparison, in
@@ -261,7 +254,7 @@ These tickets, in order:
 | 3906 (done) | The bot on `main` writes the roadmap's done marks and its list *Left before the release*, and a PR only warns about them |
 | 3580 | A red `main` opens an issue, and the next session fixes `main` before its own ticket |
 | 3960 | `cargo xtask api` fails a removed listing line no ticket names, and a `Breaking:` line names each item it covers |
-| 2005 | The first release on crates.io, and the game on versions |
+| 2005 (done) | The first release on crates.io, and the game on versions |
 
 ## Phase 3: after the MVP
 
@@ -1316,7 +1309,8 @@ Of these, the release waits for 4247 to 4250, split out of 2005, and
 | 4073 | `check` draws every screen a game lists and names all its missing words at once, before a player opens the screen and it crashes |
 | 4074 | An agent's tool call can't start a program from a downloaded folder the person never opened |
 | 4075 | A failed tool call names the wrong field, or the broken file and its line, instead of blaming another format or the folder's permissions |
-| 4076 | A web export that fails says why (`wasm-opt` crashing is retried on one core, and `doctor` checks it), and a debug package is named `-debug`, so nobody ships one by mistake |
+| 4076 (done) | A release web export works on a Windows PC whose `PATH` leads `wasm-opt` to the wrong library, and one that fails says why before it compiles the game, as `doctor` does |
+| 4809 | A debug package is named `-debug`, in a folder of its own, so nobody ships one by mistake |
 | 4077 (done) | `shuyi bake --audio` can no longer delete a maker's own files: it empties only a folder an earlier bake made, and only once its arguments are right |
 | 4078 | When a game's rules crash or never end a turn, `playtest`, `autobalance` and `replay` name the seed and the place, in place of dying or hanging |
 | 4079 | A playtest no longer says a game passed when most tries never got there, or when no try was played |
@@ -1457,6 +1451,7 @@ already. In each table the tickets the audit valued most come first.
 | 4590 | A playtest plan adds lines of its own to the report: notes on the stage, and a table worked out from an entrant's tries |
 | 4591 | Two agents in one checkout: a second export waits for the first instead of deleting its files, and start says when it waits for another build |
 | 4592 (done) | Investigate the debug heap counter's cost when threads allocate at once, and choose a way that keeps a game's tests fast |
+| 4593 | `check` and `verify` fail on every data file the engine refuses, also one a game reads itself, and name the file, the key and the line |
 
 **Developing the engine: CI, build, tests, gates and what a session reads:**
 
@@ -1524,6 +1519,7 @@ already. In each table the tickets the audit valued most come first.
 | 4720 | A weekly job fails when frames or a game's rebuild have grown past a margin since the last release |
 | 4721 | An engine crate's checked features are written once, in its manifest: a new feature is two edits in one file |
 | 4722 | A sound recording that ended early fails its timing, and one nobody reads repeats nothing |
+| 4726 | Before 1.0 a release with a new feature is a minor one, and a patch holds bug fixes alone: the policy, the runbook and the tools say so |
 
 **Rules, simulation, bots, replays, saves and scripts:**
 

@@ -692,7 +692,7 @@ fn build_web(cx: &ExportCx, rules: &Web) {
     let target = cx.root.join("target");
     let options = crate::web::Options::default();
     crate::web::package(
-        &crate::web::RealWasmOpt,
+        &crate::wasm_opt::RealWasmOpt,
         rules,
         &cx.root,
         &target,
@@ -866,4 +866,37 @@ fn a_packed_build_bakes_the_pack_and_proves_it_against_its_sources() {
         "{refused:?}"
     );
     fs::remove_dir_all(&cx.out).unwrap();
+}
+
+/// A release web export tries `wasm-opt` before the game is baked and
+/// compiled, and a broken or missing one ends it there.
+#[test]
+fn a_release_web_export_knows_a_broken_wasm_opt_before_it_builds() {
+    use crate::wasm_opt::tests::{Machine, ended};
+    let broken = || Machine::ending(ended(1, "its last line\n"));
+    let mut cx = cx("wasm-opt-first", "web");
+    cx.release = true;
+    let machine = broken();
+    let refused = web::needs_wasm_opt(&cx, &machine).unwrap_err();
+    assert_eq!(refused.code(), crate::contract::codes::TOOLCHAIN);
+    let message = refused.message();
+    for says in [
+        "`wasm-opt -Oz",
+        "ended with exit code: 1",
+        "its last line",
+        "the game wasn't built",
+    ] {
+        assert!(message.contains(says), "{message}");
+    }
+    assert_eq!(machine.ran().len(), 1);
+    let works = Machine::with_a_wrong_library_on_path();
+    assert_eq!(web::needs_wasm_opt(&cx, &works), Ok(()));
+    // One that isn't needed isn't tried.
+    let machine = broken();
+    cx.wasm_opt = WasmOptRule::Optional;
+    assert_eq!(web::needs_wasm_opt(&cx, &machine), Ok(()));
+    cx.wasm_opt = WasmOptRule::Required;
+    cx.release = false;
+    assert_eq!(web::needs_wasm_opt(&cx, &machine), Ok(()));
+    assert_eq!(machine.ran().len(), 0);
 }

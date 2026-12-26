@@ -6,12 +6,14 @@ milestone: After MVP
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
-blocked_by: []
+blocked_by: ["2005"]
 nick_input: none
 completed:
 ---
 
 # 3052 — The web shell: download progress, readable errors and hosting notes
+
+> **For 0.1.1** (Nick, 2026-12-24, `docs/decisions.md`, D-2026-12-24.7): work on it starts once 0.1.0 is out.
 
 ## Context
 
@@ -141,6 +143,18 @@ Amended 2026-12-22 (audit): the page's last call keeps the pack's fetch,
 the bar counts the `.wasm` alone, the touch line has an attribute of its
 own, so it never replaces the state, and the page names its build so a
 browser's cache can't mix two.
+
+Amended 2026-12-24, for 0.1.1: a game on the engine asked for the bar. It
+met the black page at `851831563`, with a packed release build whose
+program is 12.9 MB after `wasm-opt` and whose pack is 5.3 MB. In headless
+Chrome at 20 Mbit/s the page stayed black for more than 5 seconds, until
+the program had come and started. The engine's loading card (3316) counts
+the pack, but the pack is fetched beside the program and was there first,
+so the card's bar never showed. `index.html` and `pack-file.js` are the
+same on `main` at `b8ca28e8c` (read, not measured again). So the bar has to
+be the page's own and count the program, as the scope says, and it has to
+stand there from the first moment: the title and an empty bar are in the
+page's markup, drawn before any script or download is done.
 
 ## Nick input
 

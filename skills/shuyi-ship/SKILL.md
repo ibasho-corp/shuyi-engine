@@ -164,7 +164,9 @@ Ship only what `check --target` passes.
    binary's size. With `wasm-opt` on `PATH` (Binaryen's) a release
    build is made smaller too; without it the build warns, and a release
    `export web` fails unless `shuyi.ron`'s `export` part says
-   `wasm_opt: optional`. Serve the folder over HTTP to play it: a page opened as
+   `wasm_opt: optional`. `cargo shuyi doctor` tries it: on Windows one that
+   `cargo install` built can load the wrong `libstdc++-6.dll`, which the
+   tools work round or explain. Serve the folder over HTTP to play it: a page opened as
    a file doesn't load the binary.
 
    Beside the page it writes `NOTICES.txt`, which the build owes the

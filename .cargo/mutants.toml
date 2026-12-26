@@ -148,7 +148,9 @@ exclude_re = [
     "<impl DialogueHooks for Named>::direct",
     # `web`'s real `wasm-opt` is an optional tool no test machine is sure
     # to have; the logic around it runs on a fake.
-    "<impl WasmOpt for RealWasmOpt>::optimize",
+    "<impl WasmOpt for RealWasmOpt>",
+    "wasm_opt.rs:.*replace (on_path|folders) ",
+    "<impl Probe for (ThisMachine|Here)>::wasm_opt",
     # The ticket lint's call to `gh api` needs `gh` signed in to the private
     # game repository, which no test machine is sure to have; what it does
     # with `gh`'s answer is `gh_listing`, tested on its own.

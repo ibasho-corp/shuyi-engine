@@ -58,9 +58,10 @@ the class stayed open.
 3080 (done) made the staging folder and kept `web.dist` itself in place,
 so that a server running in it goes on serving. That stays.
 
-**Either order with 4076:** if 4076 is done, add the "couldn't be put in
-place" outcome beside its new `wasm-opt` error; if not, this ticket adds
-that outcome, and 4076 keeps it apart from a `wasm-opt` that failed.
+**From 4076 (done):** `run_wasm_opt` answers `WasmOptRun::Failed` with its
+error, and an output that couldn't replace the binary already says `wasm-opt
+ran but replacing the binary failed`, not `wasm-opt failed`. The retry of
+that rename is still this ticket's.
 
 ## Nick input
 
@@ -103,7 +104,7 @@ None.
 
 **Out (do not do):**
 - Tests' scratch folders (4087, 4025).
-- `wasm-opt`'s own crash and its retry on one core (4076 does it).
+- `wasm-opt`'s own crash and the library it is given (4076, done).
 - `cargo xtask`'s renames in the eval runner, which runs in CI on Linux,
   and `shuyi-app`'s saves and logs, which have their own fallbacks.
 - `fresh` and `readied`, which remove a folder a run then fills again.

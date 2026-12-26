@@ -288,10 +288,10 @@ export: (
   too, and nothing else of the part ([playdate.md](playdate.md)). An id with
   no exporter is refused.
 - **`wasm_opt`**, `required` until said, is for the web: a release web export
-  fails when Binaryen's `wasm-opt` didn't run (`SH1003` with how to install
-  it when it isn't there), and after it runs, when the binary still holds a
-  `name` or `producers` section. `wasm_opt: optional` makes a missing one a
-  warning, and the binary ships as the build left it (built stripped).
+  fails when Binaryen's `wasm-opt` didn't run (`SH1003`, before the game is
+  compiled, when it isn't there or doesn't work), and after it runs, when the
+  binary still holds a `name` or `producers` section. `wasm_opt: optional`
+  makes a missing or broken one a warning, and the binary ships as the build left it (built stripped).
 - **`beside`** copies each file or folder under its own name, or `name`. A
   path that isn't there refuses the export, naming it, unless it is
   `optional`; a name the package already holds is refused too.

@@ -65,7 +65,8 @@ function Save-OverHttps([string]$Url, [string]$Out) {
 
 function Install-Shuyi([string]$Version) {
     $repo = 'ibasho-corp/shuyi-engine'
-    $fromSource = "cargo install --locked --git https://github.com/$repo shuyi-cli"
+    $fromSource = 'cargo install --locked shuyi-cli'
+    $fromRepository = "cargo install --locked --git https://github.com/$repo shuyi-cli"
     $Version = $Version.TrimStart('v')
 
     # Windows on Arm runs the x86_64 program, emulated.
@@ -82,10 +83,10 @@ function Install-Shuyi([string]$Version) {
             $latest = Invoke-RestMethod -UseBasicParsing "https://api.github.com/repos/$repo/releases/latest"
             $Version = "$($latest.tag_name)".TrimStart('v')
         } catch {
-            Write-Host 'shuyi-install: Shuyi Engine has no release yet, so there is no prebuilt shuyi to install.'
-            Write-Host 'shuyi-install: Build it from source instead (it takes some minutes, and needs Rust and a C linker):'
-            Write-Host "shuyi-install:   $fromSource"
-            throw 'shuyi-install: no release yet'
+            Write-Host "shuyi-install: GitHub didn't name Shuyi Engine's latest release, so nothing was installed."
+            Write-Host 'shuyi-install: Try again, or build shuyi from its repository (it takes some minutes, and needs Rust and a C linker):'
+            Write-Host "shuyi-install:   $fromRepository"
+            throw 'shuyi-install: no latest release found'
         }
     }
     if (-not $from) { $from = "https://github.com/$repo/releases/download/v$Version" }
