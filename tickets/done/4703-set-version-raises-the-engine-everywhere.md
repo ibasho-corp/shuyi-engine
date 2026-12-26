@@ -131,8 +131,9 @@ None.
   version"; the old steps 1 to 5 are 2 to 6. The `security-release` and
   `work-ticket` skills name the command.
 - Scratch run at 0.1.1: the command, then the bless. 18 files moved: the
-  manifest, the 16 locks and the golden session's two stamps. Its CI:
-  SCRATCH_RUN.
+  manifest, the 16 locks and the golden session's two stamps. Its CI, on the
+  draft #1158 (closed unmerged, branch deleted), commit 2e7bc874f:
+  https://github.com/ibasho-corp/shuyi-engine/actions/runs/52015427785.
 - Scratch run at 0.2.0, local: `shuyi new --template grid` made a game,
   `cargo xtask check-publish` passed, and `cargo test -p shuyi-cli` passed
   but for one MCP test, which plays the golden session that run left
