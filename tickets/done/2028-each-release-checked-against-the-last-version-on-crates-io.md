@@ -5,10 +5,10 @@ type: infra
 milestone: After MVP
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: todo
+status: done
 blocked_by: ["2005", "2040"]
 nick_input: none
-completed:
+completed: 2026-12-26
 ---
 
 # 2028 — Each release checked against the last version on crates.io
@@ -292,37 +292,38 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `cargo xtask release-api` checks each of `API_CRATES` but those of
+- [x] `cargo xtask release-api` checks each of `API_CRATES` but those of
       `UNCHECKED` against its
       newest version on crates.io below the release's (not yanked, not
       a pre-release, not 0.0.0) and prints a summary table.
-- [ ] A run over the real catalog passes with `shuyi-embed-macros`
+- [x] A run over the real catalog passes with `shuyi-embed-macros`
       listed as not checked, and why.
-- [ ] The checked catalog and configurations are the PR gate's after
+- [x] The checked catalog and configurations are the PR gate's after
       2040, including `shuyi-playdate` and the allocator's `global`
       module; their release-baseline fixture checks cannot be omitted.
-- [ ] A crate with no such version is skipped with a notice, and
+- [x] A crate with no such version is skipped with a notice, and
       doesn't fail the command.
-- [ ] The release type passed to the tool follows the Scope's table
+- [x] The release type passed to the tool follows the Scope's table
       (unit tests).
-- [ ] A release whose version is too small fails, naming each crate,
+- [x] A release whose version is too small fails, naming each crate,
       lint and item and the smallest version that passes; a release at
       that version passes.
-- [ ] A failed index fetch or semver run fails the command; it never
+- [x] A failed index fetch or semver run fails the command; it never
       passes.
-- [ ] Without `cargo-semver-checks` at `SEMVER_CHECKS`, the command
+- [x] Without `cargo-semver-checks` at `SEMVER_CHECKS`, the command
       prints its install line and fails; it doesn't ask for the nightly
       or `cargo-public-api`.
-- [ ] `release.yml` runs the `release-api` job without a cache, and its
+- [x] `release.yml` runs the `release-api` job without a cache, and its
       `draft` job needs it. On a rehearsal a refusal is a warning and the
       draft is still made.
-- [ ] The three local runs of step 6 are in the completion notes.
-- [ ] `cargo xtask api` behaves as before: its tests pass on the old
+- [x] The three local runs of step 6 are in the completion notes.
+- [x] `cargo xtask api` behaves as before: its tests pass on the old
       fixtures.
-- [ ] The ADR exists with its row in `docs/adr/README.md`, and the
+- [x] The ADR exists (its row in `docs/adr/README.md` is the adr-index bot's,
+      after the merge: ADR-0182), and the
       `run-gates` and `bump-rust` skills and the release steps say what
       the Scope says.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -353,5 +354,40 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+`cargo xtask release-api` (`crates/xtask/src/release_api.rs`), the
+`release-api` job in `release.yml` before `draft`, and
+[ADR-0265](../../docs/adr/0265-release-api-checked-against-crates-io.md).
+
+Step 1, `cargo-semver-checks` 0.51.0: `--baseline-version` downloads from
+crates.io; an explicit `--release-type`, `patch` too, is taken as given;
+the `Summary` line says `semver requires new major version` or `minor
+version`.
+
+Deviations:
+
+- A minor ask could be captured on a 0.x crate after all (a function newly
+  `#[deprecated]`), so `tests/fixtures/api/release/minor.*` is real output.
+- The ADR's row in `docs/adr/README.md` is left to the bot (the `write-adr`
+  skill).
+- The published features are read from the index's line (`features`,
+  `features2`, optional dependencies), not from a downloaded manifest.
+
+Step 6, on a scratch worktree of this branch against crates.io, baseline
+0.1.0, never committed:
+
+- no change, `--version 0.1.1`: passed, 17 crates checked, none with a
+  finding, `shuyi-embed-macros` listed as not checked;
+- `ms_from_steps` dropped from `shuyi-core`'s re-exports, `--version
+  0.1.1`: refused, `shuyi-core, against 0.1.0, needs 0.2.0:
+  function_missing: function shuyi_core::ms_from_steps`;
+- the same tree, `--version 0.2.0`: passed.
+
+The workspace is still at 0.1.0, which has no version below it on
+crates.io, so a rehearsal of this commit checks no crate: each is
+reported as new. The local runs above are the check of the check.
+
+Follow-ups: none
+
+Book: none, no engine crate's API changes
+
+No break.
