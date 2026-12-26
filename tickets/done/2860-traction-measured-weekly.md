@@ -150,7 +150,7 @@ Deviations:
 Public once the workflow runs, admins only until then: views, unique
 visitors, clones, unique cloners, the top referrers and the per-day figures.
 
-It is past 1,000 counted lines; the collector, its tests, the workflow and
+Size: 1,447 counted lines, the collector, its tests, the workflow and
 the page only work together, so it was not split.
 
 Follow-ups: 4411

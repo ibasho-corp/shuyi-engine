@@ -198,6 +198,192 @@ fn the_command_reads_its_arguments() {
     assert!(parse(&[]).is_none());
 }
 
+/// A folder of this test's own, emptied.
+fn scratch(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("shuyi-traction-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("{e}"));
+    dir
+}
+
+fn recorded(options: &Options, env: &Env, source: &Recorded) -> (bool, String) {
+    let mut out = Vec::new();
+    let ok = record(options, env, source, &crates(), NOW, &mut out);
+    (ok, String::from_utf8_lossy(&out).into_owned())
+}
+
+#[test]
+fn a_run_in_a_workflow_without_the_secret_keeps_the_row_and_warns() {
+    let dir = scratch("run");
+    let options = Options {
+        csv: dir.join("traction.csv"),
+        row: Some(dir.join("row.csv")),
+    };
+    let env = Env {
+        token: None,
+        on_github: true,
+        step_summary: Some(dir.join("summary.md")),
+    };
+    let (ok, out) = recorded(&options, &env, &Recorded::default());
+    assert!(ok, "{out}");
+    assert!(
+        out.contains("::warning::traffic and public dependents"),
+        "{out}"
+    );
+    let read = |name: &str| fs::read_to_string(dir.join(name)).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(read("row.csv"), read("traction.csv"));
+    assert!(read("summary.md").contains(SETUP));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_run_fails_when_the_secrets_reads_fail_or_the_row_cannot_be_kept() {
+    let dir = scratch("fail");
+    let env = Env {
+        token: Some("t".to_string()),
+        on_github: true,
+        // A folder can't be appended to.
+        step_summary: Some(dir.clone()),
+    };
+    let options = Options {
+        csv: dir.join("traction.csv"),
+        row: None,
+    };
+    let refused = Recorded {
+        refused: "/traffic/views",
+        ..Recorded::default()
+    };
+    let (ok, out) = recorded(&options, &env, &refused);
+    assert!(!ok);
+    assert!(out.contains("::error::traffic left empty"), "{out}");
+    assert!(options.csv.is_file(), "the row is kept all the same");
+
+    // A folder is no CSV, and no row file.
+    for (csv, row) in [
+        (dir.clone(), None),
+        (dir.join("other.csv"), Some(dir.clone())),
+    ] {
+        let (ok, out) = recorded(&Options { csv, row }, &env, &Recorded::default());
+        assert!(!ok, "{out}");
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn an_append_ends_an_unended_last_line() {
+    let dir = scratch("unended");
+    let path = dir.join("traction.csv");
+    fs::write(&path, format!("{}\nold", Row::header())).unwrap_or_else(|e| panic!("{e}"));
+    let row = read(&Recorded::default(), false);
+    append(&path, &row).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(
+        fs::read_to_string(&path).unwrap_or_else(|e| panic!("{e}")),
+        format!("{}\nold\n{}\n", Row::header(), row.line())
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_environment_names_the_secret_and_an_empty_one_is_none() {
+    let env = Env::read(|name| {
+        Some(match name {
+            TOKEN => String::new(),
+            "GITHUB_ACTIONS" => "true".to_string(),
+            _ => "summary.md".to_string(),
+        })
+    });
+    assert_eq!(env.token, None);
+    assert!(env.on_github);
+    assert_eq!(env.step_summary, Some(PathBuf::from("summary.md")));
+    assert!(!Env::read(|_| None).on_github);
+}
+
+#[test]
+fn a_program_that_is_missing_or_fails_says_which_read_it_was() {
+    let missing = Live {
+        token: Some("t".to_string()),
+        gh: "shuyi-no-such-program",
+        curl: "shuyi-no-such-program",
+    };
+    for with in [With::Ambient, With::Owner] {
+        let e = missing.github(with, &["repos/x"]).unwrap_err();
+        assert!(e.contains("is not available"), "{e}");
+    }
+    assert!(missing.crates_io("https://example.invalid").is_err());
+
+    // `git api` is no command: a program that runs and fails.
+    let failing = Live {
+        token: None,
+        gh: "git",
+        curl: "git",
+    };
+    let e = failing.github(With::Ambient, &["repos/x"]).unwrap_err();
+    assert!(e.starts_with("`gh api` failed for repos/x"), "{e}");
+
+    let mut version = Command::new("git");
+    version.arg("--version");
+    let said = output(version, "git", "its version").unwrap_or_else(|e| panic!("{e}"));
+    assert!(said.starts_with("git version"), "{said}");
+}
+
+#[test]
+fn the_published_crates_are_read_from_the_workspace() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let crates = published(&root).unwrap_or_else(|e| panic!("{e}"));
+    assert!(crates.iter().any(|c| c == "shuyi"));
+    assert!(!crates.iter().any(|c| c == "xtask"));
+    assert!(published(Path::new("no-such-folder")).is_err());
+}
+
+/// Answers every read with the same text.
+struct Always(&'static str);
+
+impl Source for Always {
+    fn github(&self, _: With, _: &[&str]) -> Result<String, String> {
+        Ok(self.0.to_string())
+    }
+
+    fn crates_io(&self, _: &str) -> Result<String, String> {
+        Ok(self.0.to_string())
+    }
+}
+
+#[test]
+fn an_answer_of_the_wrong_shape_is_an_empty_field_and_a_reason() {
+    for (answer, reason) in [
+        ("not json", "isn't JSON"),
+        ("{}", "no number `stargazers_count`"),
+    ] {
+        let row = collect(&Always(answer), Access { owner: false }, &crates(), NOW);
+        assert!(row.errors[0].contains(reason), "{:?}", row.errors);
+        assert_eq!(field(&row, "stars"), "");
+        assert_eq!(field(&row, "crates_downloads"), "");
+    }
+    let row = collect(&Always("{}"), Access { owner: false }, &crates(), NOW);
+    assert!(
+        row.errors.iter().any(|e| e.contains("isn't a list")),
+        "{:?}",
+        row.errors
+    );
+    let mut row = Row::default();
+    let e = crates_io(&Always(r#"{"crates":[]}"#), &mut row, &crates()).unwrap_err();
+    assert!(e.contains("no crate shuyi"), "{e}");
+}
+
+#[test]
+fn a_search_too_big_or_with_a_strange_address_is_refused() {
+    let many = r#"{"total_count":1001,"incomplete_results":false,"items":[]}"#;
+    let e = dependents(&Always(many), &crates()).unwrap_err();
+    assert!(e.contains("1001 matches"), "{e}");
+    let short = r#"{"total_count":2,"incomplete_results":false,"items":[]}"#;
+    assert!(dependents(&Always(short), &crates()).is_err());
+    let elsewhere = r#"{"total_count":1,"incomplete_results":false,"items":[
+        {"repository":{"full_name":"a/b","private":false},"url":"https://example.invalid/x"}]}"#;
+    let e = dependents(&Always(elsewhere), &crates()).unwrap_err();
+    assert!(e.contains("no API address"), "{e}");
+    assert!(!uses_engine("[dependencies]\nshuyi = 1", &crates()));
+}
+
 /// Every file under `dir`.
 fn files(dir: &Path, into: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display())) {

@@ -50,6 +50,13 @@ fn check_links_takes_no_arguments() {
 }
 
 #[test]
+fn traction_needs_the_file_to_append_to() {
+    let (ok, err) = xtask(&["traction"]);
+    assert!(!ok);
+    assert!(err.contains("cargo xtask traction --csv"), "{err}");
+}
+
+#[test]
 fn check_docs_passes_on_the_repository() {
     let (ok, err) = xtask(&["check-docs"]);
     assert!(ok, "{err}");

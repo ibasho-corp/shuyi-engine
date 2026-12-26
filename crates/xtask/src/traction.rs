@@ -94,11 +94,14 @@ trait Source {
 struct Live {
     /// The secret, when the run has one.
     token: Option<String>,
+    /// The programs: `gh` and `curl`.
+    gh: &'static str,
+    curl: &'static str,
 }
 
 impl Source for Live {
     fn github(&self, with: With, args: &[&str]) -> Result<String, String> {
-        let mut command = Command::new("gh");
+        let mut command = Command::new(self.gh);
         command.arg("api").args(args);
         if with == With::Owner
             && let Some(token) = &self.token
@@ -109,7 +112,7 @@ impl Source for Live {
     }
 
     fn crates_io(&self, url: &str) -> Result<String, String> {
-        let mut command = Command::new("curl");
+        let mut command = Command::new(self.curl);
         command.args([
             "--silent",
             "--show-error",
@@ -603,15 +606,79 @@ fn published(root: &Path) -> Result<Vec<String>, String> {
         .collect())
 }
 
-/// Runs the command in the repository at `root`.
-pub(crate) fn run(root: &Path, options: &Options) -> ExitCode {
-    let set = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
-    let token = set(TOKEN);
-    let on_github = set("GITHUB_ACTIONS").is_some_and(|v| v == "true");
+/// What a run is told by its environment.
+#[derive(Debug, Default)]
+struct Env {
+    /// [`TOKEN`]'s value, when there is one.
+    token: Option<String>,
+    /// Whether GitHub Actions runs this.
+    on_github: bool,
+    /// Where Actions takes the run's summary.
+    step_summary: Option<PathBuf>,
+}
+
+impl Env {
+    /// Reads the environment through `var`; an empty value is no value.
+    fn read(var: impl Fn(&str) -> Option<String>) -> Self {
+        let set = |name: &str| var(name).filter(|v| !v.is_empty());
+        Self {
+            token: set(TOKEN),
+            on_github: set("GITHUB_ACTIONS").is_some_and(|v| v == "true"),
+            step_summary: set("GITHUB_STEP_SUMMARY").map(PathBuf::from),
+        }
+    }
+}
+
+/// Collects a row from `source`, keeps it and says how it went on `out`.
+/// Returns whether nothing failed.
+fn record(
+    options: &Options,
+    env: &Env,
+    source: &dyn Source,
+    crates: &[String],
+    now: u64,
+    out: &mut dyn std::io::Write,
+) -> bool {
     // A workflow's own token can't read traffic; a person's `gh` may.
     let access = Access {
-        owner: token.is_some() || !on_github,
+        owner: env.token.is_some() || !env.on_github,
     };
+    let mut row = collect(source, access, crates, now);
+    let written = append(&options.csv, &row).and_then(|()| match &options.row {
+        Some(path) => fs::write(path, format!("{}\n{}\n", Row::header(), row.line()))
+            .map_err(|e| format!("{}: {e}", path.display())),
+        None => Ok(()),
+    });
+    row.errors.extend(written.err());
+
+    let summary = summary(&row);
+    // A summary that can't be shown leaves the row written.
+    let _ = writeln!(out, "{summary}");
+    if let Some(path) = &env.step_summary {
+        let appended = fs::OpenOptions::new()
+            .append(true)
+            .create(true)
+            .open(path)
+            .and_then(|mut file| writeln!(file, "{summary}"));
+        if let Err(e) = appended {
+            row.warnings.push(format!("{}: {e}", path.display()));
+        }
+    }
+    for (level, said) in [("warning", &row.warnings), ("error", &row.errors)] {
+        for one in said {
+            eprintln!("{level}: {one}");
+            if env.on_github {
+                let line = one.replace('%', "%25").replace('\r', "%0D");
+                let _ = writeln!(out, "::{level}::{}", line.replace('\n', "%0A"));
+            }
+        }
+    }
+    row.errors.is_empty()
+}
+
+/// Runs the command in the repository at `root`.
+pub(crate) fn run(root: &Path, options: &Options) -> ExitCode {
+    let env = Env::read(|name| std::env::var(name).ok());
     let crates = match published(root) {
         Ok(crates) => crates,
         Err(e) => {
@@ -623,38 +690,13 @@ pub(crate) fn run(root: &Path, options: &Options) -> ExitCode {
         .duration_since(UNIX_EPOCH)
         .unwrap_or(Duration::ZERO)
         .as_secs();
-    let mut row = collect(&Live { token }, access, &crates, now);
-    let written = append(&options.csv, &row).and_then(|()| match &options.row {
-        Some(path) => fs::write(path, format!("{}\n{}\n", Row::header(), row.line()))
-            .map_err(|e| format!("{}: {e}", path.display())),
-        None => Ok(()),
-    });
-    row.errors.extend(written.err());
-
-    let summary = summary(&row);
+    let live = Live {
+        token: env.token.clone(),
+        gh: "gh",
+        curl: "curl",
+    };
     let mut stdout = std::io::stdout().lock();
-    // A summary that can't be shown leaves the row written.
-    let _ = writeln!(stdout, "{summary}");
-    if let Some(path) = set("GITHUB_STEP_SUMMARY") {
-        let appended = fs::OpenOptions::new()
-            .append(true)
-            .create(true)
-            .open(&path)
-            .and_then(|mut file| writeln!(file, "{summary}"));
-        if let Err(e) = appended {
-            eprintln!("warning: {path}: {e}");
-        }
-    }
-    for (level, said) in [("warning", &row.warnings), ("error", &row.errors)] {
-        for one in said {
-            eprintln!("{level}: {one}");
-            if on_github {
-                let line = one.replace('%', "%25").replace('\r', "%0D");
-                let _ = writeln!(stdout, "::{level}::{}", line.replace('\n', "%0A"));
-            }
-        }
-    }
-    if row.errors.is_empty() {
+    if record(options, &env, &live, &crates, now, &mut stdout) {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
