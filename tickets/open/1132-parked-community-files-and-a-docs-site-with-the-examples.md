@@ -81,8 +81,7 @@ take it out of *Still open*.
   contributors.
 - `SECURITY.md`, which exists (4248, done): this ticket only adds what
   is missing of:
-  - a *Supported versions* line: before the first release, `main` only;
-    after it, the latest 0.x release only, with no backports or LTS
+  - a *Supported versions* line: the latest 0.x release only, with no backports or LTS
     (ADR-0254 §9; Bevy too supports only its latest minor
     version);
   - how to report: GitHub's private vulnerability reporting (the

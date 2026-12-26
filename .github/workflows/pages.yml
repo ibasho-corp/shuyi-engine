@@ -109,6 +109,10 @@ jobs:
         env:
           BASE_URL: ${{ steps.address.outputs.base_url }}
         run: zola build --base-url "$BASE_URL"
+      - name: News and its feed list every generated post
+        env:
+          BASE_URL: ${{ steps.address.outputs.base_url }}
+        run: bash site/check-build.sh posts site/public "$BASE_URL"
       # Every workspace library's API docs at /api/<crate>/ (ticket 2802),
       # which Learn links: each crate site/data/api.toml names must be
       # there. `--lib`: shuyi-cli's binary is also called `shuyi`, and its

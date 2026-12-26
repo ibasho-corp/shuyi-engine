@@ -41,7 +41,7 @@ Cargo's lock covers only the compile.
 - *Editions.* `artifact()` (`export.rs:667`) has no edition in its path. Two
   editions with one `bin`, both built already, can copy each other's program.
 
-4076 tells debug from release names and 4086 proves whose folder is emptied.
+4809 tells debug from release names and 4086 proves whose folder is emptied.
 Neither covers two at once. `tickets/done` has no earlier fix of this class.
 
 **2. A `start` that waits for another build looks like a hang.** The host

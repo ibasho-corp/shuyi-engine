@@ -5,7 +5,8 @@
 //! Line Tools, and the web target; and,
 //! as optional checks that never fail it, `gh`, which only `shuyi repos`
 //! needs, `ssh-keygen`, which it and `export --recipient` need, Blender,
-//! which only `blender run` needs, with its version, and, in a
+//! which only `blender run` needs, with its version, `wasm-opt`, which only
+//! a release web export needs, tried on an empty module, and, in a
 //! git checkout, the disk its worktrees take: whether git's
 //! hooks are set to its `scripts/git-hooks`, whether `voice setup`
 //! installed Qwen3-TTS, which only `voice make` needs, and on Windows whether its
@@ -207,6 +208,13 @@ pub trait Probe {
         let _ = triple;
         None
     }
+
+    /// What `wasm-opt` did with an empty Wasm module, run as a release web
+    /// export runs it: its version, or how it failed and what to do; `None`
+    /// when it isn't installed. By default, `None`.
+    fn wasm_opt(&self) -> Option<Result<String, String>> {
+        None
+    }
 }
 
 /// The machine `doctor` runs on.
@@ -227,6 +235,10 @@ impl Probe for ThisMachine {
 
     fn env_linker(&self, triple: &str) -> Option<bool> {
         crate::export::paths::env_linker(triple)
+    }
+
+    fn wasm_opt(&self) -> Option<Result<String, String>> {
+        crate::wasm_opt::look(&crate::wasm_opt::RealWasmOpt)
     }
 
     fn exists(&self, path: &Path) -> bool {
@@ -362,6 +374,26 @@ fn blender_check(probe: &dyn Probe) -> Check {
             "optional: only `shuyi blender run` needs it, to run a game's Blender scripts. \
              Install Blender from https://www.blender.org/download (on Windows `winget install \
              -e --id BlenderFoundation.Blender`), or name its program in shuyi.ron's `blender:`",
+        ),
+    }
+}
+
+/// The optional check of Binaryen's `wasm-opt`, which only a release web
+/// export needs: missing, broken (with how it failed) or working.
+fn wasm_opt_check(probe: &dyn Probe) -> Check {
+    const ONLY_WEB: &str = "optional: only a release web export needs it (`shuyi export web \
+                            --release`), unless `shuyi.ron` says `export.wasm_opt: optional`";
+    match probe.wasm_opt() {
+        Some(Ok(found)) => pass("wasm-opt", found),
+        Some(Err(why)) => fail(
+            "wasm-opt",
+            Some("installed, but it doesn't work".to_owned()),
+            format!("{ONLY_WEB}. {why}"),
+        ),
+        None => fail(
+            "wasm-opt",
+            None,
+            format!("{ONLY_WEB}: {}", crate::wasm_opt::WASM_OPT_HELP),
         ),
     }
 }
@@ -559,6 +591,7 @@ pub fn checks(probe: &dyn Probe) -> DoctorOutput {
     }
     checks.extend(repos_checks(probe));
     checks.push(optional(blender_check(probe)));
+    checks.push(optional(wasm_opt_check(probe)));
     let windows = host.as_deref().is_some_and(|h| h.contains("-windows-"));
     checks.extend(worktree_checks(probe, windows));
     checks.push(voice_check(probe, super::voice::qwen::home().as_deref()));
@@ -755,6 +788,8 @@ mod tests {
         cwd: Option<PathBuf>,
         /// The linker its environment chooses, if any.
         env_linker: Option<bool>,
+        /// What its `wasm-opt` did, if it has one.
+        wasm_opt: Option<Result<String, String>>,
     }
 
     impl Fake {
@@ -823,6 +858,10 @@ mod tests {
 
         fn env_linker(&self, _triple: &str) -> Option<bool> {
             self.env_linker
+        }
+
+        fn wasm_opt(&self) -> Option<Result<String, String>> {
+            self.wasm_opt.clone()
         }
     }
 
@@ -951,6 +990,7 @@ mod tests {
                 ("gh", false),
                 ("ssh-keygen", false),
                 ("blender", false),
+                ("wasm-opt", false),
                 ("voice-model", false),
                 (sidecar::CHECK, false)
             ]
@@ -969,7 +1009,7 @@ mod tests {
             "{said}"
         );
         // Installed, they pass.
-        let with = machine
+        let mut with = machine
             .with(
                 "gh --version",
                 "gh version 2.103.0 (2026-10-21)\nhttps://github.com/cli\n",
@@ -979,6 +1019,7 @@ mod tests {
                 "blender --version",
                 "Blender 5.3.0\n\tbuild date: 2026-11-02\n",
             );
+        with.wasm_opt = Some(Ok("wasm-opt version 133".to_owned()));
         let found = checks(&with);
         let blender = found.checks.iter().find(|c| c.name == "blender").unwrap();
         assert_eq!(blender.found.as_deref(), Some("Blender 5.3.0 (blender)"));
@@ -1000,6 +1041,36 @@ mod tests {
         // isn't there never does.
         assert!(!ThisMachine.starts("no-such-program-anywhere", &[]));
         assert!(ThisMachine.starts("cargo", &["--no-such-flag"]));
+    }
+
+    #[test]
+    fn wasm_opt_is_missing_broken_or_working_and_never_fails_doctor() {
+        let check = |wasm_opt| {
+            let mut machine = in_a_checkout();
+            machine.wasm_opt = wasm_opt;
+            let answer = doctor(&machine, &DoctorInput::default());
+            assert!(answer.ok, "{answer:?}");
+            let checks = answer.result.unwrap().checks;
+            let check = checks.into_iter().find(|c| c.name == "wasm-opt").unwrap();
+            assert!(check.optional && check.install.is_none(), "{check:?}");
+            check
+        };
+        let missing = check(None);
+        assert_eq!((missing.ok, missing.found.as_deref()), (false, None));
+        assert!(missing.help.unwrap().contains("install Binaryen"));
+        let broken = check(Some(Err("`wasm-opt` crashed: do this".to_owned())));
+        assert_eq!(
+            (broken.ok, broken.found.as_deref()),
+            (false, Some("installed, but it doesn't work"))
+        );
+        let help = broken.help.unwrap();
+        assert!(help.contains("`wasm-opt` crashed: do this"), "{help}");
+        assert!(!help.contains("install Binaryen"), "{help}");
+        let works = check(Some(Ok("wasm-opt version 133".to_owned())));
+        assert_eq!(
+            (works.ok, works.found.as_deref(), works.help),
+            (true, Some("wasm-opt version 133"), None)
+        );
     }
 
     /// A Windows GNU machine with all it needs, in a git checkout at
@@ -1208,6 +1279,7 @@ wasm32-unknown-unknown
                 "gh",
                 "ssh-keygen",
                 "blender",
+                "wasm-opt",
                 "git-hooks",
                 "voice-model",
                 sidecar::CHECK

@@ -83,9 +83,9 @@ None.
   docs and the `README.md` of `crates/net` and `crates/server` and in
   `skills/shuyi-net/SKILL.md` ("the open internet"): take it out of all
   five.
-- **Either order with 2005:** if 2005 is done, 0.1.0 shipped with the hole
-  named, so the notes say from which release a server may face the
-  internet; if not, 2005 has nothing left to name.
+- **From 2005 (done):** 0.1.0 shipped with the hole named, in its GitHub
+  Release's text too. So the notes say from which release a server may face
+  the internet.
 
 **Out (do not do):**
 - The month's budget of bytes and `Director::set_open` (2640).

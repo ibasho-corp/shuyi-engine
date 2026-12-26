@@ -34,6 +34,10 @@ pub(crate) const REPO_URL: &str = "https://github.com/ibasho-corp/shuyi-engine";
 const INTRO_DIR: &str = "site/content/news/intro";
 /// Where `--site` writes the posts, below its content folder.
 const POSTS_DIR: &str = "news/generated";
+/// The `_index.md` of [`POSTS_DIR`]: without it Zola takes the posts for
+/// orphans, on no list and in no feed. `transparent` puts them in News.
+const POSTS_INDEX: &str = "+++\ntitle = \"Generated posts\"\nsort_by = \"date\"\n\
+                           transparent = true\nrender = false\npage_template = \"post.html\"\n+++\n";
 
 /// The `git log` the history is read from, one line a commit: its date, its
 /// decoration and its subject.
@@ -1101,8 +1105,8 @@ fn strip_front_matter(text: &str) -> &str {
 }
 
 /// The pages `--site` writes, as `(path under the content folder, text)`:
-/// `changelog.md`, a post for each tag, and a post for each month of `months`,
-/// those before the first tag (`releases` are the months before any tag). The
+/// `changelog.md`, the posts' `_index.md`, a post for each tag, and a post for
+/// each month of `months`, those before the first tag (`releases` are the months before any tag). The
 /// first tag's post has a count of its tickets for its section (ADR-0262).
 fn site_pages(
     releases: &[Release],
@@ -1116,6 +1120,7 @@ fn site_pages(
         markdown(releases, false)
     );
     pages.push(("changelog.md".to_string(), page));
+    pages.push((format!("{POSTS_DIR}/_index.md"), POSTS_INDEX.to_string()));
     for release in releases.iter().chain(months) {
         let (Some(slug), Some(date)) = (release.slug(), &release.date) else {
             continue;
@@ -1796,7 +1801,9 @@ mod tests {
         );
         // The site's post keeps them: Zola resolves them there.
         let pages = site_pages(&releases, &[], &linked);
-        assert!(pages[1].1.contains("](@/changelog.md)"), "{}", pages[1].1);
+        let post = pages.iter().find(|(path, _)| path.contains("release-"));
+        let post = &post.unwrap().1;
+        assert!(post.contains("](@/changelog.md)"), "{post}");
     }
 
     #[test]
@@ -2001,6 +2008,7 @@ mod tests {
             paths,
             [
                 "changelog.md",
+                "news/generated/_index.md",
                 "news/generated/release-v0-2-0.md",
                 "news/generated/release-v0-1-0.md",
                 "news/generated/changes-2026-11.md",

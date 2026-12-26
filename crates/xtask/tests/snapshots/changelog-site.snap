@@ -89,6 +89,15 @@ let t = Timer::new(Step::from_ticks(60));
 - 1 Sonar fix
 
 
+=== news/generated/_index.md ===
++++
+title = "Generated posts"
+sort_by = "date"
+transparent = true
+render = false
+page_template = "post.html"
++++
+
 === news/generated/release-v0-2-0.md ===
 +++
 title = "Shuyi Engine v0.2.0"

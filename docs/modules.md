@@ -177,5 +177,4 @@ so each 0.x minor may break an outside module. A module states the
 versions it builds with in its `shuyi` dependency's requirement (`shuyi
 = { version = "0.3", default-features = false }`), names no other engine
 crate where `shuyi` re-exports it, and repeats the versions in a table
-under *Engine versions* in its README. Before the first release it names
-the engine by its git URL, and the table names revisions.
+under *Engine versions* in its README.

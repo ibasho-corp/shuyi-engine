@@ -445,7 +445,9 @@ stripped binary has no `target_features` section to read them from; a test
 keeps the list equal to `rustc --print cfg`'s), then refuses a
 binary that still holds a `name` or `producers` section; without `wasm-opt` on
 `PATH` it prints a warning naming it and how to install it, and skips that
-step. A release `shuyi export web` fails there instead, unless `shuyi.ron`'s
+step, as it does when `wasm-opt` fails, saying why. On Windows it gives a
+`wasm-opt.exe` the `libstdc++-6.dll` it needs (`src/wasm_opt.rs`). A release
+`shuyi export web` fails instead, before it compiles the game, unless `shuyi.ron`'s
 `export` part says `wasm_opt: optional`. Writes `NOTICES.txt` beside the page.
 Prints the output folder and the wasm binary's size. Serve that folder over HTTP (any static file server; the
 WASM binary must not be opened as a `file://` URL).

@@ -22,7 +22,8 @@
 set -eu
 
 REPO="ibasho-corp/shuyi-engine"
-FROM_SOURCE="cargo install --locked --git https://github.com/$REPO shuyi-cli"
+FROM_SOURCE="cargo install --locked shuyi-cli"
+FROM_REPOSITORY="cargo install --locked --git https://github.com/$REPO shuyi-cli"
 
 say() { printf 'shuyi-install: %s\n' "$*"; }
 die() {
@@ -106,16 +107,16 @@ target="$cpu-$os"
 from="${SHUYI_INSTALL_FROM:-}"
 if [ -z "$version" ]; then
   [ -z "$from" ] || die "SHUYI_INSTALL_FROM needs --version"
-  # GitHub sends .../releases/latest on to the latest release's tag page,
-  # or to the list of releases while there is none.
+  # GitHub sends .../releases/latest on to the latest release's tag page.
+  # Any other answer, or none, names no release.
   latest=$(curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fsSL -o /dev/null -w '%{url_effective}' \
     "https://github.com/$REPO/releases/latest" 2> /dev/null || true)
   case "$latest" in
     */releases/tag/v*) version="${latest##*/releases/tag/v}" ;;
     *)
-      say "Shuyi Engine has no release yet, so there is no prebuilt shuyi to install."
-      say "Build it from source instead (it takes some minutes, and needs Rust and a C linker):"
-      say "  $FROM_SOURCE"
+      say "GitHub didn't name Shuyi Engine's latest release, so nothing was installed."
+      say "Try again, or build shuyi from its repository (it takes some minutes, and needs Rust and a C linker):"
+      say "  $FROM_REPOSITORY"
       exit 1
       ;;
   esac

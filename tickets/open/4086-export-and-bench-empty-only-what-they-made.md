@@ -82,8 +82,8 @@ None.
 - **Either order with 3399:** if 3399 is done, ask `emptiable` in each
   exporter's `ready`; if not, ask it before `live_link::refuse` in
   `contract::export`'s `build`, and 3399 moves it.
-- **Either order with 4076:** if 4076 is done, a debug package's folder
-  (`…-debug`) goes in the list like any other; if not, nothing to do (4076
+- **Either order with 4809:** if 4809 is done, a debug package's folder
+  (`…-debug`) goes in the list like any other; if not, nothing to do (4809
   puts it there).
 
 **Out (do not do):**
