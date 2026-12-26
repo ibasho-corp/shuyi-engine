@@ -7,4 +7,4 @@
 #
 # so every package is pinned with `==` and its hashes, and CI installs it
 # with `pip install --require-hashes`.
-mcp==2.3.0
+mcp==2.4.0
