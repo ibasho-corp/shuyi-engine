@@ -57,6 +57,14 @@ updates:
     ignore:
       - dependency-name: "shuyi-crew"
       - dependency-name: "shuyi-crew-plan"
+      # From 0.23.48 `crypto::ring::default_provider` is deprecated, and CI
+      # builds with `-D warnings`. Ticket 2664 moves off it and drops this.
+      - dependency-name: "rustls"
+        versions: [">= 0.23.48, < 0.24"]
+      # Newer ones decode a JPEG to other pixels, a break of the golden
+      # table. Ticket 3884 takes them and drops this.
+      - dependency-name: "zune-jpeg"
+        versions: ["> 0.5.15, < 0.6"]
 
   # The web build's checker (ticket 2019): Playwright for Python and what
   # it pulls in, pinned with their hashes in tools/web-check/requirements.txt,
