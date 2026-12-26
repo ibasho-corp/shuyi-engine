@@ -978,7 +978,7 @@ every feature on (ADR-0002 §8). Each is pure Rust, builds for
 | Feature | Crate | Licence | Last release | Features used | Without `std` |
 | ------- | ----- | ------- | ------------ | ------------- | ------------- |
 | `jpeg` | `zune-jpeg` 0.5.15 (`zune-core`) | MIT OR Apache-2.0 OR Zlib | 2026-03-26 | none: no `x86` or `neon` SIMD | yes |
-| `webp` | `image-webp` 0.2.4 (`byteorder-lite`, `quick-error`) | MIT OR Apache-2.0 | 2025-08-27 | none | no |
+| `webp` | `image-webp` 0.2.5 (`byteorder-lite`, `quick-error`) | MIT OR Apache-2.0 | 2026-12-02 | none | no |
 | `qoi` | `qoi` 0.4.1 (`bytemuck`) | MIT OR Apache-2.0 | 2022-10-16 | `alloc` | yes |
 | `jpeg-xl` | `jxl-oxide` 0.12.6 (eleven `jxl-*` crates, `brotli-decompressor`, `tracing`; `jxl-bitstream`, `jxl-coding`, `jxl-color` and `jxl-oxide-common` named too, at its versions) | MIT OR Apache-2.0 (`brotli-decompressor`: BSD-3-Clause OR MIT) | 2026-05-29 | none: no `rayon` | no |
 | `flac` | `claxon` 0.4.3 | Apache-2.0 | 2020-08-09 | none | no |
