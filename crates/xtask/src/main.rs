@@ -160,6 +160,7 @@ mod pr_title;
 mod publish;
 mod readme;
 mod refs;
+mod release_api;
 mod rustdoc_index;
 #[cfg(feature = "engine")]
 mod script;
@@ -373,6 +374,7 @@ fn light_command(name: &str) -> Option<Command> {
         "check-publish" => check_publish,
         "book-pad" => book_pad,
         "api" => api,
+        "release-api" => release_api,
         "api-text" => api_text,
         "docs-rs" => docs_rs,
         "contract" => contract_check,
@@ -1255,6 +1257,28 @@ fn api(root: &Path, args: &[String]) -> ExitCode {
     report("api", &errors, &outcome.warnings)
 }
 
+/// `release-api [--version <X.Y.Z>] [--summary <file>]` (ticket 2028).
+fn release_api(root: &Path, args: &[String]) -> ExitCode {
+    let Some(options) = release_api::Options::parse(args) else {
+        return usage_error(DONT_FIT);
+    };
+    let outcome = release_api::run(root, &options, &api::System);
+    let mut errors = outcome.errors;
+    let mut stdout = std::io::stdout().lock();
+    errors.extend(api::write_summary(
+        &outcome.summary,
+        options.summary.as_deref(),
+        &mut stdout,
+    ));
+    if std::env::var("GITHUB_ACTIONS").is_ok_and(|v| v == "true") {
+        for notice in &outcome.notices {
+            let _ = writeln!(stdout, "{}", workflow_command("notice", notice));
+        }
+    }
+    drop(stdout);
+    report("release-api", &errors, &outcome.warnings)
+}
+
 /// `docs-rs [<crate>...] | --features-flag` (ticket 2872).
 fn docs_rs(root: &Path, args: &[String]) -> ExitCode {
     let Some(options) = docs_rs::Options::parse(args) else {
@@ -1829,11 +1853,16 @@ fn report(check: &str, errors: &[String], warnings: &[String]) -> ExitCode {
 /// `warning` as a GitHub workflow command: `::warning::` and the text, with
 /// `%`, CR and LF escaped as workflow commands require.
 fn annotation(warning: &str) -> String {
-    let text = warning
+    workflow_command("warning", warning)
+}
+
+/// `::<command>::` and `message`, escaped as [`annotation`] says.
+fn workflow_command(command: &str, message: &str) -> String {
+    let text = message
         .replace('%', "%25")
         .replace('\r', "%0D")
         .replace('\n', "%0A");
-    format!("::warning::{text}")
+    format!("::{command}::{text}")
 }
 
 // The retitle's re-run (ticket 3927): tests of a script and workflows only.

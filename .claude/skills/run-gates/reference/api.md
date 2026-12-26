@@ -57,3 +57,11 @@ Several worktrees can run it at once: each removes only its own
 path and removed it mid-run, which failed that run with "The directory
 name is invalid (os error 267)". A command whose folder is gone now says
 so, naming the folder.
+
+## The release's check
+
+`release.yml` runs `cargo xtask release-api` before it publishes: each
+crate against its last version on crates.io, refusing a version too small
+for its breaks (ADR-0265). It is not a local gate. Run it, with the
+network, before raising the version and tagging, with `--version <X.Y.Z>`
+for the version you mean.

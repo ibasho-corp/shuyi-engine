@@ -3,7 +3,6 @@
 # that works one estimates it first (the work-ticket skill, section 3) and
 # takes its id off this list. Add no id: a new ticket has its estimate.
 2005
-2028
 2113
 2135
 2202

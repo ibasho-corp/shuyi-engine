@@ -1,0 +1,10 @@
+    Building shuyi-core v0.1.0 (current)
+       Built [   1.549s] (current)
+     Parsing shuyi-core v0.1.0 (current)
+      Parsed [   0.030s] (current)
+     Parsing shuyi-core v0.1.0 (baseline, cached)
+      Parsed [   0.030s] (baseline)
+    Checking shuyi-core v0.1.0 -> v0.1.0 (assume patch change)
+     Checked [   0.082s] 229 checks: 229 pass, 31 skip
+     Summary no semver update required
+    Finished [   2.332s] shuyi-core
