@@ -57,10 +57,10 @@ release*).
 **In:**
 - **`cargo xtask next-version`**: the highest `vX.Y.Z` tag, the done tickets
   that tag's tree lacks, how many `Breaking:` lines they hold (each with its
-  ticket), and the version ADR-0264 §1 gives. It reads git and
-  `tickets/done/` only.
+  ticket), and the version ADR-0264 §1 gives. It reads git,
+  `tickets/done/` and the root `Cargo.toml` (the minimum Rust) only.
   **From 4726 (done):** a new feature makes a minor release too
-  (`D-2026-12-25.3`). `changelog::bump::since(root, tag, git)` gives the
+  (`D-2026-12-25.3`). `changelog::bump::causes(root, tags, last, git)` gives the
   causes with their tickets, and `level` and `next` the version: call them,
   never count again. `cargo xtask check-publish --bump` prints the same for
   the newest tag up to the workspace's version, so `next-version` may

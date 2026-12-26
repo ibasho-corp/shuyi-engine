@@ -1,5 +1,5 @@
 //! Which part of a 0.x version the next release raises (ticket 4726,
-//! ADR-0264): [`since`] is the one place that works it out. A break, a raised
+//! ADR-0264): [`causes`] is the one place that works it out. A break, a raised
 //! minimum Rust or a new feature makes a minor release; bug fixes alone make
 //! a patch.
 //!
@@ -56,10 +56,35 @@ pub(crate) fn level(causes: &[Cause]) -> Level {
     }
 }
 
-/// What makes the release after `tag` a minor one: the breaks and the new
-/// features of the done tickets that `tag`'s tree lacks, and the minimum Rust
-/// raised since. None: bug fixes alone.
-pub(crate) fn since(root: &Path, tag: &str, git: Git) -> Result<Vec<Cause>, String> {
+/// What makes the release after `last` (`X.Y.Z`) a minor one; nothing when it
+/// holds bug fixes alone. `tags` are the repository's release tags.
+///
+/// The features are those since `last`. The breaks are those since the first
+/// release of `last`'s minor, as none of its patches may hold one: a tag that
+/// was refused for its break may stay, and must not hide it from the next.
+pub(crate) fn causes(
+    root: &Path,
+    tags: &[&str],
+    last: &str,
+    git: Git,
+) -> Result<Vec<Cause>, String> {
+    let [major, minor, _] = numbers(last);
+    let first = tags
+        .iter()
+        .filter_map(|tag| tag.strip_prefix('v'))
+        .filter(|tag| numbers(tag)[..2] == [major, minor])
+        .min_by_key(|tag| numbers(tag))
+        .unwrap_or(last);
+    let mut causes = since(root, &format!("v{first}"), git)?;
+    causes.retain(|cause| cause.why == Why::Break);
+    let new = since(root, &format!("v{last}"), git)?;
+    causes.extend(new.into_iter().filter(|c| c.why == Why::Feature));
+    Ok(causes)
+}
+
+/// The breaks and the new features of the done tickets that `tag`'s tree
+/// lacks, and the minimum Rust raised since.
+fn since(root: &Path, tag: &str, git: Git) -> Result<Vec<Cause>, String> {
     let listed = git(&["ls-tree", "--name-only", tag, "tickets/done/"])?;
     // By id, as a done ticket's file may be renamed.
     let before: HashSet<&str> = listed
@@ -107,10 +132,12 @@ fn raised_rust(root: &Path, tag: &str, git: Git) -> Result<Option<Cause>, String
         return Ok(None);
     }
     let range = format!("{tag}..HEAD");
+    // The commit that wrote the new value, not one that reformats its line.
+    let value = format!("-S\"{new}\"");
     let log = git(&[
         "log",
         "--first-parent",
-        "-G^rust-version",
+        &value,
         "--format=%s",
         &range,
         "--",
@@ -168,21 +195,28 @@ pub struct Checked {
 /// isn't raised yet, so nothing is wrong with it.
 pub fn check(root: &Path, rehearsal: bool, git: Git) -> Result<Checked, String> {
     let version = workspace_version(&read_manifest(root)?)?;
+    // The release being made: this version's tag, if it is on this commit.
     let here = git(&["tag", "--points-at", "HEAD"])?;
-    let here: Vec<&str> = here.lines().map(str::trim).collect();
-    let tags = git(&["tag", "--list", "v*"])?;
-    // The newest release up to this version, less the one being made.
-    let last = tags
+    let making = here
         .lines()
         .map(str::trim)
-        .filter(|tag| is_release_tag(tag) && !here.contains(tag))
-        .map(|tag| &tag[1..])
+        .find(|tag| tag.strip_prefix('v') == Some(version.as_str()));
+    let tags = git(&["tag", "--list", "v*"])?;
+    let tags: Vec<&str> = tags
+        .lines()
+        .map(str::trim)
+        .filter(|tag| is_release_tag(tag) && Some(*tag) != making)
+        .collect();
+    // The newest release up to this version.
+    let last = tags
+        .iter()
+        .filter_map(|tag| tag.strip_prefix('v'))
         .filter(|tag| numbers(tag) <= numbers(&version))
         .max_by_key(|tag| numbers(tag))
         .ok_or_else(|| {
             format!("no release tag before {version} here: fetch them (`git fetch --tags`)")
         })?;
-    let causes = since(root, &format!("v{last}"), git)?;
+    let causes = causes(root, &tags, last, git)?;
     let needed = next(last, level(&causes));
     let mut says = format!("after v{last}, the next version is {needed}");
     if causes.is_empty() {

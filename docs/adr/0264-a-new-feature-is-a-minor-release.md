@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-26
 - **Related tickets:** 4726 (this), 2028 (the version against crates.io), 4703 (raises the version), 4803 (a security patch from the last release)
-- **Amends:** ADR-0254 §2 (a new feature makes a minor release, no longer a patch; its rejected alternative "A minor release for each new feature" is taken); ADR-0152 §5 (the version comes from the new features too, not from the `Breaking:` lines alone)
+- **Amends:** ADR-0254 §2 (a new feature makes a minor release, no longer a patch; its rejected alternative "A minor release for each new feature" is taken); ADR-0152 §5 (the version comes from the new features too, not from the `Breaking:` lines alone); ADR-0244 §3 (a security fix ships as the next version §1 gives for all that `main` holds, a patch only when that is bug fixes alone)
 - **Governs:** `crates/xtask/src/changelog/bump.rs`, `docs/releasing.md`,
   `.github/workflows/release.yml`
 
@@ -52,10 +52,15 @@ version, and would need a judgement on each ticket.
 
 ### 3. One function, and a check at the tag
 
-`changelog::bump::since` gives the causes of a minor release since a tag:
-each with its ticket, and whether it is a break or a feature. The tickets
-are those of `tickets/done/` that the tag's tree lacks, by id. Nothing else
-works the rule out again.
+`changelog::bump::causes` gives what makes the release after another a minor
+one: each cause with its ticket, and whether it is a break or a feature. The
+tickets are those of `tickets/done/` that a tag's tree lacks, by id. Nothing
+else works the rule out again.
+
+The features are counted since the last release tag, the breaks since the
+first release of its minor (v0.2.0 for 0.2.x), as no patch of it may hold
+one. So a tag that was refused for its break, and stayed, doesn't hide the
+break from the next patch.
 
 `cargo xtask check-publish --bump` prints the next version and the causes.
 It then holds the workspace's version to them, when that version is a patch

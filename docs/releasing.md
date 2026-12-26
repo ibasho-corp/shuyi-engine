@@ -201,8 +201,9 @@ its tests pinned to it, and this repository's own CI passed on it.
    the tools from source*.
 
 `release.yml` runs step 2's and step 5's commands first, then the
-version's check, and stops on a failure; in a rehearsal each is a
-warning. Steps 3 and 4 are a session's
+version's check, and stops on a failure. In a rehearsal each is a
+warning, but a checkout with no release tag, which the version's check
+can't read, still stops it. Steps 3 and 4 are a session's
 work, not the workflow's: a release ticket's `blocked_by` holds their
 breaks.
 
@@ -231,8 +232,9 @@ new version and the rest are not.
    build, a wrong file in a package, a crate crates.io refuses):
    - Never change a version that is live.
    - Fix it on `main` with a ticket, as any change.
-   - Release the next patch version of **every** engine crate from the
-     fixed commit, all at one version. A crate that went out at the
+   - Release the next version of **every** engine crate from the fixed
+     commit, all at one version: the one `cargo xtask check-publish --bump`
+     prints, a minor if a break is on `main` by then. A crate that went out at the
      stopped version goes out again at the new one.
    - Once the new version is live, yank the stopped version of each
      crate that went out (`cargo yank --version <stopped> <crate>`),

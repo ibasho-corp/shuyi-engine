@@ -61,11 +61,19 @@ fn git(here: &'static str) -> impl Fn(&[&str]) -> Result<String, String> {
             ["tag", "--list", "v*"] => {
                 format!("v0.1.0\nv0.2.10-pre.1a2b3c4d\nv0.2.3\nv0.2.2\n{here}")
             }
-            ["ls-tree", "--name-only", "v0.2.3", "tickets/done/"] => {
-                "tickets/done/2001-then.md\n".to_string()
+            [
+                "ls-tree",
+                "--name-only",
+                "v0.2.2" | "v0.2.3",
+                "tickets/done/",
+            ] => "tickets/done/2001-then.md\n".to_string(),
+            // A patch refused for 4003's break, whose tag stayed.
+            ["ls-tree", "--name-only", "v0.2.4", "tickets/done/"] => {
+                "tickets/done/2001-then.md\ntickets/done/4003-now.md\n".to_string()
             }
-            ["show", "v0.2.3:Cargo.toml"] => manifest("0.2.3", "1.98"),
-            ["log", .., "v0.2.3..HEAD", "--", "Cargo.toml"] => {
+            ["show", tag] if tag.ends_with(":Cargo.toml") => manifest("0.2.3", "1.98"),
+            ["log", _, value, _, range, "--", "Cargo.toml"] if range.ends_with("..HEAD") => {
+                assert!(value.starts_with("-S\"1."), "{value}");
                 "Bump the group\n[4004] Raise the minimum Rust (#9)\n".to_string()
             }
             _ => return Err(format!("unexpected: git {}", args.join(" "))),
@@ -73,9 +81,9 @@ fn git(here: &'static str) -> impl Fn(&[&str]) -> Result<String, String> {
     }
 }
 
-fn causes(rust: &str, new: &[(&str, &str, &str)]) -> Vec<(Why, String)> {
+fn found(rust: &str, new: &[(&str, &str, &str)]) -> Vec<(Why, String)> {
     let dir = repository("0.2.3", rust, new);
-    since(&dir.0, "v0.2.3", &git(""))
+    causes(&dir.0, &["v0.1.0", "v0.2.3", "v0.2.2"], "0.2.3", &git(""))
         .unwrap()
         .into_iter()
         .map(|c| (c.why, c.what))
@@ -95,8 +103,8 @@ fn checked(version: &'static str, rehearsal: bool, new: &[(&str, &str, &str)]) -
 
 #[test]
 fn fixes_alone_or_nothing_at_all_make_a_patch() {
-    assert_eq!(causes("1.98", &[]), []);
-    assert_eq!(causes("1.98", &[FIX]), []);
+    assert_eq!(found("1.98", &[]), []);
+    assert_eq!(found("1.98", &[FIX]), []);
     assert_eq!(level(&[]), Level::Patch);
     assert_eq!(next("0.2.3", Level::Patch), "0.2.4");
 }
@@ -106,9 +114,9 @@ fn a_feature_a_break_and_a_raised_rust_each_make_a_minor() {
     let feature = (Why::Feature, "[4002] Ticket 4002".to_string());
     let broken = "[4003] shuyi-core: `Timer::new`: gone".to_string();
     let rust = "[4004] the minimum Rust raised from 1.98 to 1.99".to_string();
-    assert_eq!(causes("1.98", &[FIX, FEATURE]), [feature]);
-    assert_eq!(causes("1.98", &[FIX, BREAK]), [(Why::Break, broken)]);
-    assert_eq!(causes("1.99", &[FIX]), [(Why::Break, rust)]);
+    assert_eq!(found("1.98", &[FIX, FEATURE]), [feature]);
+    assert_eq!(found("1.98", &[FIX, BREAK]), [(Why::Break, broken)]);
+    assert_eq!(found("1.99", &[FIX]), [(Why::Break, rust)]);
     let one = Cause {
         why: Why::Feature,
         what: String::new(),
@@ -119,8 +127,8 @@ fn a_feature_a_break_and_a_raised_rust_each_make_a_minor() {
 
 #[test]
 fn the_minimum_rust_is_compared_by_number() {
-    assert_eq!(causes("1.98.0", &[]), []);
-    assert_eq!(causes("1.100", &[]).len(), 1);
+    assert_eq!(found("1.98.0", &[]), []);
+    assert_eq!(found("1.100", &[]).len(), 1);
 }
 
 #[test]
@@ -169,6 +177,31 @@ fn a_version_not_raised_yet_is_told_the_next_one() {
     );
     assert!(found.says.contains("a break: [4003]"), "{}", found.says);
     assert_eq!((found.errors, found.warnings), (vec![], vec![]));
+}
+
+#[test]
+fn a_refused_tag_that_stayed_hides_no_break() {
+    let dir = repository("0.2.5", "1.98", &[FIX, BREAK]);
+    let git = git("");
+    let tags = |args: &[&str]| match args {
+        ["tag", "--list", "v*"] => Ok("v0.2.2\nv0.2.3\nv0.2.4\n".to_string()),
+        _ => git(args),
+    };
+    let found = check(&dir.0, false, &tags).unwrap();
+    assert_eq!(found.errors.len(), 1, "{found:?}");
+    assert!(found.errors[0].contains("[4003]"), "{found:?}");
+    assert!(
+        found.says.contains("the next version is 0.3.0"),
+        "{found:?}"
+    );
+}
+
+/// The version raised in the working tree, on the last release's commit.
+#[test]
+fn another_versions_tag_on_the_commit_is_still_the_last_release() {
+    let dir = repository("0.2.4", "1.98", &[]);
+    let found = check(&dir.0, false, &git("v0.2.3")).unwrap();
+    assert!(found.says.starts_with("after v0.2.3,"), "{found:?}");
 }
 
 #[test]

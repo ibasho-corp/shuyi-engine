@@ -59,8 +59,8 @@ exists already; for a hole found by a session, he opens one.
 2. **Fill the affected products** (the session writes the values for him
    to paste): one product per affected crate, ecosystem *Rust*, the
    crate's name, *Affected versions* `>= <first affected>, < <fixed>`,
-   *Patched versions* `<fixed>` (the version step 5.1 gives). A
-   CWE, a severity, a description and the workaround if one exists.
+   *Patched versions* `<fixed>`. Leave `<fixed>` out until step 4.1 gives
+   it. A CWE, a severity, a description and the workaround if one exists.
    Every crate at the version is released (step 5); list as affected
    only the crates whose code holds the hole.
 3. **Start the fork.** At the bottom of the draft, *Start a temporary
@@ -98,8 +98,12 @@ exists already; for a hole found by a session, he opens one.
 
 ## 4. Nick says go, and the fix merges
 
-1. Ask Nick for his go, in one line: the release's version, the crates,
-   and that the fix's gates passed locally. Stop here until he answers.
+1. **Work out the version** (step 5.1) before anything is public: in the
+   fork's clone, merge the public `main` into the fix's branch and run
+   `cargo xtask check-publish --bump`. Nick writes it in the advisory.
+   Then ask him for his go, in one line: the release's version, the crates,
+   and that the fix's gates passed locally. Stop here until he answers. If
+   the command gives another version at the tag, ask for his go again.
 2. **Nick merges it.** On the draft advisory, *Merge pull request(s)* at
    the bottom. The fix is now on public `main`, with no word of a hole
    outside the code and the ticket.
@@ -142,7 +146,8 @@ exists already; for a hole found by a session, he opens one.
 3. Add to the advisory's description, if it isn't there: which games must
    rebuild, and how (`cargo update -p <crate> --precise <fixed>` for each
    affected crate, or `cargo update`, then a new build and a new release
-   of the game).
+   of the game). If the fix went out in a new minor, a game must first ask
+   for that minor in its `Cargo.toml`: `cargo update` alone never takes it.
 
 ## 7. The yank
 
@@ -157,7 +162,7 @@ cargo yank --version <affected> <crate>    # once per crate and version
 
 The crates' owner runs it (Nick; it needs his crates.io login, so it is
 his step). Never yank for an ordinary bug, or for a break the API gate
-missed (that is a patch release and a `Breaking:` line), and never to
+missed (that is the next release and a `Breaking:` line), and never to
 "remove" a file: a yank keeps every file downloadable. `cargo yank
 --undo` reverses a mistake.
 

@@ -138,7 +138,7 @@ None. He decided it (`D-2026-12-25.3`, `D-2026-12-26.2`).
 ## Completion notes
 
 - **The rule** is [ADR-0264](../../docs/adr/0264-a-new-feature-is-a-minor-release.md),
-  and `changelog::bump::since` (`crates/xtask/src/changelog/bump.rs`) the one
+  and `changelog::bump::causes` (`crates/xtask/src/changelog/bump.rs`) the one
   place that works it out, with `level` and `next` for the version.
 - **What counts as a feature:** every done ticket of `type: feature`, as
   planned. There were three done tickets since v0.1.0 (2005, 2860, 4076) and
@@ -149,8 +149,11 @@ None. He decided it (`D-2026-12-25.3`, `D-2026-12-26.2`).
   why; run here it says "after v0.1.0, the next version is 0.1.1".
 - **Deviations:** the tickets since a tag are those its tree lacks, not the
   changelog's section: a later commit naming an old ticket would have counted
-  it again. The check also prints the next version before it is raised, which
+  it again. Breaks are counted since the first release of the minor, so a
+  refused tag that stayed hides none (found in review). The check also prints the next version before it is raised, which
   the `security-release` skill needs until 4803.
+- **ADR-0264 also amends ADR-0244 §3**, and the `security-release` skill now
+  works the version out before Nick's go.
 - **The three tickets:** 4803 names the functions to call. 2028 and 4703 were
   being worked beside this one: 2028's table has `patch` for a 0.y patch
   already, and 4703's step takes this rule's number; the later of two to land
