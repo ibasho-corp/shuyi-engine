@@ -39,7 +39,9 @@ use shuyi_assets::ContentError;
 use shuyi_assets::error::codes::PARSE;
 use shuyi_assets::ron::parse_ron_implicit_some;
 
-use super::{FILE, PlayFile, Scenario, ScenarioVerdict, leaves_the_game, panicked};
+use super::{
+    FILE, PlayFile, Scenario, ScenarioVerdict, heard, leaves_the_game, panicked, refused_text,
+};
 use crate::contract::codes::{self, Code};
 use crate::contract::export::{self, ExportInput};
 use crate::contract::replay::caught;
@@ -294,7 +296,8 @@ pub fn bar(
 /// What `run` answers after `parts`, each a list of steps played in
 /// turn, in a fresh game started with `start`: the answer after each
 /// part, the fresh game's first when `parts` is empty. A step that can't
-/// play, a game that panics or won't start is the error.
+/// play, a game that panics or won't start, a file of the game the engine
+/// refused meanwhile, is the error.
 fn played(
     game: &dyn GameTools,
     root: &Path,
@@ -314,7 +317,7 @@ fn played_each(
     let scripts = (parts.iter())
         .map(|steps| frame_png::check_at(&Script::new(steps.to_vec()), root))
         .collect::<Result<Vec<_>, _>>()?;
-    let run = caught(|| {
+    let play = || {
         let mut session = game.session(start)?;
         let mut answers = Vec::new();
         let answer = |session: &dyn crate::contract::session::Session| {
@@ -330,8 +333,14 @@ fn played_each(
             answers.push(answer(&*session));
         }
         Ok(answers)
-    });
-    run.unwrap_or_else(|panic| Err(panicked(panic)))
+    };
+    let (run, refused) = heard(parts.iter().copied().flatten(), || caught(play));
+    let answers = run.unwrap_or_else(|panic| Err(panicked(panic)))?;
+    if refused.is_empty() {
+        Ok(answers)
+    } else {
+        Err(refused_text(&refused))
+    }
 }
 
 /// The top screen of `answer`, `run`'s.
@@ -346,7 +355,7 @@ fn top(answer: &Value) -> &str {
 fn title(ship: &Ship, fresh: &Result<Value, String>) -> Result<(), String> {
     let fresh = fresh
         .as_ref()
-        .map_err(|e| format!("the game didn't start: {e}"))?;
+        .map_err(|e| format!("a fresh game failed: {e}"))?;
     match top(fresh) {
         shown if shown == ship.title => Ok(()),
         shown => Err(format!(
@@ -385,7 +394,7 @@ fn menus(ship: &Ship, fresh: &Result<Value, String>) -> Result<(), String> {
     fresh
         .as_ref()
         .map(drop)
-        .map_err(|e| format!("the game didn't start: {e}"))
+        .map_err(|e| format!("a fresh game failed: {e}"))
 }
 
 /// `play`'s answer, or why play wasn't reached: steps that can't play,

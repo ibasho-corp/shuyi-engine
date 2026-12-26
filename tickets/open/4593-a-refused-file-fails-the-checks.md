@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: ["2005"]
 nick_input: none
 completed:
@@ -85,6 +85,11 @@ whether a tool hears of the error.
 
 None.
 
+## Open questions
+
+- Q1 [technical] Does a broken file that a scenario's own `drop` step hands the game fail that scenario? | default: no | settled by agent: Scope, *`verify` fails on them*
+- Q2 [technical] Are the errors of the crate's own readers that report repeats themselves (a names table, English, a part set) kept when no format is around them? | default: a text RON refuses, yes | settled by agent: Scope, *What was refused can be collected*
+
 ## Scope
 
 **In:**
@@ -102,6 +107,9 @@ None.
   - A file that isn't there is not a refusal: a game may ask for an
     optional one.
   - `parse_ron_value` records nothing: it reads what a program wrote.
+  - The crate's own readers that report repeats themselves
+    (`parse_ron_repeats`: a names table, English, a part set) tell of a
+    text RON refuses too; their repeats are told by the format around them.
 - **`check` fails on them.** `game.check()` runs in the recorder. What it
   refused and `game.check()` didn't list is an error of the answer, with
   its file, line and code.
@@ -114,7 +122,9 @@ None.
 - **`verify` fails on them.** Each scenario's session is made and played
   in the recorder, and a refused file fails the scenario with the file,
   line, code and message, whatever its expectations say. The ship bar's
-  own plays (`contract/verify/ship.rs`) do the same.
+  own plays (`contract/verify/ship.rs`) do the same. A file the scenario's
+  own `drop` step hands the game is the player's, not the game's: a
+  scenario may show how the game refuses one.
 - **The upgrade notes say it.** This ticket's completion notes have a
   `Behaviour:` line for `check` and one for `verify`: they may fail where
   they passed, and since a key written twice stopped loading (3857) they
@@ -174,6 +184,11 @@ None.
   it or on another thread.
 - Integration: the criteria above, on a toy game in
   `crates/cli/src/basic/tests.rs`.
+
+## Progress
+
+- Steps 1-3 and 5 written (the recorder, `check`, `verify`, the ship bar,
+  docs), with their tests. Next: step 4, every example and template.
 
 ## Completion notes
 

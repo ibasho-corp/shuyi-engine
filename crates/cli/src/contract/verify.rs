@@ -25,6 +25,12 @@
 //! text. So whether the game does what it must is the engine's verdict,
 //! which CI runs again, never an agent's word.
 //!
+//! A file the engine refused while a scenario played fails it too, whatever
+//! its expectations say and whatever the game did with the error
+//! ([`refused::recording`]): a game that falls back to a plain look still
+//! plays without its art. A file the scenario itself drops on the game is
+//! the player's, not the game's, and may be refused.
+//!
 //! With `guide`, it answers the guide as text instead: `about`, the
 //! controls by screen from the game's keymap ([`GameTools::controls`],
 //! never written in the file, so they never drift), how it is won and
@@ -50,7 +56,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use shuyi_assets::ContentError;
 use shuyi_assets::error::codes::PARSE;
+use shuyi_assets::refused;
 use shuyi_assets::ron::parse_ron_implicit_some;
+use shuyi_platform::dropped::{DROPPED_LAYER, DroppedFile};
 use shuyi_ui::input::fit::ScreenKeys;
 
 pub use self::ship::{Levels, Ship, ShipVerdict};
@@ -450,13 +458,79 @@ fn quoted(names: &[&str]) -> String {
     quoted.join(", ")
 }
 
+/// What `play` gives, and each file of the game the engine refused while it
+/// ran ([`refused::recording`]). A file that `steps` drop on the game is
+/// left out, by its name or in the layer the game made of it
+/// ([`DroppedFile::layer`]).
+fn heard<'a, T>(
+    steps: impl IntoIterator<Item = &'a Step>,
+    play: impl FnOnce() -> T,
+) -> (T, Vec<ContentError>) {
+    let (value, mut refused) = refused::recording(play);
+    if !refused.is_empty() {
+        for step in steps {
+            let Step::Drop(path) = step else { continue };
+            let dropped = DroppedFile::new(path, Vec::new());
+            let layered = format!("{DROPPED_LAYER}/{}", dropped.name());
+            refused.retain(|e| e.file != dropped.name() && e.file != layered);
+        }
+    }
+    (value, refused)
+}
+
+/// What a play fails with for the files `refused`, each with its place,
+/// code and message.
+fn refused_text(refused: &[ContentError]) -> String {
+    let files: Vec<String> = refused
+        .iter()
+        .map(|e| Problem::from(e).to_string())
+        .collect();
+    format!("the engine refused a file: {}", files.join("; "))
+}
+
+/// `verdict`, failed for the files `refused` while it played, if any. A
+/// failure it had already stays, after them, unless it only says the same:
+/// a game that didn't start for such a file.
+fn with_refused(mut verdict: ScenarioVerdict, refused: &[ContentError]) -> ScenarioVerdict {
+    if refused.is_empty() {
+        return verdict;
+    }
+    verdict.passed = false;
+    let mut why = refused_text(refused);
+    let mut failure = verdict.failure.take().unwrap_or(Failure {
+        expectation: None,
+        why: String::new(),
+        found: None,
+        frame: None,
+    });
+    let said = refused.iter().all(|e| failure.why.contains(&e.to_string()));
+    if !failure.why.is_empty() && !said {
+        let _ = write!(why, "; and {}", failure.why);
+    }
+    failure.why = why;
+    verdict.failure = Some(failure);
+    verdict
+}
+
+/// `scenario` of `file` played as [`play_through`] says, and failed for each
+/// file of the game the engine refused meanwhile.
+fn play(
+    game: &dyn GameTools,
+    root: &Path,
+    file: &PlayFile,
+    scenario: &Scenario,
+) -> Result<ScenarioVerdict, String> {
+    let (played, refused) = heard(&scenario.steps, || play_through(game, root, file, scenario));
+    played.map(|verdict| with_refused(verdict, &refused))
+}
+
 /// `scenario` of `file` played in a fresh game of `game`, from the
 /// project's folder `root`, and judged; an error if the game's tools don't
 /// offer a game to play ([`GameTools::session`]). A step that can't play
 /// as it comes (a file it drops that can't be read, an action a layout it
 /// switched to doesn't bind) fails the scenario with the step and the
 /// frame it stopped on, and a game that panics fails it with the panic.
-fn play(
+fn play_through(
     game: &dyn GameTools,
     root: &Path,
     file: &PlayFile,

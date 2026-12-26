@@ -11,6 +11,8 @@ use shuyi_core::tick::{TickRecord, TickSim};
 use super::*;
 use crate::frame_png::Step;
 
+mod refused;
+
 include!("../../../ui/src/basic/template_files.rs");
 
 /// Its files with a palette that isn't RON.
