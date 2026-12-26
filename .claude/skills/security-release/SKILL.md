@@ -59,9 +59,8 @@ exists already; for a hole found by a session, he opens one.
 2. **Fill the affected products** (the session writes the values for him
    to paste): one product per affected crate, ecosystem *Rust*, the
    crate's name, *Affected versions* `>= <first affected>, < <fixed>`,
-   *Patched versions* `<fixed>` (the next patch version: the workspace's
-   `version` in the root `Cargo.toml`, plus one in its last number). A
-   CWE, a severity, a description and the workaround if one exists.
+   *Patched versions* `<fixed>`. Leave `<fixed>` out until step 4.1 gives
+   it. A CWE, a severity, a description and the workaround if one exists.
    Every crate at the version is released (step 5); list as affected
    only the crates whose code holds the hole.
 3. **Start the fork.** At the bottom of the draft, *Start a temporary
@@ -99,8 +98,12 @@ exists already; for a hole found by a session, he opens one.
 
 ## 4. Nick says go, and the fix merges
 
-1. Ask Nick for his go, in one line: the release's version, the crates,
-   and that the fix's gates passed locally. Stop here until he answers.
+1. **Work out the version** (step 5.1) before anything is public: in the
+   fork's clone, merge the public `main` into the fix's branch and run
+   `cargo xtask check-publish --bump`. Nick writes it in the advisory.
+   Then ask him for his go, in one line: the release's version, the crates,
+   and that the fix's gates passed locally. Stop here until he answers. If
+   the command gives another version at the tag, ask for his go again.
 2. **Nick merges it.** On the draft advisory, *Merge pull request(s)* at
    the bottom. The fix is now on public `main`, with no word of a hole
    outside the code and the ticket.
@@ -112,8 +115,12 @@ exists already; for a hole found by a session, he opens one.
 
 1. **The version.** A PR never raises it (`work-ticket` §3); it is raised
    at release time, as `docs/releasing.md` says. A security release is
-   the next patch version of every crate, never a backport. If the fix
-   carries a `Breaking:` line, it is the next 0.x minor instead.
+   the next version of every crate, never a backport. The release holds
+   everything on `main`, so `cargo xtask check-publish --bump` says which
+   (ADR-0264): a patch if `main` and the fix hold bug fixes alone since the
+   last tag, else the next 0.x minor. A minor doesn't reach a game that
+   asks for the old one: say so to Nick in step 4's go. If only a new
+   feature makes it one, ask him there whether to count it as a fix.
 2. **What a release waits for** stays: `docs/releasing.md`, *Before a
    release*, the game's green report at the commit included (`cargo
    xtask game-green <sha>`, ticket 3551), and the release smoke test,
@@ -139,7 +146,8 @@ exists already; for a hole found by a session, he opens one.
 3. Add to the advisory's description, if it isn't there: which games must
    rebuild, and how (`cargo update -p <crate> --precise <fixed>` for each
    affected crate, or `cargo update`, then a new build and a new release
-   of the game).
+   of the game). If the fix went out in a new minor, a game must first ask
+   for that minor in its `Cargo.toml`: `cargo update` alone never takes it.
 
 ## 7. The yank
 
@@ -154,7 +162,7 @@ cargo yank --version <affected> <crate>    # once per crate and version
 
 The crates' owner runs it (Nick; it needs his crates.io login, so it is
 his step). Never yank for an ordinary bug, or for a break the API gate
-missed (that is a patch release and a `Breaking:` line), and never to
+missed (that is the next release and a `Breaking:` line), and never to
 "remove" a file: a yank keeps every file downloadable. `cargo yank
 --undo` reverses a mistake.
 

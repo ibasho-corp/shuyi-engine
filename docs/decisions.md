@@ -4671,3 +4671,28 @@ release's runbook and the tools to this rule.
 - **Before 1.0, a breaking change or a new feature makes a minor release.**
   `D-2026-12-25.3` (releases) A patch holds bug fixes alone. The rule picks
   the number once Nick has decided to release, never the moment.
+  **Narrowed by:** D-2026-12-26.2.
+
+## 2026-12-26: 3052 counts as a fix, so the next release is 0.1.1
+
+Source: Nick, at the start of the work on 0.1.1. 3052 (the web page shows
+how far the program has come) is a `type: feature` ticket that Nick had put
+in 0.1.1 (`D-2026-12-24.7`), and by `D-2026-12-25.3` a new feature makes a
+minor release. Asked "Should 3052 count as a fix, so the release stays
+0.1.1?":
+
+> "chill out these are general rules........ I will count it as a fix,
+> 0.1.1, as long as it doesn't break backward compatibility"
+
+**Rules:**
+
+- **The next release is 0.1.1, with 3052 counted as a fix.**
+  `D-2026-12-26.1` (releases) The condition: it doesn't break backward
+  compatibility. The ticket that cuts 0.1.1 checks that before the tag.
+- **What a release's number says is a general rule.** `D-2026-12-26.2`
+  (releases) Nick can set it aside for a release, as here for a new feature
+  in a patch.
+
+What follows for the tools is the session's reading, not Nick's words: the
+check at the tag warns about a new feature in a patch and names its ticket,
+and it still refuses a patch that holds a break. 4726 builds it so.
