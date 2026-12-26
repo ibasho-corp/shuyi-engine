@@ -27,7 +27,7 @@ engine is, and where to start: the [README](../README.md).
 | `evals/` | The agent eval: tasks an agent makes a game for, graded through the contract ([`evals/README.md`](../evals/README.md)) |
 | `site/` | The website on GitHub Pages: the book, the how-to pages, the API docs and the examples in the browser ([`site/README.md`](../site/README.md)) |
 | `scripts/setup-linux.sh`, `.devcontainer/` | Linux set up in one command, as `shuyi doctor` checks it; the dev containers and CI run it |
-| `.github/`, `sonar-project.properties`, `tools/sonar-triage/` | CI, Dependabot, the weekly advisory check, CodeQL, Scorecard, and SonarCloud with its findings filed as `sonar` issues ([ADR-0017](adr/0017-sonar-backlog-becomes-batched-github-issues.md), [ADR-0037](adr/0037-dependency-upkeep-dependabot-a-weekly-advisory-check-workflow-audits-and-bot-work-as-its-own-ticket.md)) |
+| `.github/`, `sonar-project.properties`, `tools/sonar-triage/` | CI, Dependabot, the weekly advisory check, CodeQL, Scorecard, and SonarCloud with its findings filed as `sonar` issues ([ADR-0017](adr/0017-sonar-backlog-becomes-batched-github-issues.md), [ADR-0037](adr/0037-dependency-upkeep-dependabot-a-weekly-advisory-check-workflow-audits-and-bot-work-as-its-own-ticket.md)); the engine's traction, counted weekly ([`traction.md`](traction.md)) |
 | `THIRD_PARTY_ASSETS.md` | Every file here that isn't the engine's own, with its license |
 
 ## Working on the engine

@@ -852,6 +852,15 @@ cargo xtask changelog [--site <content dir>] [--format keep-a-changelog] [--rele
     since <rev> (default: where HEAD left origin/main, else main), whose
     `since` is not the workspace version.
 
+== traction | ci
+cargo xtask traction --csv <file> [--row <file>]
+    traction.yml runs this.
+    Append one dated row of the engine's traction to <file> (docs/traction.md):
+    what GitHub and crates.io already count, nothing the engine sends. A
+    number that can't be read is empty, never zero. Traffic and the count of
+    public dependents need TRACTION_TOKEN, or `gh` signed in as an admin
+    outside CI. With --row, write this run's row alone there too.
+
 == changes | ci
 cargo xtask changes --previous <dir> --listings <dir> --out <dir> --base-url <url> --commit <sha>
     pages.yml runs this.

@@ -132,9 +132,9 @@ with the `ask-nick` skill:
   crate a release leaves out).
 - If Nick says yes to 7DRL: 2868 unparked (`status: todo`, `Parked:` off
   its title), in this PR.
-- **Either order with 2860:** if 2860 is done, file a small ticket that
-  prints Nick's traction number beside the value in its run's summary
-  (this PR changes no code); if not, nothing to do (2860 prints it).
+- **From 2860 (done):** file a small ticket that prints Nick's traction
+  number beside the value in the weekly run's summary
+  (`crates/xtask/src/traction.rs`; this PR changes no code).
 
 **Out (do not do):**
 - Writing any post, page or kit (2861, 2865 and the others).

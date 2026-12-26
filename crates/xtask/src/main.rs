@@ -72,6 +72,7 @@
 //! - `cargo xtask game-green <commit> [--repo <owner>/<name>]`
 //! - `cargo xtask ci-jobs (--check | --measure [--runs N] [--branch B])`
 //! - `cargo xtask changelog [--site <content dir>] [--format keep-a-changelog] [--release <X.Y.Z> [--archives <version>]] [--base <rev>]`
+//! - `cargo xtask traction --csv <file> [--row <file>]`
 //! - `cargo xtask changes --previous <dir> --listings <dir> --out <dir> --base-url <url> --commit <sha>`
 //! - `cargo xtask llms --public <dir> --base-url <url> --commit <sha>`
 //! - `cargo xtask llms --full-only --out <dir> --base-url <url> --commit <sha>`
@@ -175,6 +176,7 @@ mod tickets;
 mod toolchain;
 #[cfg(feature = "engine")]
 mod tools_reuse;
+mod traction;
 mod tries;
 #[cfg(feature = "engine")]
 mod trim;
@@ -394,6 +396,7 @@ fn light_command(name: &str) -> Option<Command> {
         // `usage.txt` marks its `cells`, `decoders` and `mixer` the engine's.
         "sound-parity" => sound_parity::command,
         "tutorial-tries" => tutorial_tries,
+        "traction" => traction_command,
         "exercises" => exercises,
         "golden" => |root, rest| {
             if rest == ["--bless"] {
@@ -1790,6 +1793,13 @@ fn tutorial_tries(root: &Path, args: &[String]) -> ExitCode {
         return usage_error(DONT_FIT);
     };
     report("tutorial-tries", &tries::run(root, &options), &[])
+}
+
+fn traction_command(root: &Path, args: &[String]) -> ExitCode {
+    let Some(options) = traction::Options::parse(args) else {
+        return usage_error(DONT_FIT);
+    };
+    traction::run(root, &options)
 }
 
 /// Prints what a check found on stderr, and on GitHub Actions each warning on
