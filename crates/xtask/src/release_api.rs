@@ -1,7 +1,7 @@
 //! `cargo xtask release-api`: a release's public API checked against each
 //! crate's last version on crates.io, before anything is published (ticket
 //! 2028, ADR-0265). `release.yml` runs it on the tag; the PR check is
-//! [`crate::api`]'s.
+//! [`mod@crate::api`]'s.
 
 use std::collections::HashSet;
 use std::fmt;
