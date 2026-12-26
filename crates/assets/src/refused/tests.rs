@@ -76,7 +76,7 @@ fn each_reader_tells_its_error_as_it_gives_it() {
 
 #[test]
 fn an_equal_error_is_kept_once() {
-    let (_, refused) = recording(|| {
+    let ((), refused) = recording(|| {
         let _ = parse_ron::<Table>("a.ron", TWICE);
         let _ = parse_ron::<Table>("a.ron", TWICE);
         // A format over the same reader meets it twice.
@@ -89,7 +89,7 @@ fn an_equal_error_is_kept_once() {
 
 #[test]
 fn a_file_that_also_read_well_is_left_out_before_or_after() {
-    let (_, refused) = recording(|| {
+    let ((), refused) = recording(|| {
         let _ = parse_ron::<Table>("late.ron", "[1]");
         let _ = parse_ron::<Vec<u8>>("late.ron", "[1]");
         let _ = parse_ron::<Vec<u8>>("early.ron", "[1]");
@@ -128,7 +128,7 @@ fn the_registry_tells_too_and_a_missing_file_is_no_refusal() {
         assert!(formats.load::<PaletteDef>(&bundle, "none").is_err());
         formats.load::<PaletteDef>(&bundle, "palette").unwrap_err()
     });
-    assert!(!errors.is_empty());
+    assert_ne!(errors, []);
     assert_eq!(refused, errors);
 }
 
@@ -140,10 +140,10 @@ fn what_a_program_wrote_is_not_told() {
 
 #[test]
 fn nested_the_outer_call_sees_the_inner_ones() {
-    let (_, outer) = recording(|| {
+    let ((), outer) = recording(|| {
         let _ = parse_ron::<Table>("a.ron", "[1]");
         let _ = parse_ron::<Table>("c.ron", "[1]");
-        let (_, inner) = recording(|| {
+        let ((), inner) = recording(|| {
             let _ = parse_ron::<Table>("a.ron", "[1]");
             let _ = parse_ron::<Table>("b.ron", "[1]");
             // Read well inside, it is left out outside too.
@@ -157,7 +157,7 @@ fn nested_the_outer_call_sees_the_inner_ones() {
 #[test]
 #[cfg_attr(target_os = "wasi", ignore = "WASI preview 1 has no unwinding")]
 fn the_old_state_is_back_after_a_panic() {
-    let (_, outer) = recording(|| {
+    let ((), outer) = recording(|| {
         let _ = parse_ron::<Table>("a.ron", "[1]");
         let panicked = std::panic::catch_unwind(|| {
             recording(|| {

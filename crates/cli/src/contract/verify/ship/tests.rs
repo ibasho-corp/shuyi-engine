@@ -114,8 +114,8 @@ impl Played {
         match (top.as_str(), action) {
             ("title", "Confirm") => {
                 self.screens.push("stage".to_owned());
-                type Table = BTreeMap<u8, u8>;
-                let table = shuyi_assets::parse_ron::<Table>("base/table.ron", self.shape.table);
+                let table =
+                    shuyi_assets::parse_ron::<BTreeMap<u8, u8>>("base/table.ron", self.shape.table);
                 drop(table.unwrap_or_default());
             }
             ("stage", "Cancel") if self.shape.pauses => self.screens.push("pause".to_owned()),

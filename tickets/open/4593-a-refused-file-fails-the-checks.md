@@ -188,8 +188,54 @@ None.
 ## Progress
 
 - Steps 1-3 and 5 written (the recorder, `check`, `verify`, the ship bar,
-  docs), with their tests. Next: step 4, every example and template.
+  docs), with their tests; `shuyi-cli`'s unit tests pass (1797), and
+  `shuyi-assets`' `refused` tests.
+- Step 4 done: `check` and `verify` pass on every example and on a new
+  blank and a new grid game. Nothing to mend.
+- The completion notes below are drafted, for the finished ticket.
+- `cargo clippy` of both crates passes.
+- Next: the whole `cargo test` (doctests too) of `shuyi-assets` and
+  `shuyi-cli`, `cargo xtask gates --fast`, `docs-rules`,
+  `check-book`, `check-context`, `ticket-lint` and rustdoc with
+  `-D warnings`; then tick the criteria, archive the ticket, land, open
+  the PR and watch CI. The ticket is named only by `docs/decisions.md`,
+  `ROADMAP.md` and `standing-rules.md`, which need no change.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+- `shuyi_assets::refused::recording` lists what the RON readers and the
+  formats refused on its thread. `check` runs `game.check()` in it, and
+  `verify` each scenario and each play of the ship bar.
+- `check` searches every `.ron` file of `GameTools::bake(None)`'s bundle
+  for a key written twice, with the new `ron::repeated_key_errors`. It
+  lists each repeat, not only a file's first. A game whose `bake` fails
+  gets a line in `limits` with why, as one that offers none does.
+- An error counts as listed when the game's `check` gave one at the same
+  place with the same code or words: a names table says of a repeat in its
+  own words, and one the game marked as a warning stays a warning.
+- A failed scenario keeps the expectation, value and frame it had; `why`
+  starts with the refused file.
+- A format has the last word on its file: one whose text reads and whose
+  checks then fail is refused, though `parse_ron` read it well inside.
+
+**Deviations**
+
+- A broken file that a scenario's own `drop` step hands the game doesn't
+  fail it (Q1): it is the player's file, and a game may have a scenario
+  that shows how it refuses one. It is known by its name, or by its path
+  in `DroppedFile::layer`'s layer.
+- `parse_ron_repeats` and its `implicit_some` twin tell the recorder of a
+  text RON refuses too (Q2), so a names table, an English file or a part
+  set read with no format around it is heard.
+- The ship bar's `title` and `menus` say `a fresh game failed: …` where
+  they said `the game didn't start: …`, as it may have started.
+
+**Run:** `check` and `verify` pass on hello-grid, snake and trails (which
+has no `play.ron`), and on a new blank and a new grid game made from this
+branch. Nothing had to be mended.
+
+Guard: `a_table_a_screen_reads_with_a_key_twice_fails_check_and_verify` and `a_wrong_type_in_a_table_a_screen_reads_fails_verify` (`crates/cli/src/basic/tests/refused.rs`) play a game that drops the error; `each_reader_tells_its_error_as_it_gives_it` and `the_registry_tells_too_and_a_missing_file_is_no_refusal` (`crates/assets/src/refused/tests.rs`) hold each reader to the recorder
+Behaviour: shuyi-cli: `check` may fail where it passed: on a file the engine refused while the game loaded though the game dropped the error, and on a key written twice in any `.ron` file of the game, read or not. Since such a file stopped loading (3857), each error names a file to mend, with its line and key.
+Behaviour: shuyi-cli: `verify` may fail where it passed: a scenario, or a part of `--complete` that plays, during which the engine refused a data file of the game fails with the file, line, code and message, whatever its expectations say. Since a key written twice stopped loading (3857), it names each such file to mend.
+Follow-ups: none
+Coordinated: told 4703 (`a40922b5ec0274ea9`) before the first edit; no shared file

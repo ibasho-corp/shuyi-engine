@@ -335,12 +335,11 @@ fn played_each(
         Ok(answers)
     };
     let (run, refused) = heard(parts.iter().copied().flatten(), || caught(play));
-    let answers = run.unwrap_or_else(|panic| Err(panicked(panic)))?;
+    let run = run.unwrap_or_else(|panic| Err(panicked(panic)));
     if refused.is_empty() {
-        Ok(answers)
-    } else {
-        Err(refused_text(&refused))
+        return run;
     }
+    Err(refused_text(&refused, &run.err().unwrap_or_default()))
 }
 
 /// The top screen of `answer`, `run`'s.

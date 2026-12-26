@@ -479,35 +479,37 @@ fn heard<'a, T>(
 }
 
 /// What a play fails with for the files `refused`, each with its place,
-/// code and message.
-fn refused_text(refused: &[ContentError]) -> String {
+/// code and message, then `other`, what else failed it, if anything did;
+/// left out when it only says the same (a game that didn't start for such a
+/// file).
+fn refused_text(refused: &[ContentError], other: &str) -> String {
     let files: Vec<String> = refused
         .iter()
         .map(|e| Problem::from(e).to_string())
         .collect();
-    format!("the engine refused a file: {}", files.join("; "))
+    let mut why = format!("the engine refused a file: {}", files.join("; "));
+    let same = refused.iter().all(|e| other.contains(&e.to_string()));
+    if !other.is_empty() && !same {
+        // Writing to a `String` can't fail.
+        let _ = write!(why, "; and {other}");
+    }
+    why
 }
 
 /// `verdict`, failed for the files `refused` while it played, if any. A
-/// failure it had already stays, after them, unless it only says the same:
-/// a game that didn't start for such a file.
+/// failure it had already stays, after them ([`refused_text`]).
 fn with_refused(mut verdict: ScenarioVerdict, refused: &[ContentError]) -> ScenarioVerdict {
     if refused.is_empty() {
         return verdict;
     }
     verdict.passed = false;
-    let mut why = refused_text(refused);
     let mut failure = verdict.failure.take().unwrap_or(Failure {
         expectation: None,
         why: String::new(),
         found: None,
         frame: None,
     });
-    let said = refused.iter().all(|e| failure.why.contains(&e.to_string()));
-    if !failure.why.is_empty() && !said {
-        let _ = write!(why, "; and {}", failure.why);
-    }
-    failure.why = why;
+    failure.why = refused_text(refused, &failure.why);
     verdict.failure = Some(failure);
     verdict
 }
