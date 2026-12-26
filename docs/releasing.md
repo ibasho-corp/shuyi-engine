@@ -25,7 +25,8 @@ The workflow is `.github/workflows/release.yml`
 - The version and `CHANGELOG.md` change at release time only: the
   version is chosen from the `Breaking:` lines since the last tag, and
   `cargo xtask changelog` writes `CHANGELOG.md`. A ticket's PR edits
-  neither.
+  neither; the release's PR raises the version (*Before a release*,
+  step 1).
 - `CHANGELOG.md` is a file of the GitHub Release, not of the repository:
   the workflow writes it from the tags and the history. The Release's
   text (`cargo xtask changelog --format keep-a-changelog --release
@@ -142,7 +143,24 @@ its tests pinned to it, and this repository's own CI passed on it.
 `main` has no required checks day to day, so this is where a green
 `main` is asked for.
 
-1. **The game moves its pin to the release commit**, and its CI passes
+1. **Raise the version**, in the release's pull request, never in a
+   ticket's. The first release needed none: the workspace said 0.1.0.
+   With the chosen version:
+
+   ```bash
+   cargo xtask set-version <X.Y.Z>
+   SHUYI_BLESS=1 cargo test -p hello-grid --test golden
+   ```
+
+   The first sets the workspace's version, the engine's exact pins, the
+   templates' `engine` range at a new minor or major, and every kept lock
+   that holds an engine crate. It fails, and changes nothing, when a
+   package from outside the repository would move. The second re-stamps
+   the golden session
+   (`examples/hello-grid/tests/sessions/stage.session.ron`): its diff may
+   change only the `engine` and `game` stamps. Merge the pull request.
+   Its merge is the release commit, and the one the game's pin moves to.
+2. **The game moves its pin to the release commit**, and its CI passes
    on its `main`. That run sets the commit status `visions-of-shuyi` to
    `success` on the commit here (the game's `engine-status` job,
    game#1426); a red run sets `failure`. Other games report the same way
@@ -150,7 +168,7 @@ its tests pinned to it, and this repository's own CI passed on it.
    games are listed, and which hold a release, is
    [`tools/games.ron`](../tools/games.ron) (ticket 4241; only Visions of
    Shuyi holds, Nick's decision of 2026-11-28).
-2. **`cargo xtask game-green <commit>` passes** (a tag or a branch
+3. **`cargo xtask game-green <commit>` passes** (a tag or a branch
    works too). It reads the greens with `gh api`, so `gh` must be
    signed in (`gh auth login`, or `GH_TOKEN` in a workflow), with no
    extra scope. It names each:
@@ -166,7 +184,7 @@ its tests pinned to it, and this repository's own CI passed on it.
      release commit's run is often `cancelled`: the error gives its
      `gh run rerun <id>` command. A commit with no push run was never
      on `main`, and a release is cut from one that was.
-3. **The release smoke test runs at the release commit** (Nick,
+4. **The release smoke test runs at the release commit** (Nick,
    2026-11-28: "Yes, every release"). A fresh agent session, outside
    this repository, makes the box pusher from the website's `llms.txt`
    and the `shuyi` MCP server alone; its log and grade land in
@@ -176,7 +194,7 @@ its tests pinned to it, and this repository's own CI passed on it.
    skill. A miss it judges a *break* is an MVP ticket in the release's
    `blocked_by`, and **the release waits until every break it filed is
    done**; a *friction* miss doesn't hold it.
-4. **The agent eval runs at the release commit** before the MVP and
+5. **The agent eval runs at the release commit** before the MVP and
    before each minor or major release (Nick, 2026-12-14: "manual and as
    a release gate"; not a patch). With `main` at the release commit:
    Actions, "Agent eval", Run workflow, `runs` 3, no task (every ready
@@ -184,18 +202,18 @@ its tests pinned to it, and this repository's own CI passed on it.
    uses Nick's Claude subscription ([`evals/README.md`](../evals/README.md),
    *The agent runs*). Its records land on the `eval-results` branch. A
    failed check is read as the smoke test's misses are: one the engine
-   causes becomes a ticket, and a break holds the release as step 3's
+   causes becomes a ticket, and a break holds the release as step 4's
    do.
 
-5. **`cargo xtask check-install --release` passes** at the release
+6. **`cargo xtask check-install --release` passes** at the release
    commit. A tag fixes three copies of the texts: crates.io's pages of
    `shuyi` and `shuyi-cli`, the Learn pages and skills inside `shuyi`, and
    `llms-full.txt`. None may say that the engine isn't released, or
    install `shuyi-cli` from the repository outside the quick start's *Build
    the tools from source*.
 
-`release.yml` runs step 2's and step 5's commands first, and stops on a
-failure; in a rehearsal each is a warning. Steps 3 and 4 are a session's
+`release.yml` runs step 3's and step 6's commands first, and stops on a
+failure; in a rehearsal each is a warning. Steps 4 and 5 are a session's
 work, not the workflow's: a release ticket's `blocked_by` holds their
 breaks.
 

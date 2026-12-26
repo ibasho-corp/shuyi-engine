@@ -939,6 +939,15 @@ cargo xtask update-locks --package <spec> [--precise <version>] [--allow-others]
     other package is added, removed or moved, unless --allow-others. On
     a failure every tracked lock is written back as it was.
 
+== set-version | you | engine
+cargo xtask set-version <X.Y.Z>
+    Raise the engine's version, in a release's pull request
+    (docs/releasing.md): the workspace's version and every engine pin,
+    each template's `engine` range at a new minor or major, every kept
+    lock that holds an engine crate, then tutorial-steps --locks and
+    --check. Fails when a package from a registry or git was added,
+    removed or moved in any lock, and writes every file back.
+
 == golden | you
 cargo xtask golden --bless
     Write the golden tables (shuyi_assets::golden): run every

@@ -79,9 +79,8 @@ None. He decided it (`D-2026-12-25.3`).
   - **Either order with 4803:** if 4803 is done, its `next-version` calls
     this function, and a pending feature sends a security fix to the release
     branch as a pending break does; if not, 4803 does both.
-  - **Either order with 4703:** if 4703 is done, its step in
-    `docs/releasing.md` names this rule for the number to give; if not,
-    nothing to do (4703 takes the number it is given).
+  - **4703 is done:** its step in `docs/releasing.md` (*Before a release*,
+    step 1, "Raise the version") names this rule for the number to give.
 
 **Out (do not do):**
 - Raising the version, tagging or releasing.
