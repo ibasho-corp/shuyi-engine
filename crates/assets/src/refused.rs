@@ -149,5 +149,7 @@ pub(crate) fn told_whole<T>(
     result
 }
 
-#[cfg(all(test, feature = "std"))]
+// Two attributes: cargo-mutants knows a test module by `cfg(test)` alone.
+#[cfg(test)]
+#[cfg(feature = "std")]
 mod tests;

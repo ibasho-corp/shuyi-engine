@@ -8,7 +8,8 @@ use crate::error::codes;
 use crate::format::{AssetKind, AssetPath, DecodeCx, Formats, TextFormat, decode_with};
 use crate::palette::PaletteDef;
 use crate::ron::{
-    Ron, load_ron, parse_ron, parse_ron_implicit_some, parse_ron_seed, parse_ron_value,
+    Ron, load_ron, parse_ron, parse_ron_implicit_some, parse_ron_repeats, parse_ron_seed,
+    parse_ron_value, repeated_key_errors,
 };
 
 type Table = BTreeMap<String, u8>;
@@ -97,6 +98,28 @@ fn a_file_that_also_read_well_is_left_out_before_or_after() {
         let _ = parse_ron::<Table>("bad.ron", "[1]");
     });
     assert_eq!(files(&refused), ["bad.ron"]);
+}
+
+#[test]
+fn a_read_that_met_a_repeat_is_not_known_to_be_good() {
+    let ((), refused) = recording(|| {
+        let _ = parse_ron::<Table>("a.ron", TWICE);
+        let (_, repeats) = parse_ron_repeats::<Table>("a.ron", TWICE).unwrap();
+        assert_eq!(repeats.len(), 1);
+        // One without a repeat is.
+        let _ = parse_ron::<Table>("b.ron", TWICE);
+        let _ = parse_ron_repeats::<Table>("b.ron", "{\"a\": 1}").unwrap();
+    });
+    assert_eq!(files(&refused), ["a.ron"]);
+}
+
+#[test]
+fn a_searched_files_repeat_is_the_readers_error() {
+    let read = parse_ron::<Table>("a.ron", TWICE).unwrap_err();
+    assert_eq!(repeated_key_errors("a.ron", TWICE), [read]);
+    // Each repeat, not only the first; none in a text that isn't RON.
+    assert_eq!(repeated_key_errors("a.ron", "{1: 2, 1: 2, 1: 2}").len(), 2);
+    assert_eq!(repeated_key_errors("a.ron", "{1: 2, 1: "), []);
 }
 
 #[test]
