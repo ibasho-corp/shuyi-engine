@@ -585,5 +585,6 @@ Book: none, no public API changed and the book's chapters say nothing of the pag
 Skills: none, no schema, template, format or problem code changed
 
 Coordinated: told 2028, 4593, 4703 and 4726 before the first edit; 4593 shares no file with this (it writes nothing in `assets-and-formats.md` that this touches), 4726 asked for no `Breaking:` line (there is none)
+Coordinated: 2028 (both edit `tools/unestimated-tickets.txt`: each removes only its own id's line, either order merges)
 
 Follow-ups: 4810
