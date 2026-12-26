@@ -60,8 +60,8 @@ None.
 
 **In:**
 - **The table**, in `docs/research/`, measured on a CI runner in a
-  workflow run by hand on a scratch branch (`wasm-opt` crashes on more
-  than one core on Nick's machine, 4076). For Hello, Grid and a new grid
+  workflow run by hand on a scratch branch (on Nick's machine
+  `wasm-opt` needs the tools to give it its library, 4076, done). For Hello, Grid and a new grid
   game:
   - `opt-level` 3, 2, `"s"`, `"z"`, each with thin LTO;
   - with the best two: LTO off with 16 units, and fat;
@@ -87,7 +87,7 @@ None.
 
 **Out (do not do):**
 - The `dev` profile (3384).
-- `wasm-opt`'s crash and its messages (4076), and `wasm-opt` for the
+- `wasm-opt`'s crash and its messages (4076, done), and `wasm-opt` for the
   site's demos (4207).
 - The cap on the size (3396), and what the program links (4602, 3875).
 - `opt-level` for single crates: generic engine code is compiled in the

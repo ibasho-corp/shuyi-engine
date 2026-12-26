@@ -327,6 +327,10 @@ impl Probe for Here {
     fn env_linker(&self, triple: &str) -> Option<bool> {
         ThisMachine.env_linker(triple)
     }
+
+    fn wasm_opt(&self) -> Option<Result<String, String>> {
+        ThisMachine.wasm_opt()
+    }
 }
 
 impl Machine for Here {
