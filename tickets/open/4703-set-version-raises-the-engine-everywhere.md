@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -126,3 +126,7 @@ None.
 
 *(Filled in by the session that completes the ticket: what was done,
 deviations, notes for Nick, and always a `Follow-ups:` line.)*
+
+## Progress
+
+- Steps 2 and 3: `set_version.rs`, its tests, usage entry and the three docs are in; xtask tests and clippy pass. Next: step 4, the scratch runs (0.1.1 pushed for CI, 0.2.0 local).

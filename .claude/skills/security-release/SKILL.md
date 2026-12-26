@@ -110,8 +110,9 @@ exists already; for a hole found by a session, he opens one.
 
 ## 5. The release
 
-1. **The version.** A PR never raises it (`work-ticket` §3); it is raised
-   at release time, as `docs/releasing.md` says. A security release is
+1. **The version.** A ticket's PR never raises it (`work-ticket` §3); the
+   release's PR does, with `cargo xtask set-version <X.Y.Z>` and the bless
+   (`docs/releasing.md`, *Before a release*, step 1). A security release is
    the next patch version of every crate, never a backport. If the fix
    carries a `Breaking:` line, it is the next 0.x minor instead.
 2. **What a release waits for** stays: `docs/releasing.md`, *Before a
