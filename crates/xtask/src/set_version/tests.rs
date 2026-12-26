@@ -273,3 +273,81 @@ fn this_checkouts_manifest_and_template_take_a_raise() {
         assert_eq!(changed.count(), 1, "{path}");
     }
 }
+
+#[test]
+fn a_manifest_without_what_the_command_needs_is_named() {
+    let head = "[workspace.package]\nversion = \"0.1.0\"\n";
+    for (manifest, said) in [
+        ("[", "Cargo.toml: "),
+        ("[package]\nname = \"a\"\n", "no [workspace]"),
+        ("[workspace]\n", "no [workspace.package] version"),
+        ("[workspace.package]\nversion = \"0.1\"\n", "isn't X.Y.Z"),
+        (head, "no [workspace.dependencies]"),
+        (
+            &format!("{head}[workspace.dependencies]\nlibm = \"0.2\"\n"),
+            "no engine pin",
+        ),
+    ] {
+        let error = set_manifest(manifest, v("0.2.0")).unwrap_err();
+        assert!(error.contains(said), "{manifest:?}: {error}");
+    }
+    let open = set_range(TEMPLATE, "    engine: \">=0.1\n", v("0.2.0")).unwrap_err();
+    assert!(open.contains("no closing quote"), "{open}");
+}
+
+#[test]
+fn a_checkout_with_no_template_is_refused_at_a_new_minor() {
+    let root = checkout("no-template");
+    locks::git_at(&root, &["rm", "-qf", TEMPLATE]).unwrap();
+    let errors = raise(&root, "0.2.0", "").unwrap_err().join("\n");
+    assert!(errors.contains("no tracked template.ron"), "{errors}");
+    fs::remove_dir_all(&root).unwrap();
+}
+
+/// [`run`] itself, with the real cargo, over a workspace of one crate that
+/// takes nothing from outside: the tutorial steps it has none of stop it,
+/// after cargo refreshed the lock, and it writes every file back.
+#[test]
+fn the_real_cargo_refreshes_a_lock_and_a_later_failure_puts_it_back() {
+    let root = checkout("real");
+    for (path, text) in [
+        (
+            MANIFEST,
+            "[workspace]\nmembers = [\"crates/core\"]\nresolver = \"3\"\n\n\
+             [workspace.package]\nversion = \"0.1.0\"\n\n\
+             [workspace.dependencies]\n\
+             shuyi-core = { path = \"crates/core\", version = \"=0.1.0\" }\n",
+        ),
+        (
+            "crates/core/Cargo.toml",
+            "[package]\nname = \"shuyi-core\"\nversion.workspace = true\nedition = \"2024\"\n",
+        ),
+        ("crates/core/src/lib.rs", ""),
+    ] {
+        let file = root.join(path);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, text).unwrap();
+    }
+    fs::write(
+        root.join("Cargo.lock"),
+        lock(&[("shuyi-core", "0.1.0")], &[]),
+    )
+    .unwrap();
+    locks::git_at(&root, &["add", "-A"]).unwrap();
+
+    metadata(&root).unwrap();
+    let errors = run(&root, "0.2.0").unwrap_err().join("\n");
+    assert!(errors.contains("as it was"), "{errors}");
+    assert!(read(&root, MANIFEST).contains("\"=0.1.0\""));
+    assert!(read(&root, "Cargo.lock").contains("0.1.0"));
+
+    // The command's own arguments: none, then one the checkout refuses.
+    let _ = crate::set_version(&root, &[]);
+    let _ = crate::set_version(&root, &["0.0.1".to_owned()]);
+    assert!(read(&root, MANIFEST).contains("\"=0.1.0\""));
+
+    fs::write(root.join(MANIFEST), "[").unwrap();
+    let error = metadata(&root).unwrap_err();
+    assert!(error.contains("`cargo metadata` failed"), "{error}");
+    fs::remove_dir_all(&root).unwrap();
+}
