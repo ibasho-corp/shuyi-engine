@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: ["2005"]
 nick_input: none
-completed:
+completed: 2026-12-26
 touches: ["crates/assets/src/ron.rs", "crates/assets/src/format.rs", "crates/cli/src/contract/check.rs", "crates/cli/src/contract/verify.rs", "docs/contract.md"]
 ---
 
@@ -85,6 +85,11 @@ whether a tool hears of the error.
 
 None.
 
+## Open questions
+
+- Q1 [technical] Does a broken file that a scenario's own `drop` step hands the game fail that scenario? | default: no | settled by agent: Scope, *`verify` fails on them*
+- Q2 [technical] Are the errors of the crate's own readers that report repeats themselves (a names table, English, a part set) kept when no format is around them? | default: a text RON refuses, yes | settled by agent: Scope, *What was refused can be collected*
+
 ## Scope
 
 **In:**
@@ -102,6 +107,9 @@ None.
   - A file that isn't there is not a refusal: a game may ask for an
     optional one.
   - `parse_ron_value` records nothing: it reads what a program wrote.
+  - The crate's own readers that report repeats themselves
+    (`parse_ron_repeats`: a names table, English, a part set) tell of a
+    text RON refuses too; their repeats are told by the format around them.
 - **`check` fails on them.** `game.check()` runs in the recorder. What it
   refused and `game.check()` didn't list is an error of the answer, with
   its file, line and code.
@@ -114,7 +122,9 @@ None.
 - **`verify` fails on them.** Each scenario's session is made and played
   in the recorder, and a refused file fails the scenario with the file,
   line, code and message, whatever its expectations say. The ship bar's
-  own plays (`contract/verify/ship.rs`) do the same.
+  own plays (`contract/verify/ship.rs`) do the same. A file the scenario's
+  own `drop` step hands the game is the player's, not the game's: a
+  scenario may show how the game refuses one.
 - **The upgrade notes say it.** This ticket's completion notes have a
   `Behaviour:` line for `check` and one for `verify`: they may fail where
   they passed, and since a key written twice stopped loading (3857) they
@@ -149,23 +159,23 @@ None.
 
 ## Acceptance criteria
 
-- [ ] **Guard:** a test game reads a table of its own with `parse_ron` as
+- [x] **Guard:** a test game reads a table of its own with `parse_ron` as
   its first screen draws, drops the error, and has a key twice in it.
   `check` and `verify` both fail and name the file, the key and the line.
-- [ ] The same game with a wrong type in the table in place of the
+- [x] The same game with a wrong type in the table in place of the
   repeat: `verify` fails with the file and the line.
-- [ ] The same with a table read by `Formats::load`, and with one read
+- [x] The same with a table read by `Formats::load`, and with one read
   inside `own` whose error `own` drops: there `check` fails too.
-- [ ] A game that reads a file as one shape and, when that fails, as
+- [x] A game that reads a file as one shape and, when that fails, as
   another, passes both; so does one that asks for a file that isn't there.
-- [ ] A broken `palette.ron` is listed once, as today.
-- [ ] Every example and a new game of each template pass both.
-- [ ] The completion notes have the two `Behaviour:` lines and no
+- [x] A broken `palette.ron` is listed once, as today.
+- [x] Every example and a new game of each template pass both.
+- [x] The completion notes have the two `Behaviour:` lines and no
   `Breaking:` line.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -177,4 +187,41 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+- `shuyi_assets::refused::recording` lists what the RON readers and the
+  formats refused on its thread. `check` runs `game.check()` in it, and
+  `verify` each scenario and each play of the ship bar.
+- `check` searches every `.ron` file of `GameTools::bake(None)`'s bundle
+  for a key written twice, with the new `ron::repeated_key_errors`. It
+  lists each repeat, not only a file's first. A game whose `bake` fails
+  gets a line in `limits` with why, as one that offers none does.
+- An error counts as listed when the game's `check` gave one at the same
+  place with the same code or words: a names table says of a repeat in its
+  own words, and one the game marked as a warning stays a warning.
+- A failed scenario keeps the expectation, value and frame it had; `why`
+  starts with the refused file.
+- A format has the last word on its file: one whose text reads and whose
+  checks then fail is refused, though `parse_ron` read it well inside.
+
+**Deviations**
+
+- A broken file that a scenario's own `drop` step hands the game doesn't
+  fail it (Q1): it is the player's file, and a game may have a scenario
+  that shows how it refuses one. It is known by its name, or by its path
+  in `DroppedFile::layer`'s layer.
+- `parse_ron_repeats` and its `implicit_some` twin tell the recorder of a
+  text RON refuses too (Q2), so a names table, an English file or a part
+  set read with no format around it is heard.
+- The ship bar's `title` and `menus` say `a fresh game failed: …` where
+  they said `the game didn't start: …`, as it may have started.
+
+**Run:** `check` and `verify` pass on hello-grid, snake and trails (which
+has no `play.ron`), and on a new blank and a new grid game made from this
+branch. Nothing had to be mended.
+
+Guard: `a_table_a_screen_reads_with_a_key_twice_fails_check_and_verify` and `a_wrong_type_in_a_table_a_screen_reads_fails_verify` (`crates/cli/src/basic/tests/refused.rs`) play a game that drops the error; `each_reader_tells_its_error_as_it_gives_it` and `the_registry_tells_too_and_a_missing_file_is_no_refusal` (`crates/assets/src/refused/tests.rs`) hold each reader to the recorder
+Behaviour: shuyi-cli: `check` may fail where it passed: on a file the engine refused while the game loaded though the game dropped the error, and on a key written twice in any `.ron` file of the game, read or not. Since such a file stopped loading (3857), each error names a file to mend, with its line and key.
+Behaviour: shuyi-cli: `verify` may fail where it passed: a scenario, or a part of `--complete` that plays, during which the engine refused a data file of the game fails with the file, line, code and message, whatever its expectations say. Since a key written twice stopped loading (3857), it names each such file to mend. The `title` and `menus` parts now say `a fresh game failed: …` where they said `the game didn't start: …`.
+Book: the chapter *Assets and formats* says what `check` and `verify` find in a table of the game's own
+Skills: `shuyi-test` says that a refused file fails a scenario, and that a table only a screen reads needs one
+Follow-ups: none
+Coordinated: told 4703 (`a40922b5ec0274ea9`) before the first edit; no shared file
